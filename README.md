@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Diagram Manager (local-only)
 
 Single React app for editing and laying out your Orchestrator diagram. No remote viewer, no server required.
@@ -41,6 +42,13 @@ Two export modes:
 - Minimap is pannable/zoomable; use toolbar to Fit.
 - You can extend node shapes in `src/nodes/BoxNode.tsx` and add more palettes in `App.tsx`.
 ```
+
+---
+
+Deployed at: https://jpollard-cs.github.io/typograph/
+=======
+# typograph
+>>>>>>> origin/main
 
 ---
 
