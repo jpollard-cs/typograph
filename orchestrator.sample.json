@@ -1,0 +1,53 @@
+{
+  "kind": "orchestrator.graph",
+  "version": "1.0.0",
+  "title": "Orchestrator Diagram",
+  "theme": "neutral",
+  "snapshot": {
+    "nodes": [
+      {
+        "id": "n1",
+        "type": "agent",
+        "label": "Orchestrator",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {}
+      },
+      {
+        "id": "n2",
+        "type": "queue",
+        "label": "Message Queue",
+        "position": {
+          "x": 240,
+          "y": 0
+        },
+        "data": {}
+      },
+      {
+        "id": "n3",
+        "type": "service",
+        "label": "Context Service",
+        "position": {
+          "x": 480,
+          "y": 0
+        },
+        "data": {}
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "n1",
+        "target": "n2"
+      },
+      {
+        "id": "e2",
+        "source": "n2",
+        "target": "n3"
+      }
+    ]
+  },
+  "events": []
+}
