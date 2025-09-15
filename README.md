@@ -40,4 +40,3 @@ Two export modes:
 - Auto layout uses ELK with RIGHT direction and orthogonal edges.
 - Minimap is pannable/zoomable; use toolbar to Fit.
 - You can extend node shapes in `src/nodes/BoxNode.tsx` and add more palettes in `App.tsx`.
-```
