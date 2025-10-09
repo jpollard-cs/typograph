@@ -40,3 +40,9 @@ Two export modes:
 - Auto layout uses ELK with RIGHT direction and orthogonal edges.
 - Minimap is pannable/zoomable; use toolbar to Fit.
 - You can extend node shapes in `src/nodes/BoxNode.tsx` and add more palettes in `App.tsx`.
+
+
+TODO: add ability to introspect interfaces and create node types for these automatically (and there could be ways to provide default styling and docs with mermaid diagram support)
+---
+
+Deployed at: https://jpollard-cs.github.io/typograph/
