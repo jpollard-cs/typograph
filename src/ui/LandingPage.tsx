@@ -1,5 +1,6 @@
 import React from 'react'
 import './landing.css'
+import { DemoDiagram } from './DemoDiagram'
 
 type Props = {
     onLaunch: () => void
@@ -33,6 +34,14 @@ export function LandingPage({ onLaunch }: Props) {
                     </a>
                 </div>
             </main>
+
+            <section className="demo-section">
+                <h2>See It In Action</h2>
+                <p className="demo-subtitle">A real AI agent architecture built with Typograph</p>
+                <div className="demo-container">
+                    <DemoDiagram />
+                </div>
+            </section>
 
             <section className="features">
                 <div className="feature-card">
