@@ -591,6 +591,12 @@ textarea {
   box-shadow: var(--shadow) !important;
   overflow: hidden !important;
   border: 1px solid #e0e0e0 !important;
+  position: absolute !important;
+  bottom: 12px !important;
+  right: 12px !important;
+  width: 200px !important;
+  height: 150px !important;
+  z-index: 5 !important;
 }
 
 .canvas-container .react-flow__minimap .react-flow__minimap-mask {
@@ -600,4 +606,11 @@ textarea {
 .canvas-container .react-flow__minimap .react-flow__minimap-node {
   fill: #e0e0e0 !important;
   stroke: none !important;
+}
+
+/* Suppress global mermaid error div if it somehow appears */
+#dmermaid-error-container,
+.error-icon,
+.error-text {
+  display: none !important;
 }

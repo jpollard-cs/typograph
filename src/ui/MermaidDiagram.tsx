@@ -16,6 +16,14 @@ export function MermaidDiagram({ code, className, onClick }: Props) {
     const mounted = useRef(true)
 
     useEffect(() => {
+        mermaid.initialize({
+            startOnLoad: false,
+            suppressErrorRendering: true,
+            securityLevel: 'loose',
+        })
+    }, [])
+
+    useEffect(() => {
         mounted.current = true
 
         const render = () => {
