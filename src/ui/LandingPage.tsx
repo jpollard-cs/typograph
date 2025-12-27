@@ -10,19 +10,19 @@ export function LandingPage({ onLaunch }: Props) {
         <div className="landing-page">
             <header className="landing-header">
                 <div className="logo">Typograph</div>
-                <a href="https://github.com/jpollard-cs/typograph" className="btn-outline" style={{ padding: '8px 16px', fontSize: '14px' }}>
+                <a href="https://github.com/jpollard-cs/typograph" className="btn-outline">
                     GitHub
                 </a>
             </header>
 
             <main className="hero">
                 <h1>
-                    Diagram Editing
-                    <span>Designed for Source Control</span>
+                    Visual Orchestration
+                    <span>for AI Agents</span>
                 </h1>
                 <p>
-                    An open source, easily accessible diagram editor with a local-first,
-                    event-sourced approach. Perfect for version control. No servers, no lock-in.
+                    Design, document, and version control your AI agent workflows with confidence.
+                    Event-sourced architecture meets visual clarity. Local-first, no servers, no lock-in.
                 </p>
                 <div className="cta-group">
                     <button className="btn-primary" onClick={onLaunch}>

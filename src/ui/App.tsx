@@ -44,7 +44,7 @@ export default function App() {
 
   console.log('App init:', { hasSavedDoc, isLocal, forceLanding, search: window.location.search })
 
-  const [showLanding, setShowLanding] = useState((!hasSavedDoc && !isLocal) || forceLanding)
+  const [showLanding, setShowLanding] = useState(!isLocal || forceLanding)
 
   if (showLanding) {
     return <LandingPage onLaunch={() => setShowLanding(false)} />
