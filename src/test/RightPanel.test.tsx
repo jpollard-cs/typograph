@@ -14,6 +14,7 @@ describe('RightPanel', () => {
                 onNodeChange={() => { }}
                 onEdgeChange={() => { }}
                 onAddType={() => { }}
+                onDeleteType={() => { }}
             />
         )
         expect(screen.getByText('Document')).toBeInTheDocument()
@@ -30,6 +31,7 @@ describe('RightPanel', () => {
                 onNodeChange={() => { }}
                 onEdgeChange={() => { }}
                 onAddType={() => { }}
+                onDeleteType={() => { }}
             />
         )
         expect(screen.getByText(/Select a node or edge/i)).toBeInTheDocument()
@@ -45,6 +47,7 @@ describe('RightPanel', () => {
                 onNodeChange={() => { }}
                 onEdgeChange={() => { }}
                 onAddType={() => { }}
+                onDeleteType={() => { }}
             />
         )
 
