@@ -482,7 +482,6 @@ function Shell() {
         className="mobile-panel-toggle" 
         onClick={() => setMobileRightPanelOpen(!mobileRightPanelOpen)}
         aria-label="Toggle properties panel"
-        style={{ display: 'none' }}
       >
         <i className="fas fa-sliders-h"></i>
       </button>
