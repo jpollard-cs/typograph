@@ -37,9 +37,11 @@ type Props = {
     onEdgeChange: (id: string, patch: Partial<TGraphEdge>) => void
     onAddType: (t: any) => void
     onDeleteType: (typeId: string) => void
+    onMobileClose?: () => void
+    className?: string
 }
 
-export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onEdgeChange, onAddType, onDeleteType }: Props) {
+export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onEdgeChange, onAddType, onDeleteType, onMobileClose, className }: Props) {
     const selectedNode = nodes.find(n => n.selected)
     const selectedEdge = edges.find(e => e.selected)
     const [showTypeManager, setShowTypeManager] = useState(false)
@@ -73,11 +75,21 @@ export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onE
     }, [resize, stopResizing])
 
     return (
-        <div className="right" style={{ width }}>
+        <div className={`right ${className || ''}`} style={{ width }}>
             <div
                 className={`resize-handle ${isResizing ? 'resizing' : ''}`}
                 onMouseDown={startResizing}
             />
+
+            {/* Mobile header for closing panel */}
+            {onMobileClose && (
+                <div className="mobile-panel-header">
+                    <h2>Properties</h2>
+                    <button className="mobile-close-btn" onClick={onMobileClose} aria-label="Close panel">
+                        ×
+                    </button>
+                </div>
+            )}
 
             <div className="right-panel">
                 {showTypeManager && (

@@ -149,3 +149,45 @@
     color: #94a3b8;
     font-size: 14px;
 }
+
+/* Mobile responsiveness */
+@media (max-width: 768px) {
+    .landing-header {
+        padding: 16px 20px;
+    }
+
+    .hero {
+        padding: 40px 20px;
+    }
+
+    .hero h1 {
+        font-size: 40px;
+    }
+
+    .hero p {
+        font-size: 16px;
+        margin-bottom: 32px;
+    }
+
+    .cta-group {
+        flex-direction: column;
+        width: 100%;
+        max-width: 300px;
+    }
+
+    .btn-primary,
+    .btn-outline {
+        width: 100%;
+        padding: 14px 24px;
+        font-size: 16px;
+    }
+
+    .features {
+        padding: 40px 20px;
+        gap: 20px;
+    }
+
+    .feature-card {
+        padding: 24px;
+    }
+}

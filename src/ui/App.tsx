@@ -71,6 +71,7 @@ function Shell() {
   })
   const [showEventLog, setShowEventLog] = useState(false)
   const [activeNodeDetails, setActiveNodeDetails] = useState<TGraphNode | null>(null)
+  const [mobileRightPanelOpen, setMobileRightPanelOpen] = useState(false)
 
   const current = useMemo<TGraphState>(() => replay(doc, Math.min(cursor, (doc as any).events?.length ?? 0)), [doc, cursor])
 
@@ -476,46 +477,52 @@ function Shell() {
         </div>
       </div>
 
+      {/* Mobile toggle button for right panel */}
+      <button 
+        className="mobile-panel-toggle" 
+        onClick={() => setMobileRightPanelOpen(!mobileRightPanelOpen)}
+        aria-label="Toggle properties panel"
+        style={{ display: 'none' }}
+      >
+        <i className="fas fa-sliders-h"></i>
+      </button>
 
+      <RightPanel
+        doc={doc}
+        onTitleChange={useCallback((t: string) => setDoc(d => ({ ...d, title: t })), [])}
+        nodes={nodes}
+        edges={edges}
+        onNodeChange={useCallback((id: string, patch: Partial<TGraphNode>) => pushEvent(newEvent('update_node', { id, patch })), [pushEvent])}
+        onEdgeChange={useCallback((id: string, patch: Partial<TGraphEdge>) => pushEvent(newEvent('update_edge', { id, patch })), [pushEvent])}
+        onAddType={useCallback((t: any) => {
+          setDoc(d => {
+            const existing = d.configuration?.nodeTypes || []
+            const index = existing.findIndex(x => x.type === t.type)
+            const newTypes = index >= 0
+              ? existing.map((x, i) => i === index ? t : x)
+              : [...existing, t]
 
-
-
-      <div className="right">
-        <RightPanel
-          doc={doc}
-          onTitleChange={useCallback((t: string) => setDoc(d => ({ ...d, title: t })), [])}
-          nodes={nodes}
-          edges={edges}
-          onNodeChange={useCallback((id: string, patch: Partial<TGraphNode>) => pushEvent(newEvent('update_node', { id, patch })), [pushEvent])}
-          onEdgeChange={useCallback((id: string, patch: Partial<TGraphEdge>) => pushEvent(newEvent('update_edge', { id, patch })), [pushEvent])}
-          onAddType={useCallback((t: any) => {
-            setDoc(d => {
-              const existing = d.configuration?.nodeTypes || []
-              const index = existing.findIndex(x => x.type === t.type)
-              const newTypes = index >= 0
-                ? existing.map((x, i) => i === index ? t : x)
-                : [...existing, t]
-
-              return {
-                ...d,
-                configuration: {
-                  ...d.configuration,
-                  nodeTypes: newTypes
-                }
-              }
-            })
-          }, [])}
-          onDeleteType={useCallback((typeId: string) => {
-            setDoc(d => ({
+            return {
               ...d,
               configuration: {
                 ...d.configuration,
-                nodeTypes: (d.configuration?.nodeTypes || []).filter(t => t.type !== typeId)
+                nodeTypes: newTypes
               }
-            }))
-          }, [])}
-        />
-      </div>
+            }
+          })
+        }, [])}
+        onDeleteType={useCallback((typeId: string) => {
+          setDoc(d => ({
+            ...d,
+            configuration: {
+              ...d.configuration,
+              nodeTypes: (d.configuration?.nodeTypes || []).filter(t => t.type !== typeId)
+            }
+          }))
+        }, [])}
+        onMobileClose={() => setMobileRightPanelOpen(false)}
+        className={mobileRightPanelOpen ? 'mobile-open' : ''}
+      />
     </div>
   )
 }

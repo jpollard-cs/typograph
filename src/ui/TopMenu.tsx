@@ -296,6 +296,39 @@ export function TopMenu(props: Props) {
         .action-btn.primary:hover {
           background: #1565c0;
         }
+
+        /* Mobile responsiveness for top menu */
+        @media (max-width: 768px) {
+          .top-menu {
+            padding: 0 8px;
+            height: 44px;
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+          }
+          
+          .menu-bar {
+            gap: 2px;
+            flex-shrink: 0;
+          }
+          
+          .menu-btn {
+            padding: 6px 10px;
+            font-size: 13px;
+            white-space: nowrap;
+          }
+          
+          .toolbar-actions {
+            gap: 4px;
+            flex-shrink: 0;
+          }
+          
+          .action-btn {
+            padding: 6px 10px;
+            font-size: 12px;
+            white-space: nowrap;
+          }
+        }
       `}</style>
         </div>
     )
