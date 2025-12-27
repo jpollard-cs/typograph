@@ -238,7 +238,6 @@
     }
 
     .features {
-        grid-template-columns: 1fr;
         gap: 16px;
         padding: 32px 16px;
     }
