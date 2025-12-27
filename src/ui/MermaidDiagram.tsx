@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useId } from 'react'
 import mermaid from 'mermaid'
 
 type Props = {
@@ -7,76 +7,78 @@ type Props = {
     onClick?: (e: React.MouseEvent) => void
 }
 
-// Shared queue to prevent concurrent mermaid rendering issues
-let renderQueue = Promise.resolve()
+// Initialize mermaid once at module load
+mermaid.initialize({
+    startOnLoad: false,
+    suppressErrorRendering: true,
+    securityLevel: 'loose',
+})
 
 export function MermaidDiagram({ code, className, onClick }: Props) {
     const [svg, setSvg] = useState('')
     const [error, setError] = useState<string | null>(null)
-    const mounted = useRef(true)
+    const containerRef = useRef<HTMLDivElement>(null)
+    // Use React's useId for stable, unique IDs across renders
+    const reactId = useId()
+    const renderCountRef = useRef(0)
 
     useEffect(() => {
-        mermaid.initialize({
-            startOnLoad: false,
-            suppressErrorRendering: true,
-            securityLevel: 'loose',
-        })
-    }, [])
+        let cancelled = false
 
-    useEffect(() => {
-        mounted.current = true
+        const render = async () => {
+            if (!code.trim()) {
+                setSvg('')
+                setError(null)
+                return
+            }
 
-        const render = () => {
-            // Chain this render to the queue
-            renderQueue = renderQueue.then(async () => {
-                if (!mounted.current) return
+            let processedCode = code.trim()
 
-                if (!code.trim()) {
-                    setSvg('')
-                    setError(null)
-                    return
+            // Basic cleanup
+            if (processedCode.startsWith('mermaid')) {
+                processedCode = processedCode.substring(7).trim()
+            }
+
+            // Auto-detect graph TD
+            if (!processedCode.match(/^(graph|flowchart|sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|gitGraph|journey|mindmap)/)) {
+                if (processedCode.includes('-->') || processedCode.includes('---')) {
+                    processedCode = 'graph TD\n' + processedCode
                 }
+            }
 
-                const id = `mermaid-${Math.random().toString(36).substr(2, 9)}`
-                let processedCode = code.trim()
+            // Generate a truly unique ID using React's useId + render count + timestamp
+            renderCountRef.current += 1
+            const uniqueId = `mermaid-${reactId.replace(/:/g, '')}-${renderCountRef.current}-${Date.now()}`
 
-                // Basic cleanup
-                if (processedCode.startsWith('mermaid')) {
-                    processedCode = processedCode.substring(7).trim()
-                }
+            try {
+                // Parse first to catch syntax errors before attempting render
+                await mermaid.parse(processedCode)
+                
+                if (cancelled) return
 
-                // Auto-detect graph TD
-                if (!processedCode.match(/^(graph|flowchart|sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|gitGraph|journey|mindmap)/)) {
-                    if (processedCode.includes('-->') || processedCode.includes('---')) {
-                        processedCode = 'graph TD\n' + processedCode
-                    }
-                }
-
-                try {
-                    await mermaid.parse(processedCode)
-                    const { svg } = await mermaid.render(id, processedCode)
-                    if (mounted.current) {
-                        setSvg(svg)
-                        setError(null)
-                    }
-                } catch (e) {
-                    if (mounted.current) {
-                        console.debug('Mermaid render failed', e)
-                        setError((e as Error).message)
-                        setSvg('')
-                    }
-                }
-            }).catch(e => {
-                console.error('Mermaid queue error', e)
-            })
+                const { svg: renderedSvg } = await mermaid.render(uniqueId, processedCode)
+                
+                if (cancelled) return
+                
+                setSvg(renderedSvg)
+                setError(null)
+            } catch (e) {
+                if (cancelled) return
+                
+                console.debug('Mermaid render failed', e)
+                setError((e as Error).message)
+                setSvg('')
+            }
         }
 
-        const timeoutId = setTimeout(render, 300)
+        // Debounce the render to avoid rapid re-renders
+        const timeoutId = setTimeout(render, 100)
+
         return () => {
-            mounted.current = false
+            cancelled = true
             clearTimeout(timeoutId)
         }
-    }, [code])
+    }, [code, reactId])
 
     if (error) {
         return (
@@ -97,6 +99,7 @@ export function MermaidDiagram({ code, className, onClick }: Props) {
 
     return (
         <div
+            ref={containerRef}
             className={`mermaid-rendered ${className || ''}`}
             dangerouslySetInnerHTML={{ __html: svg }}
             onClick={onClick}
