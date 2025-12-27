@@ -3,7 +3,7 @@ import { ReactFlow, Background, Controls, MiniMap, ReactFlowProvider, useEdgesSt
 import '@xyflow/react/dist/style.css'
 import { BoxNode } from '../nodes/BoxNode'
 import type { TGraphDoc, TGraphState, TGraphEvent, TGraphNode, TGraphEdge } from '../core/graphSchema'
-import { GraphDoc, DEFAULT_DOC } from '../core/graphSchema'
+import { GraphDoc, DEFAULT_DOC, getDefaultDocWithLayout } from '../core/graphSchema'
 import { applyEvent, replay, newEvent, cryptoRandomId } from '../core/history'
 import { elkLayout } from '../core/elkLayout'
 import { DEFAULT_CONFIG } from '../core/config'
@@ -83,6 +83,15 @@ function Shell() {
     localStorage.setItem('diagram-manager.showMinimap', String(showMinimap))
   }, [showMinimap])
 
+  // Apply auto-layout to default doc on mount if it's the initial default
+  useEffect(() => {
+    if (doc === DEFAULT_DOC) {
+      getDefaultDocWithLayout().then(layoutedDoc => {
+        setDoc(layoutedDoc)
+      })
+    }
+  }, [])
+
   // Check for recovery on mount
   useEffect(() => {
     const saved = localStorage.getItem('diagram-manager.doc')
@@ -96,6 +105,7 @@ function Shell() {
       } catch { }
     }
   }, [])
+
 
 
 
