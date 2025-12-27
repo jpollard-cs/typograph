@@ -165,9 +165,9 @@
     }
 
     .landing-header .btn-outline {
-        max-width: 100px;
-        padding: 6px 12px;
-        font-size: 13px;
+        max-width: none;
+        padding: 8px 20px;
+        font-size: 14px;
     }
 
     .hero {
@@ -182,22 +182,27 @@
     .hero p {
         font-size: 16px;
         margin-bottom: 32px;
+        padding: 0 10px;
     }
 
     .cta-group {
         flex-direction: column;
         width: 100%;
+        align-items: center;
+        gap: 12px;
     }
 
     .btn-primary,
-    .btn-outline {
+    .cta-group .btn-outline {
         width: 100%;
+        max-width: 100%;
         padding: 14px 24px;
         font-size: 16px;
+        text-align: center;
     }
 
     .features {
-        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        grid-template-columns: 1fr;
         gap: 20px;
         padding: 40px 20px;
     }
@@ -214,6 +219,10 @@
 @media (max-width: 480px) {
     .hero h1 {
         font-size: 32px;
+    }
+
+    .hero p {
+        padding: 0 5px;
     }
 
     .features {
