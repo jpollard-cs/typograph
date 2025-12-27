@@ -17,12 +17,12 @@ export function LandingPage({ onLaunch }: Props) {
 
             <main className="hero">
                 <h1>
-                    Visual Orchestration
-                    <span>for AI Agents</span>
+                    Diagram Editing
+                    <span>Designed for Source Control</span>
                 </h1>
                 <p>
-                    Design, visualize, and document your AI architectures with a local-first,
-                    event-sourced diagram editor. No servers, no lock-in.
+                    An open source, easily accessible diagram editor with a local-first,
+                    event-sourced approach. Perfect for version control. No servers, no lock-in.
                 </p>
                 <div className="cta-group">
                     <button className="btn-primary" onClick={onLaunch}>
