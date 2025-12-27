@@ -39,8 +39,14 @@ export function applyEvent(state: TGraphState, ev: TGraphEvent): TGraphState {
         draft.edges = draft.edges.filter(e => e.id !== id)
         break
       }
+      case 'update_edge': {
+        const { id, patch } = ev.payload
+        const e = draft.edges.find(e => e.id === id)
+        if (e) Object.assign(e, patch)
+        break
+      }
       case 'bulk_update_positions': {
-        const map = ev.payload.positions as Record<string,{x:number,y:number}>
+        const map = ev.payload.positions as Record<string, { x: number, y: number }>
         draft.nodes.forEach(n => {
           if (map[n.id]) n.position = map[n.id]
         })
@@ -58,7 +64,7 @@ export function applyEvent(state: TGraphState, ev: TGraphEvent): TGraphState {
 
 export function replay(doc: TGraphDoc, upto: number): TGraphState {
   let s = doc.snapshot
-  for (let i=0;i<upto;i++){
+  for (let i = 0; i < upto; i++) {
     s = applyEvent(s, doc.events[i])
   }
   return s

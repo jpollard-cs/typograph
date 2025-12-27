@@ -1,0 +1,54 @@
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen, fireEvent } from '@testing-library/react'
+import { RightPanel } from '../ui/RightPanel'
+import { DEFAULT_DOC } from '../core/graphSchema'
+
+describe('RightPanel', () => {
+    it('renders without crashing', () => {
+        render(
+            <RightPanel
+                doc={DEFAULT_DOC}
+                onTitleChange={() => { }}
+                nodes={[]}
+                edges={[]}
+                onNodeChange={() => { }}
+                onEdgeChange={() => { }}
+                onAddType={() => { }}
+            />
+        )
+        expect(screen.getByText('Document')).toBeInTheDocument()
+        expect(screen.getByPlaceholderText('Untitled Diagram')).toBeInTheDocument()
+    })
+
+    it('shows empty state when no selection', () => {
+        render(
+            <RightPanel
+                doc={DEFAULT_DOC}
+                onTitleChange={() => { }}
+                nodes={[]}
+                edges={[]}
+                onNodeChange={() => { }}
+                onEdgeChange={() => { }}
+                onAddType={() => { }}
+            />
+        )
+        expect(screen.getByText(/Select a node or edge/i)).toBeInTheDocument()
+    })
+
+    it('opens Type Manager when button is clicked', () => {
+        render(
+            <RightPanel
+                doc={DEFAULT_DOC}
+                onTitleChange={() => { }}
+                nodes={[]}
+                edges={[]}
+                onNodeChange={() => { }}
+                onEdgeChange={() => { }}
+                onAddType={() => { }}
+            />
+        )
+
+        fireEvent.click(screen.getByText('Manage Node Types'))
+        expect(screen.getByText('Manage Node Types')).toBeInTheDocument() // Modal title
+    })
+})

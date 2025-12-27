@@ -1,35 +1,55 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ReactFlow, Background, Controls, MiniMap, ReactFlowProvider, useEdgesState, useNodesState } from '@xyflow/react'
+import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
+import { ReactFlow, Background, Controls, MiniMap, ReactFlowProvider, useEdgesState, useNodesState, useReactFlow } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { BoxNode } from '../nodes/BoxNode'
 import type { TGraphDoc, TGraphState, TGraphEvent, TGraphNode, TGraphEdge } from '../core/graphSchema'
-import { GraphDoc } from '../core/graphSchema'
+import { GraphDoc, DEFAULT_DOC } from '../core/graphSchema'
 import { applyEvent, replay, newEvent, cryptoRandomId } from '../core/history'
 import { elkLayout } from '../core/elkLayout'
+import { DEFAULT_CONFIG } from '../core/config'
+import { RecoveryAlert } from './RecoveryAlert'
+import { TopMenu } from './TopMenu'
+import { RightPanel } from './RightPanel'
+import { EventLogViewer } from './EventLogViewer'
+import { NodeDetailsModal } from './NodeDetailsModal'
 
 const NODE_TYPES = { box: BoxNode }
 
-const DEFAULT_DOC: TGraphDoc = {
-  kind: 'orchestrator.graph',
-  version: '1.0.0',
-  title: 'Orchestrator Diagram',
-  theme: 'neutral',
-  snapshot: { nodes: [], edges: [] },
-  events: []
+// Moved to graphSchema.ts
+
+import { migrateToDoc } from '../core/migrations'
+
+import mermaid from 'mermaid'
+
+// Initialize mermaid globally
+mermaid.initialize({
+  startOnLoad: false,
+  theme: 'default',
+  securityLevel: 'loose',
+})
+
+// Suppress default error rendering (bomb icon)
+mermaid.parseError = (err, hash) => {
+  console.debug('Mermaid parse error suppressed:', err)
 }
 
-function migrateToDoc(raw: any): TGraphDoc {
-  if (raw && raw.kind === 'orchestrator.graph') return GraphDoc.parse(raw)
-  if (raw && Array.isArray(raw.nodes) && Array.isArray(raw.edges)) {
-    return { kind:'orchestrator.graph', version:'1.0.0', title: raw.title || 'Orchestrator Diagram', theme:'neutral', snapshot:{ nodes: raw.nodes, edges: raw.edges }, events: [] }
-  }
-  if (raw && raw.snapshot && Array.isArray(raw.snapshot.nodes) && Array.isArray(raw.snapshot.edges)) {
-    return { kind:'orchestrator.graph', version: raw.version || '1.0.0', title: raw.title || 'Orchestrator Diagram', theme: raw.theme || 'neutral', snapshot: raw.snapshot, events: Array.isArray(raw.events) ? raw.events : [] }
-  }
-  return DEFAULT_DOC
-}
+import { LandingPage } from './LandingPage'
 
-export default function App(){
+export default function App() {
+  // Check if we have a saved doc to decide initial view
+  // Check if we have a saved doc to decide initial view
+  const hasSavedDoc = !!localStorage.getItem('diagram-manager.doc')
+  const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+  const forceLanding = new URLSearchParams(window.location.search).get('landing') === 'true'
+
+  console.log('App init:', { hasSavedDoc, isLocal, forceLanding, search: window.location.search })
+
+  const [showLanding, setShowLanding] = useState((!hasSavedDoc && !isLocal) || forceLanding)
+
+  if (showLanding) {
+    return <LandingPage onLaunch={() => setShowLanding(false)} />
+  }
+
   return (
     <ReactFlowProvider>
       <Shell />
@@ -37,124 +57,150 @@ export default function App(){
   )
 }
 
-function Shell(){
+function Shell() {
+  const { screenToFlowPosition, fitView, getNodes } = useReactFlow()
   const [doc, setDoc] = useState<TGraphDoc>(() => {
-    const saved = localStorage.getItem('diagram-manager.doc')
-    if (saved) {
-      try { return migrateToDoc(JSON.parse(saved)) } catch {}
-    }
+    // Always start with default, recovery will handle local storage
     return DEFAULT_DOC
   })
-  const [cursor, setCursor] = useState<number>(() => (doc as any).events?.length ?? 0)
+  const [cursor, setCursor] = useState<number>(0)
+  const [lastSavedCursor, setLastSavedCursor] = useState<number>(0)
+  const [recoveryState, setRecoveryState] = useState<{ count: number, doc: TGraphDoc } | null>(null)
+  const [showMinimap, setShowMinimap] = useState<boolean>(() => {
+    return localStorage.getItem('diagram-manager.showMinimap') !== 'false'
+  })
+  const [showEventLog, setShowEventLog] = useState(false)
+  const [activeNodeDetails, setActiveNodeDetails] = useState<TGraphNode | null>(null)
 
   const current = useMemo<TGraphState>(() => replay(doc, Math.min(cursor, (doc as any).events?.length ?? 0)), [doc, cursor])
 
-  const [nodes, setNodes, onNodesChange] = useNodesState([])
-  const [edges, setEdges, onEdgesChange] = useEdgesState([])
+  const onOpenDetails = useCallback((nodeId: string) => {
+    const node = current.nodes.find(n => n.id === nodeId)
+    if (node) setActiveNodeDetails(node)
+  }, [current.nodes])
+
+  useEffect(() => {
+    localStorage.setItem('diagram-manager.showMinimap', String(showMinimap))
+  }, [showMinimap])
+
+  // Check for recovery on mount
+  useEffect(() => {
+    const saved = localStorage.getItem('diagram-manager.doc')
+    if (saved) {
+      try {
+        const parsed = migrateToDoc(JSON.parse(saved))
+        const savedEvents = (parsed as any).events?.length ?? 0
+        if (savedEvents > 0) {
+          setRecoveryState({ count: savedEvents, doc: parsed })
+        }
+      } catch { }
+    }
+  }, [])
+
+
+
+  const [nodes, setNodes, onNodesChange] = useNodesState<any>([])
+  const [edges, setEdges, onEdgesChange] = useEdgesState<any>([])
+
+  // Derive selection count directly from state to avoid extra renders/redeclaration issues
+  const selectionCount = nodes.filter(n => n.selected).length + edges.filter(e => e.selected).length
+
+  // Break dependency cycle: addNeighbor -> pushEvent -> toRFNode -> addNeighbor
+  const addNeighborRef = useRef<any>(null)
+  const addNeighborWrapper = useCallback((...args: any[]) => {
+    addNeighborRef.current?.(...args)
+  }, [])
 
   // helper to convert to RF nodes/edges including addNeighbor function
-  const toRFNode = useCallback((n: TGraphNode) => ({
-    id: n.id,
-    type: 'box' as const,
-    position: n.position,
-    data: { 
-      label: n.label, 
-      description: (n as any).data?.description,
-      kind: n.type,
-      bgColor: (n as any).data?.bgColor,
-      textColor: (n as any).data?.textColor,
-      addNeighbor,
+  const toRFNode = useCallback((n: TGraphNode) => {
+    const typeDef = doc.configuration?.nodeTypes?.find(t => t.type === n.type)
+    return {
       id: n.id,
+      type: 'box',
+      position: n.position,
+      data: {
+        label: n.label,
+        kind: n.type,
+        description: (n.data as any).description,
+        bgColor: (n.data as any).bgColor ?? typeDef?.style?.bgColor,
+        textColor: (n.data as any).textColor ?? typeDef?.style?.textColor,
+        addNeighbor: addNeighborWrapper,
+        id: n.id,
+        selectionCount,
+        availableTypes: doc.configuration?.nodeTypes || [],
+        onOpenDetails
+      },
+      selected: false,
     }
-  }), [/* addNeighbor later bound */])
+  }, [doc.configuration?.nodeTypes, addNeighborWrapper, selectionCount, onOpenDetails])
 
   const toRFEdge = useCallback((e: TGraphEdge) => ({
     id: e.id, source: e.source, target: e.target, label: e.label ?? '',
     animated: e.style?.animated ?? true,
-    style: { strokeDasharray: e.style?.dashed ? '6 4' : undefined, stroke: e.style?.color || 'var(--accent)', strokeWidth: e.style?.width }
+    style: { strokeDasharray: e.style?.dashed ? '6 4' : undefined, stroke: e.style?.color || 'var(--accent)', strokeWidth: e.style?.width },
+    selected: (e as any).selected
   }), [])
 
   // initial sync and on current replay change
   useEffect(() => {
-    setNodes(current.nodes.map(toRFNode))
-    setEdges(current.edges.map(toRFEdge))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current])
+    setNodes((prev) => current.nodes.map(n => {
+      const newNode = toRFNode(n)
+      const existing = prev.find(p => p.id === n.id)
+      if (existing) newNode.selected = existing.selected
+      return newNode
+    }))
+    setEdges((prev) => current.edges.map(e => {
+      const newEdge = toRFEdge(e)
+      const existing = prev.find(p => p.id === e.id)
+      if (existing) newEdge.selected = existing.selected
+      return newEdge
+    }))
+  }, [current, toRFNode, toRFEdge, setNodes, setEdges])
 
   // persist
   useEffect(() => {
-    localStorage.setItem('diagram-manager.doc', JSON.stringify(doc))
+    if (doc !== DEFAULT_DOC) {
+      localStorage.setItem('diagram-manager.doc', JSON.stringify(doc))
+    }
   }, [doc])
 
-  const pushEvent = useCallback((ev: TGraphEvent) => {
-    const newDoc = { ...doc, events: [...((doc as any).events || []).slice(0, cursor), ev] }
+  const pushEvent = useCallback((ev: TGraphEvent | TGraphEvent[]) => {
+    const events = Array.isArray(ev) ? ev : [ev]
+    if (events.length === 0) return
+
+    const newDoc = { ...doc, events: [...((doc as any).events || []).slice(0, cursor), ...events] }
     setDoc(newDoc)
-    setCursor(c => c + 1)
+    setCursor(c => c + events.length)
 
     // apply incrementally for snappy UI
-    const next = applyEvent(current, ev)
-    setNodes(next.nodes.map(toRFNode))
-    setEdges(next.edges.map(toRFEdge))
+    let next = current
+    for (const e of events) {
+      next = applyEvent(next, e)
+    }
+    setNodes((prev) => next.nodes.map(n => {
+      const newNode = toRFNode(n)
+      const existing = prev.find((p: any) => p.id === n.id)
+      if (existing) newNode.selected = existing.selected
+      return newNode
+    }))
+    setEdges((prev) => next.edges.map(e => {
+      const newEdge = toRFEdge(e)
+      const existing = prev.find((p: any) => p.id === e.id)
+      if (existing) newEdge.selected = existing.selected
+      return newEdge
+    }))
   }, [doc, cursor, current, toRFNode, toRFEdge])
 
-  const onConnect = useCallback((params:any) => {
+  const onConnect = useCallback((params: any) => {
     const edge: TGraphEdge = { id: cryptoRandomId(), source: params.source, target: params.target, label: '', style: { animated: true }, data: {} as any }
     pushEvent(newEvent('add_edge', { edge }))
   }, [pushEvent])
 
-  function addNode(kind: string){
-    const n: TGraphNode = { id: cryptoRandomId(), type: kind as any, label: labelFor(kind), position: { x: 100, y: 100 }, data: { description: '' } as any }
-    pushEvent(newEvent('add_node', { node: n }))
-  }
 
-  async function doLayout(){
-    const pos = await elkLayout(current)
-    pushEvent(newEvent('bulk_update_positions', { positions: pos }))
-  }
 
-  const undo = () => setCursor(c => Math.max(0, c-1))
-  const redo = () => setCursor(c => Math.min(((doc as any).events?.length ?? 0), c+1))
-  const purge = () => { setDoc({ ...doc, snapshot: current, events: [] }); setCursor(0) }
 
-  const exportJSON = () => download('orchestrator.json', JSON.stringify(doc, null, 2))
-  const exportSnapshot = () => download('orchestrator.snapshot.json', JSON.stringify({ ...doc, events: [], snapshot: current }, null, 2))
 
-  function importJSON(file: File){
-    const reader = new FileReader()
-    reader.onload = () => {
-      try {
-        const raw = JSON.parse(String(reader.result))
-        const parsed = migrateToDoc(raw)
-        setDoc(parsed)
-        setCursor(((parsed as any).events?.length) ?? 0)
-      } catch (e) {
-        alert('Invalid file: ' + (e as Error).message)
-      }
-    }
-    reader.readAsText(file)
-  }
-
-  function onDeleteSelection(){
-    const selectedNodes = nodes.filter(n => n.selected).map(n => n.id)
-    const selectedEdges = edges.filter(e => e.selected).map(e => e.id)
-    selectedEdges.forEach(id => pushEvent(newEvent('remove_edge', { id })))
-    selectedNodes.forEach(id => pushEvent(newEvent('remove_node', { id })))
-  }
-
-  function connectFromSelected(){
-    const sel = nodes.filter(n => n.selected)
-    if (sel.length === 2){
-      pushEvent(newEvent('add_edge', { edge: { id: cryptoRandomId(), source: sel[0].id, target: sel[1].id, style: { animated: true } } }))
-    } else {
-      alert('Select exactly two nodes to connect.')
-    }
-  }
-
-  function fit(){
-    document.querySelector('.react-flow__controls-fitview')?.dispatchEvent(new MouseEvent('click', { bubbles:true }))
-  }
-
-  function addNeighbor(kind: string, fromId: string, side: 'left'|'right'|'top'|'bottom'){
+  const addNeighbor = useCallback((kind: string, fromId: string, side: 'left' | 'right' | 'top' | 'bottom') => {
     const base = current.nodes.find(n => n.id === fromId)
     const offset = 260
     let dx = 0, dy = 0
@@ -163,157 +209,318 @@ function Shell(){
     if (side === 'top') dy = -offset
     if (side === 'bottom') dy = offset
 
+    const typeDef = doc.configuration?.nodeTypes?.find(t => t.type === kind)
+    const newPos = { x: (base?.position.x ?? 0) + dx, y: (base?.position.y ?? 0) + dy }
+
+    // Smart placement: Check for overlaps and nudge existing nodes
+    const NODE_WIDTH = 180 // slightly larger than actual to add padding
+    const NODE_HEIGHT = 80
+
+    const currentNodes = getNodes()
+    const overlapping = currentNodes.filter(n => {
+      // AABB collision detection
+      const l1 = newPos.x, r1 = newPos.x + NODE_WIDTH
+      const t1 = newPos.y, b1 = newPos.y + NODE_HEIGHT
+
+      const l2 = n.position.x, r2 = n.position.x + NODE_WIDTH
+      const t2 = n.position.y, b2 = n.position.y + NODE_HEIGHT
+
+      return !(l2 > r1 || r2 < l1 || t2 > b1 || b2 < t1)
+    })
+
+    const events: TGraphEvent[] = []
+
+    if (overlapping.length > 0) {
+      // Nudge overlapping nodes away
+      overlapping.forEach(n => {
+        // Calculate overlap vector
+        const cx1 = newPos.x + NODE_WIDTH / 2
+        const cy1 = newPos.y + NODE_HEIGHT / 2
+        const cx2 = n.position.x + NODE_WIDTH / 2
+        const cy2 = n.position.y + NODE_HEIGHT / 2
+
+        let dx = cx2 - cx1
+        let dy = cy2 - cy1
+
+        // If centers are perfectly aligned, push randomly
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) {
+          dx = (Math.random() - 0.5) * 10
+          dy = (Math.random() - 0.5) * 10
+        }
+
+        // Normalize and push
+        const dist = Math.sqrt(dx * dx + dy * dy) || 1
+        const pushX = (dx / dist) * (NODE_WIDTH * 1.2) // Push further
+        const pushY = (dy / dist) * (NODE_HEIGHT * 1.2)
+
+        events.push(newEvent('move_node', {
+          id: n.id,
+          position: { x: n.position.x + pushX, y: n.position.y + pushY }
+        }))
+      })
+    }
+
     const n: TGraphNode = {
       id: cryptoRandomId(),
       type: kind as any,
-      label: labelFor(kind),
-      position: { x: (base?.position.x ?? 0) + dx, y: (base?.position.y ?? 0) + dy },
-      data: { description: '' } as any
+      label: typeDef?.label || kind,
+      position: newPos,
+      data: {
+        description: '',
+        bgColor: typeDef?.style?.bgColor,
+        textColor: typeDef?.style?.textColor,
+      } as any
     }
-    pushEvent(newEvent('add_node', { node: n }))
+
     const source = (side === 'left' || side === 'top') ? n.id : fromId
     const target = (side === 'left' || side === 'top') ? fromId : n.id
-    pushEvent(newEvent('add_edge', { edge: { id: cryptoRandomId(), source, target, style: { animated: true } } }))
+    const edge: TGraphEdge = { id: cryptoRandomId(), source, target, style: { animated: true } }
+
+    events.push(newEvent('add_node', { node: n }))
+    events.push(newEvent('add_edge', { edge }))
+
+    pushEvent(events)
+    pushEvent(events)
+  }, [current, pushEvent, getNodes, doc.configuration?.nodeTypes])
+
+  useEffect(() => {
+    addNeighborRef.current = addNeighbor
+  }, [addNeighbor])
+
+  function fit() {
+    fitView({ padding: 0.2 })
   }
+
+  function addNode(kind: string) {
+    const typeDef = doc.configuration?.nodeTypes?.find(t => t.type === kind)
+    const center = screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 })
+
+    // Smart placement: Check for overlaps and nudge existing nodes
+    const NODE_WIDTH = 160
+    const NODE_HEIGHT = 60 // approx
+    const newPos = { x: center.x, y: center.y }
+
+    const currentNodes = getNodes()
+    const overlapping = currentNodes.filter(n => {
+      const dx = Math.abs(n.position.x - newPos.x)
+      const dy = Math.abs(n.position.y - newPos.y)
+      return dx < NODE_WIDTH && dy < NODE_HEIGHT
+    })
+
+    const events: TGraphEvent[] = []
+
+    if (overlapping.length > 0) {
+      // Nudge overlapping nodes away
+      overlapping.forEach(n => {
+        // Simple heuristic: push away from center of new node
+        let dx = n.position.x - newPos.x
+        let dy = n.position.y - newPos.y
+        if (Math.abs(dx) < 0.1 && Math.abs(dy) < 0.1) dx = 10 // avoid div by zero
+
+        // Normalize and push
+        const dist = Math.sqrt(dx * dx + dy * dy) || 1
+        const pushX = (dx / dist) * (NODE_WIDTH * 0.8)
+        const pushY = (dy / dist) * (NODE_HEIGHT * 0.8)
+
+        events.push(newEvent('move_node', {
+          id: n.id,
+          position: { x: n.position.x + pushX, y: n.position.y + pushY }
+        }))
+      })
+    }
+
+    const n: TGraphNode = {
+      id: cryptoRandomId(),
+      type: kind as any,
+      label: typeDef?.label || kind,
+      position: newPos,
+      data: {
+        description: '',
+        bgColor: typeDef?.style?.bgColor,
+        textColor: typeDef?.style?.textColor,
+      } as any
+    }
+
+    events.push(newEvent('add_node', { node: n }))
+    pushEvent(events)
+  }
+
+  async function doLayout() {
+    const pos = await elkLayout(current)
+    pushEvent(newEvent('bulk_update_positions', { positions: pos }))
+  }
+
+  const undo = () => setCursor(c => Math.max(0, c - 1))
+  const redo = () => setCursor(c => Math.min(((doc as any).events?.length ?? 0), c + 1))
+  const purge = () => { setDoc({ ...doc, snapshot: current, events: [] }); setCursor(0); setLastSavedCursor(0) }
+
+  const exportJSON = () => {
+    download('orchestrator.json', JSON.stringify(doc, null, 2))
+    setLastSavedCursor(cursor)
+  }
+  const exportSnapshot = () => download('orchestrator.snapshot.json', JSON.stringify({ ...doc, events: [], snapshot: current }, null, 2))
+
+  function importJSON(file: File) {
+    const reader = new FileReader()
+    reader.onload = () => {
+      try {
+        const raw = JSON.parse(String(reader.result))
+        const parsed = migrateToDoc(raw)
+        setDoc(parsed)
+        const len = (parsed as any).events?.length ?? 0
+        setCursor(len)
+        setLastSavedCursor(len)
+      } catch (e) {
+        alert('Invalid file: ' + (e as Error).message)
+      }
+    }
+    reader.readAsText(file)
+  }
+
+  function onDeleteSelection() {
+    const selectedNodes = nodes.filter(n => n.selected).map(n => n.id)
+    const selectedEdges = edges.filter(e => e.selected).map(e => e.id)
+    const events: TGraphEvent[] = []
+    selectedEdges.forEach(id => events.push(newEvent('remove_edge', { id })))
+    selectedNodes.forEach(id => events.push(newEvent('remove_node', { id })))
+    pushEvent(events)
+  }
+
+  function connectFromSelected() {
+    const sel = nodes.filter(n => n.selected)
+    if (sel.length === 2) {
+      pushEvent(newEvent('add_edge', { edge: { id: cryptoRandomId(), source: sel[0].id, target: sel[1].id, style: { animated: true } } }))
+    } else {
+      alert('Select exactly two nodes to connect.')
+    }
+  }
+
+  const unsavedCount = cursor - lastSavedCursor
 
   return (
     <div className="app">
-      <div>
-        <div className="toolbar">
-          <button onClick={doLayout}>Auto Layout (ELK)</button>
-          <button onClick={fit}>Fit</button>
-          <button onClick={() => addNode('agent')}>Add Agent</button>
-          <button onClick={() => addNode('service')}>Add Service</button>
-          <button onClick={() => addNode('tool')}>Add Tool</button>
-          <button onClick={() => addNode('repo')}>Add Repo</button>
-          <button onClick={() => addNode('queue')}>Add Queue</button>
-          <button onClick={() => addNode('storage')}>Add Storage</button>
-          <button onClick={() => addNode('domain')}>Add Domain</button>
-          <button onClick={() => addNode('eventbus')}>Add EventBus</button>
-          <button onClick={onDeleteSelection}>Delete Selection</button>
-          <button onClick={connectFromSelected}>Connect from Selected</button>
-          <button onClick={undo}>Undo</button>
-          <button onClick={redo}>Redo</button>
-          <button onClick={purge}>Purge Event Log</button>
-          <button onClick={exportJSON}>Export JSON</button>
-          <button onClick={exportSnapshot}>Export Snapshot</button>
-          <label>
-            Import JSON
-            <input type="file" accept="application/json" style={{ display:'none' }}
-              onChange={e => { const f = e.target.files?.[0]; if (f) importJSON(f) }}
-            />
-          </label>
-        </div>
+      {recoveryState && (
+        <RecoveryAlert
+          unsavedCount={recoveryState.count}
+          onDiscard={() => {
+            setRecoveryState(null)
+            localStorage.removeItem('diagram-manager.doc')
+          }}
+          onRecover={() => {
+            setDoc(recoveryState.doc)
+            setCursor((recoveryState.doc as any).events?.length ?? 0)
+            setRecoveryState(null)
+          }}
+        />
+      )}
 
-        <div style={{ height: 'calc(100% - 56px)' }} title="Tip: Use Import JSON to load your orchestrator file">
+      {showEventLog && (
+        <EventLogViewer
+          events={(doc as any).events || []}
+          onClose={() => setShowEventLog(false)}
+          onRestore={(index) => {
+            setCursor(index)
+            setShowEventLog(false)
+          }}
+        />
+      )}
+
+      {activeNodeDetails && (
+        <NodeDetailsModal
+          title={activeNodeDetails.label}
+          content={(activeNodeDetails.data as any).description || '*No description provided*'}
+          onClose={() => setActiveNodeDetails(null)}
+        />
+      )}
+
+      <div className="main-content">
+        <TopMenu
+          onLayout={doLayout}
+          onFit={fit}
+          onAddNode={addNode}
+          onDelete={onDeleteSelection}
+          onConnect={connectFromSelected}
+          onUndo={undo}
+          onRedo={redo}
+          onPurge={purge}
+          onExportJSON={exportJSON}
+          onExportSnapshot={exportSnapshot}
+          onImportJSON={(f: File) => importJSON(f)}
+          onShowHistory={() => setShowEventLog(true)}
+          unsavedCount={unsavedCount}
+          selectionCount={selectionCount}
+          showMinimap={showMinimap}
+          onToggleMinimap={() => setShowMinimap(s => !s)}
+          availableTypes={doc.configuration?.nodeTypes || []}
+        />
+
+        <div className="canvas-container" title="Tip: Use Import JSON to load your orchestrator file">
           <ReactFlow
             nodes={nodes}
             edges={edges}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
-            onConnect={() => {}}
+            onConnect={() => { }}
+            onNodeDragStop={(_: any, node: any) => {
+              pushEvent(newEvent('move_node', { id: node.id, position: node.position }))
+            }}
             fitView
             nodeTypes={NODE_TYPES}
             defaultEdgeOptions={{ animated: true }}
+            proOptions={{ hideAttribution: true }}
           >
             <Background />
             <Controls />
-            <MiniMap pannable zoomable />
+            {showMinimap && <MiniMap pannable zoomable />}
           </ReactFlow>
         </div>
       </div>
 
+
+
+
+
       <div className="right">
-        <h3>Orchestrator Doc</h3>
-        <div className="section">
-          <label>Title<br/>
-            <input
-              value={doc.title}
-              onChange={e => setDoc({ ...doc, title: e.target.value })}
-            />
-          </label>
-        </div>
+        <RightPanel
+          doc={doc}
+          onTitleChange={useCallback((t: string) => setDoc(d => ({ ...d, title: t })), [])}
+          nodes={nodes}
+          edges={edges}
+          onNodeChange={useCallback((id: string, patch: Partial<TGraphNode>) => pushEvent(newEvent('update_node', { id, patch })), [pushEvent])}
+          onEdgeChange={useCallback((id: string, patch: Partial<TGraphEdge>) => pushEvent(newEvent('update_edge', { id, patch })), [pushEvent])}
+          onAddType={useCallback((t: any) => {
+            setDoc(d => {
+              const existing = d.configuration?.nodeTypes || []
+              const index = existing.findIndex(x => x.type === t.type)
+              const newTypes = index >= 0
+                ? existing.map((x, i) => i === index ? t : x)
+                : [...existing, t]
 
-        <div className="section">
-          <h3>Selection</h3>
-          <SelectionEditor
-            nodes={nodes}
-            onChange={(id, patch) => pushEvent(newEvent('update_node', { id, patch }))}
-          />
-          <div style={{ height: 10 }} />
-          <EdgeSelectionEditor
-            edges={edges}
-            onEdgeChange={(id, patch) => pushEvent(newEvent('update_edge', { id, patch }))}
-          />
-        </div>
+              return {
+                ...d,
+                configuration: {
+                  ...d.configuration,
+                  nodeTypes: newTypes
+                }
+              }
+            })
+          }, [])}
+          onDeleteType={useCallback((typeId: string) => {
+            setDoc(d => ({
+              ...d,
+              configuration: {
+                ...d.configuration,
+                nodeTypes: (d.configuration?.nodeTypes || []).filter(t => t.type !== typeId)
+              }
+            }))
+          }, [])}
+        />
       </div>
     </div>
   )
 }
 
-function SelectionEditor({ nodes, onChange }:{ nodes:any[], onChange:(id:string, patch:Partial<TGraphNode>)=>void }){
-  const n = nodes.find(n => n.selected)
-  if (!n) return <div>No node selected</div>
-  const bg = (n.data.bgColor) || ''
-  const tc = (n.data.textColor) || ''
-  return (
-    <div>
-      <div>ID: <code>{n.id}</code></div>
-      <div style={{ marginTop: 6 }}>
-        <label>Label<br/>
-          <input value={n.data.label} onChange={e => onChange(n.id, { label: e.target.value, data: { ...n.data, label: e.target.value } as any })} />
-        </label>
-      </div>
-      <div style={{ marginTop: 6 }}>
-        <label>Description<br/>
-          <textarea value={n.data.description ?? ''} onChange={e => onChange(n.id, { data: { ...n.data, description: e.target.value } as any })} />
-        </label>
-      </div>
-      <div style={{ marginTop: 6, display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
-        <label>BG Color<br/><input type="color" value={bg || '#ffffff'} onChange={e => onChange(n.id, { data: { ...n.data, bgColor: e.target.value } as any })} /></label>
-        <label>Text Color<br/><input type="color" value={tc || '#111111'} onChange={e => onChange(n.id, { data: { ...n.data, textColor: e.target.value } as any })} /></label>
-      </div>
-    </div>
-  )
-}
 
-function EdgeSelectionEditor({ edges, onEdgeChange }:{ edges:any[], onEdgeChange:(id:string, patch:Partial<TGraphEdge>)=>void }){
-  const e = edges.find(e => e.selected)
-  if (!e) return <div>No edge selected</div>
-  const color = (e.style?.stroke) || '#667085'
-  const width = (e.style?.strokeWidth) || 2
-  const dashed = !!(e.style && e.style.strokeDasharray)
-  return (
-    <div>
-      <div>ID: <code>{e.id}</code></div>
-      <div style={{ marginTop: 6 }}>
-        <label>Label<br/>
-          <input value={e.label ?? ''} onChange={ev => onEdgeChange(e.id, { label: ev.target.value } as any)} />
-        </label>
-      </div>
-      <div style={{ marginTop: 6, display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
-        <label>Color<br/><input type="color" value={color} onChange={ev => onEdgeChange(e.id, { style: { ...(e.style||{}), color: ev.target.value } } as any)} /></label>
-        <label>Width<br/><input type="number" min={1} max={8} value={width} onChange={ev => onEdgeChange(e.id, { style: { ...(e.style||{}), width: Number(ev.target.value) } } as any)} /></label>
-        <label><input type="checkbox" checked={dashed} onChange={ev => onEdgeChange(e.id, { style: { ...(e.style||{}), dashed: ev.target.checked } } as any)} /> Dashed</label>
-        <label><input type="checkbox" checked={true} onChange={() => {}} disabled /> Animated (default)</label>
-      </div>
-    </div>
-  )
-}
-
-function labelFor(kind: string){
-  switch(kind){
-    case 'agent': return 'Orchestrator'
-    case 'service': return 'Service'
-    case 'tool': return 'Tool'
-    case 'repo': return 'Repository'
-    case 'queue': return 'Message Queue'
-    case 'storage': return 'Vector Store'
-    case 'domain': return 'Domain Service'
-    case 'eventbus': return 'Event Bus'
-    default: return 'Node'
-  }
-}
 
 function download(name: string, text: string) {
   const a = document.createElement('a')
