@@ -108,8 +108,8 @@
 }
 
 .features {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 350px));
+    display: flex;
+    flex-wrap: wrap;
     gap: 24px;
     padding: 40px 20px;
     max-width: 1200px;
@@ -125,6 +125,8 @@
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
     border: 1px solid #f1f5f9;
     transition: all 0.3s ease;
+    flex: 0 1 350px;
+    min-width: 300px;
 }
 
 .feature-card:hover {
@@ -162,8 +164,8 @@
 
 /* Tablet Responsive Styles */
 @media (max-width: 900px) {
-    .features {
-        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    .feature-card {
+        flex: 1 1 280px;
     }
 }
 
@@ -210,13 +212,15 @@
     }
 
     .features {
-        grid-template-columns: 1fr;
+        flex-direction: column;
         gap: 20px;
         padding: 40px 20px;
     }
 
     .feature-card {
         padding: 24px;
+        flex: 1 1 auto;
+        width: 100%;
     }
 
     .footer {
