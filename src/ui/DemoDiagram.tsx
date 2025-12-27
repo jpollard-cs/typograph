@@ -1,7 +1,6 @@
 import { ReactFlow, Background, ReactFlowProvider, Node, Edge } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { BoxNode } from '../nodes/BoxNode'
-import { useEffect, useRef } from 'react'
 
 const NODE_TYPES = { box: BoxNode }
 
@@ -182,23 +181,8 @@ const demoEdges: Edge[] = [
 ]
 
 function DemoDiagramInner() {
-  const reactFlowWrapper = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    // Use a small delay to ensure the diagram is rendered before fitting
-    const timer = setTimeout(() => {
-      if (reactFlowWrapper.current) {
-        const reactFlowInstance = (reactFlowWrapper.current as any).querySelector('.react-flow')
-        if (reactFlowInstance) {
-          // The fitView is handled by the fitView prop on ReactFlow
-        }
-      }
-    }, 100)
-    return () => clearTimeout(timer)
-  }, [])
-
   return (
-    <div ref={reactFlowWrapper} style={{ width: '100%', height: '100%' }}>
+    <div style={{ width: '100%', height: '100%' }}>
       <ReactFlow
         nodes={demoNodes}
         edges={demoEdges}
