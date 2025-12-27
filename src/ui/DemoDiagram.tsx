@@ -172,9 +172,10 @@ function DemoDiagramContent() {
 
   useEffect(() => {
     // Fit the diagram to view on mount
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       fitView({ padding: 0.2, duration: 800 })
     }, 100)
+    return () => clearTimeout(timer)
   }, [fitView])
 
   return (
@@ -192,8 +193,6 @@ function DemoDiagramContent() {
       preventScrolling={true}
       minZoom={0.5}
       maxZoom={1.5}
-      fitView
-      fitViewOptions={{ padding: 0.2 }}
     >
       <Background />
     </ReactFlow>
