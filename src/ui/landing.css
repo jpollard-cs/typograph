@@ -66,6 +66,7 @@
 .cta-group {
     display: flex;
     gap: 16px;
+    justify-content: center;
 }
 
 .btn-primary {
@@ -108,12 +109,13 @@
 
 .features {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    grid-template-columns: repeat(3, minmax(300px, 350px));
     gap: 24px;
     padding: 40px 20px;
     max-width: 1200px;
     margin: 0 auto;
     width: 100%;
+    justify-content: center;
 }
 
 .feature-card {
@@ -156,6 +158,13 @@
     padding: 30px;
     color: #94a3b8;
     font-size: 14px;
+}
+
+/* Tablet Responsive Styles */
+@media (max-width: 1100px) {
+    .features {
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    }
 }
 
 /* Mobile Responsive Styles */
