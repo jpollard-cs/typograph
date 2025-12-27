@@ -13,6 +13,7 @@
   --storage: #eae8ff;
   --domain: #f5e8f7;
   --eventbus: #f0f9ff;
+  --touch-target-min: 44px;
 }
 
 html,
@@ -645,8 +646,8 @@ textarea {
   .toolbar label,
   .toolbar input,
   .toolbar select {
-    min-height: 44px;
-    min-width: 44px;
+    min-height: var(--touch-target-min);
+    min-width: var(--touch-target-min);
     padding: 8px 12px;
   }
 
@@ -668,12 +669,12 @@ textarea {
 
   .input-field,
   .textarea-field {
-    min-height: 44px;
+    min-height: var(--touch-target-min);
     font-size: 16px;
   }
 
   .btn-secondary {
-    min-height: 44px;
+    min-height: var(--touch-target-min);
     padding: 10px 16px;
   }
 
