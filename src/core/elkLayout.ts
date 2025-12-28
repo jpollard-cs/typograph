@@ -50,14 +50,22 @@ export async function elkLayout(
     layerSpacing = 100
   } = options
 
-  const elkNodes: ElkNode[] = state.nodes.map(n => ({
-    id: n.id,
-    width: 220,
-    height: 64,
-    layoutOptions: {
-      [ELK_OPTIONS.PORT_CONSTRAINTS]: 'FIXED_SIDE'
+  const elkNodes: ElkNode[] = state.nodes.map(n => {
+    const node: ElkNode = {
+      id: n.id,
+      width: 220,
+      height: 64
     }
-  }))
+
+    // Only apply port constraints for non-radial algorithms to avoid freezing
+    if (algorithm !== 'radial') {
+      node.layoutOptions = {
+        [ELK_OPTIONS.PORT_CONSTRAINTS]: 'FIXED_SIDE'
+      }
+    }
+
+    return node
+  })
 
   const nodeIds = new Set(state.nodes.map(n => n.id))
   const validEdges = state.edges.filter(e => nodeIds.has(e.source) && nodeIds.has(e.target))
@@ -83,7 +91,8 @@ export async function elkLayout(
   } else if (algorithm === 'force') {
     layoutOptions[ELK_OPTIONS.FORCE_REPULSION] = '200'
   } else if (algorithm === 'radial') {
-    layoutOptions[ELK_OPTIONS.RADIAL_RADIUS] = '200'
+    // elk.radial.radius - removed to prevent freezing/bad layout issues
+    // Let ELK handle the default radius
   }
 
   const g = await elk.layout({

@@ -20,7 +20,7 @@ type Props = {
     showMinimap: boolean
     onToggleMinimap: () => void
     availableTypes: Array<{ type: string, label: string, icon?: string }>
-    
+
     // Theme and appearance
     theme: TTheme
     onThemeChange: (theme: TTheme) => void
@@ -28,7 +28,7 @@ type Props = {
     onBackgroundChange: (bg: TBackgroundPattern) => void
     mermaidTheme: TMermaidTheme
     onMermaidThemeChange: (theme: TMermaidTheme) => void
-    
+
     // Layout settings
     layoutAlgorithm: TLayoutAlgorithm
     onLayoutAlgorithmChange: (algo: TLayoutAlgorithm) => void
@@ -98,28 +98,28 @@ export function TopMenu(props: Props) {
                             </button>
                             <button onClick={props.onFit}>Fit View</button>
                             <div className="separator" />
-                            
+
                             <div className="section-label">Algorithm</div>
                             <div className="dropdown-select">
-                                <select 
-                                    value={props.layoutAlgorithm} 
+                                <select
+                                    value={props.layoutAlgorithm}
                                     onChange={e => props.onLayoutAlgorithmChange(e.target.value as TLayoutAlgorithm)}
                                     onClick={e => e.stopPropagation()}
                                 >
                                     <option value="layered">Layered (Hierarchical)</option>
                                     <option value="force">Force (Network)</option>
-                                    <option value="radial">Radial (Hub)</option>
-                                    <option value="tree">Tree</option>
-                                    <option value="mrtree">Multi-Root Tree</option>
-                                    <option value="box">Box</option>
-                                    <option value="stress">Stress</option>
+                                    {/* <option value="radial">Radial (Hub)</option> - Disabled due to freeze issues */}
+                                    {/* <option value="tree">Tree</option> - Disabled */}
+                                    {/* <option value="mrtree">Multi-Root Tree</option> - Disabled */}
+                                    {/* <option value="box">Box</option> - Disabled */}
+                                    {/* <option value="stress">Stress</option> - Disabled */}
                                 </select>
                             </div>
-                            
+
                             <div className="section-label">Direction</div>
                             <div className="dropdown-select">
-                                <select 
-                                    value={props.layoutDirection} 
+                                <select
+                                    value={props.layoutDirection}
                                     onChange={e => props.onLayoutDirectionChange(e.target.value as TLayoutDirection)}
                                     onClick={e => e.stopPropagation()}
                                 >
@@ -129,11 +129,11 @@ export function TopMenu(props: Props) {
                                     <option value="UP">Bottom to Top</option>
                                 </select>
                             </div>
-                            
+
                             <div className="section-label">Edge Routing</div>
                             <div className="dropdown-select">
-                                <select 
-                                    value={props.edgeRouting} 
+                                <select
+                                    value={props.edgeRouting}
                                     onChange={e => props.onEdgeRoutingChange(e.target.value as TEdgeRouting)}
                                     onClick={e => e.stopPropagation()}
                                 >
@@ -142,12 +142,12 @@ export function TopMenu(props: Props) {
                                     <option value="SPLINES">Splines (Curves)</option>
                                 </select>
                             </div>
-                            
+
                             <div className="separator" />
                             <div className="section-label">Theme</div>
                             <div className="dropdown-select">
-                                <select 
-                                    value={props.theme} 
+                                <select
+                                    value={props.theme}
                                     onChange={e => props.onThemeChange(e.target.value as TTheme)}
                                     onClick={e => e.stopPropagation()}
                                 >
@@ -158,11 +158,11 @@ export function TopMenu(props: Props) {
                                     <option value="pastel">Pastel</option>
                                 </select>
                             </div>
-                            
+
                             <div className="section-label">Background</div>
                             <div className="dropdown-select">
-                                <select 
-                                    value={props.background} 
+                                <select
+                                    value={props.background}
                                     onChange={e => props.onBackgroundChange(e.target.value as TBackgroundPattern)}
                                     onClick={e => e.stopPropagation()}
                                 >
@@ -172,11 +172,11 @@ export function TopMenu(props: Props) {
                                     <option value="none">None</option>
                                 </select>
                             </div>
-                            
+
                             <div className="section-label">Mermaid Theme</div>
                             <div className="dropdown-select">
-                                <select 
-                                    value={props.mermaidTheme} 
+                                <select
+                                    value={props.mermaidTheme}
                                     onChange={e => props.onMermaidThemeChange(e.target.value as TMermaidTheme)}
                                     onClick={e => e.stopPropagation()}
                                 >
@@ -187,7 +187,7 @@ export function TopMenu(props: Props) {
                                     <option value="base">Base</option>
                                 </select>
                             </div>
-                            
+
                             <div className="separator" />
                             <button onClick={props.onToggleMinimap}>
                                 {props.showMinimap ? 'Hide' : 'Show'} Minimap
@@ -347,14 +347,44 @@ export function TopMenu(props: Props) {
             }
             .dropdown {
                 position: fixed;
-                top: auto; /* Let JS or calculation handle it, or just center it */
-                left: 16px; /* Simple positioning for now */
-                right: auto;
-                margin-top: 48px; /* Offset for header */
-                top: 0; 
+                top: 48px; /* Below header */
+                left: 0;
+                right: 0;
+                bottom: 0; /* Full height */
+                margin-top: 0;
+                width: 100%;
+                border-radius: 0;
+                border: none;
+                border-top: 1px solid #ddd;
+                overflow-y: auto;
+                background: #f9f9f9; /* Slight contrast */
+                box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            }
+            .dropdown button, .dropdown-item {
+                padding: 12px 16px; /* Larger touch targets */
+                font-size: 16px;
+                border-bottom: 1px solid #eee;
+            }
+            .section-label {
+                padding: 12px 16px 4px; /* More spacing */
+                font-size: 12px;
+                background: #f0f0f0;
+            }
+            .dropdown-select {
+                padding: 8px 16px;
+                background: white;
+            }
+            .dropdown-select select {
+                padding: 10px;
+                font-size: 16px; /* Prevent zoom */
             }
             .menu-group {
-                position: static; /* Allow dropdown to position relative to window/header */
+                position: static;
+            }
+            /* Ensure view dropdown doesn't have min-width issues on mobile */
+            .view-dropdown {
+                min-width: 100%;
+                max-height: none;
             }
         }
         .dropdown button, .dropdown-item {
