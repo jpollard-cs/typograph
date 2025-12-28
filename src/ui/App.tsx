@@ -12,6 +12,7 @@ import { TopMenu } from './TopMenu'
 import { RightPanel } from './RightPanel'
 import { EventLogViewer } from './EventLogViewer'
 import { NodeDetailsModal } from './NodeDetailsModal'
+import { applyThemeToDOM, getEffectiveTheme, getBackgroundConfig } from '../core/themeUtils'
 
 const NODE_TYPES = { box: BoxNode }
 
@@ -71,6 +72,12 @@ function Shell() {
     localStorage.setItem('diagram-manager.showMinimap', String(showMinimap))
   }, [showMinimap])
 
+  // Apply theme when doc changes
+  useEffect(() => {
+    const effectiveTheme = getEffectiveTheme(doc.theme)
+    applyThemeToDOM(effectiveTheme)
+  }, [doc.theme])
+
   // Apply auto-layout to default doc on mount if it's the initial default
   useEffect(() => {
     if (doc === DEFAULT_DOC) {
@@ -114,6 +121,8 @@ function Shell() {
   // helper to convert to RF nodes/edges including addNeighbor function
   const toRFNode = useCallback((n: TGraphNode) => {
     const typeDef = doc.configuration?.nodeTypes?.find(t => t.type === n.type)
+    const mermaidTheme = doc.configuration?.appearance?.mermaidTheme || 'default'
+    const mermaidThemeVariables = doc.configuration?.appearance?.mermaidThemeVariables
     return {
       id: n.id,
       type: 'box',
@@ -128,11 +137,13 @@ function Shell() {
         id: n.id,
         selectionCount,
         availableTypes: doc.configuration?.nodeTypes || [],
-        onOpenDetails
+        onOpenDetails,
+        mermaidTheme,
+        mermaidThemeVariables
       },
       selected: false,
     }
-  }, [doc.configuration?.nodeTypes, addNeighborWrapper, selectionCount, onOpenDetails])
+  }, [doc.configuration?.nodeTypes, doc.configuration?.appearance?.mermaidTheme, doc.configuration?.appearance?.mermaidThemeVariables, addNeighborWrapper, selectionCount, onOpenDetails])
 
   const toRFEdge = useCallback((e: TGraphEdge) => ({
     id: e.id, source: e.source, target: e.target, label: e.label ?? '',
@@ -346,7 +357,8 @@ function Shell() {
   }
 
   async function doLayout() {
-    const pos = await elkLayout(current)
+    const layoutConfig = doc.configuration?.layout || {}
+    const pos = await elkLayout(current, layoutConfig)
     pushEvent(newEvent('bulk_update_positions', { positions: pos }))
   }
 
@@ -471,7 +483,7 @@ function Shell() {
             fitViewOptions={{ padding: 0.2 }}
             proOptions={{ hideAttribution: true }}
           >
-            <Background />
+            <Background {...getBackgroundConfig(doc.configuration?.appearance?.background || 'dots')} />
             <Controls />
             {showMinimap && <MiniMap pannable zoomable />}
           </ReactFlow>

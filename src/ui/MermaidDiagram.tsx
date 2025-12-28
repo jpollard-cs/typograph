@@ -1,27 +1,39 @@
 import { useState, useEffect, useRef, useId } from 'react'
 import mermaid from 'mermaid'
+import type { TMermaidTheme } from '../core/graphSchema'
 
 type Props = {
     code: string
     className?: string
     onClick?: (e: React.MouseEvent) => void
+    /** Mermaid theme to use for rendering */
+    theme?: TMermaidTheme
+    /** Custom theme variables for brand-aligned diagrams */
+    themeVariables?: Record<string, string>
 }
 
-// Initialize mermaid once at module load
-mermaid.initialize({
-    startOnLoad: false,
-    suppressErrorRendering: true,
-    securityLevel: 'loose',
-    theme: 'default',
-})
-
-export function MermaidDiagram({ code, className, onClick }: Props) {
+/**
+ * MermaidDiagram component renders Mermaid diagrams with theme support
+ * Supports all Mermaid diagram types and provides error handling
+ */
+export function MermaidDiagram({ code, className, onClick, theme = 'default', themeVariables }: Props) {
     const [svg, setSvg] = useState('')
     const [error, setError] = useState<string | null>(null)
     const containerRef = useRef<HTMLDivElement>(null)
     // Use React's useId for stable, unique IDs across renders
     const reactId = useId()
     const renderCountRef = useRef(0)
+
+    // Re-initialize mermaid when theme or themeVariables change
+    useEffect(() => {
+        mermaid.initialize({
+            startOnLoad: false,
+            suppressErrorRendering: true,
+            securityLevel: 'loose',
+            theme: theme,
+            themeVariables: themeVariables || {}
+        })
+    }, [theme, themeVariables])
 
     useEffect(() => {
         let cancelled = false
@@ -80,7 +92,7 @@ export function MermaidDiagram({ code, className, onClick }: Props) {
             cancelled = true
             clearTimeout(timeoutId)
         }
-    }, [code, reactId])
+    }, [code, reactId, theme, themeVariables])
 
     if (error) {
         return (

@@ -1,5 +1,8 @@
 import type { TTheme, TBackgroundPattern } from './graphSchema'
 
+// Import BackgroundVariant from @xyflow/react for proper typing
+import { BackgroundVariant } from '@xyflow/react'
+
 /**
  * Theme colors and CSS variables for each theme mode
  */
@@ -145,20 +148,16 @@ export function applyThemeToDOM(theme: TTheme): void {
  * @param pattern - Background pattern type
  * @returns Configuration object for React Flow Background component
  */
-export function getBackgroundConfig(pattern: TBackgroundPattern): {
-  variant: 'dots' | 'lines' | 'cross' | undefined
-  gap?: number
-  size?: number
-} {
+export function getBackgroundConfig(pattern: TBackgroundPattern) {
   switch (pattern) {
     case 'dots':
-      return { variant: 'dots', gap: 20, size: 1 }
+      return { variant: BackgroundVariant.Dots, gap: 20, size: 1 }
     case 'lines':
-      return { variant: 'lines', gap: 20 }
+      return { variant: BackgroundVariant.Lines, gap: 20 }
     case 'cross':
-      return { variant: 'cross', gap: 20 }
+      return { variant: BackgroundVariant.Cross, gap: 20 }
     case 'none':
-      return { variant: undefined }
+      return {}
   }
 }
 

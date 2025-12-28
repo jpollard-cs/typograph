@@ -6,6 +6,7 @@ import { Handle, Position, NodeToolbar } from '@xyflow/react'
 import { useOverflow } from '../hooks/useOverflow'
 import { MermaidDiagram } from '../ui/MermaidDiagram'
 import React from 'react'
+import type { TMermaidTheme } from '../core/graphSchema'
 
 type Props = {
   data: {
@@ -19,7 +20,9 @@ type Props = {
     selectionCount?: number,
 
     availableTypes?: Array<{ type: string, label: string, icon?: string }>,
-    onOpenDetails?: (id: string) => void
+    onOpenDetails?: (id: string) => void,
+    mermaidTheme?: TMermaidTheme,
+    mermaidThemeVariables?: Record<string, string>
   },
   selected?: boolean,
   id: string
@@ -80,7 +83,13 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
       const isMermaid = match && match[1] === 'mermaid'
 
       if (!inline && isMermaid && (selected || expanded)) {
-        return <MermaidDiagram code={String(children).replace(/\n$/, '')} className="mermaid-node-preview" onClick={e => e.stopPropagation()} />
+        return <MermaidDiagram 
+          code={String(children).replace(/\n$/, '')} 
+          className="mermaid-node-preview" 
+          onClick={e => e.stopPropagation()} 
+          theme={data.mermaidTheme}
+          themeVariables={data.mermaidThemeVariables}
+        />
       }
 
       return (
@@ -89,7 +98,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
         </code>
       )
     }
-  }), [selected, expanded])
+  }), [selected, expanded, data.mermaidTheme, data.mermaidThemeVariables])
 
   return (
     <div className={`node-box kind-${data.kind} ${expanded ? 'expanded' : ''}`} style={style}>
@@ -162,7 +171,13 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
               )
 
               if ((selected || expanded) && isMermaidLike) {
-                return <MermaidDiagram code={trimmed} className="mermaid-node-preview" onClick={e => e.stopPropagation()} />
+                return <MermaidDiagram 
+                  code={trimmed} 
+                  className="mermaid-node-preview" 
+                  onClick={e => e.stopPropagation()} 
+                  theme={data.mermaidTheme}
+                  themeVariables={data.mermaidThemeVariables}
+                />
               }
 
               return (
