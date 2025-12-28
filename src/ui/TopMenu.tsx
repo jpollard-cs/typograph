@@ -179,8 +179,8 @@ export function TopMenu(props: Props) {
           height: 48px;
           box-shadow: 0 2px 4px rgba(0,0,0,0.05);
           position: relative;
-          z-index: 10;
-          overflow-x: auto; /* Allow horizontal scroll */
+          z-index: 2000; /* High z-index to stay above canvas */
+          /* overflow-x: auto;  <-- MOVED TO MOBILE QUERY to prevent desktop clipping */
           white-space: nowrap; /* Prevent wrapping */
         }
         /* Hide scrollbar for cleaner look */
@@ -228,7 +228,24 @@ export function TopMenu(props: Props) {
           padding: 4px 0;
           display: flex;
           flex-direction: column;
-          z-index: 20;
+          z-index: 1000; /* Increased z-index */
+        }
+        
+        @media (max-width: 768px) {
+            .top-menu {
+                overflow-x: auto;
+            }
+            .dropdown {
+                position: fixed;
+                top: auto; /* Let JS or calculation handle it, or just center it */
+                left: 16px; /* Simple positioning for now */
+                right: auto;
+                margin-top: 48px; /* Offset for header */
+                top: 0; 
+            }
+            .menu-group {
+                position: static; /* Allow dropdown to position relative to window/header */
+            }
         }
         .dropdown button, .dropdown-item {
           background: none;
