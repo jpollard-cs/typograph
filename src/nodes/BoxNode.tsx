@@ -55,7 +55,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   const hasDescription = !!data.description
 
   const descRef = useRef<HTMLDivElement>(null)
-  const isOverflowing = useOverflow(descRef, expanded)
+  const isOverflowing = useOverflow(descRef as React.RefObject<HTMLElement>, expanded)
 
   useEffect(() => {
     if (showMore) {
@@ -73,6 +73,23 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
     // Small delay to allow click events on the list to fire before closing
     setTimeout(() => setShowMore(false), 200)
   }
+
+  const markdownComponents = React.useMemo(() => ({
+    code({ node, inline, className, children, ...props }: any) {
+      const match = /language-(\w+)/.exec(className || '')
+      const isMermaid = match && match[1] === 'mermaid'
+
+      if (!inline && isMermaid && (selected || expanded)) {
+        return <MermaidDiagram code={String(children).replace(/\n$/, '')} className="mermaid-node-preview" onClick={e => e.stopPropagation()} />
+      }
+
+      return (
+        <code className={className} {...props}>
+          {children}
+        </code>
+      )
+    }
+  }), [selected, expanded])
 
   return (
     <div className={`node-box kind-${data.kind} ${expanded ? 'expanded' : ''}`} style={style}>
@@ -151,22 +168,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
               return (
                 <ReactMarkdown
                   remarkPlugins={[remarkGfm]}
-                  components={React.useMemo(() => ({
-                    code({ node, inline, className, children, ...props }: any) {
-                      const match = /language-(\w+)/.exec(className || '')
-                      const isMermaid = match && match[1] === 'mermaid'
-
-                      if (!inline && isMermaid && (selected || expanded)) {
-                        return <MermaidDiagram code={String(children).replace(/\n$/, '')} className="mermaid-node-preview" onClick={e => e.stopPropagation()} />
-                      }
-
-                      return (
-                        <code className={className} {...props}>
-                          {children}
-                        </code>
-                      )
-                    }
-                  }), [selected, expanded])}
+                  components={markdownComponents}
                 >
                   {data.description}
                 </ReactMarkdown>

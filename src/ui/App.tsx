@@ -76,6 +76,8 @@ function Shell() {
     if (doc === DEFAULT_DOC) {
       getDefaultDocWithLayout().then(layoutedDoc => {
         setDoc(layoutedDoc)
+        // Give React time to render the nodes before fitting view
+        setTimeout(() => fitView({ padding: 0.2 }), 300)
       })
     }
   }, [])

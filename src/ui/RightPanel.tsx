@@ -171,6 +171,7 @@ export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onE
                     width: 0 !important;
                     min-width: 0 !important;
                     border-left: 1px solid #ddd;
+                    overflow: visible !important;
                 }
                 .right.collapsed .panel-toggle {
                     transform: translateX(-100%) translateY(-50%);
@@ -193,6 +194,7 @@ export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onE
                         height: 0 !important;
                         min-height: 0 !important;
                         border-top: none;
+                        overflow: visible !important;
                     }
                     .right.collapsed .panel-toggle {
                         transform: translateX(-50%) translateY(-100%);
