@@ -19,19 +19,7 @@ const NODE_TYPES = { box: BoxNode }
 
 import { migrateToDoc } from '../core/migrations'
 
-import mermaid from 'mermaid'
 
-// Initialize mermaid globally
-mermaid.initialize({
-  startOnLoad: false,
-  theme: 'default',
-  securityLevel: 'loose',
-})
-
-// Suppress default error rendering (bomb icon)
-mermaid.parseError = (err, hash) => {
-  console.debug('Mermaid parse error suppressed:', err)
-}
 
 import { LandingPage } from './LandingPage'
 
@@ -474,7 +462,7 @@ function Shell() {
             onNodeDragStop={(_: any, node: any) => {
               pushEvent(newEvent('move_node', { id: node.id, position: node.position }))
             }}
-            fitView
+
             nodeTypes={NODE_TYPES}
             defaultEdgeOptions={{ animated: true }}
             proOptions={{ hideAttribution: true }}

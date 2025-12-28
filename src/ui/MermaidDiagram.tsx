@@ -12,6 +12,7 @@ mermaid.initialize({
     startOnLoad: false,
     suppressErrorRendering: true,
     securityLevel: 'loose',
+    theme: 'default',
 })
 
 export function MermaidDiagram({ code, className, onClick }: Props) {
@@ -34,13 +35,14 @@ export function MermaidDiagram({ code, className, onClick }: Props) {
 
             let processedCode = code.trim()
 
-            // Basic cleanup
+            // Basic cleanup: remove leading 'mermaid' keyword if present (common mistake in markdown blocks)
             if (processedCode.startsWith('mermaid')) {
                 processedCode = processedCode.substring(7).trim()
             }
 
-            // Auto-detect graph TD
-            if (!processedCode.match(/^(graph|flowchart|sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|gitGraph|journey|mindmap)/)) {
+            // Auto-detect graph TD if not specified
+            // Using multiline regex matching to ignore leading comments/whitespace issues
+            if (!processedCode.match(/^\s*(graph|flowchart|sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|gitGraph|journey|mindmap|quadrantChart|requirementDiagram|c4Context)/m)) {
                 if (processedCode.includes('-->') || processedCode.includes('---')) {
                     processedCode = 'graph TD\n' + processedCode
                 }
@@ -53,18 +55,18 @@ export function MermaidDiagram({ code, className, onClick }: Props) {
             try {
                 // Parse first to catch syntax errors before attempting render
                 await mermaid.parse(processedCode)
-                
+
                 if (cancelled) return
 
                 const { svg: renderedSvg } = await mermaid.render(uniqueId, processedCode)
-                
+
                 if (cancelled) return
-                
+
                 setSvg(renderedSvg)
                 setError(null)
             } catch (e) {
                 if (cancelled) return
-                
+
                 console.debug('Mermaid render failed', e)
                 setError((e as Error).message)
                 setSvg('')
