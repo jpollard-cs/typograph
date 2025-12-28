@@ -180,6 +180,16 @@ export function TopMenu(props: Props) {
           box-shadow: 0 2px 4px rgba(0,0,0,0.05);
           position: relative;
           z-index: 10;
+          overflow-x: auto; /* Allow horizontal scroll */
+          white-space: nowrap; /* Prevent wrapping */
+        }
+        /* Hide scrollbar for cleaner look */
+        .top-menu::-webkit-scrollbar {
+            display: none;
+        }
+        .top-menu {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
         }
         .menu-bar {
           display: flex;

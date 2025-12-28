@@ -309,6 +309,10 @@ body {
   box-shadow: var(--shadow);
   border: 1px solid #e5e7eb;
   background: #fff;
+  transition: box-shadow 0.2s, height 0.2s ease-out;
+  will-change: transform, height;
+  /* Hardware acceleration for mobile */
+  transform: translateZ(0);
 }
 
 .node-header {
@@ -598,6 +602,12 @@ textarea {
   width: 200px !important;
   height: 150px !important;
   z-index: 5 !important;
+}
+
+/* Fix for jittery mermaid lines */
+.mermaid-render-area svg {
+  shape-rendering: geometricPrecision;
+  text-rendering: optimizeLegibility;
 }
 
 .canvas-container .react-flow__minimap .react-flow__minimap-mask {

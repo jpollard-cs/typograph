@@ -465,6 +465,8 @@ function Shell() {
 
             nodeTypes={NODE_TYPES}
             defaultEdgeOptions={{ animated: true }}
+            fitView
+            fitViewOptions={{ padding: 0.2 }}
             proOptions={{ hideAttribution: true }}
           >
             <Background />

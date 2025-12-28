@@ -72,59 +72,133 @@ export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onE
         }
     }, [resize, stopResizing])
 
+    const [isCollapsed, setIsCollapsed] = useState(false)
+
+    // Auto-collapse on small screens
+    useEffect(() => {
+        if (window.innerWidth < 768) {
+            setIsCollapsed(true)
+        }
+    }, [])
+
     return (
-        <div className="right" style={{ width }}>
-            <div
-                className={`resize-handle ${isResizing ? 'resizing' : ''}`}
-                onMouseDown={startResizing}
-            />
+        <div className={`right ${isCollapsed ? 'collapsed' : ''}`} style={{ width: isCollapsed ? 'auto' : width }}>
+            {!isCollapsed && (
+                <div
+                    className={`resize-handle ${isResizing ? 'resizing' : ''}`}
+                    onMouseDown={startResizing}
+                />
+            )}
 
-            <div className="right-panel">
-                {showTypeManager && (
-                    <TypeManager
-                        doc={doc}
-                        onClose={() => setShowTypeManager(false)}
-                        onAddType={t => { onAddType(t); setShowTypeManager(false) }}
-                        onDeleteType={onDeleteType}
-                    />
-                )}
+            <button
+                className="panel-toggle"
+                onClick={() => setIsCollapsed(!isCollapsed)}
+                title={isCollapsed ? "Expand Panel" : "Collapse Panel"}
+            >
+                {isCollapsed ? '◀' : '▶'}
+            </button>
 
-                <div className="panel-section">
-                    <h3 className="panel-title">Document</h3>
-                    <div className="form-group">
-                        <label>Title</label>
-                        <input
-                            className="input-field"
-                            value={doc.title}
-                            onChange={e => onTitleChange(e.target.value)}
-                            placeholder="Untitled Diagram"
+            {!isCollapsed && (
+                <div className="right-panel">
+                    {showTypeManager && (
+                        <TypeManager
+                            doc={doc}
+                            onClose={() => setShowTypeManager(false)}
+                            onAddType={t => { onAddType(t); setShowTypeManager(false) }}
+                            onDeleteType={onDeleteType}
                         />
-                    </div>
-                    <button className="btn-secondary" onClick={() => setShowTypeManager(true)}>
-                        Manage Node Types
-                    </button>
-                </div>
+                    )}
 
-                <div className="panel-divider" />
-
-                <div className="panel-section properties-section">
-                    <h3 className="panel-title">Properties</h3>
-
-                    {!selectedNode && !selectedEdge && (
-                        <div className="empty-state">
-                            Select a node or edge to edit its properties.
+                    <div className="panel-section">
+                        <h3 className="panel-title">Document</h3>
+                        <div className="form-group">
+                            <label>Title</label>
+                            <input
+                                className="input-field"
+                                value={doc.title}
+                                onChange={e => onTitleChange(e.target.value)}
+                                placeholder="Untitled Diagram"
+                            />
                         </div>
-                    )}
+                        <button className="btn-secondary" onClick={() => setShowTypeManager(true)}>
+                            Manage Node Types
+                        </button>
+                    </div>
 
-                    {selectedNode && (
-                        <NodeEditor key={selectedNode.id} node={selectedNode} onChange={onNodeChange} doc={doc} />
-                    )}
+                    <div className="panel-divider" />
 
-                    {selectedEdge && (
-                        <EdgeEditor key={selectedEdge.id} edge={selectedEdge} onChange={onEdgeChange} />
-                    )}
+                    <div className="panel-section properties-section">
+                        <h3 className="panel-title">Properties</h3>
+
+                        {!selectedNode && !selectedEdge && (
+                            <div className="empty-state">
+                                Select a node or edge to edit its properties.
+                            </div>
+                        )}
+
+                        {selectedNode && (
+                            <NodeEditor key={selectedNode.id} node={selectedNode} onChange={onNodeChange} doc={doc} />
+                        )}
+
+                        {selectedEdge && (
+                            <EdgeEditor key={selectedEdge.id} edge={selectedEdge} onChange={onEdgeChange} />
+                        )}
+                    </div>
                 </div>
-            </div>
+            )}
+
+            <style>{`
+                .panel-toggle {
+                    position: absolute;
+                    left: 0;
+                    top: 50%;
+                    transform: translateX(-50%) translateY(-50%);
+                    width: 24px;
+                    height: 48px;
+                    background: #fff;
+                    border: 1px solid #ddd;
+                    border-radius: 4px;
+                    cursor: pointer;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 10px;
+                    color: #666;
+                    z-index: 102;
+                    box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+                }
+                .right.collapsed {
+                    width: 0 !important;
+                    min-width: 0 !important;
+                    border-left: 1px solid #ddd;
+                }
+                .right.collapsed .panel-toggle {
+                    transform: translateX(-100%) translateY(-50%);
+                    border-radius: 4px 0 0 4px;
+                    border-right: none;
+                }
+                
+                @media (max-width: 768px) {
+                    .panel-toggle {
+                        top: 0;
+                        left: 50%;
+                        transform: translateX(-50%) translateY(-100%);
+                        width: 48px;
+                        height: 24px;
+                        border-radius: 4px 4px 0 0;
+                        border-bottom: none;
+                        background: #fff; /* Ensure it's visible against canvas */
+                    }
+                    .right.collapsed {
+                        height: 0 !important;
+                        min-height: 0 !important;
+                        border-top: none;
+                    }
+                    .right.collapsed .panel-toggle {
+                        transform: translateX(-50%) translateY(-100%);
+                    }
+                }
+            `}</style>
         </div>
     )
 }
