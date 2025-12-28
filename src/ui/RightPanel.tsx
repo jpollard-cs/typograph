@@ -186,8 +186,8 @@ export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onE
                         top: var(--top-menu-height);
                         right: 0;
                         bottom: 0;
-                        width: 100vw !important;
-                        height: calc(100vh - var(--top-menu-height)) !important;
+                        width: 100vw;
+                        height: calc(100vh - var(--top-menu-height));
                         z-index: 1000;
                         max-width: 100vw;
                     }
@@ -197,9 +197,9 @@ export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onE
                         bottom: 20px;
                         left: 50%;
                         transform: translateX(-50%);
-                        width: 56px;
-                        height: 56px;
-                        border-radius: 28px;
+                        width: var(--toggle-button-size);
+                        height: var(--toggle-button-size);
+                        border-radius: calc(var(--toggle-button-size) / 2);
                         border: 2px solid #16a34a;
                         box-shadow: 0 4px 12px rgba(0,0,0,0.25);
                         background: #fff;
