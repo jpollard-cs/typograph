@@ -181,23 +181,27 @@ export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onE
                 
                 @media (max-width: 768px) {
                     .panel-toggle {
-                        top: 0;
+                        position: fixed;
+                        top: auto; 
+                        bottom: 12px;
                         left: 50%;
-                        transform: translateX(-50%) translateY(-100%);
+                        transform: translateX(-50%);
                         width: 48px;
-                        height: 24px;
-                        border-radius: 4px 4px 0 0;
-                        border-bottom: none;
-                        background: #fff; /* Ensure it's visible against canvas */
-                    }
-                    .right.collapsed {
-                        height: 0 !important;
-                        min-height: 0 !important;
-                        border-top: none;
-                        overflow: visible !important;
+                        height: 32px;
+                        border-radius: 16px;
+                        border: 1px solid #ccc;
+                        box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+                        background: #fff;
+                        z-index: 5000; /* Ensure it's above everything */
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        font-weight: bold;
                     }
                     .right.collapsed .panel-toggle {
-                        transform: translateX(-50%) translateY(-100%);
+                        /* Same position when collapsed, just different icon/state handled by React */
+                        transform: translateX(-50%);
+                        bottom: 12px;
                     }
                 }
             `}</style>
