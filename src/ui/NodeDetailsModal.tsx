@@ -9,6 +9,23 @@ type Props = {
     onClose: () => void
 }
 
+const MARKDOWN_COMPONENTS = {
+    code({ node, inline, className, children, ...props }: any) {
+        const match = /language-(\w+)/.exec(className || '')
+        const isMermaid = match && match[1] === 'mermaid'
+
+        if (!inline && isMermaid) {
+            return <MermaidDiagram code={String(children).replace(/\n$/, '')} />
+        }
+
+        return (
+            <code className={className} {...props}>
+                {children}
+            </code>
+        )
+    }
+}
+
 export function NodeDetailsModal({ content, title, onClose }: Props) {
     const [isMaximized, setIsMaximized] = useState(false)
 
@@ -36,22 +53,7 @@ export function NodeDetailsModal({ content, title, onClose }: Props) {
                 <div className="modal-body markdown-body">
                     <ReactMarkdown
                         remarkPlugins={[remarkGfm]}
-                        components={{
-                            code({ node, inline, className, children, ...props }: any) {
-                                const match = /language-(\w+)/.exec(className || '')
-                                const isMermaid = match && match[1] === 'mermaid'
-
-                                if (!inline && isMermaid) {
-                                    return <MermaidDiagram code={String(children).replace(/\n$/, '')} />
-                                }
-
-                                return (
-                                    <code className={className} {...props}>
-                                        {children}
-                                    </code>
-                                )
-                            }
-                        }}
+                        components={MARKDOWN_COMPONENTS}
                     >
                         {content}
                     </ReactMarkdown>

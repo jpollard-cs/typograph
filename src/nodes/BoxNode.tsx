@@ -5,6 +5,7 @@ import { memo, useState, useRef, useEffect } from 'react'
 import { Handle, Position, NodeToolbar } from '@xyflow/react'
 import { useOverflow } from '../hooks/useOverflow'
 import { MermaidDiagram } from '../ui/MermaidDiagram'
+import React from 'react'
 
 type Props = {
   data: {
@@ -150,7 +151,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
               return (
                 <ReactMarkdown
                   remarkPlugins={[remarkGfm]}
-                  components={{
+                  components={React.useMemo(() => ({
                     code({ node, inline, className, children, ...props }: any) {
                       const match = /language-(\w+)/.exec(className || '')
                       const isMermaid = match && match[1] === 'mermaid'
@@ -165,7 +166,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
                         </code>
                       )
                     }
-                  }}
+                  }), [selected, expanded])}
                 >
                   {data.description}
                 </ReactMarkdown>
