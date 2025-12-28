@@ -464,6 +464,52 @@ function Shell() {
           showMinimap={showMinimap}
           onToggleMinimap={() => setShowMinimap(s => !s)}
           availableTypes={doc.configuration?.nodeTypes || []}
+          
+          // Theme and appearance
+          theme={doc.theme}
+          onThemeChange={(theme) => setDoc(d => ({ ...d, theme }))}
+          background={doc.configuration?.appearance?.background || 'dots'}
+          onBackgroundChange={(bg) => setDoc(d => ({
+            ...d,
+            configuration: {
+              ...d.configuration,
+              appearance: { ...d.configuration?.appearance, background: bg }
+            }
+          }))}
+          mermaidTheme={doc.configuration?.appearance?.mermaidTheme || 'default'}
+          onMermaidThemeChange={(theme) => setDoc(d => ({
+            ...d,
+            configuration: {
+              ...d.configuration,
+              appearance: { ...d.configuration?.appearance, mermaidTheme: theme }
+            }
+          }))}
+          
+          // Layout settings
+          layoutAlgorithm={doc.configuration?.layout?.algorithm || 'layered'}
+          onLayoutAlgorithmChange={(algo) => setDoc(d => ({
+            ...d,
+            configuration: {
+              ...d.configuration,
+              layout: { ...d.configuration?.layout, algorithm: algo }
+            }
+          }))}
+          layoutDirection={doc.configuration?.layout?.direction || 'RIGHT'}
+          onLayoutDirectionChange={(dir) => setDoc(d => ({
+            ...d,
+            configuration: {
+              ...d.configuration,
+              layout: { ...d.configuration?.layout, direction: dir }
+            }
+          }))}
+          edgeRouting={doc.configuration?.layout?.edgeRouting || 'ORTHOGONAL'}
+          onEdgeRoutingChange={(routing) => setDoc(d => ({
+            ...d,
+            configuration: {
+              ...d.configuration,
+              layout: { ...d.configuration?.layout, edgeRouting: routing }
+            }
+          }))}
         />
 
         <div className="canvas-container" title="Tip: Use Import JSON to load your orchestrator file">
