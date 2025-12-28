@@ -21,13 +21,13 @@ export function EventLogViewer({ events, onClose, onRestore }: Props) {
                         <div key={i} className="log-entry">
                             <div className="entry-header">
                                 <span className="index">#{i + 1}</span>
-                                <span className="type">{e.type}</span>
+                                <span className="type">{e.op}</span>
                                 <span className="time">{new Date().toLocaleTimeString()}</span> {/* Placeholder for real timestamp if we had it */}
                                 <button className="restore-btn" onClick={() => onRestore(i + 1)}>Jump Here</button>
                             </div>
                             <div className="payload">
                                 {JSON.stringify(e, (key, value) => {
-                                    if (key === 'type') return undefined
+                                    if (key === 'op') return undefined
                                     return value
                                 }, 2)}
                             </div>

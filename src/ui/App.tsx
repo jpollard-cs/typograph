@@ -12,6 +12,7 @@ import { TopMenu } from './TopMenu'
 import { RightPanel } from './RightPanel'
 import { EventLogViewer } from './EventLogViewer'
 import { NodeDetailsModal } from './NodeDetailsModal'
+import { applyThemeToDOM, getEffectiveTheme, getBackgroundConfig } from '../core/themeUtils'
 
 const NODE_TYPES = { box: BoxNode }
 
@@ -71,6 +72,12 @@ function Shell() {
     localStorage.setItem('diagram-manager.showMinimap', String(showMinimap))
   }, [showMinimap])
 
+  // Apply theme when doc changes
+  useEffect(() => {
+    const effectiveTheme = getEffectiveTheme(doc.theme)
+    applyThemeToDOM(effectiveTheme)
+  }, [doc.theme])
+
   // Apply auto-layout to default doc on mount if it's the initial default
   useEffect(() => {
     if (doc === DEFAULT_DOC) {
@@ -111,6 +118,12 @@ function Shell() {
     addNeighborRef.current?.(...args)
   }, [])
 
+  // Extract appearance config to stable values to avoid deep nested dependencies
+  const appearanceConfig = useMemo(() => ({
+    mermaidTheme: doc.configuration?.appearance?.mermaidTheme || 'default',
+    mermaidThemeVariables: doc.configuration?.appearance?.mermaidThemeVariables
+  }), [doc.configuration?.appearance?.mermaidTheme, doc.configuration?.appearance?.mermaidThemeVariables])
+
   // helper to convert to RF nodes/edges including addNeighbor function
   const toRFNode = useCallback((n: TGraphNode) => {
     const typeDef = doc.configuration?.nodeTypes?.find(t => t.type === n.type)
@@ -128,11 +141,13 @@ function Shell() {
         id: n.id,
         selectionCount,
         availableTypes: doc.configuration?.nodeTypes || [],
-        onOpenDetails
+        onOpenDetails,
+        mermaidTheme: appearanceConfig.mermaidTheme,
+        mermaidThemeVariables: appearanceConfig.mermaidThemeVariables
       },
       selected: false,
     }
-  }, [doc.configuration?.nodeTypes, addNeighborWrapper, selectionCount, onOpenDetails])
+  }, [doc.configuration?.nodeTypes, appearanceConfig, addNeighborWrapper, selectionCount, onOpenDetails])
 
   const toRFEdge = useCallback((e: TGraphEdge) => ({
     id: e.id, source: e.source, target: e.target, label: e.label ?? '',
@@ -346,7 +361,8 @@ function Shell() {
   }
 
   async function doLayout() {
-    const pos = await elkLayout(current)
+    const layoutConfig = doc.configuration?.layout || {}
+    const pos = await elkLayout(current, layoutConfig)
     pushEvent(newEvent('bulk_update_positions', { positions: pos }))
   }
 
@@ -452,6 +468,52 @@ function Shell() {
           showMinimap={showMinimap}
           onToggleMinimap={() => setShowMinimap(s => !s)}
           availableTypes={doc.configuration?.nodeTypes || []}
+          
+          // Theme and appearance
+          theme={doc.theme}
+          onThemeChange={(theme) => setDoc(d => ({ ...d, theme }))}
+          background={doc.configuration?.appearance?.background || 'dots'}
+          onBackgroundChange={(bg) => setDoc(d => ({
+            ...d,
+            configuration: {
+              ...d.configuration,
+              appearance: { ...d.configuration?.appearance, background: bg }
+            }
+          }))}
+          mermaidTheme={doc.configuration?.appearance?.mermaidTheme || 'default'}
+          onMermaidThemeChange={(theme) => setDoc(d => ({
+            ...d,
+            configuration: {
+              ...d.configuration,
+              appearance: { ...d.configuration?.appearance, mermaidTheme: theme }
+            }
+          }))}
+          
+          // Layout settings
+          layoutAlgorithm={doc.configuration?.layout?.algorithm || 'layered'}
+          onLayoutAlgorithmChange={(algo) => setDoc(d => ({
+            ...d,
+            configuration: {
+              ...d.configuration,
+              layout: { ...d.configuration?.layout, algorithm: algo }
+            }
+          }))}
+          layoutDirection={doc.configuration?.layout?.direction || 'RIGHT'}
+          onLayoutDirectionChange={(dir) => setDoc(d => ({
+            ...d,
+            configuration: {
+              ...d.configuration,
+              layout: { ...d.configuration?.layout, direction: dir }
+            }
+          }))}
+          edgeRouting={doc.configuration?.layout?.edgeRouting || 'ORTHOGONAL'}
+          onEdgeRoutingChange={(routing) => setDoc(d => ({
+            ...d,
+            configuration: {
+              ...d.configuration,
+              layout: { ...d.configuration?.layout, edgeRouting: routing }
+            }
+          }))}
         />
 
         <div className="canvas-container" title="Tip: Use Import JSON to load your orchestrator file">
@@ -471,7 +533,7 @@ function Shell() {
             fitViewOptions={{ padding: 0.2 }}
             proOptions={{ hideAttribution: true }}
           >
-            <Background />
+            <Background {...getBackgroundConfig(doc.configuration?.appearance?.background || 'dots')} />
             <Controls />
             {showMinimap && <MiniMap pannable zoomable />}
           </ReactFlow>

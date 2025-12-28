@@ -3,12 +3,15 @@
 Single React app for editing and laying out your Orchestrator diagram. No remote viewer, no server required.
 
 ## Features
-- Open/Save JSON (event-sourced doc format)
-- ELK auto-layout (layered, orthogonal)
-- Custom node shapes + theme
-- Undo/Redo on all changes (event cursor)
-- Purge event log → compacts into a clean snapshot
-- LocalStorage autosave (for recovery)
+- **Open/Save JSON** (event-sourced doc format with full undo/redo)
+- **Multiple Auto-Layout Algorithms**: Choose from layered, force-directed, radial, tree, and more via ELK
+- **Theme Support**: Light, dark, neutral, blueprint, and pastel themes with device-aware defaults
+- **Background Options**: Dots, lines, cross-hatch, or plain backgrounds
+- **Mermaid Diagrams**: Embedded Mermaid diagrams with theme support in node descriptions
+- **Flexible Edge Routing**: Orthogonal, polyline, or splines edge routing
+- **Layout Direction**: Control flow direction (left-to-right, top-to-bottom, etc.)
+- **Custom Node Types**: Define and manage your own node types with colors and icons
+- **LocalStorage Autosave**: Automatic recovery of unsaved work
 
 ## Quickstart
 ```bash
@@ -18,6 +21,55 @@ npm run dev
 ```
 
 Then open http://localhost:5173. Use **Import JSON** to load an existing doc, or start from scratch and **Export JSON** when done.
+
+## Themes and Appearance
+
+### Themes
+Choose from 5 built-in themes via **View → Theme**:
+- **Light**: Clean light background with dark text (default)
+- **Dark**: Dark background with light text for reduced eye strain
+- **Neutral**: Balanced neutral tones for professional documents
+- **Blueprint**: Engineering blueprint style for technical diagrams
+- **Pastel**: Soft pastel colors for creative work
+
+The theme is automatically detected from your device preferences and can be overridden. All theme selections persist to localStorage and are included in exported JSON files.
+
+### Backgrounds
+Select your preferred background pattern via **View → Background**:
+- **Dots**: Dotted grid (default)
+- **Lines**: Line grid for precise alignment
+- **Cross**: Crosshatch pattern for engineering diagrams
+- **None**: Plain background for presentations
+
+### Mermaid Themes
+Embedded Mermaid diagrams support their own themes via **View → Mermaid Theme**:
+- Default, Dark, Forest, Neutral, or Base
+- Automatically renders in node descriptions when using \`\`\`mermaid code blocks
+
+## Auto-Layout Options
+
+### Layout Algorithms
+Access via **View → Algorithm**:
+- **Layered** (default): Hierarchical layered layout for workflows
+- **Force**: Force-directed layout for networks and relationships
+- **Radial**: Hub-and-spoke layout for centralized architectures
+- **Tree**: Strict tree layout for hierarchies
+- **MRTree**: Multi-root tree for forests
+- **Box**: Compact box layout
+- **Stress**: Stress-minimization layout for general graphs
+
+### Layout Direction
+Control flow direction via **View → Direction**:
+- **Left to Right** (default): Natural reading order
+- **Top to Bottom**: Good for org charts
+- **Right to Left**: Reverse processes
+- **Bottom to Top**: Dependency trees
+
+### Edge Routing
+Choose edge routing style via **View → Edge Routing**:
+- **Orthogonal** (default): Right-angle routing, clean and professional
+- **Polyline**: Multi-segment straight lines
+- **Splines**: Curved routing for organic diagrams
 
 ## Security & Dependency checks
 - Socket.dev (recommended):
@@ -31,18 +83,42 @@ Then open http://localhost:5173. Use **Import JSON** to load an existing doc, or
 
 ## JSON format
 See `orchestrator.schema.json` and `src/core/graphSchema.ts`.
+
+The document includes:
+- `theme`: Overall visual theme
+- `configuration.appearance`: Background, node shapes, edge types, Mermaid theme
+- `configuration.layout`: Algorithm, direction, edge routing, spacing
+- `snapshot`: Current graph state (nodes and edges)
+- `events`: Append-only event log for undo/redo
+
 The `events` array is an append-only log; **Purge Event Log** snapshots the current state and clears events.
+
 Two export modes:
 - **Export JSON** → full doc (snapshot + events)
 - **Export Snapshot** → clean snapshot (no events)
 
-## Notes
-- Auto layout uses ELK with RIGHT direction and orthogonal edges.
-- Minimap is pannable/zoomable; use toolbar to Fit.
-- You can extend node shapes in `src/nodes/BoxNode.tsx` and add more palettes in `App.tsx`.
+## Preferences Hierarchy
 
+Settings are loaded in this priority order:
+1. **Chart JSON**: Theme and settings from imported/loaded files
+2. **LocalStorage**: User preferences saved in browser
+3. **Device Preference**: System dark/light mode detection
+4. **Default Fallback**: Light theme, dots background, layered layout
 
-TODO: add ability to introspect interfaces and create node types for these automatically (and there could be ways to provide default styling and docs with mermaid diagram support)
+## Extension Points
+
+### Custom Node Types
+Define new node types in the **Manage Node Types** panel:
+- Set custom colors and icons
+- Add Font Awesome icons or emoji
+- Types are saved in the document configuration
+
+### Schema Extensions
+The schema is designed for extension:
+- See `src/core/graphSchema.ts` for comprehensive JSDoc hints
+- All enums and types include AI/Copilot-friendly documentation
+- Add custom fields to node `data` or `metadata`
+
 ---
 
 Deployed at: https://jpollard-cs.github.io/typograph/

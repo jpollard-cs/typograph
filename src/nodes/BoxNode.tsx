@@ -6,6 +6,7 @@ import { Handle, Position, NodeToolbar } from '@xyflow/react'
 import { useOverflow } from '../hooks/useOverflow'
 import { MermaidDiagram } from '../ui/MermaidDiagram'
 import React from 'react'
+import type { TMermaidTheme } from '../core/graphSchema'
 
 type Props = {
   data: {
@@ -19,7 +20,9 @@ type Props = {
     selectionCount?: number,
 
     availableTypes?: Array<{ type: string, label: string, icon?: string }>,
-    onOpenDetails?: (id: string) => void
+    onOpenDetails?: (id: string) => void,
+    mermaidTheme?: TMermaidTheme,
+    mermaidThemeVariables?: Record<string, string>
   },
   selected?: boolean,
   id: string
@@ -80,7 +83,13 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
       const isMermaid = match && match[1] === 'mermaid'
 
       if (!inline && isMermaid && (selected || expanded)) {
-        return <MermaidDiagram code={String(children).replace(/\n$/, '')} className="mermaid-node-preview" onClick={e => e.stopPropagation()} />
+        return <MermaidDiagram
+          code={String(children).replace(/\n$/, '')}
+          className="mermaid-node-preview"
+          onClick={e => e.stopPropagation()}
+          theme={data.mermaidTheme}
+          themeVariables={data.mermaidThemeVariables}
+        />
       }
 
       return (
@@ -89,7 +98,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
         </code>
       )
     }
-  }), [selected, expanded])
+  }), [selected, expanded, data.mermaidTheme, data.mermaidThemeVariables])
 
   return (
     <div className={`node-box kind-${data.kind} ${expanded ? 'expanded' : ''}`} style={style}>
@@ -162,7 +171,13 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
               )
 
               if ((selected || expanded) && isMermaidLike) {
-                return <MermaidDiagram code={trimmed} className="mermaid-node-preview" onClick={e => e.stopPropagation()} />
+                return <MermaidDiagram
+                  code={trimmed}
+                  className="mermaid-node-preview"
+                  onClick={e => e.stopPropagation()}
+                  theme={data.mermaidTheme}
+                  themeVariables={data.mermaidThemeVariables}
+                />
               }
 
               return (
@@ -194,11 +209,13 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
             display: flex;
             flex-direction: column;
             gap: 6px;
-            background: white;
+            gap: 6px;
+            background: var(--panel);
+            color: var(--ink);
             padding: 6px;
             border-radius: 8px;
             box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-            border: 1px solid #eee;
+            border: 1px solid var(--muted);
             min-width: 200px;
         }
         .actions-row {
@@ -232,7 +249,9 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
         .type-search-input {
             width: 100%;
             padding: 6px 8px;
-            border: 1px solid #ddd;
+            border: 1px solid var(--muted);
+            background: var(--bg);
+            color: var(--ink);
             border-radius: 4px;
             font-size: 12px;
             box-sizing: border-box;
@@ -247,8 +266,10 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
             left: 0;
             right: 0;
             margin-top: 4px;
-            background: white;
-            border: 1px solid #eee;
+            right: 0;
+            margin-top: 4px;
+            background: var(--panel);
+            border: 1px solid var(--muted);
             border-radius: 6px;
             box-shadow: 0 4px 12px rgba(0,0,0,0.2);
             display: flex;
@@ -267,7 +288,9 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
             background: none !important;
             border: none !important;
             border-radius: 0 !important;
-            color: #333 !important;
+            border: none !important;
+            border-radius: 0 !important;
+            color: var(--ink) !important;
             padding: 6px 12px !important;
             font-weight: normal !important;
         }
@@ -337,7 +360,10 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
         .mermaid-node-preview {
           display: flex;
           justify-content: center;
-          background: white;
+          display: flex;
+          justify-content: center;
+          background: var(--bg);
+          padding: 4px;
           padding: 4px;
           border-radius: 4px;
         }

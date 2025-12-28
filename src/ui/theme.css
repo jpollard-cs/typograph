@@ -38,7 +38,7 @@ body {
 
 .canvas-container {
   flex: 1;
-  background: #f8f9fa;
+  background: var(--bg);
   position: relative;
   width: 100%;
   height: 100%;
@@ -128,9 +128,9 @@ body {
   display: flex;
   flex-direction: column;
   overflow: auto;
-  border: 1px solid #ddd;
+  border: 1px solid var(--muted);
   border-radius: 4px;
-  background: #f8f9fa;
+  background: var(--bg);
   height: 300px;
   /* Default height */
   min-height: 100px;
@@ -159,8 +159,9 @@ body {
   transition: all 0.2s;
   width: 100%;
   box-sizing: border-box;
-  background: #fff;
+  background: var(--panel);
   color: var(--ink);
+  border-color: var(--muted);
 }
 
 .input-field:focus,
@@ -206,8 +207,8 @@ body {
 
 .btn-secondary {
   padding: 8px 16px;
-  border: 1px solid #e0e0e0;
-  background: #fff;
+  border: 1px solid var(--muted);
+  background: var(--panel);
   border-radius: 6px;
   font-size: 13px;
   cursor: pointer;
@@ -218,25 +219,25 @@ body {
 }
 
 .btn-secondary:hover {
-  background: #f5f5f5;
-  border-color: #d0d0d0;
-  color: #333;
+  background: var(--bg);
+  border-color: var(--muted);
+  color: var(--ink);
 }
 
 /* Mermaid Preview in Editor */
 .mermaid-preview-container {
   margin-top: 8px;
-  border: 1px solid #eee;
+  border: 1px solid var(--muted);
   border-radius: 6px;
   overflow: hidden;
 }
 
 .mermaid-preview-header {
-  background: #f9f9f9;
+  background: var(--bg);
   padding: 6px 10px;
   font-size: 11px;
-  color: #666;
-  border-bottom: 1px solid #eee;
+  color: var(--muted);
+  border-bottom: 1px solid var(--muted);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -265,7 +266,7 @@ body {
 
 .mermaid-render-area {
   padding: 10px;
-  background: #fff;
+  background: var(--panel);
   min-height: 60px;
   display: flex;
   justify-content: center;
@@ -294,12 +295,14 @@ body {
   font-size: 13px;
   padding: 6px 10px;
   border-radius: 10px;
-  border: 1px solid #e5e7eb;
-  background: #fff;
+  border: 1px solid var(--muted);
+  background: var(--panel);
+  color: var(--ink);
 }
 
 .toolbar button:hover {
-  background: #f6f7f9;
+  background: var(--bg);
+  border-color: var(--muted);
   cursor: pointer;
 }
 
@@ -308,7 +311,7 @@ body {
   border-radius: var(--node-radius);
   box-shadow: var(--shadow);
   border: 1px solid #e5e7eb;
-  background: #fff;
+  background: var(--panel);
   transition: box-shadow 0.2s, height 0.2s ease-out;
   will-change: transform, height;
   /* Hardware acceleration for mobile */
@@ -533,7 +536,10 @@ textarea {
   overflow: auto;
   font-size: 85%;
   line-height: 1.45;
-  background-color: #f6f8fa;
+  line-height: 1.45;
+  background-color: var(--bg);
+  border: 1px solid var(--muted);
+  border-radius: 6px;
   border-radius: 6px;
   margin-bottom: 16px;
 }
@@ -542,7 +548,9 @@ textarea {
   padding: 0.2em 0.4em;
   margin: 0;
   font-size: 85%;
-  background-color: rgba(27, 31, 35, 0.05);
+  font-size: 85%;
+  background-color: var(--bg);
+  border-radius: 3px;
   border-radius: 3px;
   font-family: monospace;
 }
