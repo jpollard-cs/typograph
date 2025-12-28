@@ -1,8 +1,44 @@
 import { z } from 'zod'
 import { elkLayout } from './elkLayout'
 
+/**
+ * HINT: Node type identifier - can be any string representing a domain concept
+ * Examples: 'agent', 'service', 'tool', 'repo', 'queue', 'storage', 'domain', 'eventbus'
+ */
 export const NodeTypeEnum = z.string()
 
+/**
+ * HINT: Node shape variants for visual differentiation
+ * - 'rounded': Soft rounded corners (default, good for general nodes)
+ * - 'sharp': Sharp rectangular corners (good for system components)
+ * - 'pill': Fully rounded ends (good for states/phases)
+ * - 'card': Card-like with shadow and border (good for detailed items)
+ * - 'minimal': Borderless, flat style (good for labels/annotations)
+ */
+export const NodeShapeEnum = z.enum(['rounded', 'sharp', 'pill', 'card', 'minimal']).default('rounded')
+
+/**
+ * HINT: Edge type for connection visualization
+ * - 'default': Animated bezier curve (default, smooth flowing connections)
+ * - 'straight': Direct line between nodes (good for hierarchies)
+ * - 'step': Stepped orthogonal path (good for flowcharts)
+ * - 'smoothstep': Smooth stepped path (good for diagrams with clear flow)
+ * - 'bezier': Smooth curve (good for organic relationships)
+ */
+export const EdgeTypeEnum = z.enum(['default', 'straight', 'step', 'smoothstep', 'bezier']).default('default')
+
+/**
+ * HINT: Background pattern for the diagram canvas
+ * - 'dots': Dotted grid pattern (default, subtle and clean)
+ * - 'lines': Line grid pattern (good for precise alignment)
+ * - 'cross': Crosshatch pattern (good for engineering diagrams)
+ * - 'none': Plain background (good for presentations)
+ */
+export const BackgroundPatternEnum = z.enum(['dots', 'lines', 'cross', 'none']).default('dots')
+
+/**
+ * Graph node with position, type, and optional styling/documentation
+ */
 export const GraphNode = z.object({
   id: z.string(),
   type: NodeTypeEnum,
@@ -18,9 +54,14 @@ export const GraphNode = z.object({
     }).optional(),
     bgColor: z.string().optional(),
     textColor: z.string().optional(),
+    /** HINT: Node shape variant - overrides default for this node */
+    shape: NodeShapeEnum.optional(),
   }).default({})
 })
 
+/**
+ * Graph edge connecting two nodes with optional styling
+ */
 export const GraphEdge = z.object({
   id: z.string(),
   source: z.string(),
@@ -31,6 +72,8 @@ export const GraphEdge = z.object({
     animated: z.boolean().optional(),
     color: z.string().optional(),
     width: z.number().optional(),
+    /** HINT: Edge type - controls how the connection is drawn */
+    type: EdgeTypeEnum.optional(),
   }).optional(),
   data: z.record(z.string(), z.any()).optional()
 })
@@ -54,11 +97,64 @@ export const GraphEvent = z.object({
   payload: z.record(z.string(), z.any())
 })
 
+/**
+ * HINT: Visual theme for the entire diagram
+ * - 'light': Clean light background with dark text (default, best for most uses)
+ * - 'dark': Dark background with light text (good for presentations, reduces eye strain)
+ * - 'neutral': Balanced neutral tones (good for professional documents)
+ * - 'blueprint': Engineering blueprint style (good for technical diagrams)
+ * - 'pastel': Soft pastel colors (good for creative/design work)
+ */
+export const ThemeEnum = z.enum(['light', 'dark', 'neutral', 'blueprint', 'pastel']).default('light')
+
+/**
+ * HINT: Mermaid diagram theme options
+ * - 'default': Mermaid default theme (clean, general purpose)
+ * - 'dark': Dark mode theme (good for dark backgrounds)
+ * - 'forest': Green forest theme (nature-inspired)
+ * - 'neutral': Neutral colors (professional, accessible)
+ * - 'base': Minimal base theme (clean, simple)
+ */
+export const MermaidThemeEnum = z.enum(['default', 'dark', 'forest', 'neutral', 'base']).default('default')
+
+/**
+ * HINT: Auto-layout algorithm for node positioning
+ * - 'layered': Hierarchical layered layout (default, good for workflows/hierarchies)
+ * - 'force': Force-directed layout (good for networks/relationships)
+ * - 'radial': Radial/hub-and-spoke layout (good for centralized architectures)
+ * - 'tree': Tree layout (good for strict hierarchies)
+ * - 'mrtree': Multi-root tree (good for forests/multiple hierarchies)
+ * - 'box': Box layout (good for compact arrangements)
+ * - 'stress': Stress-minimization layout (good for general graphs)
+ */
+export const LayoutAlgorithmEnum = z.enum(['layered', 'force', 'radial', 'tree', 'mrtree', 'box', 'stress']).default('layered')
+
+/**
+ * HINT: Layout direction for hierarchical algorithms
+ * - 'RIGHT': Left-to-right flow (default, natural reading order)
+ * - 'DOWN': Top-to-bottom flow (good for org charts)
+ * - 'LEFT': Right-to-left flow (good for reverse processes)
+ * - 'UP': Bottom-to-top flow (good for dependency trees)
+ */
+export const LayoutDirectionEnum = z.enum(['RIGHT', 'DOWN', 'LEFT', 'UP']).default('RIGHT')
+
+/**
+ * HINT: Edge routing algorithm
+ * - 'ORTHOGONAL': Right-angle routing (default, clean and professional)
+ * - 'POLYLINE': Multi-segment straight lines (good for simple connections)
+ * - 'SPLINES': Curved spline routing (good for organic diagrams)
+ */
+export const EdgeRoutingEnum = z.enum(['ORTHOGONAL', 'POLYLINE', 'SPLINES']).default('ORTHOGONAL')
+
+/**
+ * Complete graph document with metadata, configuration, and event history
+ */
 export const GraphDoc = z.object({
   kind: z.literal('orchestrator.graph'),
   version: z.string().default('1.0.0'),
   title: z.string().default('Orchestrator Diagram'),
-  theme: z.string().default('neutral'),
+  /** HINT: Overall visual theme - affects colors, contrast, and styling */
+  theme: ThemeEnum,
   snapshot: GraphState,
   events: z.array(GraphEvent).default([]),
   configuration: z.object({
@@ -69,9 +165,37 @@ export const GraphDoc = z.object({
         bgColor: z.string().optional(),
         textColor: z.string().optional(),
         borderColor: z.string().optional(),
+        /** HINT: Default shape for all nodes of this type */
+        shape: NodeShapeEnum.optional(),
       }).optional(),
       icon: z.string().optional()
-    })).optional()
+    })).optional(),
+    /** HINT: Visual preferences for diagram presentation */
+    appearance: z.object({
+      /** HINT: Background pattern for the canvas */
+      background: BackgroundPatternEnum.optional(),
+      /** HINT: Default node shape if not specified per-type */
+      defaultNodeShape: NodeShapeEnum.optional(),
+      /** HINT: Default edge type if not specified per-edge */
+      defaultEdgeType: EdgeTypeEnum.optional(),
+      /** HINT: Mermaid diagram theme for embedded diagrams */
+      mermaidTheme: MermaidThemeEnum.optional(),
+      /** HINT: Custom Mermaid theme variables for brand-aligned diagrams */
+      mermaidThemeVariables: z.record(z.string(), z.string()).optional(),
+    }).optional(),
+    /** HINT: Auto-layout algorithm settings */
+    layout: z.object({
+      /** HINT: ELK layout algorithm to use */
+      algorithm: LayoutAlgorithmEnum.optional(),
+      /** HINT: Flow direction for hierarchical layouts */
+      direction: LayoutDirectionEnum.optional(),
+      /** HINT: Edge routing style */
+      edgeRouting: EdgeRoutingEnum.optional(),
+      /** HINT: Spacing between nodes in pixels */
+      nodeSpacing: z.number().optional(),
+      /** HINT: Spacing between layers in pixels */
+      layerSpacing: z.number().optional(),
+    }).optional(),
   }).optional(),
   templates: z.record(z.string(), GraphState).optional(),
   metadata: z.record(z.string(), z.any()).optional()
@@ -83,11 +207,20 @@ export type TGraphEdge = z.infer<typeof GraphEdge>
 export type TGraphState = z.infer<typeof GraphState>
 export type TGraphEvent = z.infer<typeof GraphEvent>
 export type TGraphDoc = z.infer<typeof GraphDoc>
+export type TTheme = z.infer<typeof ThemeEnum>
+export type TLayoutAlgorithm = z.infer<typeof LayoutAlgorithmEnum>
+export type TLayoutDirection = z.infer<typeof LayoutDirectionEnum>
+export type TEdgeRouting = z.infer<typeof EdgeRoutingEnum>
+export type TBackgroundPattern = z.infer<typeof BackgroundPatternEnum>
+export type TNodeShape = z.infer<typeof NodeShapeEnum>
+export type TEdgeType = z.infer<typeof EdgeTypeEnum>
+export type TMermaidTheme = z.infer<typeof MermaidThemeEnum>
+
 export const DEFAULT_DOC: TGraphDoc = {
   kind: 'orchestrator.graph',
   version: '1.0.0',
   title: 'AI Agent Orchestration Demo',
-  theme: 'neutral',
+  theme: 'light',
   snapshot: {
     nodes: [
       { id: 'n1', type: 'agent', label: 'AI Orchestrator', position: { x: 0, y: 0 }, data: { description: 'Central orchestrator that coordinates all services and manages workflow.\n\n```mermaid\nflowchart LR\n    A[Request] --> B[Route]\n    B --> C[Execute]\n    C --> D[Response]\n```' } },
@@ -128,7 +261,20 @@ export const DEFAULT_DOC: TGraphDoc = {
       { type: 'storage', label: 'Vector Store', style: { bgColor: '#fbe9e7', textColor: '#bf360c' }, icon: 'fa-solid fa-database' },
       { type: 'domain', label: 'Domain Service', style: { bgColor: '#f9fbe7', textColor: '#827717' }, icon: 'fa-solid fa-cube' },
       { type: 'eventbus', label: 'Event Bus', style: { bgColor: '#eceff1', textColor: '#263238' }, icon: 'fa-solid fa-bolt' },
-    ]
+    ],
+    appearance: {
+      background: 'dots',
+      defaultNodeShape: 'rounded',
+      defaultEdgeType: 'default',
+      mermaidTheme: 'default',
+    },
+    layout: {
+      algorithm: 'layered',
+      direction: 'RIGHT',
+      edgeRouting: 'ORTHOGONAL',
+      nodeSpacing: 80,
+      layerSpacing: 100,
+    }
   }
 }
 

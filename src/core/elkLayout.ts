@@ -1,9 +1,42 @@
 import ELK, { ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk.bundled.js'
-import type { TGraphState } from './graphSchema'
+import type { TGraphState, TLayoutAlgorithm, TLayoutDirection, TEdgeRouting } from './graphSchema'
 
 const elk = new ELK()
 
-export async function elkLayout(state: TGraphState): Promise<Record<string, { x: number, y: number }>> {
+/**
+ * Layout configuration options for ELK auto-layout
+ */
+export interface LayoutOptions {
+  /** ELK layout algorithm to use (default: 'layered') */
+  algorithm?: TLayoutAlgorithm
+  /** Flow direction for hierarchical layouts (default: 'RIGHT') */
+  direction?: TLayoutDirection
+  /** Edge routing style (default: 'ORTHOGONAL') */
+  edgeRouting?: TEdgeRouting
+  /** Spacing between nodes in pixels (default: 80) */
+  nodeSpacing?: number
+  /** Spacing between layers in pixels (default: 100) */
+  layerSpacing?: number
+}
+
+/**
+ * Apply ELK auto-layout to graph nodes
+ * @param state - Current graph state with nodes and edges
+ * @param options - Layout configuration options
+ * @returns Record mapping node IDs to their new positions
+ */
+export async function elkLayout(
+  state: TGraphState,
+  options: LayoutOptions = {}
+): Promise<Record<string, { x: number, y: number }>> {
+  const {
+    algorithm = 'layered',
+    direction = 'RIGHT',
+    edgeRouting = 'ORTHOGONAL',
+    nodeSpacing = 80,
+    layerSpacing = 100
+  } = options
+
   const elkNodes: ElkNode[] = state.nodes.map(n => ({
     id: n.id,
     width: 220,
@@ -22,16 +55,27 @@ export async function elkLayout(state: TGraphState): Promise<Record<string, { x:
     targets: [e.target]
   }))
 
+  // Build layout options based on configuration
+  const layoutOptions: Record<string, string> = {
+    'elk.algorithm': algorithm,
+    'elk.direction': direction,
+    'elk.spacing.nodeNode': String(nodeSpacing),
+    'elk.edgeRouting': edgeRouting
+  }
+
+  // Algorithm-specific options
+  if (algorithm === 'layered') {
+    layoutOptions['elk.layered.spacing.nodeNodeBetweenLayers'] = String(layerSpacing)
+    layoutOptions['elk.layered.nodePlacement.bk.fixedAlignment'] = 'BALANCED'
+  } else if (algorithm === 'force') {
+    layoutOptions['elk.force.repulsion'] = '200'
+  } else if (algorithm === 'radial') {
+    layoutOptions['elk.radial.radius'] = '200'
+  }
+
   const g = await elk.layout({
     id: 'root',
-    layoutOptions: {
-      'elk.algorithm': 'layered',
-      'elk.direction': 'RIGHT',
-      'elk.layered.spacing.nodeNodeBetweenLayers': '100', // Changed from 60
-      'elk.spacing.nodeNode': '80', // Changed from 40
-      'elk.layered.nodePlacement.bk.fixedAlignment': 'BALANCED',
-      'elk.edgeRouting': 'ORTHOGONAL'
-    },
+    layoutOptions,
     children: elkNodes,
     edges: elkEdges
   })
