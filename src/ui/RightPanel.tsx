@@ -183,11 +183,11 @@ export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onE
                     .right:not(.collapsed) {
                         position: fixed;
                         left: 0;
-                        top: 48px; /* below top menu */
+                        top: var(--top-menu-height);
                         right: 0;
                         bottom: 0;
                         width: 100vw !important;
-                        height: calc(100vh - 48px) !important;
+                        height: calc(100vh - var(--top-menu-height)) !important;
                         z-index: 1000;
                         max-width: 100vw;
                     }

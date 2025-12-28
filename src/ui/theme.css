@@ -14,6 +14,7 @@
   --domain: #f5e8f7;
   --eventbus: #f0f9ff;
   --touch-target-min: 44px;
+  --top-menu-height: 48px;
 }
 
 html,
@@ -481,8 +482,8 @@ textarea {
   background: white;
   border: 1px solid #eee;
   border-radius: 6px;
-  width: 36px;
-  height: 36px;
+  width: var(--touch-target-min);
+  height: var(--touch-target-min);
   display: flex;
   align-items: center;
   justify-content: center;
