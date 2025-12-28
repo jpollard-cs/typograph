@@ -74,10 +74,10 @@ export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onE
 
     const [isCollapsed, setIsCollapsed] = useState(false)
 
-    // Auto-collapse on small screens
+    // Auto-expand on small screens for better mobile UX
     useEffect(() => {
         if (window.innerWidth < 768) {
-            setIsCollapsed(true)
+            setIsCollapsed(false)
         }
     }, [])
 
@@ -93,9 +93,9 @@ export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onE
             <button
                 className="panel-toggle"
                 onClick={() => setIsCollapsed(!isCollapsed)}
-                title={isCollapsed ? "Expand Panel" : "Collapse Panel"}
+                title={isCollapsed ? "Show Panel" : "Hide Panel"}
             >
-                {isCollapsed ? '◀' : '▶'}
+                {isCollapsed ? 'Panel' : '×'}
             </button>
 
             {!isCollapsed && (
@@ -180,28 +180,47 @@ export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onE
                 }
                 
                 @media (max-width: 768px) {
+                    .right:not(.collapsed) {
+                        position: fixed;
+                        left: 0;
+                        top: var(--top-menu-height);
+                        right: 0;
+                        bottom: 0;
+                        width: 100vw;
+                        height: calc(100vh - var(--top-menu-height));
+                        z-index: 1000;
+                        max-width: 100vw;
+                    }
                     .panel-toggle {
                         position: fixed;
                         top: auto; 
-                        bottom: 12px;
+                        bottom: 20px;
                         left: 50%;
                         transform: translateX(-50%);
-                        width: 48px;
-                        height: 32px;
-                        border-radius: 16px;
-                        border: 1px solid #ccc;
-                        box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+                        width: auto;
+                        min-width: var(--touch-target-min);
+                        height: var(--touch-target-min);
+                        padding: 0 16px;
+                        border-radius: calc(var(--touch-target-min) / 2);
+                        border: 2px solid #16a34a;
+                        box-shadow: 0 4px 12px rgba(0,0,0,0.25);
                         background: #fff;
                         z-index: 5000; /* Ensure it's above everything */
                         display: flex;
                         align-items: center;
                         justify-content: center;
                         font-weight: bold;
+                        font-size: 15px;
+                        color: #16a34a;
+                    }
+                    .panel-toggle:hover {
+                        background: #f0fdf4;
+                        transform: translateX(-50%) scale(1.05);
                     }
                     .right.collapsed .panel-toggle {
                         /* Same position when collapsed, just different icon/state handled by React */
                         transform: translateX(-50%);
-                        bottom: 12px;
+                        bottom: 20px;
                     }
                 }
             `}</style>
