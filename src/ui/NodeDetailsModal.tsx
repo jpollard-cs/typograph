@@ -42,11 +42,10 @@ export function NodeDetailsModal({ content, title, onClose }: Props) {
                             className="icon-btn"
                             onClick={() => setIsMaximized(!isMaximized)}
                             title={isMaximized ? "Restore" : "Maximize"}
-                            aria-label={isMaximized ? "Restore dialog size" : "Maximize dialog"}
                         >
                             <i className={`fa-solid ${isMaximized ? 'fa-compress' : 'fa-expand'}`} />
                         </button>
-                        <button className="icon-btn" onClick={onClose} title="Close" aria-label="Close dialog">
+                        <button className="icon-btn" onClick={onClose} title="Close">
                             <i className="fa-solid fa-xmark" />
                         </button>
                     </div>

@@ -74,6 +74,13 @@ export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onE
 
     const [isCollapsed, setIsCollapsed] = useState(false)
 
+    // Auto-collapse on small screens
+    useEffect(() => {
+        if (window.innerWidth < 768) {
+            setIsCollapsed(true)
+        }
+    }, [])
+
     return (
         <div className={`right ${isCollapsed ? 'collapsed' : ''}`} style={{ width: isCollapsed ? 'auto' : width }}>
             {!isCollapsed && (
@@ -87,10 +94,8 @@ export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onE
                 className="panel-toggle"
                 onClick={() => setIsCollapsed(!isCollapsed)}
                 title={isCollapsed ? "Expand Panel" : "Collapse Panel"}
-                aria-label={isCollapsed ? "Show document panel" : "Hide document panel"}
             >
-                <span className="panel-toggle-icon">{isCollapsed ? '◀' : '▶'}</span>
-                <span className="panel-toggle-label">Document</span>
+                {isCollapsed ? '◀' : '▶'}
             </button>
 
             {!isCollapsed && (
@@ -161,12 +166,6 @@ export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onE
                     color: #666;
                     z-index: 102;
                     box-shadow: 0 1px 4px rgba(0,0,0,0.1);
-                    gap: 6px;
-                }
-                .panel-toggle-label {
-                    display: none;
-                    font-size: 12px;
-                    font-weight: 600;
                 }
                 .right.collapsed {
                     width: 0 !important;
@@ -187,9 +186,8 @@ export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onE
                         bottom: 12px;
                         left: 50%;
                         transform: translateX(-50%);
-                        width: auto;
-                        min-width: 140px;
-                        height: 44px;
+                        width: 48px;
+                        height: 32px;
                         border-radius: 16px;
                         border: 1px solid #ccc;
                         box-shadow: 0 4px 12px rgba(0,0,0,0.2);
@@ -199,10 +197,6 @@ export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onE
                         align-items: center;
                         justify-content: center;
                         font-weight: bold;
-                        padding: 0 14px;
-                    }
-                    .panel-toggle-label {
-                        display: inline;
                     }
                     .right.collapsed .panel-toggle {
                         /* Same position when collapsed, just different icon/state handled by React */
@@ -359,12 +353,9 @@ function NodeEditor({ node, onChange, doc }: { node: any, onChange: (id: string,
 }
 
 function EdgeEditor({ edge, onChange }: { edge: any, onChange: (id: string, patch: Partial<TGraphEdge>) => void }) {
-    const normalizedStyle = {
-        color: edge.style?.color ?? edge.style?.stroke ?? '#667085',
-        width: edge.style?.width ?? edge.style?.strokeWidth ?? 2,
-        dashed: edge.style?.dashed ?? !!edge.style?.strokeDasharray,
-    }
-    const { color, width, dashed } = normalizedStyle
+    const color = edge.style?.stroke || '#667085'
+    const width = edge.style?.strokeWidth || 2
+    const dashed = !!(edge.style && edge.style.strokeDasharray)
 
     return (
         <div className="editor">
@@ -390,7 +381,7 @@ function EdgeEditor({ edge, onChange }: { edge: any, onChange: (id: string, patc
                         type="color"
                         className="input-field color-input"
                         value={color}
-                        onChange={ev => onChange(edge.id, { style: { ...normalizedStyle, color: ev.target.value } } as any)}
+                        onChange={ev => onChange(edge.id, { style: { ...(edge.style || {}), color: ev.target.value } } as any)}
                     />
                 </div>
                 <div className="col form-group">
@@ -401,7 +392,7 @@ function EdgeEditor({ edge, onChange }: { edge: any, onChange: (id: string, patc
                         max={8}
                         className="input-field"
                         value={width}
-                        onChange={ev => onChange(edge.id, { style: { ...normalizedStyle, width: Number(ev.target.value) } } as any)}
+                        onChange={ev => onChange(edge.id, { style: { ...(edge.style || {}), width: Number(ev.target.value) } } as any)}
                     />
                 </div>
             </div>
@@ -411,7 +402,7 @@ function EdgeEditor({ edge, onChange }: { edge: any, onChange: (id: string, patc
                     <input
                         type="checkbox"
                         checked={dashed}
-                        onChange={ev => onChange(edge.id, { style: { ...normalizedStyle, dashed: ev.target.checked } } as any)}
+                        onChange={ev => onChange(edge.id, { style: { ...(edge.style || {}), dashed: ev.target.checked } } as any)}
                     />
                     Dashed Line
                 </label>
