@@ -118,11 +118,15 @@ function Shell() {
     addNeighborRef.current?.(...args)
   }, [])
 
+  // Extract appearance config to stable values to avoid deep nested dependencies
+  const appearanceConfig = useMemo(() => ({
+    mermaidTheme: doc.configuration?.appearance?.mermaidTheme || 'default',
+    mermaidThemeVariables: doc.configuration?.appearance?.mermaidThemeVariables
+  }), [doc.configuration?.appearance?.mermaidTheme, doc.configuration?.appearance?.mermaidThemeVariables])
+
   // helper to convert to RF nodes/edges including addNeighbor function
   const toRFNode = useCallback((n: TGraphNode) => {
     const typeDef = doc.configuration?.nodeTypes?.find(t => t.type === n.type)
-    const mermaidTheme = doc.configuration?.appearance?.mermaidTheme || 'default'
-    const mermaidThemeVariables = doc.configuration?.appearance?.mermaidThemeVariables
     return {
       id: n.id,
       type: 'box',
@@ -138,12 +142,12 @@ function Shell() {
         selectionCount,
         availableTypes: doc.configuration?.nodeTypes || [],
         onOpenDetails,
-        mermaidTheme,
-        mermaidThemeVariables
+        mermaidTheme: appearanceConfig.mermaidTheme,
+        mermaidThemeVariables: appearanceConfig.mermaidThemeVariables
       },
       selected: false,
     }
-  }, [doc.configuration?.nodeTypes, doc.configuration?.appearance?.mermaidTheme, doc.configuration?.appearance?.mermaidThemeVariables, addNeighborWrapper, selectionCount, onOpenDetails])
+  }, [doc.configuration?.nodeTypes, appearanceConfig, addNeighborWrapper, selectionCount, onOpenDetails])
 
   const toRFEdge = useCallback((e: TGraphEdge) => ({
     id: e.id, source: e.source, target: e.target, label: e.label ?? '',

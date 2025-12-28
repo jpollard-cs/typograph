@@ -25,6 +25,8 @@ export function MermaidDiagram({ code, className, onClick, theme = 'default', th
     const renderCountRef = useRef(0)
 
     // Re-initialize mermaid when theme or themeVariables change
+    // Note: We could optimize this by comparing previous values, but Mermaid's
+    // initialize is idempotent and relatively lightweight
     useEffect(() => {
         mermaid.initialize({
             startOnLoad: false,

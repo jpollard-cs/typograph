@@ -3,6 +3,19 @@ import type { TGraphState, TLayoutAlgorithm, TLayoutDirection, TEdgeRouting } fr
 
 const elk = new ELK()
 
+// ELK layout option keys as constants to prevent typos
+const ELK_OPTIONS = {
+  ALGORITHM: 'elk.algorithm',
+  DIRECTION: 'elk.direction',
+  NODE_SPACING: 'elk.spacing.nodeNode',
+  EDGE_ROUTING: 'elk.edgeRouting',
+  LAYER_SPACING: 'elk.layered.spacing.nodeNodeBetweenLayers',
+  FIXED_ALIGNMENT: 'elk.layered.nodePlacement.bk.fixedAlignment',
+  FORCE_REPULSION: 'elk.force.repulsion',
+  RADIAL_RADIUS: 'elk.radial.radius',
+  PORT_CONSTRAINTS: 'org.eclipse.elk.portConstraints'
+} as const
+
 /**
  * Layout configuration options for ELK auto-layout
  */
@@ -42,7 +55,7 @@ export async function elkLayout(
     width: 220,
     height: 64,
     layoutOptions: {
-      'org.eclipse.elk.portConstraints': 'FIXED_SIDE'
+      [ELK_OPTIONS.PORT_CONSTRAINTS]: 'FIXED_SIDE'
     }
   }))
 
@@ -57,20 +70,20 @@ export async function elkLayout(
 
   // Build layout options based on configuration
   const layoutOptions: Record<string, string> = {
-    'elk.algorithm': algorithm,
-    'elk.direction': direction,
-    'elk.spacing.nodeNode': String(nodeSpacing),
-    'elk.edgeRouting': edgeRouting
+    [ELK_OPTIONS.ALGORITHM]: algorithm,
+    [ELK_OPTIONS.DIRECTION]: direction,
+    [ELK_OPTIONS.NODE_SPACING]: String(nodeSpacing),
+    [ELK_OPTIONS.EDGE_ROUTING]: edgeRouting
   }
 
   // Algorithm-specific options
   if (algorithm === 'layered') {
-    layoutOptions['elk.layered.spacing.nodeNodeBetweenLayers'] = String(layerSpacing)
-    layoutOptions['elk.layered.nodePlacement.bk.fixedAlignment'] = 'BALANCED'
+    layoutOptions[ELK_OPTIONS.LAYER_SPACING] = String(layerSpacing)
+    layoutOptions[ELK_OPTIONS.FIXED_ALIGNMENT] = 'BALANCED'
   } else if (algorithm === 'force') {
-    layoutOptions['elk.force.repulsion'] = '200'
+    layoutOptions[ELK_OPTIONS.FORCE_REPULSION] = '200'
   } else if (algorithm === 'radial') {
-    layoutOptions['elk.radial.radius'] = '200'
+    layoutOptions[ELK_OPTIONS.RADIAL_RADIUS] = '200'
   }
 
   const g = await elk.layout({

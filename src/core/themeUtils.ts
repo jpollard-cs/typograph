@@ -1,6 +1,7 @@
 import type { TTheme, TBackgroundPattern } from './graphSchema'
 
-// Import BackgroundVariant from @xyflow/react for proper typing
+// Import BackgroundVariant enum from @xyflow/react
+// This provides the enum values (Dots, Lines, Cross) for background pattern configuration
 import { BackgroundVariant } from '@xyflow/react'
 
 /**
@@ -163,11 +164,12 @@ export function getBackgroundConfig(pattern: TBackgroundPattern) {
 
 /**
  * Check if color combination has sufficient contrast
- * Uses WCAG 2.1 guidelines for accessibility
+ * This is a simplified heuristic using brightness difference, not a full WCAG compliance check
+ * For true WCAG 2.1 compliance, use a library that calculates relative luminance and contrast ratios
  * 
  * @param foreground - Foreground color (hex)
  * @param background - Background color (hex)
- * @returns true if contrast ratio meets WCAG AA standard (4.5:1)
+ * @returns true if brightness difference suggests reasonable contrast
  */
 export function hasSufficientContrast(foreground: string, background: string): boolean {
   // Simple heuristic - a full implementation would calculate luminance ratios
