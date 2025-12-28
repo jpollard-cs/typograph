@@ -93,9 +93,9 @@ export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onE
             <button
                 className="panel-toggle"
                 onClick={() => setIsCollapsed(!isCollapsed)}
-                title={isCollapsed ? "Expand Panel" : "Collapse Panel"}
+                title={isCollapsed ? "Show Panel" : "Hide Panel"}
             >
-                {isCollapsed ? '◀' : '▶'}
+                {isCollapsed ? 'Panel' : '×'}
             </button>
 
             {!isCollapsed && (
@@ -197,9 +197,11 @@ export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onE
                         bottom: 20px;
                         left: 50%;
                         transform: translateX(-50%);
-                        width: var(--toggle-button-size);
-                        height: var(--toggle-button-size);
-                        border-radius: calc(var(--toggle-button-size) / 2);
+                        width: auto;
+                        min-width: var(--touch-target-min);
+                        height: var(--touch-target-min);
+                        padding: 0 16px;
+                        border-radius: calc(var(--touch-target-min) / 2);
                         border: 2px solid #16a34a;
                         box-shadow: 0 4px 12px rgba(0,0,0,0.25);
                         background: #fff;
@@ -208,7 +210,7 @@ export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onE
                         align-items: center;
                         justify-content: center;
                         font-weight: bold;
-                        font-size: 18px;
+                        font-size: 15px;
                         color: #16a34a;
                     }
                     .panel-toggle:hover {
