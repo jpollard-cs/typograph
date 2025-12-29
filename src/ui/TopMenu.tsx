@@ -849,10 +849,6 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
           transform: translateX(20px);
         }
         
-        .pill-knob.off {
-          transform: translateX(0);
-        }
-        
         .dropdown button:not(.apply-layout-btn):not(.minimap-toggle), .dropdown-item {
           background: none;
           border: none;
