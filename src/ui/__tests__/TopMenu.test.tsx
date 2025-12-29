@@ -198,9 +198,12 @@ describe('TopMenu', () => {
       // Open View menu
       fireEvent.mouseEnter(screen.getByText('View'))
 
-      // Should show minimap toggle with ON state
-      expect(screen.getByText(/Hide Minimap/)).toBeInTheDocument()
-      expect(screen.getByText('ON')).toBeInTheDocument()
+      // Should show minimap toggle with label "Minimap"
+      expect(screen.getByText('Minimap')).toBeInTheDocument()
+      
+      // Should have pill toggle with on state
+      const minimapButton = screen.getByText('Minimap').closest('button')
+      expect(minimapButton).toHaveClass('active')
     })
 
     it('should toggle minimap state when clicked', () => {
@@ -210,33 +213,35 @@ describe('TopMenu', () => {
       // Open View menu
       fireEvent.mouseEnter(screen.getByText('View'))
 
-      // Should show minimap toggle with OFF state
-      expect(screen.getByText(/Show Minimap/)).toBeInTheDocument()
-      expect(screen.getByText('OFF')).toBeInTheDocument()
+      // Should show minimap toggle with label "Minimap"
+      expect(screen.getByText('Minimap')).toBeInTheDocument()
 
       // Click the toggle
-      const minimapButton = screen.getByText(/Show Minimap/).closest('button')
+      const minimapButton = screen.getByText('Minimap').closest('button')
       expect(minimapButton).toBeInTheDocument()
+      expect(minimapButton).not.toHaveClass('active')
       fireEvent.click(minimapButton!)
 
       // Should call onToggleMinimap
       expect(onToggleMinimap).toHaveBeenCalled()
     })
 
-    it('should show correct icon and label based on state', () => {
+    it('should show correct active class based on state', () => {
       const { rerender } = render(<TopMenu {...defaultProps} showMinimap={true} />)
 
       // Open View menu
       fireEvent.mouseEnter(screen.getByText('View'))
 
-      // When ON, should show "Hide Minimap"
-      expect(screen.getByText(/Hide Minimap/)).toBeInTheDocument()
+      // When ON, should have active class
+      const minimapButton = screen.getByText('Minimap').closest('button')
+      expect(minimapButton).toHaveClass('active')
 
       // Rerender with showMinimap=false
       rerender(<TopMenu {...defaultProps} showMinimap={false} />)
 
-      // When OFF, should show "Show Minimap"
-      expect(screen.getByText(/Show Minimap/)).toBeInTheDocument()
+      // When OFF, should not have active class
+      const minimapButtonOff = screen.getByText('Minimap').closest('button')
+      expect(minimapButtonOff).not.toHaveClass('active')
     })
   })
 })
