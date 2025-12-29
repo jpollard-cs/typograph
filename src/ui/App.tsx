@@ -16,6 +16,7 @@ import { QuickActionsFab } from './QuickActionsFab'
 import { MobileControlBar } from './MobileControlBar'
 import { applyThemeToDOM, getEffectiveTheme, getBackgroundConfig } from '../core/themeUtils'
 import { pluginRegistry } from '../core/plugins'
+import type { DesktopPanelMode } from './RightPanel'
 
 const NODE_TYPES = { box: BoxNode }
 
