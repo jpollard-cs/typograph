@@ -770,7 +770,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
           background: linear-gradient(to bottom, #f8f9fa, #ffffff) !important;
           border: 2px solid #e5e7eb !important;
           border-radius: 10px !important;
-          margin: 8px 12px !important;
+          margin: 8px 8px !important;
           font-weight: 600 !important;
           color: #374151 !important;
           transition: all 0.2s ease !important;
