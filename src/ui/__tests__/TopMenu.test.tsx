@@ -190,4 +190,53 @@ describe('TopMenu', () => {
       expect(onExportSnapshot).toHaveBeenCalled()
     })
   })
+
+  describe('View Menu - Minimap Toggle', () => {
+    it('should render minimap toggle at the top of View menu', () => {
+      render(<TopMenu {...defaultProps} showMinimap={true} />)
+
+      // Open View menu
+      fireEvent.mouseEnter(screen.getByText('View'))
+
+      // Should show minimap toggle with ON state
+      expect(screen.getByText(/Hide Minimap/)).toBeInTheDocument()
+      expect(screen.getByText('ON')).toBeInTheDocument()
+    })
+
+    it('should toggle minimap state when clicked', () => {
+      const onToggleMinimap = vi.fn()
+      render(<TopMenu {...defaultProps} showMinimap={false} onToggleMinimap={onToggleMinimap} />)
+
+      // Open View menu
+      fireEvent.mouseEnter(screen.getByText('View'))
+
+      // Should show minimap toggle with OFF state
+      expect(screen.getByText(/Show Minimap/)).toBeInTheDocument()
+      expect(screen.getByText('OFF')).toBeInTheDocument()
+
+      // Click the toggle
+      const minimapButton = screen.getByText(/Show Minimap/).closest('button')
+      expect(minimapButton).toBeInTheDocument()
+      fireEvent.click(minimapButton!)
+
+      // Should call onToggleMinimap
+      expect(onToggleMinimap).toHaveBeenCalled()
+    })
+
+    it('should show correct icon and label based on state', () => {
+      const { rerender } = render(<TopMenu {...defaultProps} showMinimap={true} />)
+
+      // Open View menu
+      fireEvent.mouseEnter(screen.getByText('View'))
+
+      // When ON, should show "Hide Minimap"
+      expect(screen.getByText(/Hide Minimap/)).toBeInTheDocument()
+
+      // Rerender with showMinimap=false
+      rerender(<TopMenu {...defaultProps} showMinimap={false} />)
+
+      // When OFF, should show "Show Minimap"
+      expect(screen.getByText(/Show Minimap/)).toBeInTheDocument()
+    })
+  })
 })

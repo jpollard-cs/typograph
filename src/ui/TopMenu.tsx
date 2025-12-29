@@ -255,6 +255,20 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                                 </div>
                             )}
                             
+                            {/* Minimap Toggle - Moved to top for visibility */}
+                            <button 
+                                className={`minimap-toggle ${props.showMinimap ? 'active' : ''}`}
+                                onClick={() => handleMenuItemClick(props.onToggleMinimap)}
+                            >
+                                <span className="minimap-icon"><i className="fa-solid fa-map" /></span>
+                                <span className="minimap-label">{props.showMinimap ? 'Hide' : 'Show'} Minimap</span>
+                                <span className={`minimap-status ${props.showMinimap ? 'on' : 'off'}`}>
+                                    {props.showMinimap ? 'ON' : 'OFF'}
+                                </span>
+                            </button>
+
+                            <div className="separator" />
+                            
                             {/* Layout Settings Section */}
                             <div className="section-label">Layout</div>
                             <div className="layout-settings-container" onClick={e => e.stopPropagation()}>
@@ -320,11 +334,6 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                                     <option value="base">Base</option>
                                 </select>
                             </div>
-
-                            <div className="separator" />
-                            <button onClick={() => handleMenuItemClick(props.onToggleMinimap)}>
-                                {props.showMinimap ? 'Hide' : 'Show'} Minimap
-                            </button>
                         </div>
                     )}
                 </div>
@@ -593,7 +602,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 transform: scale(0.92) !important;
             }
             
-            .dropdown button:not(.dropdown-close):not(.advanced-toggle):not(.apply-layout-btn), 
+            .dropdown button:not(.dropdown-close):not(.advanced-toggle):not(.apply-layout-btn):not(.minimap-toggle), 
             .dropdown-item {
                 padding: 14px 20px;
                 font-size: 16px;
@@ -609,12 +618,35 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 transition: background 0.15s ease;
             }
             
-            .dropdown button:not(.dropdown-close):not(.advanced-toggle):not(.apply-layout-btn):hover,
+            /* Mobile Minimap Toggle */
+            .minimap-toggle {
+                min-height: 56px !important;
+                padding: 16px 20px !important;
+                margin: 12px !important;
+                font-size: 16px !important;
+                box-shadow: 0 2px 8px rgba(0,0,0,0.06) !important;
+            }
+            
+            .minimap-toggle .minimap-icon {
+                font-size: 24px !important;
+                margin-right: 12px !important;
+            }
+            
+            .minimap-toggle .minimap-label {
+                font-size: 16px !important;
+            }
+            
+            .minimap-toggle .minimap-status {
+                font-size: 12px !important;
+                padding: 6px 12px !important;
+            }
+            
+            .dropdown button:not(.dropdown-close):not(.advanced-toggle):not(.apply-layout-btn):not(.minimap-toggle):hover,
             .dropdown-item:hover {
                 background: rgba(0,0,0,0.04);
             }
             
-            .dropdown button:not(.dropdown-close):not(.advanced-toggle):not(.apply-layout-btn):active,
+            .dropdown button:not(.dropdown-close):not(.advanced-toggle):not(.apply-layout-btn):not(.minimap-toggle):active,
             .dropdown-item:active {
                 background: rgba(0,0,0,0.08);
             }
@@ -728,10 +760,88 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
           width: 100%;
           box-sizing: border-box;
         }
-        .dropdown button:not(.apply-layout-btn):hover, .dropdown-item:hover {
+        
+        /* Minimap Toggle Button */
+        .minimap-toggle {
+          display: flex !important;
+          align-items: center;
+          justify-content: space-between;
+          padding: 12px 16px !important;
+          background: linear-gradient(to bottom, #f8f9fa, #ffffff) !important;
+          border: 2px solid #e5e7eb !important;
+          border-radius: 10px !important;
+          margin: 8px 8px !important;
+          font-weight: 600 !important;
+          color: #374151 !important;
+          transition: all 0.2s ease !important;
+          box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;
+        }
+        
+        .minimap-toggle:hover {
+          background: linear-gradient(to bottom, #ffffff, #f8f9fa) !important;
+          border-color: #d1d5db !important;
+          transform: translateY(-1px) !important;
+          box-shadow: 0 2px 6px rgba(0,0,0,0.08) !important;
+        }
+        
+        .minimap-toggle.active {
+          background: linear-gradient(to bottom, #dcfce7, #bbf7d0) !important;
+          border-color: #16a34a !important;
+          color: #15803d !important;
+        }
+        
+        .minimap-toggle.active:hover {
+          background: linear-gradient(to bottom, #bbf7d0, #dcfce7) !important;
+          border-color: #15803d !important;
+        }
+        
+        .minimap-icon {
+          font-size: 20px;
+          margin-right: 10px;
+          display: inline-flex;
+          align-items: center;
+        }
+        
+        .minimap-label {
+          flex: 1;
+          font-size: 14px;
+        }
+        
+        .minimap-status {
+          font-size: 11px;
+          font-weight: 700;
+          padding: 4px 10px;
+          border-radius: 6px;
+          letter-spacing: 0.5px;
+          text-transform: uppercase;
+        }
+        
+        .minimap-status.on {
+          background: #15803d;
+          color: white;
+        }
+        
+        .minimap-status.off {
+          background: #e5e7eb;
+          color: #6b7280;
+        }
+        
+        .dropdown button:not(.apply-layout-btn):not(.minimap-toggle), .dropdown-item {
+          background: none;
+          border: none;
+          text-align: left;
+          padding: 8px 16px;
+          cursor: pointer;
+          color: #333;
+          font-size: 14px;
+          display: block;
+          width: 100%;
+          box-sizing: border-box;
+        }
+        .dropdown button:not(.apply-layout-btn):not(.minimap-toggle):hover, .dropdown-item:hover {
           background: #f5f5f5;
         }
-        .dropdown button:not(.apply-layout-btn):disabled {
+        .dropdown button:not(.apply-layout-btn):not(.minimap-toggle):disabled {
           color: #aaa;
           cursor: default;
         }
