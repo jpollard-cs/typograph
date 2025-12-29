@@ -261,9 +261,9 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                                 onClick={() => handleMenuItemClick(props.onToggleMinimap)}
                             >
                                 <span className="minimap-icon"><i className="fa-solid fa-map" /></span>
-                                <span className="minimap-label">{props.showMinimap ? 'Hide' : 'Show'} Minimap</span>
-                                <span className={`minimap-status ${props.showMinimap ? 'on' : 'off'}`}>
-                                    {props.showMinimap ? 'ON' : 'OFF'}
+                                <span className="minimap-label">Minimap</span>
+                                <span className="pill-toggle">
+                                    <span className={`pill-knob ${props.showMinimap ? 'on' : 'off'}`} />
                                 </span>
                             </button>
 
@@ -515,6 +515,92 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
             display: none;
         }
         
+        /* Minimap Toggle Button - Desktop Styles */
+        .minimap-toggle {
+          display: flex !important;
+          align-items: center;
+          justify-content: space-between;
+          padding: 12px 16px !important;
+          background: linear-gradient(to bottom, #f8f9fa, #ffffff) !important;
+          border: 2px solid #d1d5db !important;
+          border-radius: 10px !important;
+          margin: 4px 8px !important;
+          font-weight: 600 !important;
+          color: #374151 !important;
+          transition: all 0.2s ease !important;
+          box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;
+          text-align: left;
+          width: calc(100% - 16px) !important;
+          cursor: pointer;
+          box-sizing: border-box !important;
+        }
+        
+        .minimap-toggle:hover {
+          background: linear-gradient(to bottom, #ffffff, #f8f9fa) !important;
+          border-color: #9ca3af !important;
+          transform: translateY(-1px) !important;
+          box-shadow: 0 2px 6px rgba(0,0,0,0.08) !important;
+        }
+        
+        .minimap-toggle.active {
+          background: linear-gradient(to bottom, #1f2937, #111827) !important;
+          border-color: #374151 !important;
+          color: #ffffff !important;
+        }
+        
+        .minimap-toggle.active:hover {
+          background: linear-gradient(to bottom, #111827, #1f2937) !important;
+          border-color: #4b5563 !important;
+        }
+        
+        .minimap-toggle.active .minimap-icon {
+          color: #10b981 !important;
+        }
+        
+        .minimap-icon {
+          font-size: 16px;
+          margin-right: 10px;
+          display: inline-flex;
+          align-items: center;
+          color: #666;
+        }
+        
+        .minimap-label {
+          flex: 1;
+          font-size: 14px;
+        }
+        
+        /* Pill Toggle Switch */
+        .pill-toggle {
+          width: 44px;
+          height: 24px;
+          background: #cbd5e0;
+          border-radius: 12px;
+          position: relative;
+          transition: background 0.3s ease;
+          flex-shrink: 0;
+        }
+        
+        .minimap-toggle.active .pill-toggle {
+          background: #10b981;
+        }
+        
+        .pill-knob {
+          width: 20px;
+          height: 20px;
+          background: white;
+          border-radius: 50%;
+          position: absolute;
+          top: 2px;
+          left: 2px;
+          transition: transform 0.3s ease;
+          box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        .pill-knob.on {
+          transform: translateX(20px);
+        }
+        
         @media (max-width: 768px) {
             .top-menu {
                 overflow-x: auto;
@@ -621,24 +707,63 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
             /* Mobile Minimap Toggle */
             .minimap-toggle {
                 min-height: 56px !important;
-                padding: 16px 20px !important;
-                margin: 12px !important;
+                padding: 14px 20px !important;
+                margin: 4px 12px !important;
                 font-size: 16px !important;
-                box-shadow: 0 2px 8px rgba(0,0,0,0.06) !important;
+                box-shadow: 0 2px 8px rgba(0,0,0,0.08) !important;
+                background: linear-gradient(to bottom, #f8f9fa, #ffffff) !important;
+                border: 2px solid #d1d5db !important;
+                border-radius: 12px !important;
+                width: calc(100% - 24px) !important;
+                box-sizing: border-box !important;
+            }
+            
+            .minimap-toggle:hover {
+                background: linear-gradient(to bottom, #ffffff, #f8f9fa) !important;
+                border-color: #9ca3af !important;
+            }
+            
+            .minimap-toggle:active {
+                transform: scale(0.98) !important;
+            }
+            
+            .minimap-toggle.active {
+                background: linear-gradient(to bottom, #1f2937, #111827) !important;
+                border-color: #374151 !important;
+                color: #ffffff !important;
+            }
+            
+            .minimap-toggle.active:hover {
+                background: linear-gradient(to bottom, #111827, #1f2937) !important;
+                border-color: #4b5563 !important;
+            }
+            
+            .minimap-toggle.active .minimap-icon {
+                color: #10b981 !important;
             }
             
             .minimap-toggle .minimap-icon {
-                font-size: 24px !important;
+                font-size: 20px !important;
                 margin-right: 12px !important;
             }
             
             .minimap-toggle .minimap-label {
                 font-size: 16px !important;
+                font-weight: 500 !important;
             }
             
-            .minimap-toggle .minimap-status {
-                font-size: 12px !important;
-                padding: 6px 12px !important;
+            .minimap-toggle .pill-toggle {
+                width: 48px !important;
+                height: 28px !important;
+            }
+            
+            .minimap-toggle .pill-knob {
+                width: 24px !important;
+                height: 24px !important;
+            }
+            
+            .minimap-toggle .pill-knob.on {
+                transform: translateX(20px) !important;
             }
             
             .dropdown button:not(.dropdown-close):not(.advanced-toggle):not(.apply-layout-btn):not(.minimap-toggle):hover,
@@ -747,6 +872,11 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 background: rgba(0,0,0,0.15);
                 border-radius: 4px;
             }
+            
+            /* Hide minimap toggle on mobile since minimap doesn't work on mobile */
+            .minimap-toggle {
+                display: none !important;
+            }
         }
         .dropdown button:not(.apply-layout-btn), .dropdown-item {
           background: none;
@@ -759,71 +889,6 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
           display: block;
           width: 100%;
           box-sizing: border-box;
-        }
-        
-        /* Minimap Toggle Button */
-        .minimap-toggle {
-          display: flex !important;
-          align-items: center;
-          justify-content: space-between;
-          padding: 12px 16px !important;
-          background: linear-gradient(to bottom, #f8f9fa, #ffffff) !important;
-          border: 2px solid #e5e7eb !important;
-          border-radius: 10px !important;
-          margin: 8px 8px !important;
-          font-weight: 600 !important;
-          color: #374151 !important;
-          transition: all 0.2s ease !important;
-          box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;
-        }
-        
-        .minimap-toggle:hover {
-          background: linear-gradient(to bottom, #ffffff, #f8f9fa) !important;
-          border-color: #d1d5db !important;
-          transform: translateY(-1px) !important;
-          box-shadow: 0 2px 6px rgba(0,0,0,0.08) !important;
-        }
-        
-        .minimap-toggle.active {
-          background: linear-gradient(to bottom, #dcfce7, #bbf7d0) !important;
-          border-color: #16a34a !important;
-          color: #15803d !important;
-        }
-        
-        .minimap-toggle.active:hover {
-          background: linear-gradient(to bottom, #bbf7d0, #dcfce7) !important;
-          border-color: #15803d !important;
-        }
-        
-        .minimap-icon {
-          font-size: 20px;
-          margin-right: 10px;
-          display: inline-flex;
-          align-items: center;
-        }
-        
-        .minimap-label {
-          flex: 1;
-          font-size: 14px;
-        }
-        
-        .minimap-status {
-          font-size: 11px;
-          font-weight: 700;
-          padding: 4px 10px;
-          border-radius: 6px;
-          letter-spacing: 0.5px;
-          text-transform: uppercase;
-        }
-        
-        .minimap-status.on {
-          background: #15803d;
-          color: white;
-        }
-        
-        .minimap-status.off {
-          background: #e5e7eb;
-          color: #6b7280;
         }
         
         .dropdown button:not(.apply-layout-btn):not(.minimap-toggle), .dropdown-item {
