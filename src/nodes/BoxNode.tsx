@@ -803,6 +803,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
                 width: 38px !important;
                 min-width: 38px !important;
                 height: 38px !important;
+                font-size: 22px; /* Increase font-size for Font Awesome icons */
             }
             
             /* Hide labels on mobile - only show icons */
@@ -848,11 +849,6 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
             .toolbar-submenu-mobile .toolbar-circle-btn svg {
                 width: 22px;
                 height: 22px;
-            }
-            
-            /* Increase font-size for Font Awesome icons in submenu (they inherit from font-size) */
-            .toolbar-submenu-mobile .toolbar-circle-btn .circle-icon {
-                font-size: 22px;
             }
             
             /* Search icon */
