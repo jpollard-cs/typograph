@@ -622,12 +622,14 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
             .minimap-toggle {
                 min-height: 56px !important;
                 padding: 14px 20px !important;
-                margin: 8px 12px !important;
+                margin: 4px 12px !important;
                 font-size: 16px !important;
                 box-shadow: 0 2px 8px rgba(0,0,0,0.08) !important;
                 background: linear-gradient(to bottom, #f8f9fa, #ffffff) !important;
                 border: 2px solid #d1d5db !important;
                 border-radius: 12px !important;
+                width: calc(100% - 24px) !important;
+                box-sizing: border-box !important;
             }
             
             .minimap-toggle:hover {
@@ -807,14 +809,15 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
           background: linear-gradient(to bottom, #f8f9fa, #ffffff) !important;
           border: 2px solid #d1d5db !important;
           border-radius: 10px !important;
-          margin: 0 8px !important;
+          margin: 4px 8px !important;
           font-weight: 600 !important;
           color: #374151 !important;
           transition: all 0.2s ease !important;
           box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;
           text-align: left;
-          width: auto !important;
+          width: calc(100% - 16px) !important;
           cursor: pointer;
+          box-sizing: border-box !important;
         }
         
         .minimap-toggle:hover {
