@@ -611,6 +611,7 @@ function Shell() {
         nodeTypes={doc.configuration?.nodeTypes || []}
         onAddNode={addNode}
         onDeleteSelected={onDeleteSelection}
+        onConnect={connectFromSelected}
         selectionCount={selectionCount}
       />
     </div>
