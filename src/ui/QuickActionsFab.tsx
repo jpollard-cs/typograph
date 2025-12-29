@@ -11,9 +11,10 @@ interface Props {
   onAddNode: (type: string) => void
   onDeleteSelected?: () => void
   selectionCount?: number
+  mobileIntegrated?: boolean
 }
 
-export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, selectionCount = 0 }: Props) {
+export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, selectionCount = 0, mobileIntegrated = false }: Props) {
   const [isExpanded, setIsExpanded] = useState(false)
   const [showNodeTypes, setShowNodeTypes] = useState(false)
   const [showSearch, setShowSearch] = useState(false) // Mobile: typeahead mode
@@ -333,6 +334,49 @@ export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, select
           gap: 12px;
           z-index: 4000;
         }
+        
+        ${mobileIntegrated ? `
+          @media (max-width: 768px) {
+            .quick-actions-fab-container {
+              position: static;
+              bottom: auto;
+              right: auto;
+              left: auto;
+              display: flex;
+              flex-direction: row;
+              align-items: center;
+              gap: 0;
+              z-index: auto;
+            }
+            
+            .fab-actions-list,
+            .fab-submenu-mobile,
+            .fab-submenu-desktop {
+              display: none;
+            }
+            
+            .fab-toggle {
+              width: 44px;
+              height: 44px;
+              border-radius: 12px;
+              background: transparent;
+              box-shadow: none;
+            }
+            
+            .fab-toggle:hover {
+              transform: none;
+              box-shadow: none;
+            }
+            
+            .fab-toggle:active {
+              background: rgba(255, 255, 255, 0.15);
+            }
+            
+            .fab-toggle.expanded {
+              background: transparent;
+            }
+          }
+        ` : ''}
         
         /* Main FAB toggle button */
         .fab-toggle {
@@ -713,6 +757,7 @@ export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, select
         }
         
         /* ========== MOBILE STYLES ========== */
+        ${!mobileIntegrated ? `
         @media (max-width: 768px) {
           .quick-actions-fab-container {
             bottom: calc(24px + env(safe-area-inset-bottom, 0px));
@@ -929,6 +974,7 @@ export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, select
             font-size: 13px;
           }
         }
+        ` : ''}
       `}</style>
     </div>
   )

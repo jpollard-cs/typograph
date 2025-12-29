@@ -13,6 +13,7 @@ import { RightPanel } from './RightPanel'
 import { EventLogViewer } from './EventLogViewer'
 import { NodeDetailsModal } from './NodeDetailsModal'
 import { QuickActionsFab } from './QuickActionsFab'
+import { MobileControlBar } from './MobileControlBar'
 import { applyThemeToDOM, getEffectiveTheme, getBackgroundConfig } from '../core/themeUtils'
 import { pluginRegistry } from '../core/plugins'
 
@@ -597,15 +598,29 @@ function Shell() {
             proOptions={{ hideAttribution: true }}
           >
             <Background {...getBackgroundConfig(doc.configuration?.appearance?.background || 'dots')} />
-            <Controls />
+            <Controls className="desktop-controls" />
             {showMinimap && <MiniMap pannable zoomable />}
           </ReactFlow>
         </div>
       </div>
 
+      {/* Desktop QuickActionsFab - hidden on mobile */}
+      <div className="desktop-fab-wrapper">
+        <QuickActionsFab
+          nodeTypes={doc.configuration?.nodeTypes || []}
+          onAddNode={addNode}
+          onDeleteSelected={onDeleteSelection}
+          selectionCount={selectionCount}
+        />
+      </div>
 
-
-
+      {/* Mobile-only unified control bar */}
+      <MobileControlBar
+        nodeTypes={doc.configuration?.nodeTypes || []}
+        onAddNode={addNode}
+        onDeleteSelected={onDeleteSelection}
+        selectionCount={selectionCount}
+      />
 
       <RightPanel
         doc={doc}
@@ -640,13 +655,6 @@ function Shell() {
             }
           }))
         }, [])}
-      />
-
-      <QuickActionsFab
-        nodeTypes={doc.configuration?.nodeTypes || []}
-        onAddNode={addNode}
-        onDeleteSelected={onDeleteSelection}
-        selectionCount={selectionCount}
       />
     </div>
   )
