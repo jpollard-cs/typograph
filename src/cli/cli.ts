@@ -2,7 +2,7 @@
 import { Command } from 'commander'
 import { loadConfig } from '../core/config'
 import { GraphDoc } from '../core/graphSchema'
-import { exportHTML } from '../core/export'
+import { pluginRegistry } from '../core/plugins'
 import * as fs from 'fs/promises'
 import * as path from 'path'
 
@@ -58,8 +58,9 @@ program.command('new <filename>')
     })
 
 program.command('export <filename>')
-    .description('Export a diagram to HTML')
+    .description('Export a diagram to various formats')
     .option('-o, --output <output>', 'Output filename')
+    .option('-f, --format <format>', 'Export format (json, html, snapshot)', 'html')
     .action(async (filename, options) => {
         try {
             const content = await fs.readFile(filename, 'utf-8')
@@ -71,10 +72,19 @@ program.command('export <filename>')
             }
 
             const config = await loadConfig()
-            const html = await exportHTML(doc, config)
+            
+            // Get the export plugin for the specified format
+            const exportPlugin = pluginRegistry.getExportPlugin(options.format)
+            if (!exportPlugin) {
+                console.error(`Export format '${options.format}' not supported`)
+                console.log('Available formats:', pluginRegistry.getAllExportPlugins().map(p => p.format).join(', '))
+                return
+            }
 
-            const output = options.output || filename.replace('.json', '.html')
-            await fs.writeFile(output, html)
+            const output = options.output || filename.replace('.json', exportPlugin.extension)
+            const exported = await exportPlugin.export(doc, config)
+            
+            await fs.writeFile(output, exported)
             console.log(`Exported to ${output}`)
         } catch (e) {
             console.error('Export failed:', e)

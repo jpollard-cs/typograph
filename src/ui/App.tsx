@@ -14,6 +14,7 @@ import { EventLogViewer } from './EventLogViewer'
 import { NodeDetailsModal } from './NodeDetailsModal'
 import { QuickActionsFab } from './QuickActionsFab'
 import { applyThemeToDOM, getEffectiveTheme, getBackgroundConfig } from '../core/themeUtils'
+import { pluginRegistry } from '../core/plugins'
 
 const NODE_TYPES = { box: BoxNode }
 
@@ -398,18 +399,38 @@ function Shell() {
   const redo = () => setCursor(c => Math.min(((doc as any).events?.length ?? 0), c + 1))
   const purge = () => { setDoc({ ...doc, snapshot: current, events: [] }); setCursor(0); setLastSavedCursor(0) }
 
-  const exportJSON = () => {
-    download('orchestrator.json', JSON.stringify(doc, null, 2))
+  const exportJSON = async () => {
+    const jsonPlugin = pluginRegistry.getExportPlugin('json')
+    if (!jsonPlugin) {
+      alert('JSON export plugin not found')
+      return
+    }
+    const exported = await jsonPlugin.export(doc, DEFAULT_CONFIG)
+    download('orchestrator.json', exported)
     setLastSavedCursor(cursor)
   }
-  const exportSnapshot = () => download('orchestrator.snapshot.json', JSON.stringify({ ...doc, events: [], snapshot: current }, null, 2))
+  
+  const exportSnapshot = async () => {
+    const snapshotPlugin = pluginRegistry.getExportPlugin('snapshot')
+    if (!snapshotPlugin) {
+      alert('Snapshot export plugin not found')
+      return
+    }
+    const exported = await snapshotPlugin.export(doc, DEFAULT_CONFIG)
+    download('orchestrator.snapshot.json', exported)
+  }
 
-  function importJSON(file: File) {
+  async function importJSON(file: File) {
     const reader = new FileReader()
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
-        const raw = JSON.parse(String(reader.result))
-        const parsed = migrateToDoc(raw)
+        const content = String(reader.result)
+        const jsonPlugin = pluginRegistry.getImportPlugin('json')
+        if (!jsonPlugin) {
+          alert('JSON import plugin not found')
+          return
+        }
+        const parsed = await jsonPlugin.import(content)
         setDoc(parsed)
         const len = (parsed as any).events?.length ?? 0
         setCursor(len)
