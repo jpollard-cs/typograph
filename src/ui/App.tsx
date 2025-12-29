@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
-import { ReactFlow, Background, Controls, MiniMap, ReactFlowProvider, useEdgesState, useNodesState, useReactFlow } from '@xyflow/react'
+import { ReactFlow, Background, Controls, MiniMap, ReactFlowProvider, useEdgesState, useNodesState, useReactFlow, type NodeMouseHandler, type Node } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { BoxNode } from '../nodes/BoxNode'
 import type { TGraphDoc, TGraphState, TGraphEvent, TGraphNode, TGraphEdge } from '../core/graphSchema'
@@ -111,6 +111,8 @@ function Shell() {
 
   const [nodes, setNodes, onNodesChange] = useNodesState<any>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<any>([])
+  const [linkMode, setLinkMode] = useState(false)
+  const [linkModeFirstNode, setLinkModeFirstNode] = useState<string | null>(null)
 
   // Derive selection count directly from state to avoid extra renders/redeclaration issues
   const selectionCount = nodes.filter(n => n.selected).length + edges.filter(e => e.selected).length
@@ -125,6 +127,12 @@ function Shell() {
   const deleteNodeRef = useRef<any>(null)
   const deleteNodeWrapper = useCallback((nodeId: string) => {
     deleteNodeRef.current?.(nodeId)
+  }, [])
+
+  // Similar pattern for handleNodeLongPress to avoid dependency cycles
+  const handleNodeLongPressRef = useRef<any>(null)
+  const handleNodeLongPressWrapper = useCallback((nodeId: string) => {
+    handleNodeLongPressRef.current?.(nodeId)
   }, [])
 
   // Extract appearance config to stable values to avoid deep nested dependencies
@@ -155,6 +163,7 @@ function Shell() {
         customTextColor,
         addNeighbor: addNeighborWrapper,
         onDeleteNode: deleteNodeWrapper,
+        onLongPress: handleNodeLongPressWrapper,
         id: n.id,
         selectionCount,
         availableTypes: doc.configuration?.nodeTypes || [],
@@ -164,7 +173,7 @@ function Shell() {
       },
       selected: false,
     }
-  }, [doc.configuration?.nodeTypes, appearanceConfig, addNeighborWrapper, deleteNodeWrapper, selectionCount, onOpenDetails])
+  }, [doc.configuration?.nodeTypes, appearanceConfig, addNeighborWrapper, deleteNodeWrapper, handleNodeLongPressWrapper, selectionCount, onOpenDetails])
 
   const toRFEdge = useCallback((e: TGraphEdge) => ({
     id: e.id, source: e.source, target: e.target, label: e.label ?? '',
@@ -469,6 +478,60 @@ function Shell() {
     }
   }
 
+  const handleNodeClick: NodeMouseHandler = useCallback((event, node) => {
+    if (linkMode) {
+      if (!linkModeFirstNode) {
+        // First node selected in link mode
+        setLinkModeFirstNode(node.id)
+        setNodes(nodes => nodes.map(n => ({
+          ...n,
+          selected: n.id === node.id
+        })))
+      } else if (linkModeFirstNode === node.id) {
+        // Clicked same node, deselect
+        setLinkModeFirstNode(null)
+        setNodes(nodes => nodes.map(n => ({
+          ...n,
+          selected: false
+        })))
+      } else {
+        // Second node selected, create connection
+        pushEvent(newEvent('add_edge', { 
+          edge: { 
+            id: cryptoRandomId(), 
+            source: linkModeFirstNode, 
+            target: node.id, 
+            style: { animated: true } 
+          } 
+        }))
+        // Reset link mode
+        setLinkMode(false)
+        setLinkModeFirstNode(null)
+        setNodes(nodes => nodes.map(n => ({
+          ...n,
+          selected: false
+        })))
+      }
+    }
+  }, [linkMode, linkModeFirstNode, pushEvent, setNodes])
+
+  // Handle long-press on node to activate link mode
+  const handleNodeLongPress = useCallback((nodeId: string) => {
+    if (!linkMode) {
+      // Activate link mode and select this node as first
+      setLinkMode(true)
+      setLinkModeFirstNode(nodeId)
+      setNodes(nodes => nodes.map(n => ({
+        ...n,
+        selected: n.id === nodeId
+      })))
+    }
+  }, [linkMode, setNodes])
+
+  useEffect(() => {
+    handleNodeLongPressRef.current = handleNodeLongPress
+  }, [handleNodeLongPress])
+
   const unsavedCount = cursor - lastSavedCursor
 
   return (
@@ -606,8 +669,9 @@ function Shell() {
             edges={edges}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
-            onConnect={() => { }}
-            onNodeDragStop={(_: any, node: any) => {
+            onConnect={undefined} // Disable default drag-to-connect (not mobile-friendly)
+            onNodeClick={handleNodeClick}
+            onNodeDragStop={(_, node) => {
               pushEvent(newEvent('move_node', { id: node.id, position: node.position }))
             }}
 
@@ -667,6 +731,10 @@ function Shell() {
         nodeTypes={doc.configuration?.nodeTypes || []}
         onAddNode={addNode}
         onDeleteSelected={onDeleteSelection}
+        onConnect={connectFromSelected}
+        linkMode={linkMode}
+        onLinkModeChange={setLinkMode}
+        linkModeSelectionCount={linkModeFirstNode ? 1 : 0}
         selectionCount={selectionCount}
         hidden={isTopMenuOpen}
       />

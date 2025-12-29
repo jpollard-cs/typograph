@@ -17,6 +17,7 @@ type Props = {
     textColor?: string,
     addNeighbor?: (kind: string, fromId: string, side: 'left' | 'right' | 'top' | 'bottom') => void,
     onDeleteNode?: (nodeId: string) => void,
+    onLongPress?: (nodeId: string) => void,
     id?: string,
     availableTypes?: Array<{ type: string, label: string, icon?: string }>,
     onOpenDetails?: (id: string) => void,
@@ -78,6 +79,56 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
 
   // Check if device supports hover (desktop)
   const supportsHover = typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches
+  
+  // Long-press detection for mobile link mode activation
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [isLongPressing, setIsLongPressing] = useState(false)
+
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    // Don't trigger long-press if clicking on buttons or interactive elements
+    const target = e.target as HTMLElement
+    if (target.tagName === 'BUTTON' || target.tagName === 'INPUT' || target.closest('button, input')) {
+      return
+    }
+
+    setIsLongPressing(false)
+    longPressTimerRef.current = setTimeout(() => {
+      setIsLongPressing(true)
+      if (data.onLongPress) {
+        data.onLongPress(id)
+        // Add haptic feedback if available
+        if (navigator.vibrate) {
+          navigator.vibrate(50)
+        }
+      }
+    }, 500) // 500ms for long-press
+  }, [data, id])
+
+  const handleTouchEnd = useCallback(() => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current)
+      longPressTimerRef.current = null
+    }
+    setIsLongPressing(false)
+  }, [])
+
+  const handleTouchMove = useCallback(() => {
+    // Cancel long-press if user starts dragging
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current)
+      longPressTimerRef.current = null
+    }
+    setIsLongPressing(false)
+  }, [])
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (longPressTimerRef.current) {
+        clearTimeout(longPressTimerRef.current)
+      }
+    }
+  }, [])
   
   // Select this node programmatically
   const selectThisNode = useCallback(() => {
@@ -181,7 +232,13 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   }), [selected, expanded, data.mermaidTheme, data.mermaidThemeVariables])
 
   return (
-    <div className={`node-box kind-${data.kind} ${expanded ? 'expanded' : ''}`} style={style}>
+    <div 
+      className={`node-box kind-${data.kind} ${expanded ? 'expanded' : ''} ${isLongPressing ? 'long-pressing' : ''}`} 
+      style={style}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      onTouchMove={handleTouchMove}
+    >
       <NodeToolbar isVisible={!!selected && selectionCount === 1} position={Position.Top} offset={8}>
         {/* Level 1: Primary action buttons - Add and Delete */}
         {!showNodeTypes && (
