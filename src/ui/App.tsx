@@ -109,6 +109,8 @@ function Shell() {
 
   const [nodes, setNodes, onNodesChange] = useNodesState<any>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<any>([])
+  const [linkMode, setLinkMode] = useState(false)
+  const [linkModeFirstNode, setLinkModeFirstNode] = useState<string | null>(null)
 
   // Derive selection count directly from state to avoid extra renders/redeclaration issues
   const selectionCount = nodes.filter(n => n.selected).length + edges.filter(e => e.selected).length
@@ -439,6 +441,43 @@ function Shell() {
     }
   }
 
+  const handleNodeClick = useCallback((_event: any, node: any) => {
+    if (linkMode) {
+      if (!linkModeFirstNode) {
+        // First node selected in link mode
+        setLinkModeFirstNode(node.id)
+        setNodes(nodes => nodes.map(n => ({
+          ...n,
+          selected: n.id === node.id
+        })))
+      } else if (linkModeFirstNode === node.id) {
+        // Clicked same node, deselect
+        setLinkModeFirstNode(null)
+        setNodes(nodes => nodes.map(n => ({
+          ...n,
+          selected: false
+        })))
+      } else {
+        // Second node selected, create connection
+        pushEvent(newEvent('add_edge', { 
+          edge: { 
+            id: cryptoRandomId(), 
+            source: linkModeFirstNode, 
+            target: node.id, 
+            style: { animated: true } 
+          } 
+        }))
+        // Reset link mode
+        setLinkMode(false)
+        setLinkModeFirstNode(null)
+        setNodes(nodes => nodes.map(n => ({
+          ...n,
+          selected: false
+        })))
+      }
+    }
+  }, [linkMode, linkModeFirstNode, pushEvent, setNodes])
+
   const unsavedCount = cursor - lastSavedCursor
 
   return (
@@ -551,6 +590,7 @@ function Shell() {
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={() => { }}
+            onNodeClick={handleNodeClick}
             onNodeDragStop={(_: any, node: any) => {
               pushEvent(newEvent('move_node', { id: node.id, position: node.position }))
             }}
@@ -612,6 +652,9 @@ function Shell() {
         onAddNode={addNode}
         onDeleteSelected={onDeleteSelection}
         onConnect={connectFromSelected}
+        linkMode={linkMode}
+        onLinkModeChange={setLinkMode}
+        linkModeSelectionCount={linkModeFirstNode ? 1 : 0}
         selectionCount={selectionCount}
       />
     </div>

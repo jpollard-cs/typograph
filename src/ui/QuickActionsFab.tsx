@@ -11,19 +11,33 @@ interface Props {
   onAddNode: (type: string) => void
   onDeleteSelected?: () => void
   onConnect?: () => void
+  linkMode?: boolean
+  onLinkModeChange?: (enabled: boolean) => void
+  linkModeSelectionCount?: number
   selectionCount?: number
 }
 
-export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, onConnect, selectionCount = 0 }: Props) {
+export function QuickActionsFab({ 
+  nodeTypes, 
+  onAddNode, 
+  onDeleteSelected, 
+  onConnect, 
+  linkMode: externalLinkMode = false,
+  onLinkModeChange,
+  linkModeSelectionCount = 0,
+  selectionCount = 0 
+}: Props) {
   const [isExpanded, setIsExpanded] = useState(false)
   const [showNodeTypes, setShowNodeTypes] = useState(false)
   const [showSearch, setShowSearch] = useState(false) // Mobile: typeahead mode
   const [searchLocked, setSearchLocked] = useState(false) // Whether user has interacted with search
   const [filter, setFilter] = useState('')
-  const [linkMode, setLinkMode] = useState(false) // Link mode for mobile connection
   const containerRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const mobileSearchRef = useRef<HTMLInputElement>(null)
+  
+  // Use external link mode if provided, otherwise use internal state
+  const linkMode = externalLinkMode
   
   // Check if device supports hover (desktop) - use state to handle SSR and re-check
   const [supportsHover, setSupportsHover] = useState(false)
@@ -125,9 +139,11 @@ export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, onConn
   }, [onDeleteSelected])
 
   const handleToggleLinkMode = useCallback(() => {
-    setLinkMode(prev => !prev)
+    if (onLinkModeChange) {
+      onLinkModeChange(!linkMode)
+    }
     setIsExpanded(false)
-  }, [])
+  }, [linkMode, onLinkModeChange])
 
   const handleConnect = useCallback(() => {
     if (onConnect) {
@@ -136,13 +152,7 @@ export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, onConn
     }
   }, [onConnect])
 
-  // Auto-connect when exactly 2 nodes are selected in link mode
-  useEffect(() => {
-    if (linkMode && selectionCount === 2 && onConnect) {
-      onConnect()
-      setLinkMode(false)
-    }
-  }, [linkMode, selectionCount, onConnect])
+  // Remove the auto-connect effect since we handle it in App.tsx now
 
   // Get quick types (first 4) and filtered other types
   const quickTypes = nodeTypes.slice(0, 4)
@@ -285,12 +295,12 @@ export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, onConn
       {/* Main actions menu - Level 1 */}
       {isExpanded && !showNodeTypes && (
         <div className="fab-actions-list">
-          {/* Connect action - show if exactly 2 nodes are selected OR link mode is active */}
-          {((selectionCount === 2 && onConnect) || (linkMode && selectionCount < 2)) && (
+          {/* Connect action - show if exactly 2 nodes are selected (normal mode) */}
+          {selectionCount === 2 && onConnect && !linkMode && (
             <button
-              className={`fab-action-item ${selectionCount === 2 ? 'primary' : 'secondary'}`}
-              onClick={selectionCount === 2 ? handleConnect : undefined}
-              title={selectionCount === 2 ? 'Connect 2 selected nodes' : `Link Mode: Select ${2 - selectionCount} more node${2 - selectionCount !== 1 ? 's' : ''}`}
+              className="fab-action-item primary"
+              onClick={handleConnect}
+              title="Connect 2 selected nodes"
             >
               <span className="fab-action-icon">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -298,14 +308,12 @@ export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, onConn
                   <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
                 </svg>
               </span>
-              <span className="fab-action-label">
-                {selectionCount === 2 ? 'Connect Nodes' : `Link Mode (${selectionCount}/2)`}
-              </span>
+              <span className="fab-action-label">Connect Nodes</span>
             </button>
           )}
           
           {/* Delete action - only show if something is selected */}
-          {selectionCount > 0 && onDeleteSelected && (
+          {selectionCount > 0 && onDeleteSelected && !linkMode && (
             <button
               className="fab-action-item danger"
               onClick={handleDelete}
@@ -321,8 +329,8 @@ export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, onConn
             </button>
           )}
           
-          {/* Link Mode toggle - only show when no nodes are selected */}
-          {selectionCount === 0 && onConnect && (
+          {/* Link Mode toggle - only show when no nodes are selected or when already in link mode */}
+          {(selectionCount === 0 || linkMode) && onConnect && (
             <button
               className={`fab-action-item ${linkMode ? 'active' : 'secondary'}`}
               onClick={handleToggleLinkMode}
@@ -389,8 +397,8 @@ export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, onConn
               <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
             </svg>
             <span className="link-mode-text">
-              {selectionCount === 0 ? 'Tap 2 nodes to connect' : 
-               selectionCount === 1 ? 'Tap 1 more node' : 
+              {linkModeSelectionCount === 0 ? 'Tap 2 nodes to connect' : 
+               linkModeSelectionCount === 1 ? 'Tap 1 more node' : 
                'Connecting...'}
             </span>
           </div>
