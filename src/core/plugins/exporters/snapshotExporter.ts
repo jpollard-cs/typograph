@@ -9,6 +9,7 @@ import { replay } from '../../history'
 export class SnapshotExportPlugin implements IExportPlugin {
   format = 'snapshot'
   description = 'Current diagram state without event history'
+  menuLabel = 'Export Snapshot (HTML)'
   extension = '.snapshot.json'
 
   async export(doc: TGraphDoc, _config: TTypographConfig): Promise<string> {

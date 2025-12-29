@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import { DEFAULT_CONFIG } from '../core/config'
 import type { TGraphNode, TTheme, TBackgroundPattern, TLayoutAlgorithm, TLayoutDirection, TEdgeRouting, TMermaidTheme } from '../core/graphSchema'
 import { LayoutSettings } from './LayoutSettings'
+import type { IExportPlugin, IImportPlugin } from '../core/plugins/types'
 
 type Props = {
     onLayout: () => void
@@ -21,6 +22,12 @@ type Props = {
     showMinimap: boolean
     onToggleMinimap: () => void
     availableTypes: Array<{ type: string, label: string, icon?: string }>
+
+    // Plugin support
+    exportPlugins?: IExportPlugin[]
+    importPlugins?: IImportPlugin[]
+    onExport?: (format: string) => void
+    onImport?: (format: string, file: File) => void
 
     // Theme and appearance
     theme: TTheme
@@ -144,12 +151,50 @@ export function TopMenu(props: Props) {
                                     <button className="dropdown-close" onClick={closeMenu}>✕</button>
                                 </div>
                             )}
-                            <button onClick={() => handleMenuItemClick(props.onExportJSON)}>
-                                Export JSON {props.unsavedCount > 0 && `(${props.unsavedCount}*)`}
-                            </button>
-                            <button onClick={() => handleMenuItemClick(props.onExportSnapshot)}>Export Snapshot (HTML)</button>
+                            
+                            {/* Dynamic Export Plugins */}
+                            {props.exportPlugins && props.exportPlugins.length > 0 ? (
+                                props.exportPlugins.map(plugin => (
+                                    <button 
+                                        key={plugin.format}
+                                        onClick={() => handleMenuItemClick(() => props.onExport?.(plugin.format))}
+                                    >
+                                        {plugin.menuLabel} {plugin.format === 'json' && props.unsavedCount > 0 && `(${props.unsavedCount}*)`}
+                                    </button>
+                                ))
+                            ) : (
+                                <>
+                                    <button onClick={() => handleMenuItemClick(props.onExportJSON)}>
+                                        Export JSON {props.unsavedCount > 0 && `(${props.unsavedCount}*)`}
+                                    </button>
+                                    <button onClick={() => handleMenuItemClick(props.onExportSnapshot)}>Export Snapshot (HTML)</button>
+                                </>
+                            )}
+                            
                             <div className="separator" />
-                            <button onClick={() => handleMenuItemClick(() => fileInputRef.current?.click())}>Import JSON...</button>
+                            
+                            {/* Dynamic Import Plugins */}
+                            {props.importPlugins && props.importPlugins.length > 0 ? (
+                                props.importPlugins.map(plugin => (
+                                    <div key={plugin.format}>
+                                        <button onClick={() => handleMenuItemClick(() => {
+                                            importFileInputRefs.current[plugin.format]?.click()
+                                        })}>
+                                            {plugin.menuLabel}
+                                        </button>
+                                        <input
+                                            ref={el => importFileInputRefs.current[plugin.format] = el}
+                                            type="file"
+                                            accept={plugin.extensions.join(',')}
+                                            onChange={handleImportFileChange(plugin.format)}
+                                            style={{ display: 'none' }}
+                                        />
+                                    </div>
+                                ))
+                            ) : (
+                                <button onClick={() => handleMenuItemClick(() => fileInputRef.current?.click())}>Import JSON...</button>
+                            )}
+                            
                             <button onClick={() => handleMenuItemClick(props.onPurge)} className="danger">Clear All</button>
                         </div>
                     )}

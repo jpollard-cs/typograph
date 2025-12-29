@@ -52,6 +52,7 @@ describe('JsonImportPlugin', () => {
     const plugin = new JsonImportPlugin()
     expect(plugin.format).toBe('json')
     expect(plugin.extensions).toContain('.json')
+    expect(plugin.menuLabel).toBeTruthy()
     expect(plugin.description).toBeTruthy()
   })
 })

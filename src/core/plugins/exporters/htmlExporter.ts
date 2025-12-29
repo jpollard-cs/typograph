@@ -8,6 +8,7 @@ import type { TTypographConfig } from '../../config'
 export class HtmlExportPlugin implements IExportPlugin {
   format = 'html'
   description = 'Standalone HTML document with embedded diagram'
+  menuLabel = 'Export HTML'
   extension = '.html'
 
   async export(doc: TGraphDoc, config: TTypographConfig): Promise<string> {

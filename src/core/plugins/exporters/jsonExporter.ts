@@ -8,6 +8,7 @@ import type { TTypographConfig } from '../../config'
 export class JsonExportPlugin implements IExportPlugin {
   format = 'json'
   description = 'Complete diagram with event history'
+  menuLabel = 'Export JSON'
   extension = '.json'
 
   async export(doc: TGraphDoc, _config: TTypographConfig): Promise<string> {

@@ -399,48 +399,56 @@ function Shell() {
   const redo = () => setCursor(c => Math.min(((doc as any).events?.length ?? 0), c + 1))
   const purge = () => { setDoc({ ...doc, snapshot: current, events: [] }); setCursor(0); setLastSavedCursor(0) }
 
-  const exportJSON = async () => {
-    const jsonPlugin = pluginRegistry.getExportPlugin('json')
-    if (!jsonPlugin) {
-      alert('JSON export plugin not found')
+  // Generic export handler for any plugin
+  const handleExport = async (format: string) => {
+    const plugin = pluginRegistry.getExportPlugin(format)
+    if (!plugin) {
+      alert(`Export plugin for format '${format}' not found`)
       return
     }
-    const exported = await jsonPlugin.export(doc, DEFAULT_CONFIG)
-    download('orchestrator.json', exported)
-    setLastSavedCursor(cursor)
-  }
-  
-  const exportSnapshot = async () => {
-    const snapshotPlugin = pluginRegistry.getExportPlugin('snapshot')
-    if (!snapshotPlugin) {
-      alert('Snapshot export plugin not found')
-      return
+    
+    try {
+      const exported = await plugin.export(doc, DEFAULT_CONFIG)
+      const filename = `orchestrator${plugin.extension}`
+      download(filename, exported)
+      
+      // Update saved cursor for JSON format
+      if (format === 'json') {
+        setLastSavedCursor(cursor)
+      }
+    } catch (e) {
+      alert(`Export failed: ${(e as Error).message}`)
     }
-    const exported = await snapshotPlugin.export(doc, DEFAULT_CONFIG)
-    download('orchestrator.snapshot.json', exported)
   }
 
-  async function importJSON(file: File) {
+  // Generic import handler for any plugin
+  const handleImport = async (format: string, file: File) => {
+    const plugin = pluginRegistry.getImportPlugin(format)
+    if (!plugin) {
+      alert(`Import plugin for format '${format}' not found`)
+      return
+    }
+    
     const reader = new FileReader()
     reader.onload = async () => {
       try {
         const content = String(reader.result)
-        const jsonPlugin = pluginRegistry.getImportPlugin('json')
-        if (!jsonPlugin) {
-          alert('JSON import plugin not found')
-          return
-        }
-        const parsed = await jsonPlugin.import(content)
+        const parsed = await plugin.import(content)
         setDoc(parsed)
         const len = (parsed as any).events?.length ?? 0
         setCursor(len)
         setLastSavedCursor(len)
       } catch (e) {
-        alert('Invalid file: ' + (e as Error).message)
+        alert(`Import failed: ${(e as Error).message}`)
       }
     }
     reader.readAsText(file)
   }
+
+  // Legacy handlers (for backward compatibility during transition)
+  const exportJSON = async () => handleExport('json')
+  const exportSnapshot = async () => handleExport('snapshot')
+  async function importJSON(file: File) { return handleImport('json', file) }
 
   function onDeleteSelection() {
     const selectedNodes = nodes.filter(n => n.selected).map(n => n.id)
@@ -517,6 +525,12 @@ function Shell() {
           showMinimap={showMinimap}
           onToggleMinimap={() => setShowMinimap(s => !s)}
           availableTypes={doc.configuration?.nodeTypes || []}
+          
+          // Plugin support
+          exportPlugins={pluginRegistry.getAllExportPlugins()}
+          importPlugins={pluginRegistry.getAllImportPlugins()}
+          onExport={handleExport}
+          onImport={handleImport}
           
           // Theme and appearance
           theme={doc.theme}

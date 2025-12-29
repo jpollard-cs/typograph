@@ -21,6 +21,7 @@ import type { TTypographConfig } from '../../config'
 export class MermaidExportPlugin implements IExportPlugin {
   format = 'mermaid'
   description = 'Mermaid flowchart diagram'
+  menuLabel = 'Export as Mermaid'
   extension = '.mmd'
 
   async export(doc: TGraphDoc, _config: TTypographConfig): Promise<string> {

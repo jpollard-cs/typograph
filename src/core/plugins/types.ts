@@ -11,6 +11,9 @@ export interface IExportPlugin {
   /** Human-readable description of the format */
   description: string
   
+  /** Menu display text (e.g., 'Export JSON', 'Export as Mermaid') */
+  menuLabel: string
+  
   /** File extension for the exported format (e.g., '.json', '.html') */
   extension: string
   
@@ -27,6 +30,9 @@ export interface IImportPlugin {
   
   /** Human-readable description of the format */
   description: string
+  
+  /** Menu display text (e.g., 'Import JSON', 'Import Mermaid') */
+  menuLabel: string
   
   /** File extensions this importer can handle (e.g., ['.json']) */
   extensions: string[]

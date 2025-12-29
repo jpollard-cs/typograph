@@ -110,10 +110,13 @@ Export plugins convert diagrams to different formats.
 interface IExportPlugin {
   format: string              // Format identifier (e.g., 'json', 'html')
   description: string         // Human-readable description
+  menuLabel: string           // Menu display text (e.g., 'Export JSON', 'Export as Mermaid')
   extension: string           // File extension (e.g., '.json', '.html')
   export(doc: TGraphDoc, config: TTypographConfig): Promise<string>
 }
 ```
+
+**Note**: Custom plugins automatically appear in the File menu using the `menuLabel` field.
 
 ### IImportPlugin
 
@@ -123,10 +126,13 @@ Import plugins parse external formats into Typograph documents.
 interface IImportPlugin {
   format: string              // Format identifier
   description: string         // Human-readable description
+  menuLabel: string           // Menu display text (e.g., 'Import JSON', 'Import Mermaid')
   extensions: string[]        // Supported file extensions
   import(content: string): Promise<TGraphDoc>
 }
 ```
+
+**Note**: Custom plugins automatically appear in the File menu using the `menuLabel` field.
 
 ### Future Extensions
 
@@ -234,12 +240,20 @@ npx tsx src/cli/cli.ts export diagram.json -f invalid
 
 This section provides comprehensive guides for creating your own custom plugins.
 
+### Automatic Menu Integration
+
+**New in this version**: Custom plugins automatically appear in the File menu once registered! Simply set the `menuLabel` field in your plugin, and it will be displayed in the appropriate section:
+- Export plugins appear in the export section with their `menuLabel`
+- Import plugins appear in the import section with their `menuLabel`
+
+No additional UI code needed - just register your plugin and it's ready to use.
+
 ### Understanding the Plugin Lifecycle
 
-1. **Plugin Creation** - Implement the interface with required properties and methods
+1. **Plugin Creation** - Implement the interface with required properties and methods (including `menuLabel`)
 2. **Registration** - Register your plugin with the global registry
-3. **Discovery** - Users can query available plugins
-4. **Execution** - The plugin is invoked to perform export/import
+3. **Automatic Discovery** - Plugin automatically appears in File menu
+4. **Execution** - The plugin is invoked when user selects it from the menu
 
 ### Step-by-Step: Creating an Export Plugin
 
@@ -263,6 +277,7 @@ export class MermaidExportPlugin implements IExportPlugin {
   
   // Required: Human-readable description
   description = 'Export to Mermaid diagram format'
+  menuLabel = 'Export as Mermaid'
   
   // Required: File extension for exported files
   extension = '.mmd'
@@ -283,6 +298,7 @@ Here's a complete implementation that exports to Mermaid format:
 export class MermaidExportPlugin implements IExportPlugin {
   format = 'mermaid'
   description = 'Export to Mermaid diagram format'
+  menuLabel = 'Export as Mermaid'
   extension = '.mmd'
 
   async export(doc: TGraphDoc, _config: TTypographConfig): Promise<string> {

@@ -13,6 +13,7 @@ describe('MermaidExportPlugin (Example)', () => {
   it('should have correct metadata', () => {
     expect(plugin.format).toBe('mermaid')
     expect(plugin.extension).toBe('.mmd')
+    expect(plugin.menuLabel).toBeTruthy()
     expect(plugin.description).toBeTruthy()
   })
 

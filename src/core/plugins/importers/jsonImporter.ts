@@ -8,6 +8,7 @@ import { migrateToDoc } from '../../migrations'
 export class JsonImportPlugin implements IImportPlugin {
   format = 'json'
   description = 'Import diagram from JSON format'
+  menuLabel = 'Import JSON...'
   extensions = ['.json']
 
   async import(content: string): Promise<TGraphDoc> {
