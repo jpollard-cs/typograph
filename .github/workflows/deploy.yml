@@ -26,6 +26,8 @@ jobs:
           cache: 'npm'
 
       - name: Install and Build
+        env:
+          VITE_ENABLE_DEMO_PLUGINS: 'true'
         run: |
           npm ci
           npm run build

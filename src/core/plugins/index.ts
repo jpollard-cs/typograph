@@ -31,5 +31,23 @@ export function registerBuiltinPlugins(): void {
   pluginRegistry.registerImportPlugin(new JsonImportPlugin())
 }
 
+/**
+ * Register example plugins for demo/GitHub Pages builds
+ * Controlled by VITE_ENABLE_DEMO_PLUGINS environment variable
+ */
+export function registerDemoPlugins(): void {
+  // Only load example plugins if explicitly enabled (e.g., for GitHub Pages demo)
+  if (import.meta.env.VITE_ENABLE_DEMO_PLUGINS === 'true') {
+    // Lazy load to avoid bundling in production builds
+    import('./examples/mermaidExporter').then(({ MermaidExportPlugin }) => {
+      pluginRegistry.registerExportPlugin(new MermaidExportPlugin())
+      console.info('Demo plugins enabled: Mermaid export plugin registered')
+    })
+  }
+}
+
 // Auto-register built-in plugins when module is imported
 registerBuiltinPlugins()
+
+// Auto-register demo plugins if enabled
+registerDemoPlugins()

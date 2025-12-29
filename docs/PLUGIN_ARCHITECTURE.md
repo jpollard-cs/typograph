@@ -165,6 +165,20 @@ interface IImportPlugin {
 
 The repository includes example plugins in `src/core/plugins/examples/` that demonstrate how to create custom plugins. These are **not registered by default** because Typograph's node types are flexible and domain-specific.
 
+### Demo Mode (GitHub Pages)
+
+For demo and GitHub Pages builds, example plugins can be automatically enabled using the `VITE_ENABLE_DEMO_PLUGINS` environment variable:
+
+```bash
+# Enable demo plugins for local development
+VITE_ENABLE_DEMO_PLUGINS=true npm run dev
+
+# Or build with demo plugins
+VITE_ENABLE_DEMO_PLUGINS=true npm run build
+```
+
+When enabled, example plugins are automatically registered at startup and appear in the File menu.
+
 ### Mermaid Export Plugin (Example)
 
 **Location**: `src/core/plugins/examples/mermaidExporter.ts`  
@@ -173,7 +187,7 @@ The repository includes example plugins in `src/core/plugins/examples/` that dem
 
 An example plugin that exports diagrams to Mermaid flowchart format. **Note**: This plugin uses hardcoded node type mappings that may not match your domain. Use it as a template and customize for your needs.
 
-**To use this example:**
+**Manual Registration:**
 
 ```typescript
 import { pluginRegistry, MermaidExportPlugin } from './core/plugins'

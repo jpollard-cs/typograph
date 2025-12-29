@@ -10,6 +10,20 @@ These plugins are provided as examples rather than built-in plugins because:
 2. **Customization**: You should customize these examples to match your specific domain and requirements.
 3. **Learning Resource**: These serve as templates and learning resources for creating your own plugins.
 
+## Demo Mode
+
+For GitHub Pages and demo builds, example plugins can be automatically enabled using the `VITE_ENABLE_DEMO_PLUGINS` environment variable:
+
+```bash
+# Enable demo plugins for local development
+VITE_ENABLE_DEMO_PLUGINS=true npm run dev
+
+# Or build with demo plugins
+VITE_ENABLE_DEMO_PLUGINS=true npm run build
+```
+
+When enabled, example plugins are automatically registered and appear in the File menu.
+
 ## Available Examples
 
 ### Mermaid Export Plugin
