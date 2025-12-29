@@ -577,6 +577,23 @@ function Shell() {
               layout: { ...d.configuration?.layout, edgeRouting: routing }
             }
           }))}
+          nodeSpacing={doc.configuration?.layout?.nodeSpacing || 80}
+          onNodeSpacingChange={(spacing) => setDoc(d => ({
+            ...d,
+            configuration: {
+              ...d.configuration,
+              layout: { ...d.configuration?.layout, nodeSpacing: spacing }
+            }
+          }))}
+          layerSpacing={doc.configuration?.layout?.layerSpacing || 100}
+          onLayerSpacingChange={(spacing) => setDoc(d => ({
+            ...d,
+            configuration: {
+              ...d.configuration,
+              layout: { ...d.configuration?.layout, layerSpacing: spacing }
+            }
+          }))}
+          nodeCount={current.nodes.length}
         />
 
         <div className="canvas-container" title="Tip: Use Import JSON to load your orchestrator file">
