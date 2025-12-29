@@ -139,7 +139,7 @@ export function MobileControlBar({
       )}
 
       <div className="mobile-control-buttons">
-        {/* Panel Controls Button */}
+        {/* Panel Controls Button - sidebar icon */}
         {onDesktopPanelModeChange && (
           <button
             className={`mobile-control-btn ${showPanelMenu ? 'active' : ''}`}
@@ -147,39 +147,40 @@ export function MobileControlBar({
               setShowPanelMenu(!showPanelMenu)
               setShowCanvasMenu(false)
             }}
-            title="Panel Controls"
+            title="Panel Size"
+            aria-label="Panel Size"
           >
-            {desktopPanelMode === 'quarter' && '¼'}
-            {desktopPanelMode === 'half' && '½'}
-            {desktopPanelMode === 'full' && '⬛'}
-            {desktopPanelMode === 'hidden' && '◻'}
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <line x1="9" y1="3" x2="9" y2="21" />
+            </svg>
           </button>
         )}
 
-        {/* Canvas Controls Button */}
+        {/* Canvas Controls Button - layers/view icon */}
         <button
           className={`mobile-control-btn ${showCanvasMenu ? 'active' : ''}`}
           onClick={() => {
             setShowCanvasMenu(!showCanvasMenu)
             setShowPanelMenu(false)
           }}
-          title="Canvas Controls"
+          title="View Controls"
+          aria-label="View Controls"
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="8" x2="12" y2="12" />
-            <line x1="12" y1="16" x2="12.01" y2="16" />
+            <polygon points="12 2 2 7 12 12 22 7 12 2" />
+            <polyline points="2 17 12 22 22 17" />
+            <polyline points="2 12 12 17 22 12" />
           </svg>
         </button>
 
-        {/* QuickActionsFab - integrated mode */}
+        {/* QuickActionsFab - not integrated, standalone */}
         <div className="mobile-control-fab-wrapper">
           <QuickActionsFab
             nodeTypes={nodeTypes}
             onAddNode={onAddNode}
             onDeleteSelected={onDeleteSelected}
             selectionCount={selectionCount}
-            mobileIntegrated={true}
           />
         </div>
       </div>
@@ -193,10 +194,11 @@ export function MobileControlBar({
           .mobile-control-bar {
             position: fixed;
             bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-            right: 16px;
+            left: 50%;
+            transform: translateX(-50%);
             display: flex;
             flex-direction: column;
-            align-items: flex-end;
+            align-items: center;
             gap: 12px;
             z-index: 4000;
           }
@@ -242,11 +244,7 @@ export function MobileControlBar({
             flex-direction: column-reverse;
             gap: 8px;
             margin-bottom: 8px;
-            align-items: flex-end;
-          }
-
-          .mobile-menu-popup.canvas-menu {
-            margin-right: 68px;
+            align-items: center;
           }
 
           .mobile-menu-item {

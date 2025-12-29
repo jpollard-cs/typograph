@@ -924,6 +924,16 @@ textarea {
     display: none !important;
   }
   
+  /* Hide right panel desktop controls on mobile - consolidated in mobile control bar */
+  .desktop-panel-controls {
+    display: none !important;
+  }
+  
+  /* Hide right panel mobile FABs on mobile - consolidated in mobile control bar */
+  .mobile-panel-fab-container {
+    display: none !important;
+  }
+  
   /* Form group tweaks for mobile */
   .form-group {
     margin-bottom: 12px;
