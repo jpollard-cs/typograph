@@ -797,12 +797,41 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
                 height: 38px !important;
                 border-radius: 50% !important;
                 flex-shrink: 0;
+                overflow: visible !important;
             }
             
             .toolbar-submenu-mobile .toolbar-circle-btn .circle-icon {
                 width: 38px !important;
                 min-width: 38px !important;
                 height: 38px !important;
+                font-size: 18px !important;
+            }
+            
+            /* Fallback for FontAwesome icons that fail to load on mobile */
+            @media (max-width: 768px) {
+                .toolbar-submenu-mobile .toolbar-circle-btn .circle-icon i[class*="fa-"]:not(:empty)::before {
+                    content: none;
+                }
+                .toolbar-submenu-mobile .toolbar-circle-btn .circle-icon i.fa-robot::after,
+                .toolbar-submenu-mobile .toolbar-circle-btn .circle-icon i.fa-solid.fa-robot::after {
+                    content: "🤖";
+                    font-family: inherit;
+                }
+                .toolbar-submenu-mobile .toolbar-circle-btn .circle-icon i.fa-microchip::after,
+                .toolbar-submenu-mobile .toolbar-circle-btn .circle-icon i.fa-solid.fa-microchip::after {
+                    content: "🧩";
+                    font-family: inherit;
+                }
+                .toolbar-submenu-mobile .toolbar-circle-btn .circle-icon i.fa-wrench::after,
+                .toolbar-submenu-mobile .toolbar-circle-btn .circle-icon i.fa-solid.fa-wrench::after {
+                    content: "🛠️";
+                    font-family: inherit;
+                }
+                .toolbar-submenu-mobile .toolbar-circle-btn .circle-icon i.fa-git-alt::after,
+                .toolbar-submenu-mobile .toolbar-circle-btn .circle-icon i.fa-brands.fa-git-alt::after {
+                    content: "📦";
+                    font-family: inherit;
+                }
             }
             
             /* Hide labels on mobile - only show icons */
