@@ -78,7 +78,7 @@ program.command('export <filename>')
             if (!exportPlugin) {
                 console.error(`Export format '${options.format}' not supported`)
                 console.log('Available formats:', pluginRegistry.getAllExportPlugins().map(p => p.format).join(', '))
-                return
+                process.exit(1)
             }
 
             const output = options.output || filename.replace('.json', exportPlugin.extension)

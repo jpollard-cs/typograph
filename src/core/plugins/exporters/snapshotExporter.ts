@@ -13,7 +13,7 @@ export class SnapshotExportPlugin implements IExportPlugin {
 
   async export(doc: TGraphDoc, _config: TTypographConfig): Promise<string> {
     // Get the current state by replaying all events
-    const events = (doc as any).events || []
+    const events = doc.events || []
     const current = replay(doc, events.length)
     
     // Create a new document with the current state as snapshot and no events
