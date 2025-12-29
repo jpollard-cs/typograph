@@ -260,7 +260,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                                 className={`minimap-toggle ${props.showMinimap ? 'active' : ''}`}
                                 onClick={() => handleMenuItemClick(props.onToggleMinimap)}
                             >
-                                <span className="minimap-icon">🗺️</span>
+                                <span className="minimap-icon"><i className="fa-solid fa-map" /></span>
                                 <span className="minimap-label">{props.showMinimap ? 'Hide' : 'Show'} Minimap</span>
                                 <span className={`minimap-status ${props.showMinimap ? 'on' : 'off'}`}>
                                     {props.showMinimap ? 'ON' : 'OFF'}
