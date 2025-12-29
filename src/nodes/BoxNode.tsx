@@ -850,6 +850,11 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
                 height: 22px;
             }
             
+            /* Increase font-size for Font Awesome icons in submenu (they inherit from font-size) */
+            .toolbar-submenu-mobile .toolbar-circle-btn .circle-icon {
+                font-size: 22px;
+            }
+            
             /* Search icon */
             .toolbar-search-pill svg {
                 width: 18px;
