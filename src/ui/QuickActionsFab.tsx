@@ -11,9 +11,10 @@ interface Props {
   onAddNode: (type: string) => void
   onDeleteSelected?: () => void
   selectionCount?: number
+  hidden?: boolean
 }
 
-export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, selectionCount = 0 }: Props) {
+export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, selectionCount = 0, hidden = false }: Props) {
   const [isExpanded, setIsExpanded] = useState(false)
   const [showNodeTypes, setShowNodeTypes] = useState(false)
   const [showSearch, setShowSearch] = useState(false) // Mobile: typeahead mode
@@ -127,6 +128,11 @@ export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, select
   const filteredTypes = filter
     ? nodeTypes.filter(t => t.label.toLowerCase().includes(filter.toLowerCase()))
     : nodeTypes
+
+  // Don't render if hidden
+  if (hidden) {
+    return null
+  }
 
   return (
     <div className="quick-actions-fab-container" ref={containerRef}>
