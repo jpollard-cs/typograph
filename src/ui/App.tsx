@@ -64,6 +64,7 @@ function Shell() {
   })
   const [showEventLog, setShowEventLog] = useState(false)
   const [activeNodeDetails, setActiveNodeDetails] = useState<TGraphNode | null>(null)
+  const [desktopPanelMode, setDesktopPanelMode] = useState<DesktopPanelMode>('quarter')
 
   const current = useMemo<TGraphState>(() => replay(doc, Math.min(cursor, (doc as any).events?.length ?? 0)), [doc, cursor])
 
@@ -621,6 +622,8 @@ function Shell() {
         onAddNode={addNode}
         onDeleteSelected={onDeleteSelection}
         selectionCount={selectionCount}
+        desktopPanelMode={desktopPanelMode}
+        onDesktopPanelModeChange={setDesktopPanelMode}
       />
 
       <RightPanel
@@ -630,6 +633,8 @@ function Shell() {
         edges={edges}
         onNodeChange={useCallback((id: string, patch: Partial<TGraphNode>) => pushEvent(newEvent('update_node', { id, patch })), [pushEvent])}
         onEdgeChange={useCallback((id: string, patch: Partial<TGraphEdge>) => pushEvent(newEvent('update_edge', { id, patch })), [pushEvent])}
+        desktopPanelMode={desktopPanelMode}
+        onDesktopPanelModeChange={setDesktopPanelMode}
         onAddType={useCallback((t: any) => {
           setDoc(d => {
             const existing = d.configuration?.nodeTypes || []
