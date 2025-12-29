@@ -343,37 +343,46 @@ export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, select
               right: auto;
               left: auto;
               display: flex;
-              flex-direction: row;
+              flex-direction: column-reverse;
               align-items: center;
-              gap: 0;
+              gap: 12px;
               z-index: auto;
             }
             
-            .fab-actions-list,
+            .fab-actions-list {
+              flex-direction: column-reverse;
+              align-items: center;
+              gap: 8px;
+            }
+            
             .fab-submenu-mobile,
             .fab-submenu-desktop {
-              display: none;
+              flex-direction: column-reverse;
+              align-items: center;
             }
             
             .fab-toggle {
-              width: 44px;
-              height: 44px;
-              border-radius: 12px;
-              background: transparent;
-              box-shadow: none;
+              width: 56px;
+              height: 56px;
+              border-radius: 50%;
+              background: linear-gradient(135deg, #18181b 0%, #27272a 100%);
+              box-shadow: 
+                0 4px 16px rgba(0,0,0,0.2),
+                0 2px 4px rgba(0,0,0,0.1),
+                inset 0 1px 0 rgba(255,255,255,0.1);
             }
             
             .fab-toggle:hover {
-              transform: none;
-              box-shadow: none;
+              transform: scale(1.05);
             }
             
             .fab-toggle:active {
-              background: rgba(255, 255, 255, 0.15);
+              background: linear-gradient(135deg, #27272a 0%, #3f3f46 100%);
+              transform: scale(0.95);
             }
             
             .fab-toggle.expanded {
-              background: transparent;
+              background: linear-gradient(135deg, #27272a 0%, #3f3f46 100%);
             }
           }
         ` : ''}

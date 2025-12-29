@@ -598,7 +598,7 @@ function Shell() {
             proOptions={{ hideAttribution: true }}
           >
             <Background {...getBackgroundConfig(doc.configuration?.appearance?.background || 'dots')} />
-            <Controls className="desktop-controls" />
+            <Controls />
             {showMinimap && <MiniMap pannable zoomable />}
           </ReactFlow>
         </div>

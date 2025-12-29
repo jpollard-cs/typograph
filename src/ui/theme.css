@@ -914,9 +914,10 @@ textarea {
     height: 200px;
   }
   
-  /* ReactFlow controls positioning for mobile - hide them since we use MobileControlBar */
-  .canvas-container .react-flow__controls.desktop-controls {
-    display: none !important;
+  /* ReactFlow controls positioning for mobile - keep them visible on left side */
+  .canvas-container .react-flow__controls {
+    bottom: 70px !important;
+    left: 10px !important;
   }
   
   /* Hide desktop QuickActionsFab on mobile - targets the parent in App.tsx */
