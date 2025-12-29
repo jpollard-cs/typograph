@@ -155,6 +155,7 @@ function Shell() {
         customTextColor,
         addNeighbor: addNeighborWrapper,
         onDeleteNode: deleteNodeWrapper,
+        onLongPress: handleNodeLongPress,
         id: n.id,
         selectionCount,
         availableTypes: doc.configuration?.nodeTypes || [],
@@ -164,7 +165,7 @@ function Shell() {
       },
       selected: false,
     }
-  }, [doc.configuration?.nodeTypes, appearanceConfig, addNeighborWrapper, deleteNodeWrapper, selectionCount, onOpenDetails])
+  }, [doc.configuration?.nodeTypes, appearanceConfig, addNeighborWrapper, deleteNodeWrapper, handleNodeLongPress, selectionCount, onOpenDetails])
 
   const toRFEdge = useCallback((e: TGraphEdge) => ({
     id: e.id, source: e.source, target: e.target, label: e.label ?? '',
@@ -477,6 +478,19 @@ function Shell() {
       }
     }
   }, [linkMode, linkModeFirstNode, pushEvent, setNodes])
+
+  // Handle long-press on node to activate link mode
+  const handleNodeLongPress = useCallback((nodeId: string) => {
+    if (!linkMode) {
+      // Activate link mode and select this node as first
+      setLinkMode(true)
+      setLinkModeFirstNode(nodeId)
+      setNodes(nodes => nodes.map(n => ({
+        ...n,
+        selected: n.id === nodeId
+      })))
+    }
+  }, [linkMode, setNodes])
 
   const unsavedCount = cursor - lastSavedCursor
 
