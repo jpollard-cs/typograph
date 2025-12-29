@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
-import { ReactFlow, Background, Controls, MiniMap, ReactFlowProvider, useEdgesState, useNodesState, useReactFlow } from '@xyflow/react'
+import { ReactFlow, Background, Controls, MiniMap, ReactFlowProvider, useEdgesState, useNodesState, useReactFlow, type NodeMouseHandler, type Node } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { BoxNode } from '../nodes/BoxNode'
 import type { TGraphDoc, TGraphState, TGraphEvent, TGraphNode, TGraphEdge } from '../core/graphSchema'
@@ -441,7 +441,7 @@ function Shell() {
     }
   }
 
-  const handleNodeClick = useCallback((_event: any, node: any) => {
+  const handleNodeClick: NodeMouseHandler = useCallback((event, node) => {
     if (linkMode) {
       if (!linkModeFirstNode) {
         // First node selected in link mode
@@ -589,9 +589,9 @@ function Shell() {
             edges={edges}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
-            onConnect={() => { }}
+            onConnect={undefined} // Disable default drag-to-connect (not mobile-friendly)
             onNodeClick={handleNodeClick}
-            onNodeDragStop={(_: any, node: any) => {
+            onNodeDragStop={(_, node) => {
               pushEvent(newEvent('move_node', { id: node.id, position: node.position }))
             }}
 

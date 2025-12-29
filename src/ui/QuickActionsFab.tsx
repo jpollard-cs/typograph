@@ -36,7 +36,6 @@ export function QuickActionsFab({
   const searchInputRef = useRef<HTMLInputElement>(null)
   const mobileSearchRef = useRef<HTMLInputElement>(null)
   
-  // Use external link mode if provided, otherwise use internal state
   const linkMode = externalLinkMode
   
   // Check if device supports hover (desktop) - use state to handle SSR and re-check
@@ -151,8 +150,6 @@ export function QuickActionsFab({
       setIsExpanded(false)
     }
   }, [onConnect])
-
-  // Remove the auto-connect effect since we handle it in App.tsx now
 
   // Get quick types (first 4) and filtered other types
   const quickTypes = nodeTypes.slice(0, 4)
