@@ -836,7 +836,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
         }
         
         .minimap-toggle.active .minimap-icon {
-          color: #10b981;
+          color: #10b981 !important;
         }
         
         .minimap-icon {
