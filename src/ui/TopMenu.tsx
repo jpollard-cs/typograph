@@ -54,6 +54,7 @@ type Props = {
 export function TopMenu(props: Props) {
     const [activeMenu, setActiveMenu] = useState<string | null>(null)
     const fileInputRef = useRef<HTMLInputElement>(null)
+    const importFileInputRefs = useRef<Record<string, HTMLInputElement | null>>({})
     const menuRef = useRef<HTMLDivElement>(null)
     const [isMobile, setIsMobile] = useState(false)
 
@@ -122,6 +123,16 @@ export function TopMenu(props: Props) {
         }
     }, [activeMenu])
 
+    // Handler for import file changes
+    const handleImportFileChange = useCallback((format: string) => {
+        return (e: React.ChangeEvent<HTMLInputElement>) => {
+            if (e.target.files?.[0]) {
+                props.onImport?.(format, e.target.files[0])
+                e.target.value = '' // Reset input
+            }
+        }
+    }, [props])
+
     const quickTypes = props.availableTypes.slice(0, 5)
     const otherTypes = props.availableTypes.filter(t =>
         t.label.toLowerCase().includes(filter.toLowerCase()) &&
@@ -183,7 +194,7 @@ export function TopMenu(props: Props) {
                                             {plugin.menuLabel}
                                         </button>
                                         <input
-                                            ref={el => importFileInputRefs.current[plugin.format] = el}
+                                            ref={el => { importFileInputRefs.current[plugin.format] = el }}
                                             type="file"
                                             accept={plugin.extensions.join(',')}
                                             onChange={handleImportFileChange(plugin.format)}

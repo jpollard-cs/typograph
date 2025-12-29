@@ -8,6 +8,7 @@ import type { TTypographConfig } from '../../config'
 class MockExportPlugin implements IExportPlugin {
   format = 'mock'
   description = 'Mock export plugin'
+  menuLabel = 'Export Mock'
   extension = '.mock'
   
   async export(_doc: TGraphDoc, _config: TTypographConfig): Promise<string> {
@@ -18,6 +19,7 @@ class MockExportPlugin implements IExportPlugin {
 class MockImportPlugin implements IImportPlugin {
   format = 'mock'
   description = 'Mock import plugin'
+  menuLabel = 'Import Mock'
   extensions = ['.mock', '.test']
   
   async import(_content: string): Promise<TGraphDoc> {
