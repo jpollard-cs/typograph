@@ -46,7 +46,7 @@ export function EventLogViewer({ events, onClose, onRestore }: Props) {
           display: flex;
           align-items: center;
           justify-content: center;
-          z-index: 1000;
+          z-index: 10000; /* Must be above MobileBottomSheet (9999) */
         }
         .event-log-modal {
           background: white;

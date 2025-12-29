@@ -28,6 +28,9 @@ languages.mermaid = {
     'variable': /\b[A-Za-z_][A-Za-z0-9_]*\b/
 }
 
+export type PanelMode = 'hidden' | 'half' | 'full'
+export type DesktopPanelMode = 'hidden' | 'quarter' | 'half' | 'full'
+
 type Props = {
     doc: TGraphDoc
     onTitleChange: (title: string) => void
@@ -37,17 +40,51 @@ type Props = {
     onEdgeChange: (id: string, patch: Partial<TGraphEdge>) => void
     onAddType: (t: any) => void
     onDeleteType: (typeId: string) => void
+    // Mobile panel mode control (optional for backwards compatibility)
+    panelMode?: PanelMode
+    onPanelModeChange?: (mode: PanelMode) => void
+    // Desktop panel mode control
+    desktopPanelMode?: DesktopPanelMode
+    onDesktopPanelModeChange?: (mode: DesktopPanelMode) => void
+    // When rendered inside MobileBottomSheet, hide internal mobile controls
+    isMobileSheet?: boolean
 }
 
-export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onEdgeChange, onAddType, onDeleteType }: Props) {
+export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onEdgeChange, onAddType, onDeleteType, panelMode, onPanelModeChange, desktopPanelMode, onDesktopPanelModeChange, isMobileSheet }: Props) {
     const selectedNode = nodes.find(n => n.selected)
     const selectedEdge = edges.find(e => e.selected)
     const [showTypeManager, setShowTypeManager] = useState(false)
-    const [width, setWidth] = useState(340)
+    const [customWidth, setCustomWidth] = useState<number | null>(null)
     const [isResizing, setIsResizing] = useState(false)
+    const [isMobile, setIsMobile] = useState(false)
+    const [windowWidth, setWindowWidth] = useState(typeof window !== 'undefined' ? window.innerWidth : 1200)
+    
+    // Internal panel state for when not controlled externally
+    const [internalMode, setInternalMode] = useState<PanelMode>('hidden')
+    const [internalDesktopMode, setInternalDesktopMode] = useState<DesktopPanelMode>('quarter')
+    
+    // Use external control if provided, otherwise internal
+    const currentMode = panelMode ?? internalMode
+    const setMode = onPanelModeChange ?? setInternalMode
+    const currentDesktopMode = desktopPanelMode ?? internalDesktopMode
+    const setDesktopMode = onDesktopPanelModeChange ?? setInternalDesktopMode
+
+    // Calculate width based on desktop mode
+    const getDesktopWidth = useCallback(() => {
+        if (customWidth !== null) return customWidth
+        switch (currentDesktopMode) {
+            case 'hidden': return 0
+            case 'quarter': return Math.max(280, windowWidth * 0.25)
+            case 'half': return Math.max(400, windowWidth * 0.5)
+            case 'full': return windowWidth
+            default: return 340
+        }
+    }, [currentDesktopMode, customWidth, windowWidth])
 
     const startResizing = useCallback((mouseDownEvent: React.MouseEvent) => {
         setIsResizing(true)
+        // Clear custom width when starting to resize
+        setCustomWidth(null)
     }, [])
 
     const stopResizing = useCallback(() => {
@@ -57,8 +94,8 @@ export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onE
     const resize = useCallback((mouseMoveEvent: MouseEvent) => {
         if (isResizing) {
             const newWidth = window.innerWidth - mouseMoveEvent.clientX
-            if (newWidth > 250 && newWidth < 800) {
-                setWidth(newWidth)
+            if (newWidth > 200 && newWidth < window.innerWidth) {
+                setCustomWidth(newWidth)
             }
         }
     }, [isResizing])
@@ -72,33 +109,214 @@ export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onE
         }
     }, [resize, stopResizing])
 
-    const [isCollapsed, setIsCollapsed] = useState(false)
-
-    // Auto-collapse on small screens
+    // Detect mobile and handle resize
     useEffect(() => {
-        if (window.innerWidth < 768) {
-            setIsCollapsed(true)
+        const handleResize = () => {
+            const mobile = window.innerWidth < 768
+            setIsMobile(mobile)
+            setWindowWidth(window.innerWidth)
         }
+        handleResize()
+        window.addEventListener('resize', handleResize)
+        return () => window.removeEventListener('resize', handleResize)
     }, [])
 
+    // Reset custom width when changing modes
+    useEffect(() => {
+        setCustomWidth(null)
+    }, [currentDesktopMode])
+    
+    // Cycle through mobile panel modes
+    const cyclePanelMode = useCallback(() => {
+        const modes: PanelMode[] = ['hidden', 'half', 'full']
+        const currentIndex = modes.indexOf(currentMode)
+        const nextIndex = (currentIndex + 1) % modes.length
+        setMode(modes[nextIndex])
+    }, [currentMode, setMode])
+    
+    // Get panel mode icon
+    const getPanelModeIcon = () => {
+        switch (currentMode) {
+            case 'hidden': return '▲'
+            case 'half': return '◼'
+            case 'full': return '▼'
+        }
+    }
+    
+    const getPanelModeLabel = () => {
+        switch (currentMode) {
+            case 'hidden': return 'Show Panel'
+            case 'half': return 'Full Screen'
+            case 'full': return 'Hide Panel'
+        }
+    }
+
+    // Determine visibility for mobile vs desktop
+    const showPanel = isMobileSheet ? true : (isMobile ? currentMode !== 'hidden' : currentDesktopMode !== 'hidden')
+    
+    // Desktop width
+    const desktopWidth = getDesktopWidth()
+    
+    // If rendered inside MobileBottomSheet, return simplified content
+    if (isMobileSheet) {
+        return (
+            <div className="right-panel-content">
+                {showTypeManager && (
+                    <TypeManager
+                        doc={doc}
+                        onClose={() => setShowTypeManager(false)}
+                        onAddType={t => { onAddType(t); setShowTypeManager(false) }}
+                        onDeleteType={onDeleteType}
+                    />
+                )}
+
+                <div className="panel-section">
+                    <h3 className="panel-title">Document</h3>
+                    <div className="form-group">
+                        <label>Title</label>
+                        <input
+                            className="input-field"
+                            value={doc.title}
+                            onChange={e => onTitleChange(e.target.value)}
+                            placeholder="Untitled Diagram"
+                        />
+                    </div>
+                    <button className="btn-secondary" onClick={() => setShowTypeManager(true)}>
+                        Manage Node Types
+                    </button>
+                </div>
+
+                <div className="panel-divider" />
+
+                <div className="panel-section properties-section">
+                    <h3 className="panel-title">Properties</h3>
+
+                    {!selectedNode && !selectedEdge && (
+                        <div className="empty-state">
+                            Select a node or edge to edit its properties.
+                        </div>
+                    )}
+
+                    {selectedNode && (
+                        <NodeEditor key={selectedNode.id} node={selectedNode} onChange={onNodeChange} doc={doc} />
+                    )}
+
+                    {selectedEdge && (
+                        <EdgeEditor key={selectedEdge.id} edge={selectedEdge} onChange={onEdgeChange} />
+                    )}
+                </div>
+            </div>
+        )
+    }
+    
     return (
-        <div className={`right ${isCollapsed ? 'collapsed' : ''}`} style={{ width: isCollapsed ? 'auto' : width }}>
-            {!isCollapsed && (
+        <div 
+            className={`right ${currentDesktopMode === 'hidden' && !isMobile ? 'desktop-hidden' : ''} ${currentDesktopMode === 'full' && !isMobile ? 'desktop-full' : ''} ${isMobile ? `mobile-mode-${currentMode}` : ''}`} 
+            style={{ 
+                width: isMobile ? undefined : (currentDesktopMode === 'hidden' ? 0 : desktopWidth),
+                minWidth: isMobile ? undefined : (currentDesktopMode === 'hidden' ? 0 : undefined)
+            }}
+        >
+            {/* Resize handle - only show when not hidden and not full */}
+            {currentDesktopMode !== 'hidden' && currentDesktopMode !== 'full' && !isMobile && (
                 <div
                     className={`resize-handle ${isResizing ? 'resizing' : ''}`}
                     onMouseDown={startResizing}
                 />
             )}
 
-            <button
-                className="panel-toggle"
-                onClick={() => setIsCollapsed(!isCollapsed)}
-                title={isCollapsed ? "Expand Panel" : "Collapse Panel"}
-            >
-                {isCollapsed ? '◀' : '▶'}
-            </button>
+            {/* Desktop hidden state - show tab to reopen */}
+            {currentDesktopMode === 'hidden' && !isMobile && (
+                <button
+                    className="panel-reopen-tab"
+                    onClick={() => setDesktopMode('quarter')}
+                    title="Open Document Panel"
+                >
+                    <span className="tab-icon">◀</span>
+                    <span className="tab-label">DOC</span>
+                </button>
+            )}
 
-            {!isCollapsed && (
+            {/* Desktop panel mode controls */}
+            {currentDesktopMode !== 'hidden' && !isMobile && (
+                <div className="desktop-panel-controls">
+                    <div className="panel-mode-buttons">
+                        <button
+                            className={`mode-btn ${currentDesktopMode === 'quarter' ? 'active' : ''}`}
+                            onClick={() => setDesktopMode('quarter')}
+                            title="Quarter width (25%)"
+                        >
+                            ¼
+                        </button>
+                        <button
+                            className={`mode-btn ${currentDesktopMode === 'half' ? 'active' : ''}`}
+                            onClick={() => setDesktopMode('half')}
+                            title="Half width (50%)"
+                        >
+                            ½
+                        </button>
+                        <button
+                            className={`mode-btn ${currentDesktopMode === 'full' ? 'active' : ''}`}
+                            onClick={() => setDesktopMode('full')}
+                            title="Full width"
+                        >
+                            ⬛
+                        </button>
+                        <button
+                            className="mode-btn close-btn"
+                            onClick={() => setDesktopMode('hidden')}
+                            title="Hide panel"
+                        >
+                            ✕
+                        </button>
+                    </div>
+                </div>
+            )}
+            
+            {/* Mobile panel controls - floating circular buttons showing non-active states */}
+            {isMobile && !isMobileSheet && (
+                <div className="mobile-panel-fab-container">
+                    {currentMode !== 'hidden' && (
+                        <button 
+                            className="mobile-panel-fab"
+                            onClick={() => setMode('hidden')}
+                            title="Hide panel"
+                            aria-label="Hide panel"
+                        >
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <path d="M6 9l6 6 6-6"/>
+                            </svg>
+                        </button>
+                    )}
+                    {currentMode !== 'half' && (
+                        <button 
+                            className="mobile-panel-fab"
+                            onClick={() => setMode('half')}
+                            title="Half screen"
+                            aria-label="Half screen"
+                        >
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <rect x="3" y="3" width="18" height="18" rx="2"/>
+                                <line x1="3" y1="12" x2="21" y2="12"/>
+                            </svg>
+                        </button>
+                    )}
+                    {currentMode !== 'full' && (
+                        <button 
+                            className="mobile-panel-fab"
+                            onClick={() => setMode('full')}
+                            title="Full screen"
+                            aria-label="Full screen"
+                        >
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <rect x="3" y="3" width="18" height="18" rx="2"/>
+                            </svg>
+                        </button>
+                    )}
+                </div>
+            )}
+
+            {showPanel && (
                 <div className="right-panel">
                     {showTypeManager && (
                         <TypeManager
@@ -148,60 +366,203 @@ export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onE
             )}
 
             <style>{`
-                .panel-toggle {
+                /* Desktop panel hidden state - tab to reopen */
+                .panel-reopen-tab {
                     position: absolute;
-                    left: 0;
+                    right: 0;
                     top: 50%;
-                    transform: translateX(-50%) translateY(-50%);
-                    width: 24px;
-                    height: 48px;
-                    background: #fff;
-                    border: 1px solid #ddd;
-                    border-radius: 4px;
+                    transform: translateX(0) translateY(-50%);
+                    width: 28px;
+                    height: 80px;
+                    background: var(--panel, #fff);
+                    border: 1px solid var(--muted, #ddd);
+                    border-right: none;
+                    border-radius: 8px 0 0 8px;
                     cursor: pointer;
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 4px;
+                    font-size: 10px;
+                    color: var(--ink, #666);
+                    z-index: 102;
+                    box-shadow: -2px 0 8px rgba(0,0,0,0.1);
+                    transition: all 0.2s ease;
+                }
+                .panel-reopen-tab:hover {
+                    width: 32px;
+                    background: var(--bg, #f5f5f5);
+                }
+                .panel-reopen-tab .tab-icon {
+                    font-size: 12px;
+                }
+                .panel-reopen-tab .tab-label {
+                    writing-mode: vertical-rl;
+                    text-orientation: mixed;
+                    font-size: 11px;
+                    font-weight: 500;
+                }
+                
+                .right.desktop-hidden {
+                    width: 0 !important;
+                    min-width: 0 !important;
+                    border-left: none;
+                    overflow: visible !important;
+                }
+                
+                .right.desktop-full {
+                    position: fixed;
+                    top: 48px;
+                    right: 0;
+                    bottom: 0;
+                    z-index: 500;
+                }
+                
+                /* Desktop panel mode controls */
+                .desktop-panel-controls {
+                    position: sticky;
+                    top: 0;
+                    z-index: 10;
+                    background: var(--panel, #fff);
+                    border-bottom: 1px solid var(--muted, #e5e7eb);
+                    padding: 8px 12px;
+                    display: flex;
+                    justify-content: center;
+                }
+                
+                .panel-mode-buttons {
+                    display: flex;
+                    gap: 4px;
+                    background: var(--bg, #f5f5f5);
+                    padding: 4px;
+                    border-radius: 8px;
+                }
+                
+                .panel-mode-buttons .mode-btn {
+                    width: 36px;
+                    height: 32px;
+                    border: none;
+                    border-radius: 6px;
+                    background: transparent;
+                    color: var(--ink, #666);
+                    font-size: 14px;
+                    font-weight: 600;
+                    cursor: pointer;
+                    transition: all 0.15s ease;
                     display: flex;
                     align-items: center;
                     justify-content: center;
-                    font-size: 10px;
-                    color: #666;
-                    z-index: 102;
-                    box-shadow: 0 1px 4px rgba(0,0,0,0.1);
                 }
-                .right.collapsed {
-                    width: 0 !important;
-                    min-width: 0 !important;
-                    border-left: 1px solid #ddd;
-                    overflow: visible !important;
+                
+                .panel-mode-buttons .mode-btn:hover {
+                    background: var(--panel, #fff);
                 }
-                .right.collapsed .panel-toggle {
-                    transform: translateX(-100%) translateY(-50%);
-                    border-radius: 4px 0 0 4px;
-                    border-right: none;
+                
+                .panel-mode-buttons .mode-btn.active {
+                    background: var(--panel, #fff);
+                    color: var(--accent, #16a34a);
+                    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+                }
+                
+                .panel-mode-buttons .mode-btn.close-btn {
+                    color: var(--ink, #999);
+                    margin-left: 4px;
+                }
+                
+                .panel-mode-buttons .mode-btn.close-btn:hover {
+                    color: #dc2626;
+                    background: #fee2e2;
+                }
+                
+                /* Mobile panel controls */
+                .mobile-panel-controls {
+                    display: none;
                 }
                 
                 @media (max-width: 768px) {
-                    .panel-toggle {
+                    .panel-toggle.desktop-toggle {
+                        display: none;
+                    }
+                    
+                    /* Mobile floating panel buttons */
+                    .mobile-panel-fab-container {
                         position: fixed;
-                        top: auto; 
-                        bottom: 12px;
-                        left: 50%;
-                        transform: translateX(-50%);
+                        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+                        right: 16px;
+                        display: flex;
+                        flex-direction: column;
+                        gap: 12px;
+                        z-index: 5000;
+                    }
+                    
+                    .mobile-panel-fab {
                         width: 48px;
-                        height: 32px;
-                        border-radius: 16px;
-                        border: 1px solid #ccc;
-                        box-shadow: 0 4px 12px rgba(0,0,0,0.2);
-                        background: #fff;
-                        z-index: 5000; /* Ensure it's above everything */
+                        height: 48px;
+                        border-radius: 50%;
+                        border: none;
+                        background: #18181b;
+                        color: white;
                         display: flex;
                         align-items: center;
                         justify-content: center;
-                        font-weight: bold;
+                        cursor: pointer;
+                        box-shadow: 
+                            0 2px 8px rgba(0,0,0,0.2),
+                            0 4px 16px rgba(0,0,0,0.1);
+                        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
                     }
-                    .right.collapsed .panel-toggle {
-                        /* Same position when collapsed, just different icon/state handled by React */
-                        transform: translateX(-50%);
-                        bottom: 12px;
+                    
+                    .mobile-panel-fab:active {
+                        transform: scale(0.92);
+                        box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+                    }
+                    
+                    .mobile-panel-fab svg {
+                        width: 20px;
+                        height: 20px;
+                    }
+                    
+                    /* Mobile panel modes */
+                    .right.mobile-mode-hidden {
+                        height: 0 !important;
+                        min-height: 0 !important;
+                        max-height: 0 !important;
+                        overflow: hidden;
+                        border: none;
+                        pointer-events: none; /* Don't intercept clicks when hidden */
+                    }
+                    
+                    .right.mobile-mode-hidden .mobile-panel-fab-container {
+                        pointer-events: auto; /* But allow clicks on the controls */
+                    }
+                    
+                    .right.mobile-mode-half {
+                        height: 50vh !important;
+                        min-height: 200px;
+                        max-height: 50vh;
+                        overflow: hidden; /* Container doesn't scroll, content does */
+                        display: flex;
+                        flex-direction: column;
+                    }
+                    
+                    .right.mobile-mode-full {
+                        height: calc(100vh - 48px) !important;
+                        min-height: calc(100vh - 48px);
+                        max-height: calc(100vh - 48px);
+                        overflow: hidden; /* Container doesn't scroll, content does */
+                        display: flex;
+                        flex-direction: column;
+                    }
+                    
+                    /* Ensure panel content scrolls properly */
+                    .right.mobile-mode-half .right-panel,
+                    .right.mobile-mode-full .right-panel {
+                        flex: 1;
+                        overflow-y: auto !important;
+                        -webkit-overflow-scrolling: touch; /* Smooth scrolling on iOS */
+                        padding-bottom: 80px; /* Space for bottom controls */
+                        min-height: 0; /* Required for flex scroll */
                     }
                 }
             `}</style>
@@ -282,9 +643,25 @@ function NodeEditor({ node, onChange, doc }: { node: any, onChange: (id: string,
     const allTypes = doc.configuration?.nodeTypes || []
     const typeDef = allTypes.find(t => t.type === node.data.kind)
 
-    // Use local override or fall back to type definition
+    // Check if node has custom colors (not inherited from type)
+    // Use customBgColor/customTextColor which are the raw values from node.data (before fallback)
+    const hasCustomBg = node.data.customBgColor !== undefined
+    const hasCustomText = node.data.customTextColor !== undefined
+    const hasCustomColors = hasCustomBg || hasCustomText
+
+    // Use effective colors (which include fallback to type definition)
     const bg = node.data.bgColor || typeDef?.style?.bgColor || '#ffffff'
     const tc = node.data.textColor || typeDef?.style?.textColor || '#111111'
+
+    const resetToTypeDefaults = () => {
+        onChange(node.id, {
+            data: {
+                ...node.data,
+                bgColor: undefined,
+                textColor: undefined
+            } as any
+        })
+    }
 
     return (
         <div className="editor">
@@ -332,22 +709,62 @@ function NodeEditor({ node, onChange, doc }: { node: any, onChange: (id: string,
                 onChange={val => onChange(node.id, { data: { ...node.data, description: val } as any })}
             />
 
-            <div className="row">
+            <div className="row color-row">
                 <div className="col form-group">
-                    <label>Background</label>
+                    <label>
+                        Background
+                        {hasCustomBg && <span className="custom-indicator" title="Custom color (overrides type)">✎</span>}
+                    </label>
                     <DebouncedColorInput
                         value={bg}
                         onChange={val => onChange(node.id, { data: { ...node.data, bgColor: val } as any })}
                     />
                 </div>
                 <div className="col form-group">
-                    <label>Text Color</label>
+                    <label>
+                        Text Color
+                        {hasCustomText && <span className="custom-indicator" title="Custom color (overrides type)">✎</span>}
+                    </label>
                     <DebouncedColorInput
                         value={tc}
                         onChange={val => onChange(node.id, { data: { ...node.data, textColor: val } as any })}
                     />
                 </div>
             </div>
+            {hasCustomColors && (
+                <button 
+                    className="btn-reset-colors" 
+                    onClick={resetToTypeDefaults}
+                    title="Remove custom colors and inherit from type definition"
+                >
+                    Reset to Type Defaults
+                </button>
+            )}
+            <style>{`
+                .custom-indicator {
+                    margin-left: 4px;
+                    font-size: 10px;
+                    color: var(--accent);
+                    opacity: 0.8;
+                }
+                .btn-reset-colors {
+                    width: 100%;
+                    margin-top: 8px;
+                    padding: 6px 12px;
+                    font-size: 12px;
+                    background: transparent;
+                    border: 1px dashed var(--border);
+                    border-radius: 4px;
+                    color: var(--text-muted);
+                    cursor: pointer;
+                    transition: all 0.15s ease;
+                }
+                .btn-reset-colors:hover {
+                    background: var(--panel);
+                    border-style: solid;
+                    color: var(--text);
+                }
+            `}</style>
         </div>
     )
 }
@@ -358,7 +775,7 @@ function EdgeEditor({ edge, onChange }: { edge: any, onChange: (id: string, patc
     const dashed = !!(edge.style && edge.style.strokeDasharray)
 
     return (
-        <div className="editor">
+        <div className="editor edge-editor">
             <div className="form-group">
                 <label>ID</label>
                 <code>{edge.id}</code>
@@ -377,12 +794,14 @@ function EdgeEditor({ edge, onChange }: { edge: any, onChange: (id: string, patc
             <div className="row">
                 <div className="col form-group">
                     <label>Color</label>
-                    <input
-                        type="color"
-                        className="input-field color-input"
-                        value={color}
-                        onChange={ev => onChange(edge.id, { style: { ...(edge.style || {}), color: ev.target.value } } as any)}
-                    />
+                    <div className="color-input-wrapper">
+                        <input
+                            type="color"
+                            className="color-input"
+                            value={color}
+                            onChange={ev => onChange(edge.id, { style: { ...(edge.style || {}), color: ev.target.value } } as any)}
+                        />
+                    </div>
                 </div>
                 <div className="col form-group">
                     <label>Width</label>
@@ -397,16 +816,23 @@ function EdgeEditor({ edge, onChange }: { edge: any, onChange: (id: string, patc
                 </div>
             </div>
 
-            <div className="form-group">
-                <label className="checkbox-label">
-                    <input
-                        type="checkbox"
-                        checked={dashed}
-                        onChange={ev => onChange(edge.id, { style: { ...(edge.style || {}), dashed: ev.target.checked } } as any)}
-                    />
-                    Dashed Line
-                </label>
-            </div>
+            <label className="checkbox-label">
+                <input
+                    type="checkbox"
+                    checked={dashed}
+                    onChange={ev => onChange(edge.id, { style: { ...(edge.style || {}), dashed: ev.target.checked } } as any)}
+                />
+                Dashed Line
+            </label>
+            
+            <style>{`
+                .edge-editor .color-input-wrapper {
+                    position: relative;
+                }
+                .edge-editor .color-input {
+                    width: 100%;
+                }
+            `}</style>
         </div>
     )
 }

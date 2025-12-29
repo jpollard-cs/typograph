@@ -12,6 +12,7 @@ import { TopMenu } from './TopMenu'
 import { RightPanel } from './RightPanel'
 import { EventLogViewer } from './EventLogViewer'
 import { NodeDetailsModal } from './NodeDetailsModal'
+import { QuickActionsFab } from './QuickActionsFab'
 import { applyThemeToDOM, getEffectiveTheme, getBackgroundConfig } from '../core/themeUtils'
 
 const NODE_TYPES = { box: BoxNode }
@@ -118,6 +119,12 @@ function Shell() {
     addNeighborRef.current?.(...args)
   }, [])
 
+  // Similar pattern for deleteNode to avoid dependency cycles
+  const deleteNodeRef = useRef<any>(null)
+  const deleteNodeWrapper = useCallback((nodeId: string) => {
+    deleteNodeRef.current?.(nodeId)
+  }, [])
+
   // Extract appearance config to stable values to avoid deep nested dependencies
   const appearanceConfig = useMemo(() => ({
     mermaidTheme: doc.configuration?.appearance?.mermaidTheme || 'default',
@@ -127,6 +134,9 @@ function Shell() {
   // helper to convert to RF nodes/edges including addNeighbor function
   const toRFNode = useCallback((n: TGraphNode) => {
     const typeDef = doc.configuration?.nodeTypes?.find(t => t.type === n.type)
+    // Track both the raw custom colors (for detecting overrides) and effective colors (for rendering)
+    const customBgColor = (n.data as any).bgColor
+    const customTextColor = (n.data as any).textColor
     return {
       id: n.id,
       type: 'box',
@@ -135,9 +145,14 @@ function Shell() {
         label: n.label,
         kind: n.type,
         description: (n.data as any).description,
-        bgColor: (n.data as any).bgColor ?? typeDef?.style?.bgColor,
-        textColor: (n.data as any).textColor ?? typeDef?.style?.textColor,
+        // Effective colors for rendering (with fallback)
+        bgColor: customBgColor ?? typeDef?.style?.bgColor,
+        textColor: customTextColor ?? typeDef?.style?.textColor,
+        // Raw custom colors to detect if user has overrides (for NodeEditor)
+        customBgColor,
+        customTextColor,
         addNeighbor: addNeighborWrapper,
+        onDeleteNode: deleteNodeWrapper,
         id: n.id,
         selectionCount,
         availableTypes: doc.configuration?.nodeTypes || [],
@@ -147,7 +162,7 @@ function Shell() {
       },
       selected: false,
     }
-  }, [doc.configuration?.nodeTypes, appearanceConfig, addNeighborWrapper, selectionCount, onOpenDetails])
+  }, [doc.configuration?.nodeTypes, appearanceConfig, addNeighborWrapper, deleteNodeWrapper, selectionCount, onOpenDetails])
 
   const toRFEdge = useCallback((e: TGraphEdge) => ({
     id: e.id, source: e.source, target: e.target, label: e.label ?? '',
@@ -282,8 +297,8 @@ function Shell() {
       position: newPos,
       data: {
         description: '',
-        bgColor: typeDef?.style?.bgColor,
-        textColor: typeDef?.style?.textColor,
+        // Don't copy type colors - let nodes inherit from type definition
+        // Colors will only be stored here if user explicitly customizes this node
       } as any
     }
 
@@ -301,6 +316,20 @@ function Shell() {
   useEffect(() => {
     addNeighborRef.current = addNeighbor
   }, [addNeighbor])
+
+  // Delete a single node by ID
+  const deleteNode = useCallback((nodeId: string) => {
+    // Also remove edges connected to this node
+    const connectedEdges = current.edges.filter(e => e.source === nodeId || e.target === nodeId)
+    const events: TGraphEvent[] = []
+    connectedEdges.forEach(e => events.push(newEvent('remove_edge', { id: e.id })))
+    events.push(newEvent('remove_node', { id: nodeId }))
+    pushEvent(events)
+  }, [current.edges, pushEvent])
+
+  useEffect(() => {
+    deleteNodeRef.current = deleteNode
+  }, [deleteNode])
 
   function fit() {
     fitView({ padding: 0.2 })
@@ -351,8 +380,7 @@ function Shell() {
       position: newPos,
       data: {
         description: '',
-        bgColor: typeDef?.style?.bgColor,
-        textColor: typeDef?.style?.textColor,
+        // Don't copy type colors - let nodes inherit from type definition
       } as any
     }
 
@@ -544,42 +572,47 @@ function Shell() {
 
 
 
-      <div className="right">
-        <RightPanel
-          doc={doc}
-          onTitleChange={useCallback((t: string) => setDoc(d => ({ ...d, title: t })), [])}
-          nodes={nodes}
-          edges={edges}
-          onNodeChange={useCallback((id: string, patch: Partial<TGraphNode>) => pushEvent(newEvent('update_node', { id, patch })), [pushEvent])}
-          onEdgeChange={useCallback((id: string, patch: Partial<TGraphEdge>) => pushEvent(newEvent('update_edge', { id, patch })), [pushEvent])}
-          onAddType={useCallback((t: any) => {
-            setDoc(d => {
-              const existing = d.configuration?.nodeTypes || []
-              const index = existing.findIndex(x => x.type === t.type)
-              const newTypes = index >= 0
-                ? existing.map((x, i) => i === index ? t : x)
-                : [...existing, t]
+      <RightPanel
+        doc={doc}
+        onTitleChange={useCallback((t: string) => setDoc(d => ({ ...d, title: t })), [])}
+        nodes={nodes}
+        edges={edges}
+        onNodeChange={useCallback((id: string, patch: Partial<TGraphNode>) => pushEvent(newEvent('update_node', { id, patch })), [pushEvent])}
+        onEdgeChange={useCallback((id: string, patch: Partial<TGraphEdge>) => pushEvent(newEvent('update_edge', { id, patch })), [pushEvent])}
+        onAddType={useCallback((t: any) => {
+          setDoc(d => {
+            const existing = d.configuration?.nodeTypes || []
+            const index = existing.findIndex(x => x.type === t.type)
+            const newTypes = index >= 0
+              ? existing.map((x, i) => i === index ? t : x)
+              : [...existing, t]
 
-              return {
-                ...d,
-                configuration: {
-                  ...d.configuration,
-                  nodeTypes: newTypes
-                }
-              }
-            })
-          }, [])}
-          onDeleteType={useCallback((typeId: string) => {
-            setDoc(d => ({
+            return {
               ...d,
               configuration: {
                 ...d.configuration,
-                nodeTypes: (d.configuration?.nodeTypes || []).filter(t => t.type !== typeId)
+                nodeTypes: newTypes
               }
-            }))
-          }, [])}
-        />
-      </div>
+            }
+          })
+        }, [])}
+        onDeleteType={useCallback((typeId: string) => {
+          setDoc(d => ({
+            ...d,
+            configuration: {
+              ...d.configuration,
+              nodeTypes: (d.configuration?.nodeTypes || []).filter(t => t.type !== typeId)
+            }
+          }))
+        }, [])}
+      />
+
+      <QuickActionsFab
+        nodeTypes={doc.configuration?.nodeTypes || []}
+        onAddNode={addNode}
+        onDeleteSelected={onDeleteSelection}
+        selectionCount={selectionCount}
+      />
     </div>
   )
 }

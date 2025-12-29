@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useId } from 'react'
+import { useState, useEffect, useRef, useId, memo } from 'react'
 import mermaid from 'mermaid'
 import type { TMermaidTheme } from '../core/graphSchema'
 
@@ -12,22 +12,39 @@ type Props = {
     themeVariables?: Record<string, string>
 }
 
+// Track the last initialized theme to avoid redundant re-initialization
+let lastInitializedTheme: string | null = null
+let lastInitializedVariables: string | null = null
+
 /**
  * MermaidDiagram component renders Mermaid diagrams with theme support
  * Supports all Mermaid diagram types and provides error handling
+ * 
+ * NOTE: This component is memoized to prevent unnecessary re-renders that cause flickering
  */
-export function MermaidDiagram({ code, className, onClick, theme = 'default', themeVariables }: Props) {
+export const MermaidDiagram = memo(function MermaidDiagram({ code, className, onClick, theme = 'default', themeVariables }: Props) {
     const [svg, setSvg] = useState('')
     const [error, setError] = useState<string | null>(null)
     const containerRef = useRef<HTMLDivElement>(null)
     // Use React's useId for stable, unique IDs across renders
     const reactId = useId()
     const renderCountRef = useRef(0)
+    // Track if this specific instance has rendered to avoid re-render flicker
+    const hasRenderedRef = useRef(false)
 
     // Re-initialize mermaid when theme or themeVariables change
-    // Note: We could optimize this by comparing previous values, but Mermaid's
-    // initialize is idempotent and relatively lightweight
+    // Only re-initialize if the theme actually changed (not just reference)
     useEffect(() => {
+        const variablesKey = themeVariables ? JSON.stringify(themeVariables) : ''
+        
+        // Skip if already initialized with same values
+        if (lastInitializedTheme === theme && lastInitializedVariables === variablesKey) {
+            return
+        }
+        
+        lastInitializedTheme = theme
+        lastInitializedVariables = variablesKey
+        
         mermaid.initialize({
             startOnLoad: false,
             suppressErrorRendering: true,
@@ -37,6 +54,9 @@ export function MermaidDiagram({ code, className, onClick, theme = 'default', th
         })
     }, [theme, themeVariables])
 
+    // Track the last rendered code to avoid re-rendering the same diagram
+    const lastRenderedCodeRef = useRef<string>('')
+    
     useEffect(() => {
         let cancelled = false
 
@@ -44,6 +64,7 @@ export function MermaidDiagram({ code, className, onClick, theme = 'default', th
             if (!code.trim()) {
                 setSvg('')
                 setError(null)
+                lastRenderedCodeRef.current = ''
                 return
             }
 
@@ -62,6 +83,11 @@ export function MermaidDiagram({ code, className, onClick, theme = 'default', th
                 }
             }
 
+            // Skip re-rendering if the code hasn't changed and we already have a valid SVG
+            if (processedCode === lastRenderedCodeRef.current && svg && !error) {
+                return
+            }
+
             // Generate a truly unique ID using React's useId + render count + timestamp
             renderCountRef.current += 1
             const uniqueId = `mermaid-${reactId.replace(/:/g, '')}-${renderCountRef.current}-${Date.now()}`
@@ -76,25 +102,30 @@ export function MermaidDiagram({ code, className, onClick, theme = 'default', th
 
                 if (cancelled) return
 
+                lastRenderedCodeRef.current = processedCode
                 setSvg(renderedSvg)
                 setError(null)
+                hasRenderedRef.current = true
             } catch (e) {
                 if (cancelled) return
 
                 console.debug('Mermaid render failed', e)
                 setError((e as Error).message)
                 setSvg('')
+                lastRenderedCodeRef.current = ''
             }
         }
 
         // Debounce the render to avoid rapid re-renders
-        const timeoutId = setTimeout(render, 100)
+        // Use shorter debounce if we already have a render (user is typing)
+        const debounceMs = hasRenderedRef.current ? 200 : 100
+        const timeoutId = setTimeout(render, debounceMs)
 
         return () => {
             cancelled = true
             clearTimeout(timeoutId)
         }
-    }, [code, reactId, theme, themeVariables])
+    }, [code, reactId, theme, themeVariables, svg, error])
 
     if (error) {
         return (
@@ -121,4 +152,4 @@ export function MermaidDiagram({ code, className, onClick, theme = 'default', th
             onClick={onClick}
         />
     )
-}
+})

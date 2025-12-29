@@ -38,55 +38,57 @@ describe('TopMenu', () => {
     onEdgeRoutingChange: vi.fn()
   }
 
-  it('should not include "radial" option in layout algorithm dropdown', () => {
+  it('should include all supported layout algorithms', () => {
     render(<TopMenu {...defaultProps} />)
-    
+
     // Open View menu
     fireEvent.mouseEnter(screen.getByText('View'))
-    
+
     // Find the algorithm dropdown
     const algorithmSelect = screen.getByDisplayValue('Layered (Hierarchical)')
     expect(algorithmSelect).toBeInTheDocument()
-    
+
     // Check all options in the select
     const options = Array.from(algorithmSelect.querySelectorAll('option'))
     const optionValues = options.map(opt => opt.getAttribute('value'))
-    
-    // Verify "radial" is not in the list
-    expect(optionValues).not.toContain('radial')
-    
-    // Verify only "layered" and "force" are available
+
+    // Verify all layouts are available
     expect(optionValues).toContain('layered')
     expect(optionValues).toContain('force')
-    expect(optionValues).toHaveLength(2)
+    expect(optionValues).toContain('radial')
+    expect(optionValues).toContain('tree')
+    expect(optionValues).toContain('mrtree')
+    expect(optionValues).toContain('box')
+    expect(optionValues).toContain('stress')
+    expect(optionValues).toHaveLength(7)
   })
 
   it('should have layered and force algorithm options', () => {
     render(<TopMenu {...defaultProps} />)
-    
+
     // Open View menu
     fireEvent.mouseEnter(screen.getByText('View'))
-    
+
     // Find the algorithm dropdown
     const algorithmSelect = screen.getByDisplayValue('Layered (Hierarchical)')
-    
+
     // Verify layered option exists
     expect(screen.getByText('Layered (Hierarchical)')).toBeInTheDocument()
-    
+
     // Verify force option exists
     expect(screen.getByText('Force (Network)')).toBeInTheDocument()
   })
 
   it('should call onLayoutAlgorithmChange when algorithm is changed', () => {
     render(<TopMenu {...defaultProps} />)
-    
+
     // Open View menu
     fireEvent.mouseEnter(screen.getByText('View'))
-    
+
     // Find and change the algorithm dropdown
     const algorithmSelect = screen.getByDisplayValue('Layered (Hierarchical)')
     fireEvent.change(algorithmSelect, { target: { value: 'force' } })
-    
+
     // Verify callback was called with correct value
     expect(defaultProps.onLayoutAlgorithmChange).toHaveBeenCalledWith('force')
   })
