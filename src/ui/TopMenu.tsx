@@ -656,6 +656,11 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 color: #10b981 !important;
             }
             
+            /* Hide minimap toggle on mobile since minimap doesn't work on mobile */
+            .minimap-toggle {
+                display: none !important;
+            }
+            
             .minimap-toggle .minimap-icon {
                 font-size: 20px !important;
                 margin-right: 12px !important;
