@@ -836,6 +836,25 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
             .toolbar-search-results {
                 min-width: 180px;
             }
+            
+            /* Increase SVG icon sizes for better mobile touch experience */
+            /* Primary toolbar buttons (Add, Delete) */
+            .node-toolbar-primary .toolbar-circle-btn svg {
+                width: 24px;
+                height: 24px;
+            }
+            
+            /* Submenu buttons (Back, Type buttons) */
+            .toolbar-submenu-mobile .toolbar-circle-btn svg {
+                width: 22px;
+                height: 22px;
+            }
+            
+            /* Search icon */
+            .toolbar-search-pill svg {
+                width: 18px;
+                height: 18px;
+            }
         }
         
         /* ========== OTHER NODE STYLES ========== */
