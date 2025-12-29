@@ -81,7 +81,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   const supportsHover = typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches
   
   // Long-press detection for mobile link mode activation
-  const longPressTimerRef = useRef<NodeJS.Timeout | null>(null)
+  const longPressTimerRef = useRef<number | null>(null)
   const [isLongPressing, setIsLongPressing] = useState(false)
 
   const handleTouchStart = useCallback((e: React.TouchEvent) => {

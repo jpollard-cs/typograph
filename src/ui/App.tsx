@@ -127,6 +127,12 @@ function Shell() {
     deleteNodeRef.current?.(nodeId)
   }, [])
 
+  // Similar pattern for handleNodeLongPress to avoid dependency cycles
+  const handleNodeLongPressRef = useRef<any>(null)
+  const handleNodeLongPressWrapper = useCallback((nodeId: string) => {
+    handleNodeLongPressRef.current?.(nodeId)
+  }, [])
+
   // Extract appearance config to stable values to avoid deep nested dependencies
   const appearanceConfig = useMemo(() => ({
     mermaidTheme: doc.configuration?.appearance?.mermaidTheme || 'default',
@@ -155,7 +161,7 @@ function Shell() {
         customTextColor,
         addNeighbor: addNeighborWrapper,
         onDeleteNode: deleteNodeWrapper,
-        onLongPress: handleNodeLongPress,
+        onLongPress: handleNodeLongPressWrapper,
         id: n.id,
         selectionCount,
         availableTypes: doc.configuration?.nodeTypes || [],
@@ -165,7 +171,7 @@ function Shell() {
       },
       selected: false,
     }
-  }, [doc.configuration?.nodeTypes, appearanceConfig, addNeighborWrapper, deleteNodeWrapper, handleNodeLongPress, selectionCount, onOpenDetails])
+  }, [doc.configuration?.nodeTypes, appearanceConfig, addNeighborWrapper, deleteNodeWrapper, handleNodeLongPressWrapper, selectionCount, onOpenDetails])
 
   const toRFEdge = useCallback((e: TGraphEdge) => ({
     id: e.id, source: e.source, target: e.target, label: e.label ?? '',
@@ -491,6 +497,10 @@ function Shell() {
       })))
     }
   }, [linkMode, setNodes])
+
+  useEffect(() => {
+    handleNodeLongPressRef.current = handleNodeLongPress
+  }, [handleNodeLongPress])
 
   const unsavedCount = cursor - lastSavedCursor
 
