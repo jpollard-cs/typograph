@@ -620,22 +620,38 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
             
             /* Mobile Minimap Toggle */
             .minimap-toggle {
-                min-height: 52px !important;
+                min-height: 56px !important;
                 padding: 14px 20px !important;
-                margin: 0 12px !important;
+                margin: 8px 12px !important;
                 font-size: 16px !important;
-                box-shadow: none !important;
-                background: none !important;
-                border: none !important;
+                box-shadow: 0 2px 8px rgba(0,0,0,0.08) !important;
+                background: linear-gradient(to bottom, #f8f9fa, #ffffff) !important;
+                border: 2px solid #d1d5db !important;
                 border-radius: 12px !important;
             }
             
             .minimap-toggle:hover {
-                background: rgba(0,0,0,0.04) !important;
+                background: linear-gradient(to bottom, #ffffff, #f8f9fa) !important;
+                border-color: #9ca3af !important;
             }
             
             .minimap-toggle:active {
-                background: rgba(0,0,0,0.08) !important;
+                transform: scale(0.98) !important;
+            }
+            
+            .minimap-toggle.active {
+                background: linear-gradient(to bottom, #1f2937, #111827) !important;
+                border-color: #374151 !important;
+                color: #ffffff !important;
+            }
+            
+            .minimap-toggle.active:hover {
+                background: linear-gradient(to bottom, #111827, #1f2937) !important;
+                border-color: #4b5563 !important;
+            }
+            
+            .minimap-toggle.active .minimap-icon {
+                color: #10b981 !important;
             }
             
             .minimap-toggle .minimap-icon {
@@ -787,22 +803,40 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
           display: flex !important;
           align-items: center;
           justify-content: space-between;
-          padding: 8px 16px !important;
-          background: none !important;
-          border: none !important;
-          border-radius: 0 !important;
-          margin: 0 !important;
-          font-weight: 500 !important;
-          color: #333 !important;
+          padding: 12px 16px !important;
+          background: linear-gradient(to bottom, #f8f9fa, #ffffff) !important;
+          border: 2px solid #d1d5db !important;
+          border-radius: 10px !important;
+          margin: 0 8px !important;
+          font-weight: 600 !important;
+          color: #374151 !important;
           transition: all 0.2s ease !important;
-          box-shadow: none !important;
+          box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;
           text-align: left;
-          width: 100%;
+          width: auto !important;
           cursor: pointer;
         }
         
         .minimap-toggle:hover {
-          background: #f5f5f5 !important;
+          background: linear-gradient(to bottom, #ffffff, #f8f9fa) !important;
+          border-color: #9ca3af !important;
+          transform: translateY(-1px) !important;
+          box-shadow: 0 2px 6px rgba(0,0,0,0.08) !important;
+        }
+        
+        .minimap-toggle.active {
+          background: linear-gradient(to bottom, #1f2937, #111827) !important;
+          border-color: #374151 !important;
+          color: #ffffff !important;
+        }
+        
+        .minimap-toggle.active:hover {
+          background: linear-gradient(to bottom, #111827, #1f2937) !important;
+          border-color: #4b5563 !important;
+        }
+        
+        .minimap-toggle.active .minimap-icon {
+          color: #10b981;
         }
         
         .minimap-icon {
@@ -830,7 +864,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
         }
         
         .minimap-toggle.active .pill-toggle {
-          background: #16a34a;
+          background: #10b981;
         }
         
         .pill-knob {
