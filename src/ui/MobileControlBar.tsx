@@ -206,6 +206,7 @@ export function MobileControlBar({
           .mobile-control-buttons {
             display: flex;
             align-items: center;
+            justify-content: center;
             gap: 12px;
           }
 
@@ -221,6 +222,7 @@ export function MobileControlBar({
             justify-content: center;
             cursor: pointer;
             font-size: 20px;
+            flex-shrink: 0;
             box-shadow: 
               0 4px 16px rgba(0,0,0,0.2),
               0 2px 4px rgba(0,0,0,0.1),
@@ -237,6 +239,7 @@ export function MobileControlBar({
           .mobile-control-fab-wrapper {
             display: flex;
             align-items: center;
+            flex-shrink: 0;
           }
 
           .mobile-menu-popup {
