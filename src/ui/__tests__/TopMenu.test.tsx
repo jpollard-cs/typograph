@@ -75,8 +75,8 @@ describe('TopMenu', () => {
     // Verify layered option exists
     expect(screen.getByText('Layered (Hierarchical)')).toBeInTheDocument()
 
-    // Verify force option exists
-    expect(screen.getByText('Force (Network)')).toBeInTheDocument()
+    // Verify force option exists (with node limit hint)
+    expect(screen.getByText(/Force \(Network\)/)).toBeInTheDocument()
   })
 
   it('should call onLayoutAlgorithmChange when algorithm is changed', () => {
@@ -91,5 +91,157 @@ describe('TopMenu', () => {
 
     // Verify callback was called with correct value
     expect(defaultProps.onLayoutAlgorithmChange).toHaveBeenCalledWith('force')
+  })
+
+  describe('File Menu - Plugin System', () => {
+    it('should render fallback export/import buttons when no plugins provided', () => {
+      render(<TopMenu {...defaultProps} />)
+
+      // Open File menu
+      fireEvent.mouseEnter(screen.getByText('File'))
+
+      // Should show fallback export buttons
+      expect(screen.getByText('Export JSON')).toBeInTheDocument()
+      expect(screen.getByText('Export Snapshot (HTML)')).toBeInTheDocument()
+      expect(screen.getByText('Import JSON...')).toBeInTheDocument()
+    })
+
+    it('should render fallback export/import buttons when plugins are empty arrays', () => {
+      render(<TopMenu {...defaultProps} exportPlugins={[]} importPlugins={[]} />)
+
+      // Open File menu
+      fireEvent.mouseEnter(screen.getByText('File'))
+
+      // Should show fallback export buttons
+      expect(screen.getByText('Export JSON')).toBeInTheDocument()
+      expect(screen.getByText('Export Snapshot (HTML)')).toBeInTheDocument()
+      expect(screen.getByText('Import JSON...')).toBeInTheDocument()
+    })
+
+    it('should render dynamic export plugins when provided', () => {
+      const mockExportPlugins = [
+        { format: 'json', menuLabel: 'Export JSON', description: 'JSON format', extension: '.json', export: vi.fn() },
+        { format: 'mermaid', menuLabel: 'Export Mermaid', description: 'Mermaid format', extension: '.mmd', export: vi.fn() }
+      ]
+      const onExport = vi.fn()
+
+      render(<TopMenu {...defaultProps} exportPlugins={mockExportPlugins} onExport={onExport} />)
+
+      // Open File menu
+      fireEvent.mouseEnter(screen.getByText('File'))
+
+      // Should show plugin-based export buttons
+      expect(screen.getByText('Export JSON')).toBeInTheDocument()
+      expect(screen.getByText('Export Mermaid')).toBeInTheDocument()
+    })
+
+    it('should render dynamic import plugins when provided', () => {
+      const mockImportPlugins = [
+        { format: 'json', menuLabel: 'Import JSON', description: 'JSON format', extensions: ['.json'], import: vi.fn() }
+      ]
+      const onImport = vi.fn()
+
+      render(<TopMenu {...defaultProps} importPlugins={mockImportPlugins} onImport={onImport} />)
+
+      // Open File menu
+      fireEvent.mouseEnter(screen.getByText('File'))
+
+      // Should show plugin-based import button
+      expect(screen.getByText('Import JSON')).toBeInTheDocument()
+    })
+
+    it('should call onExport when plugin export button is clicked', () => {
+      const mockExportPlugins = [
+        { format: 'json', menuLabel: 'Export JSON', description: 'JSON format', extension: '.json', export: vi.fn() }
+      ]
+      const onExport = vi.fn()
+
+      render(<TopMenu {...defaultProps} exportPlugins={mockExportPlugins} onExport={onExport} />)
+
+      // Open File menu and click export
+      fireEvent.mouseEnter(screen.getByText('File'))
+      fireEvent.click(screen.getByText('Export JSON'))
+
+      // Should call onExport with the format
+      expect(onExport).toHaveBeenCalledWith('json')
+    })
+
+    it('should call legacy onExportJSON when no plugins provided', () => {
+      const onExportJSON = vi.fn()
+      render(<TopMenu {...defaultProps} onExportJSON={onExportJSON} />)
+
+      // Open File menu and click export
+      fireEvent.mouseEnter(screen.getByText('File'))
+      fireEvent.click(screen.getByText('Export JSON'))
+
+      // Should call legacy handler
+      expect(onExportJSON).toHaveBeenCalled()
+    })
+
+    it('should call legacy onExportSnapshot when no plugins provided', () => {
+      const onExportSnapshot = vi.fn()
+      render(<TopMenu {...defaultProps} onExportSnapshot={onExportSnapshot} />)
+
+      // Open File menu and click export
+      fireEvent.mouseEnter(screen.getByText('File'))
+      fireEvent.click(screen.getByText('Export Snapshot (HTML)'))
+
+      // Should call legacy handler
+      expect(onExportSnapshot).toHaveBeenCalled()
+    })
+  })
+
+  describe('View Menu - Minimap Toggle', () => {
+    it('should render minimap toggle at the top of View menu', () => {
+      render(<TopMenu {...defaultProps} showMinimap={true} />)
+
+      // Open View menu
+      fireEvent.mouseEnter(screen.getByText('View'))
+
+      // Should show minimap toggle with label "Minimap"
+      expect(screen.getByText('Minimap')).toBeInTheDocument()
+      
+      // Should have pill toggle with on state
+      const minimapButton = screen.getByText('Minimap').closest('button')
+      expect(minimapButton).toHaveClass('active')
+    })
+
+    it('should toggle minimap state when clicked', () => {
+      const onToggleMinimap = vi.fn()
+      render(<TopMenu {...defaultProps} showMinimap={false} onToggleMinimap={onToggleMinimap} />)
+
+      // Open View menu
+      fireEvent.mouseEnter(screen.getByText('View'))
+
+      // Should show minimap toggle with label "Minimap"
+      expect(screen.getByText('Minimap')).toBeInTheDocument()
+
+      // Click the toggle
+      const minimapButton = screen.getByText('Minimap').closest('button')
+      expect(minimapButton).toBeInTheDocument()
+      expect(minimapButton).not.toHaveClass('active')
+      fireEvent.click(minimapButton!)
+
+      // Should call onToggleMinimap
+      expect(onToggleMinimap).toHaveBeenCalled()
+    })
+
+    it('should show correct active class based on state', () => {
+      const { rerender } = render(<TopMenu {...defaultProps} showMinimap={true} />)
+
+      // Open View menu
+      fireEvent.mouseEnter(screen.getByText('View'))
+
+      // When ON, should have active class
+      const minimapButton = screen.getByText('Minimap').closest('button')
+      expect(minimapButton).toHaveClass('active')
+
+      // Rerender with showMinimap=false
+      rerender(<TopMenu {...defaultProps} showMinimap={false} />)
+
+      // When OFF, should not have active class
+      const minimapButtonOff = screen.getByText('Minimap').closest('button')
+      expect(minimapButtonOff).not.toHaveClass('active')
+    })
   })
 })

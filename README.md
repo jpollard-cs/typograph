@@ -113,6 +113,31 @@ Define new node types in the **Manage Node Types** panel:
 - Add Font Awesome icons or emoji
 - Types are saved in the document configuration
 
+### Plugin System
+Typograph supports a plugin architecture for custom export and import formats. See `docs/PLUGIN_ARCHITECTURE.md` for comprehensive documentation.
+
+**Built-in Plugins:**
+- JSON export/import with full event history
+- HTML export for standalone viewing
+- Snapshot export (current state without events)
+
+**Example Plugins:**
+Example plugins are available in `src/core/plugins/examples/` for reference:
+- Mermaid export plugin (demonstrates custom export format)
+
+### Demo Features
+For GitHub Pages and demo builds, additional features can be enabled using environment variables:
+
+```bash
+# Enable demo plugins (Mermaid export, etc.)
+VITE_ENABLE_DEMO_PLUGINS=true npm run dev
+
+# Or build with demo features
+VITE_ENABLE_DEMO_PLUGINS=true npm run build
+```
+
+When enabled, example plugins are automatically registered and appear in the File menu.
+
 ### Schema Extensions
 The schema is designed for extension:
 - See `src/core/graphSchema.ts` for comprehensive JSDoc hints

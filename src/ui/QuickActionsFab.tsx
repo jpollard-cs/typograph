@@ -15,6 +15,7 @@ interface Props {
   onLinkModeChange?: (enabled: boolean) => void
   linkModeSelectionCount?: number
   selectionCount?: number
+  hidden?: boolean
 }
 
 export function QuickActionsFab({ 
@@ -25,7 +26,8 @@ export function QuickActionsFab({
   linkMode: externalLinkMode = false,
   onLinkModeChange,
   linkModeSelectionCount = 0,
-  selectionCount = 0 
+  selectionCount = 0,
+  hidden = false
 }: Props) {
   const [isExpanded, setIsExpanded] = useState(false)
   const [showNodeTypes, setShowNodeTypes] = useState(false)
@@ -156,6 +158,11 @@ export function QuickActionsFab({
   const filteredTypes = filter
     ? nodeTypes.filter(t => t.label.toLowerCase().includes(filter.toLowerCase()))
     : nodeTypes
+
+  // Don't render if hidden
+  if (hidden) {
+    return null
+  }
 
   return (
     <div className="quick-actions-fab-container" ref={containerRef}>

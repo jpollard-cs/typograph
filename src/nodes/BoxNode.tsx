@@ -239,7 +239,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
       onTouchEnd={handleTouchEnd}
       onTouchMove={handleTouchMove}
     >
-      <NodeToolbar isVisible={!!selected && selectionCount === 1} position={Position.Top} offset={56}>
+      <NodeToolbar isVisible={!!selected && selectionCount === 1} position={Position.Top} offset={8}>
         {/* Level 1: Primary action buttons - Add and Delete */}
         {!showNodeTypes && (
           <div className="node-toolbar-primary">
@@ -860,6 +860,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
                 width: 38px !important;
                 min-width: 38px !important;
                 height: 38px !important;
+                font-size: 22px; /* Increase font-size for Font Awesome icons */
             }
             
             /* Hide labels on mobile - only show icons */
@@ -892,6 +893,25 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
             
             .toolbar-search-results {
                 min-width: 180px;
+            }
+            
+            /* Increase SVG icon sizes for better mobile touch experience */
+            /* Primary toolbar buttons (Add, Delete) */
+            .node-toolbar-primary .toolbar-circle-btn svg {
+                width: 24px;
+                height: 24px;
+            }
+            
+            /* Submenu buttons (Back, Type buttons) */
+            .toolbar-submenu-mobile .toolbar-circle-btn svg {
+                width: 22px;
+                height: 22px;
+            }
+            
+            /* Search icon */
+            .toolbar-search-pill svg {
+                width: 18px;
+                height: 18px;
             }
         }
         
