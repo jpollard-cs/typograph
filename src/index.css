@@ -1,0 +1,51 @@
+/* Import Tailwind CSS v4 */
+@import "tailwindcss";
+
+/* Import our custom theme (after Tailwind so we can override) */
+@import "./ui/theme.css";
+
+/* Tailwind v4 theme customization */
+@theme {
+  /* Colors - matching our existing CSS variables */
+  --color-bg: var(--bg, #fcfbfa);
+  --color-panel: var(--panel, #ffffff);
+  --color-ink: var(--ink, #202124);
+  --color-muted: var(--muted, #667085);
+  --color-accent: var(--accent, #16a34a);
+  --color-accent-soft: var(--accent-soft, #d1fae5);
+  
+  /* Node colors */
+  --color-node-ink: var(--node-ink, #202124);
+  --color-node-muted: var(--node-muted, #5f6368);
+  
+  /* Node type colors */
+  --color-agent: var(--agent, #e3f2fd);
+  --color-service: var(--service, #ffe9e3);
+  --color-tool: var(--tool, #eef7e8);
+  --color-repo: var(--repo, #e6f5f5);
+  --color-queue: var(--queue, #fff0d4);
+  --color-storage: var(--storage, #eae8ff);
+  --color-domain: var(--domain, #f5e8f7);
+  --color-eventbus: var(--eventbus, #f0f9ff);
+  
+  /* Spacing */
+  --spacing-touch: 44px;
+  
+  /* Border radius */
+  --radius-node: 12px;
+  --radius-lg: 12px;
+  --radius-md: 8px;
+  --radius-sm: 4px;
+}
+
+/* Ensure our CSS variables are synced with Tailwind theme */
+:root {
+  --touch-target-min: 44px;
+}
+
+/* Safe area support for notched devices */
+@supports (padding-bottom: env(safe-area-inset-bottom)) {
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}

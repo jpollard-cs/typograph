@@ -1,6 +1,7 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import { DEFAULT_CONFIG } from '../core/config'
 import type { TGraphNode, TTheme, TBackgroundPattern, TLayoutAlgorithm, TLayoutDirection, TEdgeRouting, TMermaidTheme } from '../core/graphSchema'
+import { LayoutSettings } from './LayoutSettings'
 
 type Props = {
     onLayout: () => void
@@ -36,15 +37,75 @@ type Props = {
     onLayoutDirectionChange: (dir: TLayoutDirection) => void
     edgeRouting: TEdgeRouting
     onEdgeRoutingChange: (routing: TEdgeRouting) => void
+    nodeSpacing?: number
+    onNodeSpacingChange?: (spacing: number) => void
+    layerSpacing?: number
+    onLayerSpacingChange?: (spacing: number) => void
+    nodeCount?: number
 }
 
 export function TopMenu(props: Props) {
     const [activeMenu, setActiveMenu] = useState<string | null>(null)
     const fileInputRef = useRef<HTMLInputElement>(null)
     const menuRef = useRef<HTMLDivElement>(null)
+    const [isMobile, setIsMobile] = useState(false)
 
-    const handleMouseEnter = (menu: string) => setActiveMenu(menu)
-    const handleMouseLeave = () => setActiveMenu(null)
+    // Detect mobile
+    useEffect(() => {
+        const checkMobile = () => setIsMobile(window.innerWidth < 768)
+        checkMobile()
+        window.addEventListener('resize', checkMobile)
+        return () => window.removeEventListener('resize', checkMobile)
+    }, [])
+
+    // Mobile: toggle on click, Desktop: hover behavior
+    const handleMenuClick = useCallback((menu: string) => {
+        if (isMobile) {
+            setActiveMenu(prev => prev === menu ? null : menu)
+        }
+    }, [isMobile])
+
+    const handleMouseEnter = (menu: string) => {
+        if (!isMobile) setActiveMenu(menu)
+    }
+    const handleMouseLeave = () => {
+        if (!isMobile) setActiveMenu(null)
+    }
+    
+    // Close menu on outside click (mobile)
+    useEffect(() => {
+        if (!isMobile || !activeMenu) return
+        
+        const handleOutsideClick = (e: MouseEvent | TouchEvent) => {
+            const target = e.target as HTMLElement
+            // If clicking outside the menu bar
+            if (menuRef.current && !menuRef.current.contains(target)) {
+                setActiveMenu(null)
+            }
+        }
+        
+        // Use capture phase to catch events before they bubble
+        document.addEventListener('touchstart', handleOutsideClick, true)
+        document.addEventListener('mousedown', handleOutsideClick, true)
+        
+        return () => {
+            document.removeEventListener('touchstart', handleOutsideClick, true)
+            document.removeEventListener('mousedown', handleOutsideClick, true)
+        }
+    }, [isMobile, activeMenu])
+    
+    // Close menu handler for buttons
+    const closeMenu = useCallback(() => {
+        setActiveMenu(null)
+    }, [])
+    
+    // Handle menu item click - close after action on mobile
+    const handleMenuItemClick = useCallback((action: () => void) => {
+        action()
+        if (isMobile) {
+            setActiveMenu(null)
+        }
+    }, [isMobile])
 
     const [filter, setFilter] = useState('')
 
@@ -62,86 +123,95 @@ export function TopMenu(props: Props) {
 
     return (
         <div className="top-menu" ref={menuRef}>
+            {/* Mobile overlay for tap-outside dismiss */}
+            {isMobile && activeMenu && (
+                <div className="menu-overlay" onClick={closeMenu} />
+            )}
+            
             <div className="menu-bar">
                 <div className="menu-group" onMouseEnter={() => handleMouseEnter('file')} onMouseLeave={handleMouseLeave}>
-                    <button className={`menu-btn ${activeMenu === 'file' ? 'active' : ''}`}>File</button>
+                    <button 
+                        className={`menu-btn ${activeMenu === 'file' ? 'active' : ''}`}
+                        onClick={() => handleMenuClick('file')}
+                    >
+                        File
+                    </button>
                     {activeMenu === 'file' && (
                         <div className="dropdown">
-                            <button onClick={props.onExportJSON}>
+                            {isMobile && (
+                                <div className="dropdown-header">
+                                    <span>File</span>
+                                    <button className="dropdown-close" onClick={closeMenu}>✕</button>
+                                </div>
+                            )}
+                            <button onClick={() => handleMenuItemClick(props.onExportJSON)}>
                                 Export JSON {props.unsavedCount > 0 && `(${props.unsavedCount}*)`}
                             </button>
-                            <button onClick={props.onExportSnapshot}>Export Snapshot (HTML)</button>
+                            <button onClick={() => handleMenuItemClick(props.onExportSnapshot)}>Export Snapshot (HTML)</button>
                             <div className="separator" />
-                            <button onClick={() => fileInputRef.current?.click()}>Import JSON...</button>
-                            <button onClick={props.onPurge} className="danger">Clear All</button>
+                            <button onClick={() => handleMenuItemClick(() => fileInputRef.current?.click())}>Import JSON...</button>
+                            <button onClick={() => handleMenuItemClick(props.onPurge)} className="danger">Clear All</button>
                         </div>
                     )}
                 </div>
 
                 <div className="menu-group" onMouseEnter={() => handleMouseEnter('edit')} onMouseLeave={handleMouseLeave}>
-                    <button className={`menu-btn ${activeMenu === 'edit' ? 'active' : ''}`}>Edit</button>
+                    <button 
+                        className={`menu-btn ${activeMenu === 'edit' ? 'active' : ''}`}
+                        onClick={() => handleMenuClick('edit')}
+                    >
+                        Edit
+                    </button>
                     {activeMenu === 'edit' && (
                         <div className="dropdown">
-                            <button onClick={props.onDelete} disabled={props.selectionCount === 0}>Delete Selection</button>
-                            <button onClick={props.onConnect} disabled={props.selectionCount !== 2}>Connect Selected</button>
+                            {isMobile && (
+                                <div className="dropdown-header">
+                                    <span>Edit</span>
+                                    <button className="dropdown-close" onClick={closeMenu}>✕</button>
+                                </div>
+                            )}
+                            <button onClick={() => handleMenuItemClick(props.onDelete)} disabled={props.selectionCount === 0}>Delete Selection</button>
+                            <button onClick={() => handleMenuItemClick(props.onConnect)} disabled={props.selectionCount !== 2}>Connect Selected</button>
                         </div>
                     )}
                 </div>
 
                 <div className="menu-group" onMouseEnter={() => handleMouseEnter('view')} onMouseLeave={handleMouseLeave}>
-                    <button className={`menu-btn ${activeMenu === 'view' ? 'active' : ''}`}>View</button>
+                    <button 
+                        className={`menu-btn ${activeMenu === 'view' ? 'active' : ''}`}
+                        onClick={() => handleMenuClick('view')}
+                    >
+                        View
+                    </button>
                     {activeMenu === 'view' && (
                         <div className="dropdown view-dropdown">
+                            {isMobile && (
+                                <div className="dropdown-header">
+                                    <span>View</span>
+                                    <button className="dropdown-close" onClick={closeMenu}>✕</button>
+                                </div>
+                            )}
+                            
+                            {/* Layout Settings Section */}
                             <div className="section-label">Layout</div>
-                            <button onClick={props.onLayout}>
-                                Apply Auto Layout ({props.layoutAlgorithm})
-                            </button>
-                            <button onClick={props.onFit}>Fit View</button>
-                            <div className="separator" />
-
-                            <div className="section-label">Algorithm</div>
-                            <div className="dropdown-select">
-                                <select
-                                    value={props.layoutAlgorithm}
-                                    onChange={e => props.onLayoutAlgorithmChange(e.target.value as TLayoutAlgorithm)}
-                                    onClick={e => e.stopPropagation()}
-                                >
-                                    <option value="layered">Layered (Hierarchical)</option>
-                                    <option value="force">Force (Network)</option>
-                                    {/* <option value="radial">Radial (Hub)</option> - Disabled due to freeze issues */}
-                                    {/* <option value="tree">Tree</option> - Disabled */}
-                                    {/* <option value="mrtree">Multi-Root Tree</option> - Disabled */}
-                                    {/* <option value="box">Box</option> - Disabled */}
-                                    {/* <option value="stress">Stress</option> - Disabled */}
-                                </select>
+                            <div className="layout-settings-container" onClick={e => e.stopPropagation()}>
+                                <LayoutSettings
+                                    algorithm={props.layoutAlgorithm}
+                                    direction={props.layoutDirection}
+                                    edgeRouting={props.edgeRouting}
+                                    nodeSpacing={props.nodeSpacing}
+                                    layerSpacing={props.layerSpacing}
+                                    nodeCount={props.nodeCount}
+                                    onAlgorithmChange={props.onLayoutAlgorithmChange}
+                                    onDirectionChange={props.onLayoutDirectionChange}
+                                    onEdgeRoutingChange={props.onEdgeRoutingChange}
+                                    onNodeSpacingChange={props.onNodeSpacingChange}
+                                    onLayerSpacingChange={props.onLayerSpacingChange}
+                                    onApplyLayout={() => handleMenuItemClick(props.onLayout)}
+                                    compact={isMobile}
+                                />
                             </div>
-
-                            <div className="section-label">Direction</div>
-                            <div className="dropdown-select">
-                                <select
-                                    value={props.layoutDirection}
-                                    onChange={e => props.onLayoutDirectionChange(e.target.value as TLayoutDirection)}
-                                    onClick={e => e.stopPropagation()}
-                                >
-                                    <option value="RIGHT">Left to Right</option>
-                                    <option value="DOWN">Top to Bottom</option>
-                                    <option value="LEFT">Right to Left</option>
-                                    <option value="UP">Bottom to Top</option>
-                                </select>
-                            </div>
-
-                            <div className="section-label">Edge Routing</div>
-                            <div className="dropdown-select">
-                                <select
-                                    value={props.edgeRouting}
-                                    onChange={e => props.onEdgeRoutingChange(e.target.value as TEdgeRouting)}
-                                    onClick={e => e.stopPropagation()}
-                                >
-                                    <option value="ORTHOGONAL">Orthogonal (Right angles)</option>
-                                    <option value="POLYLINE">Polyline (Straight segments)</option>
-                                    <option value="SPLINES">Splines (Curves)</option>
-                                </select>
-                            </div>
+                            <button onClick={() => handleMenuItemClick(props.onFit)}>Fit View</button>
 
                             <div className="separator" />
                             <div className="section-label">Theme</div>
@@ -189,7 +259,7 @@ export function TopMenu(props: Props) {
                             </div>
 
                             <div className="separator" />
-                            <button onClick={props.onToggleMinimap}>
+                            <button onClick={() => handleMenuItemClick(props.onToggleMinimap)}>
                                 {props.showMinimap ? 'Hide' : 'Show'} Minimap
                             </button>
                         </div>
@@ -197,23 +267,45 @@ export function TopMenu(props: Props) {
                 </div>
 
                 <div className="menu-group" onMouseEnter={() => handleMouseEnter('history')} onMouseLeave={handleMouseLeave}>
-                    <button className={`menu-btn ${activeMenu === 'history' ? 'active' : ''}`}>History</button>
+                    <button 
+                        className={`menu-btn ${activeMenu === 'history' ? 'active' : ''}`}
+                        onClick={() => handleMenuClick('history')}
+                    >
+                        History
+                    </button>
                     {activeMenu === 'history' && (
                         <div className="dropdown">
-                            <button onClick={props.onUndo}>Undo</button>
-                            <button onClick={props.onRedo}>Redo</button>
+                            {isMobile && (
+                                <div className="dropdown-header">
+                                    <span>History</span>
+                                    <button className="dropdown-close" onClick={closeMenu}>✕</button>
+                                </div>
+                            )}
+                            <button onClick={() => handleMenuItemClick(props.onUndo)}>Undo</button>
+                            <button onClick={() => handleMenuItemClick(props.onRedo)}>Redo</button>
                             <div className="separator" />
-                            <button onClick={(props as any).onShowHistory}>Event Log...</button>
+                            <button onClick={() => handleMenuItemClick((props as any).onShowHistory)}>Event Log...</button>
                         </div>
                     )}
                 </div>
 
                 <div className="menu-group" onMouseEnter={() => handleMouseEnter('insert')} onMouseLeave={handleMouseLeave}>
-                    <button className={`menu-btn ${activeMenu === 'insert' ? 'active' : ''}`}>Insert</button>
+                    <button 
+                        className={`menu-btn ${activeMenu === 'insert' ? 'active' : ''}`}
+                        onClick={() => handleMenuClick('insert')}
+                    >
+                        Insert
+                    </button>
                     {activeMenu === 'insert' && (
                         <div className="dropdown insert-dropdown">
+                            {isMobile && (
+                                <div className="dropdown-header">
+                                    <span>Insert Node</span>
+                                    <button className="dropdown-close" onClick={closeMenu}>✕</button>
+                                </div>
+                            )}
                             {quickTypes.map(t => (
-                                <button key={t.type} onClick={() => props.onAddNode(t.type)}>
+                                <button key={t.type} onClick={() => handleMenuItemClick(() => props.onAddNode(t.type))}>
                                     <span style={{ marginRight: 8, width: 16, display: 'inline-block', textAlign: 'center' }}>
                                         {t.icon?.startsWith('fa') ? <i className={t.icon} /> : (t.icon || '🔹')}
                                     </span>
@@ -229,7 +321,7 @@ export function TopMenu(props: Props) {
                                     placeholder="Find other..."
                                     value={filter}
                                     onChange={e => setFilter(e.target.value)}
-                                    autoFocus
+                                    autoFocus={!isMobile}
                                     onClick={e => e.stopPropagation()}
                                 />
                             </div>
@@ -237,7 +329,7 @@ export function TopMenu(props: Props) {
                             {filter && (
                                 <div className="filtered-list">
                                     {otherTypes.map(t => (
-                                        <button key={t.type} onClick={() => props.onAddNode(t.type)}>
+                                        <button key={t.type} onClick={() => handleMenuItemClick(() => props.onAddNode(t.type))}>
                                             <span style={{ marginRight: 8, width: 16, display: 'inline-block', textAlign: 'center' }}>
                                                 {t.icon?.startsWith('fa') ? <i className={t.icon} /> : (t.icon || '🔹')}
                                             </span>
@@ -283,14 +375,13 @@ export function TopMenu(props: Props) {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          background: #fff;
-          border-bottom: 1px solid #ddd;
+          background: var(--panel, #fff);
+          border-bottom: 1px solid var(--muted, #ddd);
           padding: 0 16px;
           height: 48px;
           box-shadow: 0 2px 4px rgba(0,0,0,0.05);
           position: relative;
           z-index: 2000; /* High z-index to stay above canvas */
-          /* overflow-x: auto;  <-- MOVED TO MOBILE QUERY to prevent desktop clipping */
           white-space: nowrap; /* Prevent wrapping */
         }
         /* Hide scrollbar for cleaner look */
@@ -318,76 +409,250 @@ export function TopMenu(props: Props) {
           border-radius: 4px;
           cursor: pointer;
           font-weight: 500;
-          color: #333;
+          color: var(--ink, #333);
           height: 32px;
           display: flex;
           align-items: center;
         }
         .menu-btn:hover, .menu-btn.active {
-          background: #f0f0f0;
+          background: var(--bg, #f0f0f0);
         }
         .dropdown {
           position: absolute;
           top: 100%;
           left: 0;
-          background: #fff;
-          border: 1px solid #ddd;
+          background: var(--panel, #fff);
+          border: 1px solid var(--muted, #ddd);
           border-radius: 4px;
           box-shadow: 0 4px 12px rgba(0,0,0,0.15);
           min-width: 200px;
           padding: 4px 0;
           display: flex;
           flex-direction: column;
-          z-index: 1000; /* Increased z-index */
+          z-index: 1000;
+        }
+        
+        /* Mobile overlay for dismissing menus */
+        .menu-overlay {
+            display: none;
+        }
+        
+        /* Dropdown header for mobile */
+        .dropdown-header {
+            display: none;
         }
         
         @media (max-width: 768px) {
             .top-menu {
                 overflow-x: auto;
             }
-            .dropdown {
+            
+            .menu-overlay {
+                display: block;
                 position: fixed;
-                top: 48px; /* Below header */
+                top: 48px;
                 left: 0;
                 right: 0;
-                bottom: 0; /* Full height */
+                bottom: 0;
+                background: linear-gradient(to bottom, rgba(0,0,0,0.25), rgba(0,0,0,0.4));
+                z-index: 999;
+                backdrop-filter: blur(4px);
+                -webkit-backdrop-filter: blur(4px);
+            }
+            
+            .dropdown {
+                position: fixed;
+                top: 48px;
+                left: 0;
+                right: 0;
+                bottom: auto;
+                max-height: calc(100vh - 48px - 70px);
                 margin-top: 0;
                 width: 100%;
-                border-radius: 0;
+                border-radius: 0 0 20px 20px;
                 border: none;
-                border-top: 1px solid #ddd;
                 overflow-y: auto;
-                background: #f9f9f9; /* Slight contrast */
-                box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+                background: linear-gradient(to bottom, #fafafa, #ffffff);
+                box-shadow: 
+                    0 8px 30px rgba(0,0,0,0.12),
+                    0 4px 8px rgba(0,0,0,0.06);
+                z-index: 1001;
+                padding-bottom: 16px;
             }
-            .dropdown button, .dropdown-item {
-                padding: 12px 16px; /* Larger touch targets */
+            
+            .dropdown-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 16px 20px;
+                background: linear-gradient(to bottom, #f8f9fa, #f1f3f4);
+                border-bottom: 1px solid rgba(0,0,0,0.06);
+                position: sticky;
+                top: 0;
+                z-index: 1;
+            }
+            
+            .dropdown-header span {
+                font-weight: 700;
+                font-size: 18px;
+                color: #1a1a2e;
+                letter-spacing: -0.3px;
+            }
+            
+            .dropdown-close {
+                width: 36px !important;
+                min-width: 36px !important;
+                max-width: 36px !important;
+                height: 36px !important;
+                border-radius: 10px !important;
+                border: none !important;
+                background: rgba(0,0,0,0.06) !important;
+                color: #555 !important;
+                font-size: 18px !important;
+                font-weight: 400 !important;
+                cursor: pointer !important;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+                flex-shrink: 0 !important;
+                transition: all 0.2s ease !important;
+            }
+            
+            .dropdown-close:hover {
+                background: rgba(0,0,0,0.1) !important;
+            }
+            
+            .dropdown-close:active {
+                background: rgba(0,0,0,0.15) !important;
+                transform: scale(0.92) !important;
+            }
+            
+            .dropdown button:not(.dropdown-close):not(.advanced-toggle):not(.apply-layout-btn), 
+            .dropdown-item {
+                padding: 14px 20px;
                 font-size: 16px;
-                border-bottom: 1px solid #eee;
+                font-weight: 500;
+                color: #2d3748;
+                border: none;
+                border-radius: 0;
+                min-height: 52px;
+                display: flex;
+                align-items: center;
+                margin: 0 12px;
+                border-radius: 12px;
+                transition: background 0.15s ease;
             }
+            
+            .dropdown button:not(.dropdown-close):not(.advanced-toggle):not(.apply-layout-btn):hover,
+            .dropdown-item:hover {
+                background: rgba(0,0,0,0.04);
+            }
+            
+            .dropdown button:not(.dropdown-close):not(.advanced-toggle):not(.apply-layout-btn):active,
+            .dropdown-item:active {
+                background: rgba(0,0,0,0.08);
+            }
+            
+            .separator {
+                height: 1px;
+                background: linear-gradient(to right, transparent, rgba(0,0,0,0.08), transparent);
+                margin: 8px 20px;
+            }
+            
             .section-label {
-                padding: 12px 16px 4px; /* More spacing */
-                font-size: 12px;
-                background: #f0f0f0;
+                padding: 20px 20px 8px;
+                font-size: 11px;
+                font-weight: 700;
+                color: #6b7280;
+                text-transform: uppercase;
+                letter-spacing: 0.8px;
+                background: none;
+                border: none;
             }
+            
             .dropdown-select {
-                padding: 8px 16px;
-                background: white;
+                padding: 4px 20px 16px;
+                background: none;
             }
+            
             .dropdown-select select {
-                padding: 10px;
-                font-size: 16px; /* Prevent zoom */
+                padding: 14px 16px;
+                font-size: 16px;
+                border-radius: 12px;
+                border: 1px solid #e5e7eb;
+                background: white;
+                box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+                font-weight: 500;
+                color: #374151;
+                transition: all 0.15s ease;
+                -webkit-appearance: none;
+                appearance: none;
+                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+                background-repeat: no-repeat;
+                background-position: right 12px center;
+                padding-right: 40px;
             }
+            
+            .dropdown-select select:focus {
+                outline: none;
+                border-color: #16a34a;
+                box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
+            }
+            
             .menu-group {
                 position: static;
             }
-            /* Ensure view dropdown doesn't have min-width issues on mobile */
+            
             .view-dropdown {
                 min-width: 100%;
-                max-height: none;
+                max-height: calc(100vh - 48px - 70px);
+            }
+            
+            .menu-btn {
+                padding: 8px 10px;
+                font-size: 14px;
+            }
+            
+            /* Layout settings container in mobile */
+            .layout-settings-container {
+                padding: 4px 8px;
+            }
+            
+            /* Override for Apply Layout button */
+            .dropdown .apply-layout-btn {
+                background: #18181b !important;
+                color: white !important;
+                border: none !important;
+                border-radius: 10px !important;
+                font-weight: 500 !important;
+                font-size: 15px !important;
+                padding: 14px 20px !important;
+                box-shadow: 0 2px 8px rgba(0,0,0,0.12) !important;
+                margin: 12px 0 !important;
+            }
+            
+            .dropdown .apply-layout-btn:active {
+                transform: scale(0.98) !important;
+                background: #27272a !important;
+            }
+            
+            /* Custom scrollbar for mobile dropdown */
+            .dropdown::-webkit-scrollbar {
+                width: 4px;
+            }
+            
+            .dropdown::-webkit-scrollbar-track {
+                background: transparent;
+            }
+            
+            .dropdown::-webkit-scrollbar-thumb {
+                background: rgba(0,0,0,0.15);
+                border-radius: 4px;
             }
         }
-        .dropdown button, .dropdown-item {
+        .dropdown button:not(.apply-layout-btn), .dropdown-item {
           background: none;
           border: none;
           text-align: left;
@@ -399,10 +664,10 @@ export function TopMenu(props: Props) {
           width: 100%;
           box-sizing: border-box;
         }
-        .dropdown button:hover, .dropdown-item:hover {
+        .dropdown button:not(.apply-layout-btn):hover, .dropdown-item:hover {
           background: #f5f5f5;
         }
-        .dropdown button:disabled {
+        .dropdown button:not(.apply-layout-btn):disabled {
           color: #aaa;
           cursor: default;
         }
@@ -421,6 +686,65 @@ export function TopMenu(props: Props) {
           color: #888;
           text-transform: uppercase;
           letter-spacing: 0.5px;
+        }
+        
+        /* Desktop dropdown polish */
+        .dropdown {
+          border-radius: 12px;
+          box-shadow: 0 4px 20px rgba(0,0,0,0.12), 0 1px 4px rgba(0,0,0,0.08);
+          border: 1px solid rgba(0,0,0,0.06);
+          backdrop-filter: blur(8px);
+          background: rgba(255,255,255,0.98);
+        }
+        
+        .view-dropdown {
+          padding: 12px 0;
+        }
+        
+        /* Layout settings in desktop dropdown */
+        .layout-settings-container {
+          padding: 8px 16px;
+        }
+        
+        .layout-settings-container .setting-group {
+          margin-bottom: 8px;
+        }
+        
+        .layout-settings-container .setting-label {
+          font-size: 11px;
+          font-weight: 600;
+          color: #6b7280;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+          margin-bottom: 6px;
+        }
+        
+        .layout-settings-container .setting-select {
+          padding: 10px 14px;
+          border-radius: 10px;
+          border: 1px solid #e5e7eb;
+          background: linear-gradient(to bottom, #ffffff, #f9fafb);
+          font-size: 14px;
+          font-weight: 500;
+          color: #374151;
+          box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+          transition: all 0.15s ease;
+        }
+        
+        .layout-settings-container .setting-select:hover {
+          border-color: #d1d5db;
+        }
+        
+        .layout-settings-container .setting-select:focus {
+          outline: none;
+          border-color: #16a34a;
+          box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.1);
+        }
+        
+        .layout-settings-container .setting-description {
+          font-size: 12px;
+          color: #9ca3af;
+          margin-top: 4px;
         }
         .dropdown-select {
           padding: 4px 8px;

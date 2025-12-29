@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { DEFAULT_CONFIG } from '../core/config'
 import type { TGraphDoc } from '../core/graphSchema'
 
@@ -113,12 +114,13 @@ export function TypeManager({ doc, onClose, onAddType, onDeleteType }: Props) {
     const [iconFilter, setIconFilter] = useState('')
     const filteredIcons = COMMON_ICONS.filter(ic => ic.includes(iconFilter.toLowerCase()))
 
-    return (
-        <div className="modal-overlay">
-            <div className="modal-content">
+    // Use portal to render modal at document root (avoids z-index issues with mobile sheet)
+    return createPortal(
+        <div className="modal-overlay" onClick={onClose}>
+            <div className="modal-content" onClick={e => e.stopPropagation()}>
                 <div className="modal-header">
                     <h3>Manage Node Types</h3>
-                    <button onClick={onClose} className="close-btn">×</button>
+                    <button onClick={onClose} className="close-btn" aria-label="Close">×</button>
                 </div>
 
                 <div className="modal-body">
@@ -241,7 +243,7 @@ export function TypeManager({ doc, onClose, onAddType, onDeleteType }: Props) {
                     position: fixed; top: 0; left: 0; right: 0; bottom: 0;
                     background: rgba(0,0,0,0.5);
                     display: flex; align-items: center; justify-content: center;
-                    z-index: 1000;
+                    z-index: 10000; /* Must be above MobileBottomSheet (9999) */
                 }
                 .modal-content {
                     background: white; width: 500px; max-height: 80vh;
@@ -357,7 +359,40 @@ export function TypeManager({ doc, onClose, onAddType, onDeleteType }: Props) {
                 }
                 .btn.primary { background: #0d47a1; color: white; border: none; }
                 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+                
+                @media (max-width: 768px) {
+                    .modal-content {
+                        width: 100%;
+                        height: 100%;
+                        max-width: 100%;
+                        max-height: 100%;
+                        border-radius: 0;
+                    }
+                    .modal-body {
+                        padding-bottom: 100px;
+                    }
+                    .close-btn {
+                        width: 44px;
+                        height: 44px;
+                        font-size: 20px;
+                    }
+                    .form-actions {
+                        position: fixed;
+                        bottom: 0;
+                        left: 0;
+                        right: 0;
+                        padding: 16px;
+                        background: white;
+                        border-top: 1px solid #eee;
+                        box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+                    }
+                    .form-actions .btn {
+                        min-height: 44px;
+                        flex: 1;
+                    }
+                }
             `}</style>
-        </div>
+        </div>,
+        document.body
     )
 }

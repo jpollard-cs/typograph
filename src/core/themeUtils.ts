@@ -21,7 +21,13 @@ export interface ThemeColors {
   /** Soft accent for backgrounds */
   accentSoft: string
 
-  // Node type colors
+  // Node-specific colors (always ensure good contrast)
+  /** Node text color - always dark for readability on light node backgrounds */
+  nodeInk: string
+  /** Node muted text color */
+  nodeMuted: string
+
+  // Node type colors (always light/pastel for readability)
   agent: string
   service: string
   tool: string
@@ -36,6 +42,30 @@ export interface ThemeColors {
  * HINT: Theme definitions with color schemes
  * Each theme provides colors optimized for different use cases and preferences
  */
+/**
+ * Light pastel colors used for nodes across all themes
+ * These ensure good contrast with dark text regardless of canvas theme
+ */
+const LIGHT_NODE_COLORS = {
+  agent: '#e3f2fd',    // Light blue
+  service: '#ffe9e3',  // Light coral
+  tool: '#eef7e8',     // Light green
+  repo: '#e6f5f5',     // Light teal
+  queue: '#fff0d4',    // Light amber
+  storage: '#eae8ff',  // Light purple
+  domain: '#f5e8f7',   // Light magenta
+  eventbus: '#f0f9ff'  // Light sky
+}
+
+/**
+ * Node text colors - always dark for readability
+ * These are used for text inside nodes regardless of theme
+ */
+const NODE_TEXT_COLORS = {
+  ink: '#202124',      // Dark text for node labels
+  muted: '#5f6368'     // Muted dark for secondary text
+}
+
 export const THEME_COLORS: Record<TTheme, ThemeColors> = {
   light: {
     bg: '#fcfbfa',
@@ -44,15 +74,11 @@ export const THEME_COLORS: Record<TTheme, ThemeColors> = {
     muted: '#667085',
     accent: '#16a34a',
     accentSoft: '#d1fae5',
+    // Node text - always dark
+    nodeInk: NODE_TEXT_COLORS.ink,
+    nodeMuted: NODE_TEXT_COLORS.muted,
     // Light theme node colors (pastels)
-    agent: '#e3f2fd',
-    service: '#ffe9e3',
-    tool: '#eef7e8',
-    repo: '#e6f5f5',
-    queue: '#fff0d4',
-    storage: '#eae8ff',
-    domain: '#f5e8f7',
-    eventbus: '#f0f9ff'
+    ...LIGHT_NODE_COLORS
   },
   dark: {
     bg: '#1a1a1a',
@@ -61,15 +87,11 @@ export const THEME_COLORS: Record<TTheme, ThemeColors> = {
     muted: '#a1a1aa',
     accent: '#22c55e',
     accentSoft: '#14532d',
-    // Dark theme node colors (muted darks)
-    agent: '#1e3a8a',
-    service: '#7f1d1d',
-    tool: '#14532d',
-    repo: '#134e4a',
-    queue: '#78350f',
-    storage: '#312e81',
-    domain: '#701a75',
-    eventbus: '#0c4a6e'
+    // Node text - always dark (nodes stay light even in dark mode)
+    nodeInk: NODE_TEXT_COLORS.ink,
+    nodeMuted: NODE_TEXT_COLORS.muted,
+    // Dark theme still uses light node colors for contrast on dark canvas
+    ...LIGHT_NODE_COLORS
   },
   neutral: {
     bg: '#f5f5f5',
@@ -78,32 +100,38 @@ export const THEME_COLORS: Record<TTheme, ThemeColors> = {
     muted: '#737373',
     accent: '#525252',
     accentSoft: '#e5e5e5',
-    // Neutral theme - use grays or keep defaults
-    agent: '#e5e5e5',
-    service: '#e5e5e5',
-    tool: '#e5e5e5',
-    repo: '#e5e5e5',
-    queue: '#e5e5e5',
-    storage: '#e5e5e5',
-    domain: '#e5e5e5',
-    eventbus: '#e5e5e5'
+    // Node text - always dark
+    nodeInk: NODE_TEXT_COLORS.ink,
+    nodeMuted: NODE_TEXT_COLORS.muted,
+    // Neutral theme - subtle grays with slight tints
+    agent: '#f0f4f8',
+    service: '#f8f4f0',
+    tool: '#f0f8f0',
+    repo: '#f0f8f8',
+    queue: '#f8f6f0',
+    storage: '#f4f0f8',
+    domain: '#f8f0f6',
+    eventbus: '#f0f6f8'
   },
   blueprint: {
-    bg: '#0f172a', // Slate 900 - deeper, richer blue
-    panel: '#1e293b', // Slate 800
-    ink: '#f8fafc', // Slate 50
-    muted: '#94a3b8', // Slate 400
+    bg: '#0f172a',     // Slate 900 - deep blue canvas
+    panel: '#1e293b',  // Slate 800
+    ink: '#f8fafc',    // Slate 50 - light for panels
+    muted: '#94a3b8',  // Slate 400
     accent: '#38bdf8', // Sky 400
     accentSoft: '#0c4a6e', // Sky 900
-    // Blueprint - all nodes look like blueprint components (same dark blue/slate)
-    agent: '#1e293b',
-    service: '#1e293b',
-    tool: '#1e293b',
-    repo: '#1e293b',
-    queue: '#1e293b',
-    storage: '#1e293b',
-    domain: '#1e293b',
-    eventbus: '#1e293b'
+    // Node text - always dark (blueprint nodes are light cards on dark canvas)
+    nodeInk: NODE_TEXT_COLORS.ink,
+    nodeMuted: NODE_TEXT_COLORS.muted,
+    // Blueprint theme - light nodes that pop on dark canvas
+    agent: '#e0f2fe',    // Sky 100
+    service: '#fef3c7',  // Amber 100
+    tool: '#d1fae5',     // Emerald 100
+    repo: '#e0e7ff',     // Indigo 100
+    queue: '#fce7f3',    // Pink 100
+    storage: '#ede9fe',  // Violet 100
+    domain: '#f5f3ff',   // Purple 50
+    eventbus: '#ecfeff'  // Cyan 50
   },
   pastel: {
     bg: '#fef3f2',
@@ -112,15 +140,18 @@ export const THEME_COLORS: Record<TTheme, ThemeColors> = {
     muted: '#78716c',
     accent: '#fb7185',
     accentSoft: '#fce7f3',
-    // Pastel theme - same as light
-    agent: '#e3f2fd',
-    service: '#ffe9e3',
-    tool: '#eef7e8',
-    repo: '#e6f5f5',
-    queue: '#fff0d4',
-    storage: '#eae8ff',
-    domain: '#f5e8f7',
-    eventbus: '#f0f9ff'
+    // Node text - always dark
+    nodeInk: NODE_TEXT_COLORS.ink,
+    nodeMuted: NODE_TEXT_COLORS.muted,
+    // Pastel theme - softer pastels
+    agent: '#dbeafe',
+    service: '#fecaca',
+    tool: '#bbf7d0',
+    repo: '#a5f3fc',
+    queue: '#fed7aa',
+    storage: '#ddd6fe',
+    domain: '#fbcfe8',
+    eventbus: '#bae6fd'
   }
 }
 
@@ -183,7 +214,7 @@ export function applyThemeToDOM(theme: TTheme): void {
   const colors = THEME_COLORS[theme]
   const root = document.documentElement
 
-  // Update CSS custom properties
+  // Update CSS custom properties for UI
   root.style.setProperty('--bg', colors.bg)
   root.style.setProperty('--panel', colors.panel)
   root.style.setProperty('--ink', colors.ink)
@@ -191,7 +222,11 @@ export function applyThemeToDOM(theme: TTheme): void {
   root.style.setProperty('--accent', colors.accent)
   root.style.setProperty('--accent-soft', colors.accentSoft)
 
-  // Update node type colors
+  // Update node-specific text colors (always dark for readability)
+  root.style.setProperty('--node-ink', colors.nodeInk)
+  root.style.setProperty('--node-muted', colors.nodeMuted)
+
+  // Update node type background colors (always light for contrast)
   root.style.setProperty('--agent', colors.agent)
   root.style.setProperty('--service', colors.service)
   root.style.setProperty('--tool', colors.tool)

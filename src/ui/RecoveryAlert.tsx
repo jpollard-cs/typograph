@@ -33,9 +33,11 @@ export function RecoveryAlert({ onRecover, onDiscard, unsavedCount }: Props) {
           border-radius: 8px;
           box-shadow: 0 4px 12px rgba(0,0,0,0.15);
           max-width: 400px;
+          z-index: 10001; /* Must be above MobileBottomSheet and other modals */
         }
         .recovery-dialog::backdrop {
           background: rgba(0,0,0,0.4);
+          z-index: 10000;
         }
         .actions {
           display: flex;
