@@ -67,6 +67,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
     }, [])
 
     // Notify parent when menu state changes
+    // Note: Parent should memoize onMenuStateChange with useCallback to avoid unnecessary re-renders
     useEffect(() => {
         props.onMenuStateChange?.(activeMenu !== null)
     }, [activeMenu, props.onMenuStateChange])
@@ -97,7 +98,8 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
             }
         }
         
-        // Use bubble phase instead of capture to avoid race conditions
+        // Use bubble phase to avoid conflicts with other event handlers
+        // (capture phase was causing issues with menu overlay and dropdown interactions)
         document.addEventListener('touchstart', handleOutsideClick, false)
         document.addEventListener('mousedown', handleOutsideClick, false)
         
