@@ -3,7 +3,20 @@ import type { TGraphDoc, TGraphNode, TGraphEdge } from '../../graphSchema'
 import type { TTypographConfig } from '../../config'
 
 /**
- * Export plugin for Mermaid flowchart format
+ * EXAMPLE PLUGIN: Mermaid Export
+ * 
+ * This is an example plugin demonstrating how to create a custom export plugin.
+ * It exports Typograph diagrams to Mermaid flowchart format.
+ * 
+ * Note: This plugin uses hardcoded node type mappings which may not match
+ * your domain-specific node types. Use this as a template and customize
+ * the node type mappings for your specific use case.
+ * 
+ * To use this plugin in your application:
+ * ```typescript
+ * import { pluginRegistry, MermaidExportPlugin } from './core/plugins'
+ * pluginRegistry.registerExportPlugin(new MermaidExportPlugin())
+ * ```
  */
 export class MermaidExportPlugin implements IExportPlugin {
   format = 'mermaid'

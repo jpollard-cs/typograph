@@ -155,6 +155,33 @@ interface IImportPlugin {
    - Imports JSON format with automatic migration
    - Supports legacy formats
 
+## Example Plugins
+
+The repository includes example plugins in `src/core/plugins/examples/` that demonstrate how to create custom plugins. These are **not registered by default** because Typograph's node types are flexible and domain-specific.
+
+### Mermaid Export Plugin (Example)
+
+**Location**: `src/core/plugins/examples/mermaidExporter.ts`  
+**Format**: `mermaid`  
+**Extension**: `.mmd`
+
+An example plugin that exports diagrams to Mermaid flowchart format. **Note**: This plugin uses hardcoded node type mappings that may not match your domain. Use it as a template and customize for your needs.
+
+**To use this example:**
+
+```typescript
+import { pluginRegistry, MermaidExportPlugin } from './core/plugins'
+
+// Register the example plugin
+pluginRegistry.registerExportPlugin(new MermaidExportPlugin())
+
+// Now available for export
+const plugin = pluginRegistry.getExportPlugin('mermaid')
+const output = await plugin.export(doc, config)
+```
+
+See `src/core/plugins/examples/README.md` for more details on using and customizing example plugins.
+
 ## Using the Plugin System
 
 ### In the UI (App.tsx)
@@ -308,7 +335,7 @@ export class MermaidExportPlugin implements IExportPlugin {
 Add to `src/core/plugins/index.ts`:
 
 ```typescript
-export { MermaidExportPlugin } from './exporters/mermaidExporter'
+export { MermaidExportPlugin } from './examples/mermaidExporter'
 
 // In registerBuiltinPlugins() or create a custom registration function
 export function registerCustomPlugins(): void {

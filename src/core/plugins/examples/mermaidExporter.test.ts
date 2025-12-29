@@ -1,9 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { MermaidExportPlugin } from '../exporters/mermaidExporter'
+import { MermaidExportPlugin } from './mermaidExporter'
 import { DEFAULT_CONFIG } from '../../config'
 import type { TGraphDoc } from '../../graphSchema'
 
-describe('MermaidExportPlugin', () => {
+/**
+ * Tests for the example Mermaid export plugin
+ * This demonstrates how to write tests for custom plugins
+ */
+describe('MermaidExportPlugin (Example)', () => {
   const plugin = new MermaidExportPlugin()
 
   it('should have correct metadata', () => {
