@@ -182,7 +182,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
 
   return (
     <div className={`node-box kind-${data.kind} ${expanded ? 'expanded' : ''}`} style={style}>
-      <NodeToolbar isVisible={!!selected && selectionCount === 1} position={Position.Top} offset={56}>
+      <NodeToolbar isVisible={!!selected && selectionCount === 1} position={Position.Top} offset={8}>
         {/* Level 1: Primary action buttons - Add and Delete */}
         {!showNodeTypes && (
           <div className="node-toolbar-primary">
