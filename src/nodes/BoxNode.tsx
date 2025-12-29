@@ -803,6 +803,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
                 width: 38px !important;
                 min-width: 38px !important;
                 height: 38px !important;
+                font-size: 22px; /* Increase font-size for Font Awesome icons */
             }
             
             /* Hide labels on mobile - only show icons */
