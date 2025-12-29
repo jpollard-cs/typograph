@@ -51,7 +51,7 @@ type Props = {
     nodeCount?: number
 }
 
-export function TopMenu(props: Props) {
+export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) => void }) {
     const [activeMenu, setActiveMenu] = useState<string | null>(null)
     const fileInputRef = useRef<HTMLInputElement>(null)
     const importFileInputRefs = useRef<Record<string, HTMLInputElement | null>>({})
@@ -65,6 +65,11 @@ export function TopMenu(props: Props) {
         window.addEventListener('resize', checkMobile)
         return () => window.removeEventListener('resize', checkMobile)
     }, [])
+
+    // Notify parent when menu state changes
+    useEffect(() => {
+        props.onMenuStateChange?.(activeMenu !== null)
+    }, [activeMenu, props.onMenuStateChange])
 
     // Mobile: toggle on click, Desktop: hover behavior
     const handleMenuClick = useCallback((menu: string) => {
@@ -92,13 +97,13 @@ export function TopMenu(props: Props) {
             }
         }
         
-        // Use capture phase to catch events before they bubble
-        document.addEventListener('touchstart', handleOutsideClick, true)
-        document.addEventListener('mousedown', handleOutsideClick, true)
+        // Use bubble phase instead of capture to avoid race conditions
+        document.addEventListener('touchstart', handleOutsideClick, false)
+        document.addEventListener('mousedown', handleOutsideClick, false)
         
         return () => {
-            document.removeEventListener('touchstart', handleOutsideClick, true)
-            document.removeEventListener('mousedown', handleOutsideClick, true)
+            document.removeEventListener('touchstart', handleOutsideClick, false)
+            document.removeEventListener('mousedown', handleOutsideClick, false)
         }
     }, [isMobile, activeMenu])
     
@@ -436,7 +441,8 @@ export function TopMenu(props: Props) {
           padding: 0 16px;
           height: 48px;
           box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-          position: relative;
+          position: sticky;
+          top: 0;
           z-index: 2000; /* High z-index to stay above canvas */
           white-space: nowrap; /* Prevent wrapping */
         }
@@ -744,13 +750,15 @@ export function TopMenu(props: Props) {
           letter-spacing: 0.5px;
         }
         
-        /* Desktop dropdown polish */
-        .dropdown {
-          border-radius: 12px;
-          box-shadow: 0 4px 20px rgba(0,0,0,0.12), 0 1px 4px rgba(0,0,0,0.08);
-          border: 1px solid rgba(0,0,0,0.06);
-          backdrop-filter: blur(8px);
-          background: rgba(255,255,255,0.98);
+        /* Desktop dropdown polish - only on larger screens */
+        @media (min-width: 769px) {
+          .dropdown {
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.12), 0 1px 4px rgba(0,0,0,0.08);
+            border: 1px solid rgba(0,0,0,0.06);
+            backdrop-filter: blur(8px);
+            background: rgba(255,255,255,0.98);
+          }
         }
         
         .view-dropdown {

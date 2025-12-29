@@ -62,6 +62,7 @@ function Shell() {
   })
   const [showEventLog, setShowEventLog] = useState(false)
   const [activeNodeDetails, setActiveNodeDetails] = useState<TGraphNode | null>(null)
+  const [isTopMenuOpen, setIsTopMenuOpen] = useState(false)
 
   const current = useMemo<TGraphState>(() => replay(doc, Math.min(cursor, (doc as any).events?.length ?? 0)), [doc, cursor])
 
@@ -594,6 +595,9 @@ function Shell() {
             }
           }))}
           nodeCount={current.nodes.length}
+          
+          // Menu state callback
+          onMenuStateChange={setIsTopMenuOpen}
         />
 
         <div className="canvas-container" title="Tip: Use Import JSON to load your orchestrator file">
@@ -664,6 +668,7 @@ function Shell() {
         onAddNode={addNode}
         onDeleteSelected={onDeleteSelection}
         selectionCount={selectionCount}
+        hidden={isTopMenuOpen}
       />
     </div>
   )
