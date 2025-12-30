@@ -585,11 +585,6 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
             background: #ef4444;
         }
         
-        /* Add button - default dark */
-        .toolbar-circle-btn.add {
-            background: #18181b;
-        }
-        
         /* Type buttons in submenu - start circular, expand on hover */
         .toolbar-circle-btn.type-btn {
             width: 38px;
