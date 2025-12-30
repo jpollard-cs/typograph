@@ -577,6 +577,34 @@ function Shell() {
     handleStartLinkModeRef.current = handleStartLinkMode
   }, [handleStartLinkMode])
 
+  // Handle Escape key to cancel link mode
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && linkMode) {
+        setLinkMode(false)
+        setLinkModeFirstNode(null)
+        setNodes(nodes => nodes.map(n => ({
+          ...n,
+          selected: false
+        })))
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [linkMode, setNodes])
+
+  // Handle pane click to cancel link mode
+  const handlePaneClick = useCallback(() => {
+    if (linkMode) {
+      setLinkMode(false)
+      setLinkModeFirstNode(null)
+      setNodes(nodes => nodes.map(n => ({
+        ...n,
+        selected: false
+      })))
+    }
+  }, [linkMode, setNodes])
+
   const unsavedCount = cursor - lastSavedCursor
 
   return (
@@ -716,6 +744,7 @@ function Shell() {
             onEdgesChange={onEdgesChange}
             onConnect={undefined} // Disable default drag-to-connect (not mobile-friendly)
             onNodeClick={handleNodeClick}
+            onPaneClick={handlePaneClick}
             onNodeDragStop={(_, node) => {
               pushEvent(newEvent('move_node', { id: node.id, position: node.position }))
             }}
