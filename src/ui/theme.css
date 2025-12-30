@@ -1050,8 +1050,6 @@ textarea {
       padding-bottom: calc(80px + env(safe-area-inset-bottom));
     }
     
-    .canvas-container {
-      padding-bottom: calc(60px + env(safe-area-inset-bottom));
-    }
+    /* No padding needed - mobile controls are position: fixed */
   }
 }
