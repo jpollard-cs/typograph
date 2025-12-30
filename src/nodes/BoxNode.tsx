@@ -827,19 +827,19 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
             .node-toolbar-primary .toolbar-circle-btn i.fa-solid,
             .node-toolbar-primary .toolbar-circle-btn i.fa-regular,
             .node-toolbar-primary .toolbar-circle-btn i[class*="fa-"] {
-                font-size: 20px !important;
+                font-size: 22px !important;
                 line-height: 1;
             }
             
             /* Link button specific - ensure icon is centered and properly sized */
             .node-toolbar-primary .toolbar-circle-btn.link .circle-icon {
-                font-size: 20px;
+                font-size: 24px;
             }
             
             .node-toolbar-primary .toolbar-circle-btn.link .circle-icon i {
-                font-size: 20px !important;
-                width: 24px;
-                height: 24px;
+                font-size: 24px !important;
+                width: auto;
+                height: auto;
                 display: flex;
                 align-items: center;
                 justify-content: center;
