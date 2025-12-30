@@ -935,6 +935,10 @@ export function QuickActionsFab({
             background: #18181b;
           }
           
+          .fab-circle-btn.type {
+            font-size: 24px;  /* Increase Font Awesome icon size for mobile */
+          }
+          
           .fab-circle-btn.more {
             background: #52525b;
           }
