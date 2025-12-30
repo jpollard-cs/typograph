@@ -28,8 +28,8 @@ export function MobileControlBar({
   const { fitView } = useReactFlow()
   const [activeMenu, setActiveMenu] = useState<'panel' | 'actions' | null>(null)
   const [showNodeTypes, setShowNodeTypes] = useState(false)
-  const [showSearch, setShowSearch] = useState(false)
   const [filter, setFilter] = useState('')
+  const [searchFocused, setSearchFocused] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
 
@@ -39,26 +39,28 @@ export function MobileControlBar({
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setActiveMenu(null)
         setShowNodeTypes(false)
-        setShowSearch(false)
         setFilter('')
+        setSearchFocused(false)
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  // Focus search input when search mode activates
-  useEffect(() => {
-    if (showSearch && searchInputRef.current) {
-      searchInputRef.current.focus()
-    }
-  }, [showSearch])
-
   const toggleMenu = (menu: 'panel' | 'actions') => {
     setActiveMenu(activeMenu === menu ? null : menu)
     setShowNodeTypes(false)
-    setShowSearch(false)
     setFilter('')
+    setSearchFocused(false)
+  }
+  
+  const handleBack = () => {
+    if (searchFocused || filter) {
+      setSearchFocused(false)
+      setFilter('')
+    } else {
+      setShowNodeTypes(false)
+    }
   }
 
   const quickTypes = nodeTypes.slice(0, 4)
@@ -89,17 +91,17 @@ export function MobileControlBar({
               </button>
               <button 
                 className="mobile-menu-btn"
-                onClick={() => { onPanelModeChange('full'); setActiveMenu(null) }}
-              >
-                <span className="menu-icon-box" />
-                <span className="menu-label">Full</span>
-              </button>
-              <button 
-                className="mobile-menu-btn"
                 onClick={() => { onPanelModeChange('half'); setActiveMenu(null) }}
               >
                 <i className="fa-solid fa-table-columns" />
                 <span className="menu-label">Half</span>
+              </button>
+              <button 
+                className="mobile-menu-btn"
+                onClick={() => { onPanelModeChange('full'); setActiveMenu(null) }}
+              >
+                <span className="menu-icon-box" />
+                <span className="menu-label">Full</span>
               </button>
               <div className="mobile-menu-label">Doc Panel</div>
             </div>
@@ -144,45 +146,9 @@ export function MobileControlBar({
               </button>
             </div>
           )}
-          {activeMenu === 'actions' && showNodeTypes && !showSearch && (
+          {activeMenu === 'actions' && showNodeTypes && (
             <div className="mobile-menu-upward">
-              <button 
-                className="mobile-menu-btn secondary"
-                onClick={() => setShowNodeTypes(false)}
-              >
-                <i className="fa-solid fa-chevron-left" />
-                <span className="menu-label">Back</span>
-              </button>
-              {quickTypes.map(t => (
-                <button
-                  key={t.type}
-                  className="mobile-menu-btn"
-                  onClick={() => { onAddNode(t.type); setActiveMenu(null); setShowNodeTypes(false) }}
-                >
-                  <span className="menu-icon">
-                    {t.icon?.startsWith('fa') ? <i className={t.icon} /> : (t.icon || '📦')}
-                  </span>
-                  <span className="menu-label">{t.label}</span>
-                </button>
-              ))}
-              <button 
-                className="mobile-menu-btn"
-                onClick={() => setShowSearch(true)}
-              >
-                <i className="fa-solid fa-magnifying-glass" />
-                <span className="menu-label">Search</span>
-              </button>
-            </div>
-          )}
-          {activeMenu === 'actions' && showNodeTypes && showSearch && (
-            <div className="mobile-menu-upward search-mode">
-              <button 
-                className="mobile-menu-btn secondary"
-                onClick={() => { setShowSearch(false); setFilter('') }}
-              >
-                <i className="fa-solid fa-chevron-left" />
-                <span className="menu-label">Back</span>
-              </button>
+              {/* Search input - FIRST in DOM = BOTTOM visually (column-reverse) */}
               <div className="mobile-search-container">
                 <i className="fa-solid fa-magnifying-glass" />
                 <input
@@ -191,9 +157,13 @@ export function MobileControlBar({
                   placeholder="Search types..."
                   value={filter}
                   onChange={e => setFilter(e.target.value)}
+                  onFocus={() => setSearchFocused(true)}
+                  onBlur={() => !filter && setSearchFocused(false)}
                   className="mobile-search-input"
                 />
               </div>
+              
+              {/* Search results - appear above search */}
               {filter && filteredTypes.slice(0, 5).map(t => (
                 <button
                   key={t.type}
@@ -202,7 +172,6 @@ export function MobileControlBar({
                     onAddNode(t.type); 
                     setActiveMenu(null); 
                     setShowNodeTypes(false); 
-                    setShowSearch(false);
                     setFilter('');
                   }}
                 >
@@ -215,6 +184,29 @@ export function MobileControlBar({
               {filter && filteredTypes.length === 0 && (
                 <div className="mobile-no-results">No matching types</div>
               )}
+              
+              {/* Quick type buttons - hide when search focused */}
+              {!searchFocused && !filter && quickTypes.map(t => (
+                <button
+                  key={t.type}
+                  className="mobile-menu-btn"
+                  onClick={() => { onAddNode(t.type); setActiveMenu(null); setShowNodeTypes(false) }}
+                >
+                  <span className="menu-icon">
+                    {t.icon?.startsWith('fa') ? <i className={t.icon} /> : (t.icon || '📦')}
+                  </span>
+                  <span className="menu-label">{t.label}</span>
+                </button>
+              ))}
+              
+              {/* Back button - LAST in DOM = TOP visually */}
+              <button 
+                className="mobile-menu-btn secondary"
+                onClick={handleBack}
+              >
+                <i className="fa-solid fa-chevron-left" />
+                <span className="menu-label">Back</span>
+              </button>
             </div>
           )}
           <button

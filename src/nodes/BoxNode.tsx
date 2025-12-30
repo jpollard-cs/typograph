@@ -70,9 +70,8 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
     ...(hasCustomTextColor ? { color: data.textColor } : {})
   }
   const [showNodeTypes, setShowNodeTypes] = useState(false)
-  const [searchMode, setSearchMode] = useState(false) // Search takeover mode
-  const [searchLocked, setSearchLocked] = useState(false) // Whether user has interacted with search
   const [filter, setFilter] = useState('')
+  const [searchFocused, setSearchFocused] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const [expanded, setExpanded] = useState(false)
   const hasDescription = !!data.description
@@ -80,9 +79,6 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   const descRef = useRef<HTMLDivElement>(null)
   const isOverflowing = useOverflow(descRef as React.RefObject<HTMLElement>, expanded)
 
-  // Check if device supports hover (desktop)
-  const supportsHover = typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches
-  
   // Long-press detection for mobile link mode activation
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [isLongPressing, setIsLongPressing] = useState(false)
@@ -174,22 +170,10 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   useEffect(() => {
     if (!selected) {
       setShowNodeTypes(false)
-      setSearchMode(false)
-      setSearchLocked(false)
       setFilter('')
+      setSearchFocused(false)
     }
   }, [selected])
-
-  useEffect(() => {
-    if (searchMode && !supportsHover) {
-      // Only auto-focus on non-hover devices (mobile)
-      setTimeout(() => inputRef.current?.focus(), 50)
-    }
-    if (!searchMode) {
-      setFilter('')
-      setSearchLocked(false)
-    }
-  }, [searchMode, supportsHover])
 
   const allTypes = data.availableTypes || []
   const quickTypes = allTypes.slice(0, 4)
@@ -202,31 +186,11 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   }
 
   const handleBack = () => {
-    if (searchMode) {
-      // Go back from search mode to type selection
-      setSearchMode(false)
+    if (searchFocused || filter) {
+      setSearchFocused(false)
       setFilter('')
     } else {
-      // Go back from type selection to primary buttons
       setShowNodeTypes(false)
-      setSearchMode(false)
-      setFilter('')
-    }
-  }
-  
-  const handleSearchMode = () => {
-    setSearchMode(true)
-  }
-  
-  const handleSearchFocus = () => {
-    setSearchLocked(true)
-  }
-  
-  const handleSearchMouseLeave = () => {
-    // Only close if user hasn't clicked into the search
-    if (!searchLocked) {
-      setSearchMode(false)
-      setFilter('')
     }
   }
 
@@ -313,29 +277,24 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
           </div>
         )}
 
-        {/* Level 2: Node type selection - smooth animated transition */}
+        {/* Level 2: Node type selection */}
         {showNodeTypes && (
-          <div 
-            className={`toolbar-submenu-mobile ${searchMode ? 'search-active' : ''}`}
-            onMouseLeave={supportsHover && searchMode ? handleSearchMouseLeave : undefined}
-          >
-            {/* Back button - always visible */}
-            <button 
-              className="toolbar-circle-btn secondary"
-              onClick={handleBack}
-              title="Back"
-            >
-              <span className="circle-icon">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M15 18l-6-6 6-6"/>
-                </svg>
-              </span>
-              <span className="circle-label">Back</span>
-            </button>
-            
-            {/* Type buttons wrapper - animates out when search is active */}
-            <div className="toolbar-type-buttons-wrapper">
-            {quickTypes.map(t => (
+          <div className="toolbar-submenu-container">
+            {/* Row of buttons: Back + Types */}
+            <div className="toolbar-submenu-row">
+              <button 
+                className="toolbar-circle-btn secondary"
+                onClick={handleBack}
+                title="Back"
+              >
+                <span className="circle-icon">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M15 18l-6-6 6-6"/>
+                  </svg>
+                </span>
+                <span className="circle-label">Back</span>
+              </button>
+              {quickTypes.map(t => (
                 <button 
                   key={t.type}
                   className="toolbar-circle-btn type-btn"
@@ -348,58 +307,43 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
                   <span className="circle-label">{t.label}</span>
                 </button>
               ))}
-              
-              {/* More button - triggers search mode (auto-expands on hover for desktop) */}
-              <button 
-                className="toolbar-circle-btn more-btn"
-                onClick={handleSearchMode}
-                onMouseEnter={supportsHover ? handleSearchMode : undefined}
-                title="Search all types"
-              >
-                <span className="circle-icon">⋯</span>
-                <span className="circle-label">More</span>
-              </button>
-          </div>
+            </div>
             
-            {/* Search wrapper - expands when search is active */}
-            <div className="toolbar-search-wrapper">
-              <div className="toolbar-search-pill">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="11" cy="11" r="8" />
-                  <path d="M21 21l-4.35-4.35" />
-                </svg>
+            {/* Search input - always visible below buttons */}
+            <div className="toolbar-search-pill">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="11" cy="11" r="8" />
+                <path d="M21 21l-4.35-4.35" />
+              </svg>
               <input
-                  ref={inputRef}
-                  className="toolbar-search-inline"
-                  placeholder="Search..."
+                ref={inputRef}
+                className="toolbar-search-inline"
+                placeholder="Search types..."
                 value={filter}
                 onChange={e => setFilter(e.target.value)}
-                  onFocus={handleSearchFocus}
-                  onClick={handleSearchFocus}
-                />
-              </div>
-              
-              {/* Search results */}
-              {filter && searchMode && (
-                <div className="toolbar-search-results">
-                  {filteredTypes.map(t => (
-                    <button 
-                      key={t.type}
-                      className="toolbar-result-btn"
-                      onClick={() => handleAddNode(t.type)}
-                    >
-                      <span className="result-icon">
-                        {t.icon?.startsWith('fa') ? <i className={t.icon} /> : (t.icon || '📦')}
-                        </span>
-                      <span className="result-label">{t.label}</span>
-                      </button>
-                    ))}
-                  {filteredTypes.length === 0 && (
-                    <div className="toolbar-no-results">No matches</div>
-                  )}
-                </div>
-              )}
+              />
             </div>
+            
+            {/* Search results */}
+            {filter && (
+              <div className="toolbar-search-results">
+                {filteredTypes.map(t => (
+                  <button 
+                    key={t.type}
+                    className="toolbar-result-btn"
+                    onClick={() => handleAddNode(t.type)}
+                  >
+                    <span className="result-icon">
+                      {t.icon?.startsWith('fa') ? <i className={t.icon} /> : (t.icon || '📦')}
+                    </span>
+                    <span className="result-label">{t.label}</span>
+                  </button>
+                ))}
+                {filteredTypes.length === 0 && (
+                  <div className="toolbar-no-results">No matches</div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </NodeToolbar>
@@ -650,18 +594,24 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
             }
         }
         
-        /* ========== MOBILE SUBMENU STYLES ========== */
-        /* Circular icons in a horizontal row with smooth animations */
+        /* ========== SUBMENU STYLES ========== */
+        /* Simple vertical layout with search always visible */
         
-        .toolbar-submenu-mobile {
+        .toolbar-submenu-container {
             display: flex;
-            flex-direction: row;
+            flex-direction: column;
             align-items: center;
             gap: 8px;
             padding: 4px;
             background: transparent;
             animation: submenuFadeIn 0.2s ease-out;
-            position: relative;
+        }
+        
+        .toolbar-submenu-row {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 8px;
         }
         
         /* Secondary button (back) - same style as primary but gray */
@@ -704,74 +654,12 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
             }
         }
         
-        /* Type buttons wrapper - contains quick type buttons and more */
-        .toolbar-type-buttons-wrapper {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            overflow: visible;
-            transition: 
-                gap 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-                opacity 0.2s ease-out;
-        }
-        
-        .toolbar-type-buttons-wrapper .toolbar-circle-btn {
-            transition: 
-                transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-                opacity 0.2s ease-out,
-                width 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-                min-width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        
-        /* Stagger the button transitions */
-        .toolbar-type-buttons-wrapper .toolbar-circle-btn:nth-child(1) { transition-delay: 0ms; }
-        .toolbar-type-buttons-wrapper .toolbar-circle-btn:nth-child(2) { transition-delay: 30ms; }
-        .toolbar-type-buttons-wrapper .toolbar-circle-btn:nth-child(3) { transition-delay: 60ms; }
-        .toolbar-type-buttons-wrapper .toolbar-circle-btn:nth-child(4) { transition-delay: 90ms; }
-        .toolbar-type-buttons-wrapper .toolbar-circle-btn:nth-child(5) { transition-delay: 120ms; }
-        
-        /* When search is active, collapse the type buttons */
-        .toolbar-submenu-mobile.search-active .toolbar-type-buttons-wrapper {
-            gap: 0;
-            opacity: 0;
-            pointer-events: none;
-        }
-        
-        .toolbar-submenu-mobile.search-active .toolbar-type-buttons-wrapper .toolbar-circle-btn {
-            width: 0 !important;
-            min-width: 0 !important;
-            opacity: 0;
-            transform: scale(0.6) translateX(-10px);
-        }
-        
-        /* Reverse stagger for collapsing */
-        .toolbar-submenu-mobile.search-active .toolbar-type-buttons-wrapper .toolbar-circle-btn:nth-child(5) { transition-delay: 0ms; }
-        .toolbar-submenu-mobile.search-active .toolbar-type-buttons-wrapper .toolbar-circle-btn:nth-child(4) { transition-delay: 25ms; }
-        .toolbar-submenu-mobile.search-active .toolbar-type-buttons-wrapper .toolbar-circle-btn:nth-child(3) { transition-delay: 50ms; }
-        .toolbar-submenu-mobile.search-active .toolbar-type-buttons-wrapper .toolbar-circle-btn:nth-child(2) { transition-delay: 75ms; }
-        .toolbar-submenu-mobile.search-active .toolbar-type-buttons-wrapper .toolbar-circle-btn:nth-child(1) { transition-delay: 100ms; }
-        
-        /* Search wrapper - expands when search is active */
-        .toolbar-search-wrapper {
+        /* Search always visible at bottom */
+        .toolbar-search-always-visible {
             display: flex;
             flex-direction: column;
             gap: 8px;
-            width: 0;
-            opacity: 0;
-            overflow: hidden;
-            transition: 
-                width 0.3s cubic-bezier(0.4, 0, 0.2, 1) 0.1s,
-                opacity 0.25s ease-out 0.15s;
-            pointer-events: none;
-        }
-        
-        .toolbar-submenu-mobile.search-active .toolbar-search-wrapper {
-            width: 180px;
-            opacity: 1;
-            pointer-events: auto;
-            transition: 
-                width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-                opacity 0.2s ease-out 0.1s;
+            position: relative;
         }
         
         /* Search pill - inline search */
@@ -885,55 +773,38 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
         
         /* ========== MOBILE STYLES ========== */
         @media (max-width: 768px) {
-            /* Keep submenu in a row on mobile */
-            .toolbar-submenu-mobile {
+            /* Submenu container on mobile */
+            .toolbar-submenu-container {
                 max-width: calc(100vw - 64px);
+            }
+            
+            .toolbar-submenu-row {
                 flex-wrap: nowrap;
             }
             
-            /* Type buttons wrapper on mobile */
-            .toolbar-type-buttons-wrapper {
-                display: flex;
-                align-items: center;
-                gap: 8px;
-            }
-            
             /* Keep circular buttons circular on mobile - no expansion */
-            .toolbar-submenu-mobile .toolbar-circle-btn {
+            .toolbar-submenu-container .toolbar-circle-btn {
                 width: 38px !important;
                 height: 38px !important;
                 border-radius: 50% !important;
                 flex-shrink: 0;
             }
             
-            .toolbar-submenu-mobile .toolbar-circle-btn .circle-icon {
+            .toolbar-submenu-container .toolbar-circle-btn .circle-icon {
                 width: 38px !important;
                 min-width: 38px !important;
                 height: 38px !important;
-                font-size: 22px; /* Increase font-size for Font Awesome icons */
+                font-size: 18px; /* Font Awesome icons */
             }
             
             /* Hide labels on mobile - only show icons */
-            .toolbar-submenu-mobile .toolbar-circle-btn .circle-label {
+            .toolbar-submenu-container .toolbar-circle-btn .circle-label {
                 display: none !important;
-            }
-            
-            /* Collapsed buttons should still animate to 0 */
-            .toolbar-submenu-mobile.search-active .toolbar-type-buttons-wrapper .toolbar-circle-btn {
-                width: 0 !important;
-                height: 0 !important;
-                min-width: 0 !important;
-                padding: 0 !important;
-            }
-            
-            /* Search wrapper on mobile */
-            .toolbar-submenu-mobile.search-active .toolbar-search-wrapper {
-                width: 160px;
             }
             
             .toolbar-search-pill {
                 padding: 8px 10px;
-                min-width: 0;
+                min-width: 140px;
             }
             
             .toolbar-search-inline {
@@ -946,22 +817,51 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
             }
             
             /* Increase SVG icon sizes for better mobile touch experience */
-            /* Primary toolbar buttons (Add, Delete) */
+            /* Primary toolbar buttons (Add, Delete) - SVG icons */
             .node-toolbar-primary .toolbar-circle-btn svg {
                 width: 24px;
                 height: 24px;
             }
             
-            /* Submenu buttons (Back, Type buttons) */
-            .toolbar-submenu-mobile .toolbar-circle-btn svg {
-                width: 22px;
-                height: 22px;
+            /* Primary toolbar buttons - Font Awesome icons (Link button) */
+            .node-toolbar-primary .toolbar-circle-btn i.fa-solid,
+            .node-toolbar-primary .toolbar-circle-btn i.fa-regular,
+            .node-toolbar-primary .toolbar-circle-btn i[class*="fa-"] {
+                font-size: 20px !important;
+                line-height: 1;
+            }
+            
+            /* Link button specific - ensure icon is centered and properly sized */
+            .node-toolbar-primary .toolbar-circle-btn.link .circle-icon {
+                font-size: 20px;
+            }
+            
+            .node-toolbar-primary .toolbar-circle-btn.link .circle-icon i {
+                font-size: 20px !important;
+                width: 24px;
+                height: 24px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+            
+            /* Submenu buttons (Back, Type buttons) - SVG */
+            .toolbar-submenu-container .toolbar-circle-btn svg {
+                width: 20px;
+                height: 20px;
+            }
+            
+            /* Submenu buttons - Font Awesome icons */
+            .toolbar-submenu-container .toolbar-circle-btn i.fa-solid,
+            .toolbar-submenu-container .toolbar-circle-btn i.fa-regular,
+            .toolbar-submenu-container .toolbar-circle-btn i[class*="fa-"] {
+                font-size: 18px !important;
             }
             
             /* Search icon */
             .toolbar-search-pill svg {
-                width: 18px;
-                height: 18px;
+                width: 16px;
+                height: 16px;
             }
         }
         

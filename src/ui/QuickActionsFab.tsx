@@ -33,24 +33,13 @@ export function QuickActionsFab({
 }: Props) {
   const [isExpanded, setIsExpanded] = useState(false)
   const [showNodeTypes, setShowNodeTypes] = useState(false)
-  const [showSearch, setShowSearch] = useState(false) // Mobile: typeahead mode
-  const [searchLocked, setSearchLocked] = useState(false) // Whether user has interacted with search
   const [filter, setFilter] = useState('')
+  const [searchFocused, setSearchFocused] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const mobileSearchRef = useRef<HTMLInputElement>(null)
   
   const linkMode = externalLinkMode
-  
-  // Check if device supports hover (desktop) - use state to handle SSR and re-check
-  const [supportsHover, setSupportsHover] = useState(false)
-  
-  useEffect(() => {
-    // Check both hover capability AND that it's not a touch device
-    const hasHover = window.matchMedia('(hover: hover)').matches
-    const hasPointer = window.matchMedia('(pointer: fine)').matches
-    setSupportsHover(hasHover && hasPointer)
-  }, [])
 
   // Close on click outside
   useEffect(() => {
@@ -58,38 +47,20 @@ export function QuickActionsFab({
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setIsExpanded(false)
         setShowNodeTypes(false)
-        setShowSearch(false)
-        setSearchLocked(false)
         setFilter('')
+        setSearchFocused(false)
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  // Focus search when submenu opens (desktop) - but not auto-focus on hover
-  useEffect(() => {
-    if (showNodeTypes && searchInputRef.current && !supportsHover) {
-      searchInputRef.current.focus()
-    }
-  }, [showNodeTypes, supportsHover])
-
-  // Focus mobile search when it opens
-  useEffect(() => {
-    if (showSearch && mobileSearchRef.current) {
-      mobileSearchRef.current.focus()
-    }
-    if (!showSearch) {
-      setSearchLocked(false)
-    }
-  }, [showSearch])
-
   const handleToggle = useCallback(() => {
     if (isExpanded) {
       setIsExpanded(false)
       setShowNodeTypes(false)
-      setShowSearch(false)
       setFilter('')
+      setSearchFocused(false)
     } else {
       setIsExpanded(true)
     }
@@ -97,42 +68,23 @@ export function QuickActionsFab({
 
   const handleAddNodeClick = useCallback(() => {
     setShowNodeTypes(true)
-    setShowSearch(false)
   }, [])
 
   const handleNodeTypeClick = useCallback((type: string) => {
     onAddNode(type)
     setIsExpanded(false)
     setShowNodeTypes(false)
-    setShowSearch(false)
     setFilter('')
   }, [onAddNode])
 
   const handleBack = useCallback(() => {
-    if (showSearch) {
-      setShowSearch(false)
+    if (searchFocused || filter) {
+      setSearchFocused(false)
       setFilter('')
     } else {
       setShowNodeTypes(false)
-      setFilter('')
     }
-  }, [showSearch])
-
-  const handleShowSearch = useCallback(() => {
-    setShowSearch(true)
-  }, [])
-  
-  const handleSearchFocus = useCallback(() => {
-    setSearchLocked(true)
-  }, [])
-  
-  const handleSearchMouseLeave = useCallback(() => {
-    // Only close if user hasn't clicked into the search
-    if (!searchLocked) {
-      setShowSearch(false)
-      setFilter('')
-    }
-  }, [searchLocked])
+  }, [searchFocused, filter])
 
   const handleDelete = useCallback(() => {
     if (onDeleteSelected) {
@@ -171,8 +123,9 @@ export function QuickActionsFab({
       {/* Node types submenu */}
       {isExpanded && showNodeTypes && (
         <>
-          {/* Desktop view: Expandable circular buttons that become pills on hover */}
+          {/* Desktop view */}
           <div className="fab-submenu-desktop">
+            {/* Search results when filter active */}
             {filter && filteredTypes.map((t) => (
               <button
                 key={t.type}
@@ -192,7 +145,8 @@ export function QuickActionsFab({
               </div>
             )}
             
-            {!filter && quickTypes.map((t) => (
+            {/* Type buttons - hide when search focused */}
+            {!filter && !searchFocused && quickTypes.map((t) => (
               <button
                 key={t.type}
                 className="fab-type-btn"
@@ -205,6 +159,7 @@ export function QuickActionsFab({
               </button>
             ))}
             
+            {/* Search input */}
             <div className="fab-search-pill">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <circle cx="11" cy="11" r="8" />
@@ -217,9 +172,12 @@ export function QuickActionsFab({
                 placeholder="Search..."
                 value={filter}
                 onChange={e => setFilter(e.target.value)}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => !filter && setSearchFocused(false)}
               />
             </div>
             
+            {/* Back button */}
             <button className="fab-type-btn secondary" onClick={handleBack}>
               <span className="fab-type-icon">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -230,70 +188,76 @@ export function QuickActionsFab({
             </button>
           </div>
           
-          {/* Mobile view: Smooth animated transition between buttons and search */}
-          <div 
-            className={`fab-submenu-mobile ${showSearch ? 'search-active' : ''}`}
-          >
-            {/* Back button - always visible */}
-            <button className="fab-circle-btn back" onClick={handleBack} title="Back">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M15 18l-6-6 6-6" />
-              </svg>
-            </button>
-            
-            {/* Type buttons - animate out when search active */}
-            <div className="fab-type-buttons-wrapper">
-              {quickTypes.map((t) => (
-                <button
-                  key={t.type}
-                  className="fab-circle-btn type"
-                  onClick={() => handleNodeTypeClick(t.type)}
-                  title={t.label}
-                >
-                  {t.icon?.startsWith('fa') ? <i className={t.icon} /> : (t.icon || '📦')}
+          {/* Mobile view */}
+          <div className="fab-submenu-mobile">
+            {/* Type buttons row - hide when search focused */}
+            {!searchFocused && !filter && (
+              <div className="fab-type-row">
+                <button className="fab-circle-btn back" onClick={handleBack} title="Back">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M15 18l-6-6 6-6" />
+                  </svg>
                 </button>
-              ))}
-              <button 
-                className="fab-circle-btn more" 
-                onClick={handleShowSearch} 
-                title="Search..."
-              >
-                ⋯
-              </button>
-            </div>
+                {quickTypes.map((t) => (
+                  <button
+                    key={t.type}
+                    className="fab-circle-btn type"
+                    onClick={() => handleNodeTypeClick(t.type)}
+                    title={t.label}
+                  >
+                    {t.icon?.startsWith('fa') ? <i className={t.icon} /> : (t.icon || '📦')}
+                  </button>
+                ))}
+              </div>
+            )}
             
-            {/* Search input - expands when search active */}
-            <div className="fab-search-wrapper">
+            {/* Back button when search active */}
+            {(searchFocused || filter) && (
+              <button className="fab-circle-btn back" onClick={handleBack} title="Back">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M15 18l-6-6 6-6" />
+                </svg>
+              </button>
+            )}
+            
+            {/* Search input */}
+            <div className="fab-search-pill-mobile">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="11" cy="11" r="8" />
+                <path d="M21 21l-4.35-4.35" />
+              </svg>
               <input
                 ref={mobileSearchRef}
                 className="fab-mobile-search-input"
                 placeholder="Search types..."
                 value={filter}
                 onChange={e => setFilter(e.target.value)}
-                onFocus={handleSearchFocus}
-                onClick={handleSearchFocus}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => !filter && setSearchFocused(false)}
               />
-              {filter && showSearch && (
-                <div className="fab-mobile-search-results">
-                  {filteredTypes.length > 0 ? (
-                    filteredTypes.slice(0, 5).map((t) => (
-                      <button
-                        key={t.type}
-                        className="fab-mobile-result-btn"
-                        onClick={() => handleNodeTypeClick(t.type)}
-                      >
-                        <span className="fab-result-icon">
-                          {t.icon?.startsWith('fa') ? <i className={t.icon} /> : (t.icon || '📦')}
-                        </span>
-                        <span className="fab-result-label">{t.label}</span>
-                      </button>
-                    ))
-                  ) : (
-                    <div className="fab-no-results">No matches</div>
-                  )}
-                </div>
-              )}
             </div>
+            
+            {/* Search results */}
+            {filter && (
+              <div className="fab-mobile-search-results">
+                {filteredTypes.length > 0 ? (
+                  filteredTypes.slice(0, 5).map((t) => (
+                    <button
+                      key={t.type}
+                      className="fab-mobile-result-btn"
+                      onClick={() => handleNodeTypeClick(t.type)}
+                    >
+                      <span className="fab-result-icon">
+                        {t.icon?.startsWith('fa') ? <i className={t.icon} /> : (t.icon || '📦')}
+                      </span>
+                      <span className="fab-result-label">{t.label}</span>
+                    </button>
+                  ))
+                ) : (
+                  <div className="fab-no-results">No matches</div>
+                )}
+              </div>
+            )}
           </div>
         </>
       )}
@@ -953,9 +917,17 @@ export function QuickActionsFab({
           
           .fab-submenu-mobile {
             display: flex;
-            align-items: flex-start;
-            gap: 8px;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
             animation: fabFadeIn 0.2s ease-out;
+          }
+          
+          /* Row of type buttons */
+          .fab-type-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
           }
           
           /* Circular buttons */
@@ -991,86 +963,39 @@ export function QuickActionsFab({
             font-size: 22px;  /* Increase Font Awesome icon size for mobile */
           }
           
-          .fab-circle-btn.more {
-            background: #52525b;
-          }
-          
-          /* Type buttons wrapper - contains all type buttons and more */
-          .fab-type-buttons-wrapper {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            overflow: visible;
-            transition: 
-              gap 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-              opacity 0.2s ease-out;
-          }
-          
-          .fab-type-buttons-wrapper .fab-circle-btn {
-            transition: 
-              transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-              opacity 0.2s ease-out,
-              width 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-              min-width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-          }
-          
-          /* Stagger the button transitions */
-          .fab-type-buttons-wrapper .fab-circle-btn:nth-child(1) { transition-delay: 0ms; }
-          .fab-type-buttons-wrapper .fab-circle-btn:nth-child(2) { transition-delay: 30ms; }
-          .fab-type-buttons-wrapper .fab-circle-btn:nth-child(3) { transition-delay: 60ms; }
-          .fab-type-buttons-wrapper .fab-circle-btn:nth-child(4) { transition-delay: 90ms; }
-          .fab-type-buttons-wrapper .fab-circle-btn:nth-child(5) { transition-delay: 120ms; }
-          
-          /* When search is active, collapse the type buttons with staggered animation */
-          .fab-submenu-mobile.search-active .fab-type-buttons-wrapper {
-            gap: 0;
-            opacity: 0;
-            pointer-events: none;
-          }
-          
-          .fab-submenu-mobile.search-active .fab-type-buttons-wrapper .fab-circle-btn {
-            width: 0;
-            min-width: 0;
-            opacity: 0;
-            transform: scale(0.6) translateX(-10px);
-          }
-          
-          /* Reverse stagger for collapsing */
-          .fab-submenu-mobile.search-active .fab-type-buttons-wrapper .fab-circle-btn:nth-child(5) { transition-delay: 0ms; }
-          .fab-submenu-mobile.search-active .fab-type-buttons-wrapper .fab-circle-btn:nth-child(4) { transition-delay: 25ms; }
-          .fab-submenu-mobile.search-active .fab-type-buttons-wrapper .fab-circle-btn:nth-child(3) { transition-delay: 50ms; }
-          .fab-submenu-mobile.search-active .fab-type-buttons-wrapper .fab-circle-btn:nth-child(2) { transition-delay: 75ms; }
-          .fab-submenu-mobile.search-active .fab-type-buttons-wrapper .fab-circle-btn:nth-child(1) { transition-delay: 100ms; }
-          
-          /* Search wrapper - expands when active */
-          .fab-search-wrapper {
+          /* Search always visible at bottom */
+          .fab-search-always-visible {
             display: flex;
             flex-direction: column;
             gap: 8px;
-            width: 0;
-            opacity: 0;
-            overflow: hidden;
-            transition: 
-              width 0.3s cubic-bezier(0.4, 0, 0.2, 1) 0.1s,
-              opacity 0.25s ease-out 0.15s;
-            pointer-events: none;
+            position: relative;
           }
           
-          .fab-submenu-mobile.search-active .fab-search-wrapper {
-            width: 200px;
-            opacity: 1;
-            pointer-events: auto;
-            transition: 
-              width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-              opacity 0.2s ease-out 0.1s;
+          /* Search pill */
+          .fab-search-pill-mobile {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 14px;
+            background: #18181b;
+            color: white;
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 22px;
+            min-width: 160px;
+            box-shadow: 
+              0 4px 12px rgba(0,0,0,0.25),
+              0 2px 4px rgba(0,0,0,0.15);
+          }
+          
+          .fab-search-pill-mobile svg {
+            opacity: 0.6;
+            flex-shrink: 0;
           }
           
           .fab-mobile-search-input {
-            width: 100%;
-            padding: 12px 16px;
-            background: #18181b;
-            border: 1px solid rgba(255,255,255,0.1);
-            border-radius: 22px;
+            flex: 1;
+            background: transparent;
+            border: none;
             color: white;
             font-size: 14px;
             outline: none;
