@@ -141,6 +141,12 @@ function Shell() {
     handleLinkModeTapRef.current?.(nodeId)
   }, [])
 
+  // Similar pattern for handleStartLinkMode to avoid dependency cycles
+  const handleStartLinkModeRef = useRef<any>(null)
+  const handleStartLinkModeWrapper = useCallback((nodeId: string) => {
+    handleStartLinkModeRef.current?.(nodeId)
+  }, [])
+
   // Extract appearance config to stable values to avoid deep nested dependencies
   const appearanceConfig = useMemo(() => ({
     mermaidTheme: doc.configuration?.appearance?.mermaidTheme || 'default',
@@ -171,6 +177,7 @@ function Shell() {
         onDeleteNode: deleteNodeWrapper,
         onLongPress: handleNodeLongPressWrapper,
         onLinkModeTap: handleLinkModeTapWrapper,
+        onStartLinkMode: handleStartLinkModeWrapper,
         linkMode,
         id: n.id,
         selectionCount,
@@ -181,7 +188,7 @@ function Shell() {
       },
       selected: false,
     }
-  }, [doc.configuration?.nodeTypes, appearanceConfig, addNeighborWrapper, deleteNodeWrapper, handleNodeLongPressWrapper, handleLinkModeTapWrapper, linkMode, selectionCount, onOpenDetails])
+  }, [doc.configuration?.nodeTypes, appearanceConfig, addNeighborWrapper, deleteNodeWrapper, handleNodeLongPressWrapper, handleLinkModeTapWrapper, handleStartLinkModeWrapper, linkMode, selectionCount, onOpenDetails])
 
   const toRFEdge = useCallback((e: TGraphEdge) => ({
     id: e.id, source: e.source, target: e.target, label: e.label ?? '',
@@ -553,6 +560,21 @@ function Shell() {
   useEffect(() => {
     handleLinkModeTapRef.current = handleLinkModeTap
   }, [handleLinkModeTap])
+
+  // Handle button click to start link mode (desktop/mobile)
+  const handleStartLinkMode = useCallback((nodeId: string) => {
+    // Activate link mode and select this node as first
+    setLinkMode(true)
+    setLinkModeFirstNode(nodeId)
+    setNodes(nodes => nodes.map(n => ({
+      ...n,
+      selected: n.id === nodeId
+    })))
+  }, [setNodes])
+
+  useEffect(() => {
+    handleStartLinkModeRef.current = handleStartLinkMode
+  }, [handleStartLinkMode])
 
   const unsavedCount = cursor - lastSavedCursor
 
