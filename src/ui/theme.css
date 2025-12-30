@@ -884,8 +884,7 @@ textarea {
   .canvas-container {
     flex: 1;
     min-height: 200px;
-    /* Adjust for bottom panel controls */
-    padding-bottom: 60px;
+    /* No padding needed - mobile controls are position: fixed */
   }
 
   .toolbar {
@@ -1051,8 +1050,6 @@ textarea {
       padding-bottom: calc(80px + env(safe-area-inset-bottom));
     }
     
-    .canvas-container {
-      padding-bottom: calc(60px + env(safe-area-inset-bottom));
-    }
+    /* No padding needed for canvas-container - mobile controls are position: fixed */
   }
 }
