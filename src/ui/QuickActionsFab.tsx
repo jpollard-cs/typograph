@@ -194,7 +194,7 @@ export function QuickActionsFab({
             {!searchFocused && !filter && (
               <div className="fab-type-row">
                 <button className="fab-circle-btn back" onClick={handleBack} title="Back">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <path d="M15 18l-6-6 6-6" />
                   </svg>
                 </button>
@@ -214,7 +214,7 @@ export function QuickActionsFab({
             {/* Back button when search active */}
             {(searchFocused || filter) && (
               <button className="fab-circle-btn back" onClick={handleBack} title="Back">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M15 18l-6-6 6-6" />
                 </svg>
               </button>
@@ -222,7 +222,7 @@ export function QuickActionsFab({
             
             {/* Search input */}
             <div className="fab-search-pill-mobile">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <circle cx="11" cy="11" r="8" />
                 <path d="M21 21l-4.35-4.35" />
               </svg>
@@ -937,9 +937,9 @@ export function QuickActionsFab({
           
           /* Circular buttons */
           .fab-circle-btn {
-            width: 44px;
-            height: 44px;
-            min-width: 44px;
+            width: 54px;
+            height: 54px;
+            min-width: 54px;
             border-radius: 50%;
             border: none;
             color: white;
@@ -947,7 +947,7 @@ export function QuickActionsFab({
             align-items: center;
             justify-content: center;
             cursor: pointer;
-            font-size: 16px;
+            font-size: 20px;
             box-shadow: 
               0 4px 12px rgba(0,0,0,0.25),
               0 2px 4px rgba(0,0,0,0.15);
@@ -965,7 +965,7 @@ export function QuickActionsFab({
           
           .fab-circle-btn.type {
             background: #18181b;
-            font-size: 22px;  /* Increase Font Awesome icon size for mobile */
+            font-size: 24px;  /* Increase Font Awesome icon size for mobile */
           }
           
           /* Search always visible at bottom */
@@ -981,18 +981,21 @@ export function QuickActionsFab({
             display: flex;
             align-items: center;
             gap: 8px;
-            padding: 10px 14px;
+            padding: 12px 16px;
             background: #18181b;
             color: white;
             border: 1px solid rgba(255,255,255,0.1);
-            border-radius: 22px;
+            border-radius: 27px;
             min-width: 160px;
+            min-height: 54px;
             box-shadow: 
               0 4px 12px rgba(0,0,0,0.25),
               0 2px 4px rgba(0,0,0,0.15);
           }
           
           .fab-search-pill-mobile svg {
+            width: 20px;
+            height: 20px;
             opacity: 0.6;
             flex-shrink: 0;
           }
@@ -1002,7 +1005,7 @@ export function QuickActionsFab({
             background: transparent;
             border: none;
             color: white;
-            font-size: 14px;
+            font-size: 16px;
             outline: none;
             box-sizing: border-box;
             box-shadow: 
@@ -1047,14 +1050,15 @@ export function QuickActionsFab({
             display: flex;
             align-items: center;
             gap: 10px;
-            padding: 10px 12px;
+            padding: 12px 14px;
             background: transparent;
             border: none;
             border-radius: 10px;
             color: white;
             cursor: pointer;
-            font-size: 14px;
+            font-size: 16px;
             text-align: left;
+            min-height: 54px;
             transition: background 0.15s ease;
           }
           
@@ -1066,8 +1070,8 @@ export function QuickActionsFab({
             display: flex;
             align-items: center;
             justify-content: center;
-            width: 20px;
-            font-size: 16px;
+            width: 24px;
+            font-size: 20px;
           }
           
           .fab-result-label {
