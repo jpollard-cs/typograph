@@ -11,12 +11,13 @@ export function LandingPage({ onLaunch }: Props) {
             <header className="landing-header">
                 <div className="logo">Typograph</div>
                 <a 
-                    href="https://github.com/jpollard-cs/typograph" 
-                    className="btn-outline"
+                    href="https://github.com/jpollard-cs/typograph"
+                    className="github-icon-link"
                     target="_blank"
                     rel="noopener noreferrer"
+                    aria-label="View on GitHub"
                 >
-                    <i className="fa-brands fa-github"></i> GitHub
+                    <i className="fa-brands fa-github"></i>
                 </a>
             </header>
 
