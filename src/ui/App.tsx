@@ -135,6 +135,12 @@ function Shell() {
     handleNodeLongPressRef.current?.(nodeId)
   }, [])
 
+  // Similar pattern for handleNodeClickFromNode to avoid dependency cycles
+  const handleNodeClickFromNodeRef = useRef<any>(null)
+  const handleNodeClickFromNodeWrapper = useCallback((nodeId: string) => {
+    handleNodeClickFromNodeRef.current?.(nodeId)
+  }, [])
+
   // Extract appearance config to stable values to avoid deep nested dependencies
   const appearanceConfig = useMemo(() => ({
     mermaidTheme: doc.configuration?.appearance?.mermaidTheme || 'default',
@@ -164,6 +170,7 @@ function Shell() {
         addNeighbor: addNeighborWrapper,
         onDeleteNode: deleteNodeWrapper,
         onLongPress: handleNodeLongPressWrapper,
+        onClick: handleNodeClickFromNodeWrapper,
         id: n.id,
         selectionCount,
         availableTypes: doc.configuration?.nodeTypes || [],
@@ -173,7 +180,7 @@ function Shell() {
       },
       selected: false,
     }
-  }, [doc.configuration?.nodeTypes, appearanceConfig, addNeighborWrapper, deleteNodeWrapper, handleNodeLongPressWrapper, selectionCount, onOpenDetails])
+  }, [doc.configuration?.nodeTypes, appearanceConfig, addNeighborWrapper, deleteNodeWrapper, handleNodeLongPressWrapper, handleNodeClickFromNodeWrapper, selectionCount, onOpenDetails])
 
   const toRFEdge = useCallback((e: TGraphEdge) => ({
     id: e.id, source: e.source, target: e.target, label: e.label ?? '',
@@ -478,42 +485,54 @@ function Shell() {
     }
   }
 
+  // Common logic for handling node clicks in link mode
+  const handleNodeClickInLinkMode = useCallback((nodeId: string) => {
+    if (!linkModeFirstNode) {
+      // First node selected in link mode
+      setLinkModeFirstNode(nodeId)
+      setNodes(nodes => nodes.map(n => ({
+        ...n,
+        selected: n.id === nodeId
+      })))
+    } else if (linkModeFirstNode === nodeId) {
+      // Clicked same node, deselect
+      setLinkModeFirstNode(null)
+      setNodes(nodes => nodes.map(n => ({
+        ...n,
+        selected: false
+      })))
+    } else {
+      // Second node selected, create connection
+      pushEvent(newEvent('add_edge', { 
+        edge: { 
+          id: cryptoRandomId(), 
+          source: linkModeFirstNode, 
+          target: nodeId, 
+          style: { animated: true } 
+        } 
+      }))
+      // Reset link mode
+      setLinkMode(false)
+      setLinkModeFirstNode(null)
+      setNodes(nodes => nodes.map(n => ({
+        ...n,
+        selected: false
+      })))
+    }
+  }, [linkModeFirstNode, pushEvent, setNodes, setLinkMode])
+
   const handleNodeClick: NodeMouseHandler = useCallback((event, node) => {
     if (linkMode) {
-      if (!linkModeFirstNode) {
-        // First node selected in link mode
-        setLinkModeFirstNode(node.id)
-        setNodes(nodes => nodes.map(n => ({
-          ...n,
-          selected: n.id === node.id
-        })))
-      } else if (linkModeFirstNode === node.id) {
-        // Clicked same node, deselect
-        setLinkModeFirstNode(null)
-        setNodes(nodes => nodes.map(n => ({
-          ...n,
-          selected: false
-        })))
-      } else {
-        // Second node selected, create connection
-        pushEvent(newEvent('add_edge', { 
-          edge: { 
-            id: cryptoRandomId(), 
-            source: linkModeFirstNode, 
-            target: node.id, 
-            style: { animated: true } 
-          } 
-        }))
-        // Reset link mode
-        setLinkMode(false)
-        setLinkModeFirstNode(null)
-        setNodes(nodes => nodes.map(n => ({
-          ...n,
-          selected: false
-        })))
-      }
+      handleNodeClickInLinkMode(node.id)
     }
-  }, [linkMode, linkModeFirstNode, pushEvent, setNodes])
+  }, [linkMode, handleNodeClickInLinkMode])
+
+  // Handle node click from within BoxNode (for mobile touch events)
+  const handleNodeClickFromNode = useCallback((nodeId: string) => {
+    if (linkMode) {
+      handleNodeClickInLinkMode(nodeId)
+    }
+  }, [linkMode, handleNodeClickInLinkMode])
 
   // Handle long-press on node to activate link mode
   const handleNodeLongPress = useCallback((nodeId: string) => {
@@ -531,6 +550,10 @@ function Shell() {
   useEffect(() => {
     handleNodeLongPressRef.current = handleNodeLongPress
   }, [handleNodeLongPress])
+
+  useEffect(() => {
+    handleNodeClickFromNodeRef.current = handleNodeClickFromNode
+  }, [handleNodeClickFromNode])
 
   const unsavedCount = cursor - lastSavedCursor
 
