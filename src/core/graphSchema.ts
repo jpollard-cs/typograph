@@ -269,11 +269,11 @@ export const DEFAULT_DOC: TGraphDoc = {
       mermaidTheme: 'default',
     },
     layout: {
-      algorithm: 'layered',
+      algorithm: 'mrtree',
       direction: 'RIGHT',
-      edgeRouting: 'ORTHOGONAL',
-      nodeSpacing: 80,
-      layerSpacing: 100,
+      edgeRouting: 'POLYLINE',
+      nodeSpacing: 165,
+      layerSpacing: 250,
     }
   }
 }
