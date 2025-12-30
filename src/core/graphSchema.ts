@@ -280,7 +280,7 @@ export const DEFAULT_DOC: TGraphDoc = {
 
 // Apply auto-layout to default doc on initialization
 export async function getDefaultDocWithLayout(): Promise<TGraphDoc> {
-  const positions = await elkLayout(DEFAULT_DOC.snapshot)
+  const positions = await elkLayout(DEFAULT_DOC.snapshot, DEFAULT_DOC.configuration?.layout)
   const layoutedNodes = DEFAULT_DOC.snapshot.nodes.map(node => ({
     ...node,
     position: positions[node.id] || node.position
