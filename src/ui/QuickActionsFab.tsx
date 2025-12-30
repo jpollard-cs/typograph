@@ -49,11 +49,12 @@ export function QuickActionsFab({
         setShowNodeTypes(false)
         setFilter('')
         setSearchFocused(false)
+        resetViewport()
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
+  }, [resetViewport])
 
   const handleToggle = useCallback(() => {
     if (isExpanded) {
@@ -75,7 +76,8 @@ export function QuickActionsFab({
     setIsExpanded(false)
     setShowNodeTypes(false)
     setFilter('')
-  }, [onAddNode])
+    resetViewport()
+  }, [onAddNode, resetViewport])
 
   const handleBack = useCallback(() => {
     if (searchFocused || filter) {
@@ -84,7 +86,8 @@ export function QuickActionsFab({
     } else {
       setShowNodeTypes(false)
     }
-  }, [searchFocused, filter])
+    resetViewport()
+  }, [searchFocused, filter, resetViewport])
 
   const handleDelete = useCallback(() => {
     if (onDeleteSelected) {
@@ -112,6 +115,24 @@ export function QuickActionsFab({
   const filteredTypes = filter
     ? nodeTypes.filter(t => t.label.toLowerCase().includes(filter.toLowerCase()))
     : nodeTypes
+
+  // Reset iOS viewport zoom after search interaction
+  const resetViewport = useCallback(() => {
+    // Blur search inputs
+    if (searchInputRef.current) {
+      searchInputRef.current.blur()
+    }
+    if (mobileSearchRef.current) {
+      mobileSearchRef.current.blur()
+    }
+    
+    // Small scroll to trigger iOS zoom reset
+    const scrollTop = window.pageYOffset
+    window.scrollTo({ top: scrollTop + 1, behavior: 'auto' })
+    setTimeout(() => {
+      window.scrollTo({ top: scrollTop, behavior: 'auto' })
+    }, 10)
+  }, [])
 
   // Don't render if hidden
   if (hidden) {
