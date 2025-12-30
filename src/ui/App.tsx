@@ -23,6 +23,7 @@ const NODE_TYPES = { box: BoxNode }
 // Moved to graphSchema.ts
 
 import { migrateToDoc } from '../core/migrations'
+import { useServices } from './hooks/useServices'
 
 
 
@@ -52,10 +53,11 @@ export default function App() {
 
 function Shell() {
   const { screenToFlowPosition, fitView, getNodes } = useReactFlow()
-  const [doc, setDoc] = useState<TGraphDoc>(() => {
-    // Always start with default, recovery will handle local storage
-    return DEFAULT_DOC
-  })
+  const { userService, graphService } = useServices()
+
+  const [doc, setDoc] = useState<TGraphDoc>(DEFAULT_DOC)
+  const [activeGraphId, setActiveGraphId] = useState<string | null>(null)
+
   const [cursor, setCursor] = useState<number>(0)
   const [lastSavedCursor, setLastSavedCursor] = useState<number>(0)
   const [recoveryState, setRecoveryState] = useState<{ count: number, doc: TGraphDoc } | null>(null)
@@ -89,26 +91,57 @@ function Shell() {
   useEffect(() => {
     if (doc === DEFAULT_DOC) {
       getDefaultDocWithLayout().then(layoutedDoc => {
-        setDoc(layoutedDoc)
+        setDoc(prev => {
+          // Only apply layout if the document hasn't been modified (is still the default reference)
+          // or effectively empty events. 
+          if (prev === DEFAULT_DOC) {
+            return layoutedDoc
+          }
+          return prev
+        })
+
         // Give React time to render the nodes before fitting view
         setTimeout(() => fitView({ padding: 0.2 }), 300)
       })
     }
   }, [])
 
-  // Check for recovery on mount
+  // Initialize User and Graph
   useEffect(() => {
-    const saved = localStorage.getItem('diagram-manager.doc')
-    if (saved) {
+    async function init() {
       try {
-        const parsed = migrateToDoc(JSON.parse(saved))
-        const savedEvents = (parsed as any).events?.length ?? 0
-        if (savedEvents > 0) {
-          setRecoveryState({ count: savedEvents, doc: parsed })
+        const user = await userService.getCurrentUser()
+        const graphs = await graphService.listGraphs(user.id)
+
+        if (graphs.length > 0) {
+          // Load the first graph found
+          const g = graphs[0]
+          setActiveGraphId(g.id)
+          setDoc(g.doc)
+          const len = g.doc.events?.length ?? 0
+          setCursor(len)
+          setLastSavedCursor(len)
+        } else {
+          // Create a new graph if none exists
+          const g = await graphService.createGraph('Untitled Graph', user.id)
+          setActiveGraphId(g.id)
+          // doc is already DEFAULT_DOC
         }
-      } catch { }
+      } catch (e) {
+        console.error('Failed to init services', e)
+      }
     }
-  }, [])
+    init()
+  }, [userService, graphService])
+
+  // Removed legacy recovery check - handled by Repo migration logic partially, 
+  // but if we want to keep the explicit "Recovery Alert" UI we need to adapt it.
+  // For now, let's trust the repo migration to just load it.
+  // If we really want the "Alert" behavior, we'd need to check if the loaded graph has unsaved events? 
+  // But legacy "unsaved" meant just not closed properly? 
+  // Actually, the legacy logic checked `localStorage.getItem('diagram-manager.doc')`.
+  // The repo migrates this into a saved graph. 
+  // So the "Recovery" UI is effectively replaced by "Just loading the saved graph".
 
 
 
@@ -217,12 +250,16 @@ function Shell() {
     }))
   }, [current, toRFNode, toRFEdge, setNodes, setEdges])
 
-  // persist
+  // persist changes
   useEffect(() => {
-    if (doc !== DEFAULT_DOC) {
-      localStorage.setItem('diagram-manager.doc', JSON.stringify(doc))
+    if (activeGraphId && doc !== DEFAULT_DOC) {
+      // Debounce this better in reality, but for now:
+      const save = async () => {
+        await graphService.updateGraphContent(activeGraphId as any, doc)
+      }
+      save()
     }
-  }, [doc])
+  }, [doc, activeGraphId, graphService])
 
   const pushEvent = useCallback((ev: TGraphEvent | TGraphEvent[]) => {
     const events = Array.isArray(ev) ? ev : [ev]
@@ -432,12 +469,12 @@ function Shell() {
       alert(`Export plugin for format '${format}' not found`)
       return
     }
-    
+
     try {
       const exported = await plugin.export(doc, DEFAULT_CONFIG)
       const filename = `orchestrator${plugin.extension}`
       download(filename, exported)
-      
+
       // Update saved cursor for JSON format
       if (format === 'json') {
         setLastSavedCursor(cursor)
@@ -454,7 +491,7 @@ function Shell() {
       alert(`Import plugin for format '${format}' not found`)
       return
     }
-    
+
     const reader = new FileReader()
     reader.onload = async () => {
       try {
@@ -512,13 +549,13 @@ function Shell() {
       })))
     } else {
       // Second node selected, create connection
-      pushEvent(newEvent('add_edge', { 
-        edge: { 
-          id: cryptoRandomId(), 
-          source: linkModeFirstNode, 
-          target: nodeId, 
-          style: { animated: true } 
-        } 
+      pushEvent(newEvent('add_edge', {
+        edge: {
+          id: cryptoRandomId(),
+          source: linkModeFirstNode,
+          target: nodeId,
+          style: { animated: true }
+        }
       }))
       // Reset link mode
       setLinkMode(false)
@@ -662,13 +699,13 @@ function Shell() {
           showMinimap={showMinimap}
           onToggleMinimap={() => setShowMinimap(s => !s)}
           availableTypes={doc.configuration?.nodeTypes || []}
-          
+
           // Plugin support
           exportPlugins={pluginRegistry.getAllExportPlugins()}
           importPlugins={pluginRegistry.getAllImportPlugins()}
           onExport={handleExport}
           onImport={handleImport}
-          
+
           // Theme and appearance
           theme={doc.theme}
           onThemeChange={(theme) => setDoc(d => ({ ...d, theme }))}
@@ -688,7 +725,7 @@ function Shell() {
               appearance: { ...d.configuration?.appearance, mermaidTheme: theme }
             }
           }))}
-          
+
           // Layout settings
           layoutAlgorithm={doc.configuration?.layout?.algorithm || 'layered'}
           onLayoutAlgorithmChange={(algo) => setDoc(d => ({
@@ -731,7 +768,7 @@ function Shell() {
             }
           }))}
           nodeCount={current.nodes.length}
-          
+
           // Menu state callback
           onMenuStateChange={setIsTopMenuOpen}
         />

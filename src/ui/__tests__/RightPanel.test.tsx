@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import { RightPanel } from '../ui/RightPanel'
-import { DEFAULT_DOC } from '../core/graphSchema'
+import { RightPanel } from '../RightPanel'
+import { DEFAULT_DOC } from '../../core/graphSchema'
 
 describe('RightPanel', () => {
     it('renders without crashing', () => {
@@ -51,7 +51,7 @@ describe('RightPanel', () => {
             />
         )
 
-        fireEvent.click(screen.getByText('Manage Node Types'))
-        expect(screen.getByText('Manage Node Types')).toBeInTheDocument() // Modal title
+        fireEvent.click(screen.getByRole('button', { name: 'Manage Node Types' }))
+        expect(screen.getByRole('heading', { name: 'Manage Node Types' })).toBeInTheDocument()
     })
 })

@@ -15,6 +15,6 @@ export default defineConfig(({ command }) => ({
   test: {
     globals: true,
     environment: 'happy-dom',
-    setupFiles: './src/test/setup.ts',
+    setupFiles: './src/test-setup.ts',
   },
 }))

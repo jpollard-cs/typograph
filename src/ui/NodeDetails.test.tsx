@@ -85,7 +85,7 @@ describe('Node Details', () => {
             // Expand
             fireEvent.click(screen.getByRole('button', { name: '' }))
 
-            expect(screen.getByText('Open Details')).toBeInTheDocument()
+            expect(screen.getByText('View Full')).toBeInTheDocument()
         })
 
         it('calls onOpenDetails when "Open Details" is clicked', () => {
@@ -101,7 +101,7 @@ describe('Node Details', () => {
             fireEvent.click(screen.getByRole('button', { name: '' }))
 
             // Click open details
-            fireEvent.click(screen.getByText('Open Details'))
+            fireEvent.click(screen.getByText('View Full'))
             expect(defaultProps.data.onOpenDetails).toHaveBeenCalledWith('node-1')
         })
     })

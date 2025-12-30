@@ -31,6 +31,7 @@ vi.mock('@xyflow/react', async () => {
             fitView: vi.fn(),
             zoomTo: vi.fn(),
             screenToFlowPosition: (pos: { x: number, y: number }) => pos,
+            getNodes: vi.fn().mockReturnValue([]),
         })
     }
 })
@@ -60,25 +61,27 @@ describe('App Integration', () => {
         render(<App />)
         // Check for title input in RightPanel
         const titleInput = screen.getByPlaceholderText('Untitled Diagram') as HTMLInputElement
-        expect(titleInput.value).toBe('Orchestrator Diagram')
+        expect(titleInput.value).toBe('AI Agent Orchestration Demo')
     })
 
     it('opens insert menu and adds a node', async () => {
         render(<App />)
 
         // Open Insert menu
-        fireEvent.click(screen.getByText('Insert'))
+        fireEvent.mouseEnter(screen.getByText('Insert'))
 
         // Check if node types are listed
-        const serviceBtn = screen.getByText('Service')
+        const serviceBtn = await screen.findByText('Service')
         expect(serviceBtn).toBeInTheDocument()
 
         // Click to add node
         fireEvent.click(serviceBtn)
 
-        // Verify node is added (mocked ReactFlow renders nodes as divs)
+        // Verify node is added (mocked ReactFlow renders nodes as divs with data-testid="node")
         await waitFor(() => {
-            expect(screen.getByText('Service')).toBeInTheDocument()
+            const nodes = screen.getAllByTestId('node')
+            const serviceNode = nodes.find(n => n.textContent === 'Service')
+            expect(serviceNode).toBeInTheDocument()
         })
     })
 
@@ -86,11 +89,11 @@ describe('App Integration', () => {
         render(<App />)
 
         // Add a node to trigger a change
-        fireEvent.click(screen.getByText('Insert'))
-        fireEvent.click(screen.getByText('Service'))
+        fireEvent.mouseEnter(screen.getByText('Insert'))
+        fireEvent.click(await screen.findByText('Service'))
 
         // Open File menu to check export button
-        fireEvent.click(screen.getByText('File'))
+        fireEvent.mouseEnter(screen.getByText('File'))
 
         await waitFor(() => {
             const exportBtn = screen.getByText(/Export JSON/)
