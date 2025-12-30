@@ -18,6 +18,7 @@ type Props = {
     addNeighbor?: (kind: string, fromId: string, side: 'left' | 'right' | 'top' | 'bottom') => void,
     onDeleteNode?: (nodeId: string) => void,
     onLongPress?: (nodeId: string) => void,
+    onClick?: (nodeId: string) => void,
     id?: string,
     availableTypes?: Array<{ type: string, label: string, icon?: string }>,
     onOpenDetails?: (id: string) => void,
@@ -83,6 +84,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   // Long-press detection for mobile link mode activation
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [isLongPressing, setIsLongPressing] = useState(false)
+  const touchStartPosRef = useRef<{ x: number, y: number } | null>(null)
 
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
     // Don't trigger long-press if clicking on buttons or interactive elements
@@ -90,6 +92,10 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
     if (target.tagName === 'BUTTON' || target.tagName === 'INPUT' || target.closest('button, input')) {
       return
     }
+
+    // Store touch start position to detect drags
+    const touch = e.touches[0]
+    touchStartPosRef.current = { x: touch.clientX, y: touch.clientY }
 
     setIsLongPressing(false)
     longPressTimerRef.current = setTimeout(() => {
@@ -104,21 +110,46 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
     }, 500) // 500ms for long-press
   }, [data, id])
 
-  const handleTouchEnd = useCallback(() => {
+  const handleTouchEnd = useCallback((e: React.TouchEvent) => {
+    const wasLongPressing = isLongPressing
+    const hadTimer = !!longPressTimerRef.current
+    
     if (longPressTimerRef.current) {
       clearTimeout(longPressTimerRef.current)
       longPressTimerRef.current = null
     }
     setIsLongPressing(false)
-  }, [])
 
-  const handleTouchMove = useCallback(() => {
-    // Cancel long-press if user starts dragging
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current)
-      longPressTimerRef.current = null
+    // If it was a short tap (timer was still running and not a long press), trigger onClick
+    // Don't trigger on buttons or interactive elements
+    const target = e.target as HTMLElement
+    if (target.tagName === 'BUTTON' || target.tagName === 'INPUT' || target.closest('button, input')) {
+      return
     }
-    setIsLongPressing(false)
+
+    // Only trigger click if it was a quick tap (not long press) and user has onClick handler
+    if (hadTimer && !wasLongPressing && data.onClick) {
+      data.onClick(id)
+    }
+
+    touchStartPosRef.current = null
+  }, [data, id, isLongPressing])
+
+  const handleTouchMove = useCallback((e: React.TouchEvent) => {
+    // Cancel long-press if user drags more than 10px
+    if (touchStartPosRef.current && e.touches[0]) {
+      const touch = e.touches[0]
+      const dx = Math.abs(touch.clientX - touchStartPosRef.current.x)
+      const dy = Math.abs(touch.clientY - touchStartPosRef.current.y)
+      
+      if (dx > 10 || dy > 10) {
+        if (longPressTimerRef.current) {
+          clearTimeout(longPressTimerRef.current)
+          longPressTimerRef.current = null
+        }
+        setIsLongPressing(false)
+      }
+    }
   }, [])
 
   // Cleanup on unmount
