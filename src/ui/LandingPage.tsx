@@ -10,8 +10,13 @@ export function LandingPage({ onLaunch }: Props) {
         <div className="landing-page">
             <header className="landing-header">
                 <div className="logo">Typograph</div>
-                <a href="https://github.com/jpollard-cs/typograph" className="btn-outline" style={{ padding: '8px 16px', fontSize: '14px' }}>
-                    GitHub
+                <a 
+                    href="https://github.com/jpollard-cs/typograph" 
+                    className="btn-outline"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    <i className="fa-brands fa-github"></i> GitHub
                 </a>
             </header>
 
