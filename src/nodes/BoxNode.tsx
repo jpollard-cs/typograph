@@ -19,6 +19,7 @@ type Props = {
     onDeleteNode?: (nodeId: string) => void,
     onLongPress?: (nodeId: string) => void,
     onLinkModeTap?: (nodeId: string) => void,
+    onStartLinkMode?: (nodeId: string) => void,
     linkMode?: boolean,
     id?: string,
     availableTypes?: Array<{ type: string, label: string, icon?: string }>,
@@ -271,7 +272,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
       onTouchMove={handleTouchMove}
     >
       <NodeToolbar isVisible={!!selected && selectionCount === 1} position={Position.Top} offset={8}>
-        {/* Level 1: Primary action buttons - Add and Delete */}
+        {/* Level 1: Primary action buttons - Add, Link, and Delete */}
         {!showNodeTypes && (
           <div className="node-toolbar-primary">
             <button 
@@ -285,6 +286,16 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
                 </svg>
               </span>
               <span className="circle-label">Add</span>
+            </button>
+            <button 
+              className="toolbar-circle-btn link"
+              onClick={() => data.onStartLinkMode && data.onStartLinkMode(id)}
+              title="Start Link Mode"
+            >
+              <span className="circle-icon">
+                <i className="fa-solid fa-link" />
+              </span>
+              <span className="circle-label">Link</span>
             </button>
             <button 
               className="toolbar-circle-btn delete"
@@ -551,6 +562,19 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
         
         .toolbar-circle-btn:active {
             transform: scale(0.95);
+        }
+        
+        /* Add button - default dark */
+        .toolbar-circle-btn.add {
+            background: #18181b;
+        }
+        
+        /* Link button - blue accent for link mode */
+        .toolbar-circle-btn.link {
+            background: #2563eb;
+        }
+        .toolbar-circle-btn.link:hover {
+            background: #3b82f6;
         }
         
         /* Delete button - red tint */
