@@ -10,11 +10,27 @@ interface Props {
   nodeTypes: NodeType[]
   onAddNode: (type: string) => void
   onDeleteSelected?: () => void
+  onConnect?: () => void
+  linkMode?: boolean
+  onLinkModeChange?: (enabled: boolean) => void
+  linkModeSelectionCount?: number
   selectionCount?: number
   mobileIntegrated?: boolean
+  hidden?: boolean
 }
 
-export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, selectionCount = 0, mobileIntegrated = false }: Props) {
+export function QuickActionsFab({ 
+  nodeTypes, 
+  onAddNode, 
+  onDeleteSelected, 
+  onConnect, 
+  linkMode: externalLinkMode = false,
+  onLinkModeChange,
+  linkModeSelectionCount = 0,
+  selectionCount = 0,
+  mobileIntegrated = false,
+  hidden = false
+}: Props) {
   const [isExpanded, setIsExpanded] = useState(false)
   const [showNodeTypes, setShowNodeTypes] = useState(false)
   const [showSearch, setShowSearch] = useState(false) // Mobile: typeahead mode
@@ -23,6 +39,8 @@ export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, select
   const containerRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const mobileSearchRef = useRef<HTMLInputElement>(null)
+  
+  const linkMode = externalLinkMode
   
   // Check if device supports hover (desktop) - use state to handle SSR and re-check
   const [supportsHover, setSupportsHover] = useState(false)
@@ -123,11 +141,30 @@ export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, select
     }
   }, [onDeleteSelected])
 
+  const handleToggleLinkMode = useCallback(() => {
+    if (onLinkModeChange) {
+      onLinkModeChange(!linkMode)
+    }
+    setIsExpanded(false)
+  }, [linkMode, onLinkModeChange])
+
+  const handleConnect = useCallback(() => {
+    if (onConnect) {
+      onConnect()
+      setIsExpanded(false)
+    }
+  }, [onConnect])
+
   // Get quick types (first 4) and filtered other types
   const quickTypes = nodeTypes.slice(0, 4)
   const filteredTypes = filter
     ? nodeTypes.filter(t => t.label.toLowerCase().includes(filter.toLowerCase()))
     : nodeTypes
+
+  // Don't render if hidden
+  if (hidden) {
+    return null
+  }
 
   return (
     <div className="quick-actions-fab-container" ref={containerRef}>
@@ -264,8 +301,25 @@ export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, select
       {/* Main actions menu - Level 1 */}
       {isExpanded && !showNodeTypes && (
         <div className="fab-actions-list">
+          {/* Connect action - show if exactly 2 nodes are selected (normal mode) */}
+          {selectionCount === 2 && onConnect && !linkMode && (
+            <button
+              className="fab-action-item primary"
+              onClick={handleConnect}
+              title="Connect 2 selected nodes"
+            >
+              <span className="fab-action-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                </svg>
+              </span>
+              <span className="fab-action-label">Connect Nodes</span>
+            </button>
+          )}
+          
           {/* Delete action - only show if something is selected */}
-          {selectionCount > 0 && onDeleteSelected && (
+          {selectionCount > 0 && onDeleteSelected && !linkMode && (
             <button
               className="fab-action-item danger"
               onClick={handleDelete}
@@ -278,6 +332,23 @@ export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, select
                 </svg>
               </span>
               <span className="fab-action-label">Delete ({selectionCount})</span>
+            </button>
+          )}
+          
+          {/* Link Mode toggle - only show when no nodes are selected or when already in link mode */}
+          {(selectionCount === 0 || linkMode) && onConnect && (
+            <button
+              className={`fab-action-item ${linkMode ? 'active' : 'secondary'}`}
+              onClick={handleToggleLinkMode}
+              title={linkMode ? 'Exit Link Mode' : 'Enter Link Mode to connect nodes'}
+            >
+              <span className="fab-action-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                </svg>
+              </span>
+              <span className="fab-action-label">{linkMode ? '✓ Link Mode' : 'Link Mode'}</span>
             </button>
           )}
           
@@ -305,7 +376,7 @@ export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, select
 
       {/* Main toggle button */}
       <button
-        className={`fab-toggle ${isExpanded ? 'expanded' : ''}`}
+        className={`fab-toggle ${isExpanded ? 'expanded' : ''} ${linkMode ? 'link-mode-active' : ''}`}
         onClick={handleToggle}
         title={isExpanded ? 'Close' : 'Quick Actions'}
         aria-label={isExpanded ? 'Close' : 'Quick Actions'}
@@ -322,6 +393,23 @@ export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, select
           <path d="M12 5v14M5 12h14" />
         </svg>
       </button>
+
+      {/* Link mode indicator - shown when link mode is active */}
+      {linkMode && (
+        <div className="fab-link-mode-indicator">
+          <div className="link-mode-badge">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+            </svg>
+            <span className="link-mode-text">
+              {linkModeSelectionCount === 0 ? 'Tap 2 nodes to connect' : 
+               linkModeSelectionCount === 1 ? 'Tap 1 more node' : 
+               'Connecting...'}
+            </span>
+          </div>
+        </div>
+      )}
 
       <style>{`
         .quick-actions-fab-container {
@@ -429,6 +517,69 @@ export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, select
         
         .fab-toggle.expanded .fab-toggle-icon {
           transform: rotate(45deg);
+        }
+        
+        /* Link mode active state */
+        .fab-toggle.link-mode-active {
+          background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+          box-shadow: 
+            0 4px 16px rgba(59, 130, 246, 0.4),
+            0 2px 4px rgba(0,0,0,0.1),
+            inset 0 1px 0 rgba(255,255,255,0.2);
+        }
+        
+        .fab-toggle.link-mode-active:hover {
+          background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
+          box-shadow: 
+            0 8px 24px rgba(59, 130, 246, 0.5),
+            0 4px 8px rgba(0,0,0,0.15),
+            inset 0 1px 0 rgba(255,255,255,0.25);
+        }
+        
+        /* Link mode indicator */
+        .fab-link-mode-indicator {
+          position: fixed;
+          top: 24px;
+          left: 50%;
+          transform: translateX(-50%);
+          z-index: 5000;
+          animation: fabFadeIn 0.3s ease-out;
+        }
+        
+        .link-mode-badge {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          padding: 12px 20px;
+          background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+          color: white;
+          border-radius: 24px;
+          box-shadow: 
+            0 8px 24px rgba(59, 130, 246, 0.4),
+            0 4px 8px rgba(0,0,0,0.2),
+            inset 0 1px 0 rgba(255,255,255,0.2);
+          font-size: 14px;
+          font-weight: 600;
+          animation: linkModePulse 2s ease-in-out infinite;
+        }
+        
+        @keyframes linkModePulse {
+          0%, 100% {
+            box-shadow: 
+              0 8px 24px rgba(59, 130, 246, 0.4),
+              0 4px 8px rgba(0,0,0,0.2),
+              inset 0 1px 0 rgba(255,255,255,0.2);
+          }
+          50% {
+            box-shadow: 
+              0 12px 32px rgba(59, 130, 246, 0.6),
+              0 6px 12px rgba(0,0,0,0.25),
+              inset 0 1px 0 rgba(255,255,255,0.3);
+          }
+        }
+        
+        .link-mode-text {
+          letter-spacing: 0.02em;
         }
         
         /* Actions list - Level 1 */
@@ -542,6 +693,22 @@ export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, select
           opacity: 0.6;
           cursor: default;
           pointer-events: none;
+        }
+        
+        .fab-action-item.active {
+          background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+          box-shadow: 
+            0 4px 16px rgba(59, 130, 246, 0.4),
+            0 2px 4px rgba(0,0,0,0.1),
+            inset 0 1px 0 rgba(255,255,255,0.2);
+        }
+        
+        .fab-action-item.active:hover {
+          background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
+          box-shadow: 
+            0 6px 20px rgba(59, 130, 246, 0.5),
+            0 3px 6px rgba(0,0,0,0.15),
+            inset 0 1px 0 rgba(255,255,255,0.25);
         }
         
         /* Desktop submenu - shown on larger screens */
@@ -821,6 +988,7 @@ export function QuickActionsFab({ nodeTypes, onAddNode, onDeleteSelected, select
           
           .fab-circle-btn.type {
             background: #18181b;
+            font-size: 22px;  /* Increase Font Awesome icon size for mobile */
           }
           
           .fab-circle-btn.more {

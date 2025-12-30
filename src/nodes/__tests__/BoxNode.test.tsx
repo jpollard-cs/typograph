@@ -12,7 +12,11 @@ vi.mock('@xyflow/react', () => ({
     Bottom: 'bottom',
     Left: 'left'
   },
-  NodeToolbar: ({ children, isVisible }: any) => isVisible ? <div data-testid="node-toolbar">{children}</div> : null
+  NodeToolbar: ({ children, isVisible }: any) => isVisible ? <div data-testid="node-toolbar">{children}</div> : null,
+  useStore: (selector: any) => selector({ nodes: [], edges: [] }),
+  useReactFlow: () => ({
+    setNodes: vi.fn()
+  })
 }))
 
 describe('BoxNode', () => {
@@ -159,5 +163,112 @@ describe('BoxNode', () => {
 
     const nodeBox = container.querySelector('.node-box')
     expect(nodeBox).toBeInTheDocument()
+  })
+
+  it('should call onLinkModeTap when tapped in link mode', () => {
+    const onLinkModeTap = vi.fn()
+
+    const { container } = render(
+      <BoxNode
+        data={{ 
+          ...defaultData,
+          linkMode: true,
+          onLinkModeTap
+        }}
+        selected={false}
+        id="test-link-tap"
+      />
+    )
+
+    const nodeBox = container.querySelector('.node-box')
+    expect(nodeBox).toBeInTheDocument()
+
+    // Simulate touch start
+    const touchStartEvent = new TouchEvent('touchstart', {
+      bubbles: true,
+      touches: [{ clientX: 100, clientY: 100 } as Touch]
+    })
+    nodeBox!.dispatchEvent(touchStartEvent)
+
+    // Simulate touch end with minimal movement
+    const touchEndEvent = new TouchEvent('touchend', {
+      bubbles: true,
+      changedTouches: [{ clientX: 102, clientY: 102 } as Touch]
+    })
+    nodeBox!.dispatchEvent(touchEndEvent)
+
+    // Should have called onLinkModeTap
+    expect(onLinkModeTap).toHaveBeenCalledWith('test-link-tap')
+  })
+
+  it('should not call onLinkModeTap when not in link mode', () => {
+    const onLinkModeTap = vi.fn()
+
+    const { container } = render(
+      <BoxNode
+        data={{ 
+          ...defaultData,
+          linkMode: false,
+          onLinkModeTap
+        }}
+        selected={false}
+        id="test-no-link"
+      />
+    )
+
+    const nodeBox = container.querySelector('.node-box')
+    expect(nodeBox).toBeInTheDocument()
+
+    // Simulate touch start and end
+    const touchStartEvent = new TouchEvent('touchstart', {
+      bubbles: true,
+      touches: [{ clientX: 100, clientY: 100 } as Touch]
+    })
+    nodeBox!.dispatchEvent(touchStartEvent)
+
+    const touchEndEvent = new TouchEvent('touchend', {
+      bubbles: true,
+      changedTouches: [{ clientX: 102, clientY: 102 } as Touch]
+    })
+    nodeBox!.dispatchEvent(touchEndEvent)
+
+    // Should not have called onLinkModeTap
+    expect(onLinkModeTap).not.toHaveBeenCalled()
+  })
+
+  it('should not call onLinkModeTap if touch moved too much', () => {
+    const onLinkModeTap = vi.fn()
+
+    const { container } = render(
+      <BoxNode
+        data={{ 
+          ...defaultData,
+          linkMode: true,
+          onLinkModeTap
+        }}
+        selected={false}
+        id="test-move-cancel"
+      />
+    )
+
+    const nodeBox = container.querySelector('.node-box')
+    expect(nodeBox).toBeInTheDocument()
+
+    // Simulate touch start
+    const touchStartEvent = new TouchEvent('touchstart', {
+      bubbles: true,
+      touches: [{ clientX: 100, clientY: 100 } as Touch]
+    })
+    nodeBox!.dispatchEvent(touchStartEvent)
+
+    // Simulate touch end with large movement (> 10px)
+    const touchEndEvent = new TouchEvent('touchend', {
+      bubbles: true,
+      changedTouches: [{ clientX: 150, clientY: 150 } as Touch]
+    })
+    nodeBox!.dispatchEvent(touchEndEvent)
+
+    // Should not have called onLinkModeTap due to movement
+    expect(onLinkModeTap).not.toHaveBeenCalled()
   })
 })

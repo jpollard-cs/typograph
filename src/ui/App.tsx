@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
-import { ReactFlow, Background, Controls, MiniMap, ReactFlowProvider, useEdgesState, useNodesState, useReactFlow } from '@xyflow/react'
+import { ReactFlow, Background, Controls, MiniMap, ReactFlowProvider, useEdgesState, useNodesState, useReactFlow, type NodeMouseHandler, type Node } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { BoxNode } from '../nodes/BoxNode'
 import type { TGraphDoc, TGraphState, TGraphEvent, TGraphNode, TGraphEdge } from '../core/graphSchema'
@@ -66,6 +66,7 @@ function Shell() {
   const [activeNodeDetails, setActiveNodeDetails] = useState<TGraphNode | null>(null)
   const [desktopPanelMode, setDesktopPanelMode] = useState<DesktopPanelMode>('quarter')
   const [mobilePanelMode, setMobilePanelMode] = useState<'hidden' | 'half' | 'full'>('hidden')
+  const [isTopMenuOpen, setIsTopMenuOpen] = useState(false)
 
   const current = useMemo<TGraphState>(() => replay(doc, Math.min(cursor, (doc as any).events?.length ?? 0)), [doc, cursor])
 
@@ -114,6 +115,8 @@ function Shell() {
 
   const [nodes, setNodes, onNodesChange] = useNodesState<any>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<any>([])
+  const [linkMode, setLinkMode] = useState(false)
+  const [linkModeFirstNode, setLinkModeFirstNode] = useState<string | null>(null)
 
   // Derive selection count directly from state to avoid extra renders/redeclaration issues
   const selectionCount = nodes.filter(n => n.selected).length + edges.filter(e => e.selected).length
@@ -130,10 +133,22 @@ function Shell() {
     deleteNodeRef.current?.(nodeId)
   }, [])
 
-  // State for link mode - when active, clicking another node creates an edge
-  const [linkingFromNode, setLinkingFromNode] = useState<string | null>(null)
-  const startLinkingWrapper = useCallback((nodeId: string) => {
-    setLinkingFromNode(nodeId)
+  // Similar pattern for handleNodeLongPress to avoid dependency cycles
+  const handleNodeLongPressRef = useRef<any>(null)
+  const handleNodeLongPressWrapper = useCallback((nodeId: string) => {
+    handleNodeLongPressRef.current?.(nodeId)
+  }, [])
+
+  // Similar pattern for handleLinkModeTap to avoid dependency cycles
+  const handleLinkModeTapRef = useRef<any>(null)
+  const handleLinkModeTapWrapper = useCallback((nodeId: string) => {
+    handleLinkModeTapRef.current?.(nodeId)
+  }, [])
+
+  // Similar pattern for handleStartLinkMode to avoid dependency cycles
+  const handleStartLinkModeRef = useRef<any>(null)
+  const handleStartLinkModeWrapper = useCallback((nodeId: string) => {
+    handleStartLinkModeRef.current?.(nodeId)
   }, [])
 
   // Extract appearance config to stable values to avoid deep nested dependencies
@@ -164,7 +179,10 @@ function Shell() {
         customTextColor,
         addNeighbor: addNeighborWrapper,
         onDeleteNode: deleteNodeWrapper,
-        onStartLinking: startLinkingWrapper,
+        onLongPress: handleNodeLongPressWrapper,
+        onLinkModeTap: handleLinkModeTapWrapper,
+        onStartLinkMode: handleStartLinkModeWrapper,
+        linkMode,
         id: n.id,
         selectionCount,
         availableTypes: doc.configuration?.nodeTypes || [],
@@ -174,7 +192,7 @@ function Shell() {
       },
       selected: false,
     }
-  }, [doc.configuration?.nodeTypes, appearanceConfig, addNeighborWrapper, deleteNodeWrapper, startLinkingWrapper, selectionCount, onOpenDetails])
+  }, [doc.configuration?.nodeTypes, appearanceConfig, addNeighborWrapper, deleteNodeWrapper, handleNodeLongPressWrapper, handleLinkModeTapWrapper, handleStartLinkModeWrapper, linkMode, selectionCount, onOpenDetails])
 
   const toRFEdge = useCallback((e: TGraphEdge) => ({
     id: e.id, source: e.source, target: e.target, label: e.label ?? '',
@@ -237,43 +255,6 @@ function Shell() {
     const edge: TGraphEdge = { id: cryptoRandomId(), source: params.source, target: params.target, label: '', style: { animated: true }, data: {} as any }
     pushEvent(newEvent('add_edge', { edge }))
   }, [pushEvent])
-
-  // Handle node clicks - when in linking mode, complete the link
-  const onNodeClick = useCallback((_: any, node: any) => {
-    if (linkingFromNode && node.id !== linkingFromNode) {
-      // Create edge from linking source to clicked node
-      const edge: TGraphEdge = { 
-        id: cryptoRandomId(), 
-        source: linkingFromNode, 
-        target: node.id, 
-        label: '', 
-        style: { animated: true }, 
-        data: {} as any 
-      }
-      pushEvent(newEvent('add_edge', { edge }))
-      setLinkingFromNode(null) // Exit linking mode
-    }
-  }, [linkingFromNode, pushEvent])
-
-  // Cancel linking mode on pane click or Escape
-  const onPaneClick = useCallback(() => {
-    if (linkingFromNode) {
-      setLinkingFromNode(null)
-    }
-  }, [linkingFromNode])
-
-  // Escape key handler for canceling linking mode
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && linkingFromNode) {
-        setLinkingFromNode(null)
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [linkingFromNode])
-
-
 
 
 
@@ -356,7 +337,6 @@ function Shell() {
     events.push(newEvent('add_node', { node: n }))
     events.push(newEvent('add_edge', { edge }))
 
-    pushEvent(events)
     pushEvent(events)
   }, [current, pushEvent, getNodes, doc.configuration?.nodeTypes])
 
@@ -514,6 +494,89 @@ function Shell() {
     }
   }
 
+  // Shared logic for link mode node selection (used by both desktop click and mobile tap)
+  const handleLinkModeNodeSelect = useCallback((nodeId: string) => {
+    if (!linkModeFirstNode) {
+      // First node selected in link mode
+      setLinkModeFirstNode(nodeId)
+      setNodes(nodes => nodes.map(n => ({
+        ...n,
+        selected: n.id === nodeId
+      })))
+    } else if (linkModeFirstNode === nodeId) {
+      // Clicked/tapped same node, deselect
+      setLinkModeFirstNode(null)
+      setNodes(nodes => nodes.map(n => ({
+        ...n,
+        selected: false
+      })))
+    } else {
+      // Second node selected, create connection
+      pushEvent(newEvent('add_edge', { 
+        edge: { 
+          id: cryptoRandomId(), 
+          source: linkModeFirstNode, 
+          target: nodeId, 
+          style: { animated: true } 
+        } 
+      }))
+      // Reset link mode
+      setLinkMode(false)
+      setLinkModeFirstNode(null)
+      setNodes(nodes => nodes.map(n => ({
+        ...n,
+        selected: false
+      })))
+    }
+  }, [linkModeFirstNode, pushEvent, setNodes])
+
+  const handleNodeClick: NodeMouseHandler = useCallback((event, node) => {
+    if (linkMode) {
+      handleLinkModeNodeSelect(node.id)
+    }
+  }, [linkMode, handleLinkModeNodeSelect])
+
+  // Handle long-press on node to activate link mode
+  const handleNodeLongPress = useCallback((nodeId: string) => {
+    if (!linkMode) {
+      // Activate link mode and select this node as first
+      setLinkMode(true)
+      setLinkModeFirstNode(nodeId)
+      setNodes(nodes => nodes.map(n => ({
+        ...n,
+        selected: n.id === nodeId
+      })))
+    }
+  }, [linkMode, setNodes])
+
+  useEffect(() => {
+    handleNodeLongPressRef.current = handleNodeLongPress
+  }, [handleNodeLongPress])
+
+  // Handle tap on node when in link mode (for mobile)
+  const handleLinkModeTap = useCallback((nodeId: string) => {
+    handleLinkModeNodeSelect(nodeId)
+  }, [handleLinkModeNodeSelect])
+
+  useEffect(() => {
+    handleLinkModeTapRef.current = handleLinkModeTap
+  }, [handleLinkModeTap])
+
+  // Handle button click to start link mode (desktop/mobile)
+  const handleStartLinkMode = useCallback((nodeId: string) => {
+    // Activate link mode and select this node as first
+    setLinkMode(true)
+    setLinkModeFirstNode(nodeId)
+    setNodes(nodes => nodes.map(n => ({
+      ...n,
+      selected: n.id === nodeId
+    })))
+  }, [setNodes])
+
+  useEffect(() => {
+    handleStartLinkModeRef.current = handleStartLinkMode
+  }, [handleStartLinkMode])
+
   const unsavedCount = cursor - lastSavedCursor
 
   return (
@@ -623,6 +686,26 @@ function Shell() {
               layout: { ...d.configuration?.layout, edgeRouting: routing }
             }
           }))}
+          nodeSpacing={doc.configuration?.layout?.nodeSpacing || 80}
+          onNodeSpacingChange={(spacing) => setDoc(d => ({
+            ...d,
+            configuration: {
+              ...d.configuration,
+              layout: { ...d.configuration?.layout, nodeSpacing: spacing }
+            }
+          }))}
+          layerSpacing={doc.configuration?.layout?.layerSpacing || 100}
+          onLayerSpacingChange={(spacing) => setDoc(d => ({
+            ...d,
+            configuration: {
+              ...d.configuration,
+              layout: { ...d.configuration?.layout, layerSpacing: spacing }
+            }
+          }))}
+          nodeCount={current.nodes.length}
+          
+          // Menu state callback
+          onMenuStateChange={setIsTopMenuOpen}
         />
 
         <div className="canvas-container" title="Tip: Use Import JSON to load your orchestrator file">
@@ -631,13 +714,12 @@ function Shell() {
             edges={edges}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
-            onConnect={() => { }}
-            onNodeClick={onNodeClick}
-            onPaneClick={onPaneClick}
-            onNodeDragStop={(_: any, node: any) => {
+            onConnect={undefined} // Disable default drag-to-connect (not mobile-friendly)
+            onNodeClick={handleNodeClick}
+            onNodeDragStop={(_, node) => {
               pushEvent(newEvent('move_node', { id: node.id, position: node.position }))
             }}
-            className={linkingFromNode ? 'linking-mode' : ''}
+            className={linkMode ? 'linking-mode' : ''}
             nodeTypes={NODE_TYPES}
             defaultEdgeOptions={{ animated: true }}
             fitView
@@ -657,7 +739,12 @@ function Shell() {
           nodeTypes={doc.configuration?.nodeTypes || []}
           onAddNode={addNode}
           onDeleteSelected={onDeleteSelection}
+          onConnect={connectFromSelected}
+          linkMode={linkMode}
+          onLinkModeChange={setLinkMode}
+          linkModeSelectionCount={linkModeFirstNode ? 1 : 0}
           selectionCount={selectionCount}
+          hidden={isTopMenuOpen}
         />
       </div>
 

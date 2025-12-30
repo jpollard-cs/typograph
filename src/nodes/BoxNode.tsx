@@ -17,7 +17,10 @@ type Props = {
     textColor?: string,
     addNeighbor?: (kind: string, fromId: string, side: 'left' | 'right' | 'top' | 'bottom') => void,
     onDeleteNode?: (nodeId: string) => void,
-    onStartLinking?: (nodeId: string) => void,
+    onLongPress?: (nodeId: string) => void,
+    onLinkModeTap?: (nodeId: string) => void,
+    onStartLinkMode?: (nodeId: string) => void,
+    linkMode?: boolean,
     id?: string,
     availableTypes?: Array<{ type: string, label: string, icon?: string }>,
     onOpenDetails?: (id: string) => void,
@@ -79,6 +82,85 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
 
   // Check if device supports hover (desktop)
   const supportsHover = typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches
+  
+  // Long-press detection for mobile link mode activation
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [isLongPressing, setIsLongPressing] = useState(false)
+  const touchStartRef = useRef<{ x: number, y: number, time: number } | null>(null)
+
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    // Don't trigger long-press if clicking on buttons or interactive elements
+    const target = e.target as HTMLElement
+    if (target.tagName === 'BUTTON' || target.tagName === 'INPUT' || target.closest('button, input')) {
+      return
+    }
+
+    // Record touch start position and time for tap detection
+    const touch = e.touches[0]
+    touchStartRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      time: Date.now()
+    }
+
+    setIsLongPressing(false)
+    longPressTimerRef.current = setTimeout(() => {
+      setIsLongPressing(true)
+      if (data.onLongPress) {
+        data.onLongPress(id)
+        // Add haptic feedback if available
+        if (navigator.vibrate) {
+          navigator.vibrate(50)
+        }
+      }
+    }, 500) // 500ms for long-press
+  }, [data, id])
+
+  const handleTouchEnd = useCallback((e: React.TouchEvent) => {
+    // Track if timer was active to ensure tap detection only happens for valid touches
+    // (not on buttons/inputs where handleTouchStart early-returns)
+    const hadTimer = !!longPressTimerRef.current
+    
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current)
+      longPressTimerRef.current = null
+    }
+    
+    // Detect tap for link mode
+    if (data.linkMode && data.onLinkModeTap && touchStartRef.current && hadTimer) {
+      const touch = e.changedTouches[0]
+      const deltaX = Math.abs(touch.clientX - touchStartRef.current.x)
+      const deltaY = Math.abs(touch.clientY - touchStartRef.current.y)
+      const deltaTime = Date.now() - touchStartRef.current.time
+      
+      // Consider it a tap if: short duration (< 500ms), minimal movement (< 10px)
+      if (deltaTime < 500 && deltaX < 10 && deltaY < 10) {
+        // Trigger link mode tap
+        data.onLinkModeTap(id)
+      }
+    }
+    
+    touchStartRef.current = null
+    setIsLongPressing(false)
+  }, [data, id])
+
+  const handleTouchMove = useCallback(() => {
+    // Cancel long-press if user starts dragging
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current)
+      longPressTimerRef.current = null
+    }
+    setIsLongPressing(false)
+  }, [])
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (longPressTimerRef.current) {
+        clearTimeout(longPressTimerRef.current)
+      }
+    }
+  }, [])
   
   // Select this node programmatically
   const selectThisNode = useCallback(() => {
@@ -182,7 +264,13 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   }), [selected, expanded, data.mermaidTheme, data.mermaidThemeVariables])
 
   return (
-    <div className={`node-box kind-${data.kind} ${expanded ? 'expanded' : ''}`} style={style}>
+    <div 
+      className={`node-box kind-${data.kind} ${expanded ? 'expanded' : ''} ${isLongPressing ? 'long-pressing' : ''}`} 
+      style={style}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      onTouchMove={handleTouchMove}
+    >
       <NodeToolbar isVisible={!!selected && selectionCount === 1} position={Position.Top} offset={8}>
         {/* Level 1: Primary action buttons - Add, Link, and Delete */}
         {!showNodeTypes && (
@@ -201,14 +289,11 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
             </button>
             <button 
               className="toolbar-circle-btn link"
-              onClick={() => data.onStartLinking?.(id)}
-              title="Link to another node"
+              onClick={() => data.onStartLinkMode && data.onStartLinkMode(id)}
+              title="Start Link Mode"
             >
               <span className="circle-icon">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/>
-                  <path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/>
-                </svg>
+                <i className="fa-solid fa-link" />
               </span>
               <span className="circle-label">Link</span>
             </button>
@@ -479,15 +564,12 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
             transform: scale(0.95);
         }
         
-        /* Delete button - red tint */
-        .toolbar-circle-btn.delete {
-            background: #dc2626;
-        }
-        .toolbar-circle-btn.delete:hover {
-            background: #ef4444;
+        /* Add button - default dark */
+        .toolbar-circle-btn.add {
+            background: #18181b;
         }
         
-        /* Link button - blue tint */
+        /* Link button - blue accent for link mode */
         .toolbar-circle-btn.link {
             background: #2563eb;
         }
@@ -495,9 +577,12 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
             background: #3b82f6;
         }
         
-        /* Add button - default dark */
-        .toolbar-circle-btn.add {
-            background: #18181b;
+        /* Delete button - red tint */
+        .toolbar-circle-btn.delete {
+            background: #dc2626;
+        }
+        .toolbar-circle-btn.delete:hover {
+            background: #ef4444;
         }
         
         /* Type buttons in submenu - start circular, expand on hover */
@@ -825,6 +910,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
                 width: 38px !important;
                 min-width: 38px !important;
                 height: 38px !important;
+                font-size: 22px; /* Increase font-size for Font Awesome icons */
             }
             
             /* Hide labels on mobile - only show icons */
@@ -857,6 +943,25 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
             
             .toolbar-search-results {
                 min-width: 180px;
+            }
+            
+            /* Increase SVG icon sizes for better mobile touch experience */
+            /* Primary toolbar buttons (Add, Delete) */
+            .node-toolbar-primary .toolbar-circle-btn svg {
+                width: 24px;
+                height: 24px;
+            }
+            
+            /* Submenu buttons (Back, Type buttons) */
+            .toolbar-submenu-mobile .toolbar-circle-btn svg {
+                width: 22px;
+                height: 22px;
+            }
+            
+            /* Search icon */
+            .toolbar-search-pill svg {
+                width: 18px;
+                height: 18px;
             }
         }
         

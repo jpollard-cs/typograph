@@ -493,6 +493,12 @@ select.input-field {
   z-index: 1;
 }
 
+/* Long-press visual feedback */
+.node-box.long-pressing {
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.5), var(--shadow);
+  transform: scale(1.02) translateZ(0);
+}
+
 /* Expanded nodes can be wider to show more content */
 .node-box.expanded {
   width: 320px;

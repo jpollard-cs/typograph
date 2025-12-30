@@ -129,7 +129,7 @@ export function LayoutSettings({
   const info = ALGORITHM_INFO[algorithm]
   
   // Check if this algorithm has a node limit and if we exceed it
-  const isOverLimit = info.maxNodes && nodeCount > info.maxNodes
+  const isOverLimit = Boolean(info.maxNodes && nodeCount > info.maxNodes)
   const nodeWarning = isOverLimit 
     ? `⚠️ Limited to ${info.maxNodes} nodes (you have ${nodeCount})`
     : info.maxNodes 
