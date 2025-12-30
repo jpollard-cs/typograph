@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from 'react'
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { useReactFlow } from '@xyflow/react'
 import type { PanelMode } from './RightPanel'
 
@@ -32,6 +32,19 @@ export function MobileControlBar({
   const [searchFocused, setSearchFocused] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
+
+  // Reset iOS viewport zoom after search interaction
+  const resetViewport = useCallback(() => {
+    if (searchInputRef.current) {
+      searchInputRef.current.blur()
+    }
+    
+    const scrollTop = window.pageYOffset
+    window.scrollTo({ top: scrollTop + 1, behavior: 'auto' })
+    setTimeout(() => {
+      window.scrollTo({ top: scrollTop, behavior: 'auto' })
+    }, 10)
+  }, [])
 
   // Close menus on click outside
   useEffect(() => {
@@ -76,19 +89,6 @@ export function MobileControlBar({
       t.type.toLowerCase().includes(lower)
     )
   }, [nodeTypes, filter])
-
-  // Reset iOS viewport zoom after search interaction
-  const resetViewport = useCallback(() => {
-    if (searchInputRef.current) {
-      searchInputRef.current.blur()
-    }
-    
-    const scrollTop = window.pageYOffset
-    window.scrollTo({ top: scrollTop + 1, behavior: 'auto' })
-    setTimeout(() => {
-      window.scrollTo({ top: scrollTop, behavior: 'auto' })
-    }, 10)
-  }, [])
 
   return (
     <div className="mobile-control-bar" ref={containerRef}>

@@ -41,6 +41,21 @@ export function QuickActionsFab({
   
   const linkMode = externalLinkMode
 
+  const resetViewport = useCallback(() => {
+    if (searchInputRef.current) {
+      searchInputRef.current.blur()
+    }
+    if (mobileSearchRef.current) {
+      mobileSearchRef.current.blur()
+    }
+    
+    const scrollTop = window.pageYOffset
+    window.scrollTo({ top: scrollTop + 1, behavior: 'auto' })
+    setTimeout(() => {
+      window.scrollTo({ top: scrollTop, behavior: 'auto' })
+    }, 10)
+  }, [])
+
   // Close on click outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -115,21 +130,6 @@ export function QuickActionsFab({
   const filteredTypes = filter
     ? nodeTypes.filter(t => t.label.toLowerCase().includes(filter.toLowerCase()))
     : nodeTypes
-
-  const resetViewport = useCallback(() => {
-    if (searchInputRef.current) {
-      searchInputRef.current.blur()
-    }
-    if (mobileSearchRef.current) {
-      mobileSearchRef.current.blur()
-    }
-    
-    const scrollTop = window.pageYOffset
-    window.scrollTo({ top: scrollTop + 1, behavior: 'auto' })
-    setTimeout(() => {
-      window.scrollTo({ top: scrollTop, behavior: 'auto' })
-    }, 10)
-  }, [])
 
   // Don't render if hidden
   if (hidden) {
