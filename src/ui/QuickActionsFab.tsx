@@ -414,14 +414,19 @@ export function QuickActionsFab({
             }
             
             .fab-toggle {
-              width: 56px;
-              height: 56px;
+              width: 76px;
+              height: 76px;
               border-radius: 50%;
               background: linear-gradient(135deg, #18181b 0%, #27272a 100%);
               box-shadow: 
                 0 4px 16px rgba(0,0,0,0.2),
                 0 2px 4px rgba(0,0,0,0.1),
                 inset 0 1px 0 rgba(255,255,255,0.1);
+            }
+            
+            .fab-toggle-icon {
+              width: 32px;
+              height: 32px;
             }
             
             .fab-toggle:hover {
@@ -1074,6 +1079,17 @@ export function QuickActionsFab({
             text-align: center;
             color: rgba(255,255,255,0.4);
             font-size: 13px;
+          }
+          
+          /* Larger main FAB toggle button for mobile touch targets */
+          .fab-toggle {
+            width: 76px;
+            height: 76px;
+          }
+          
+          .fab-toggle-icon {
+            width: 32px;
+            height: 32px;
           }
         }
         ` : ''}
