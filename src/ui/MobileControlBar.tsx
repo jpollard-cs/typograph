@@ -331,7 +331,7 @@ export function MobileControlBar({
             display: flex;
             align-items: center;
             gap: 8px;
-            padding: 10px 14px;
+            padding: 12px 16px;
             background: rgba(24, 24, 27, 0.92);
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
@@ -339,9 +339,10 @@ export function MobileControlBar({
             border: none;
             border-radius: 10px;
             cursor: pointer;
-            font-size: 13px;
+            font-size: 16px;
             font-weight: 500;
             white-space: nowrap;
+            min-height: 54px;
             box-shadow: 
               0 2px 8px rgba(0,0,0,0.12),
               0 1px 3px rgba(0,0,0,0.08);
@@ -362,9 +363,9 @@ export function MobileControlBar({
           }
 
           .mobile-menu-btn .menu-icon {
-            width: 16px;
+            width: 20px;
             text-align: center;
-            font-size: 14px;
+            font-size: 20px;
           }
 
           .mobile-menu-btn .menu-label {
@@ -372,10 +373,10 @@ export function MobileControlBar({
           }
 
           .mobile-menu-btn i {
-            width: 16px;
+            width: 20px;
             text-align: center;
             flex-shrink: 0;
-            font-size: 13px;
+            font-size: 20px;
           }
 
           /* Full screen icon - white square */
