@@ -269,18 +269,18 @@ export const DEFAULT_DOC: TGraphDoc = {
       mermaidTheme: 'default',
     },
     layout: {
-      algorithm: 'layered',
+      algorithm: 'mrtree',
       direction: 'RIGHT',
-      edgeRouting: 'ORTHOGONAL',
-      nodeSpacing: 80,
-      layerSpacing: 100,
+      edgeRouting: 'POLYLINE',
+      nodeSpacing: 165,
+      layerSpacing: 250,
     }
   }
 }
 
 // Apply auto-layout to default doc on initialization
 export async function getDefaultDocWithLayout(): Promise<TGraphDoc> {
-  const positions = await elkLayout(DEFAULT_DOC.snapshot)
+  const positions = await elkLayout(DEFAULT_DOC.snapshot, DEFAULT_DOC.configuration?.layout)
   const layoutedNodes = DEFAULT_DOC.snapshot.nodes.map(node => ({
     ...node,
     position: positions[node.id] || node.position

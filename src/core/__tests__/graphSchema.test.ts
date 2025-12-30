@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { GraphDoc, GraphNode, NodeTypeEnum } from '../graphSchema'
+import { GraphDoc, GraphNode, NodeTypeEnum, DEFAULT_DOC } from '../graphSchema'
 
 describe('graphSchema', () => {
     it('should validate a correct document', () => {
@@ -59,5 +59,14 @@ describe('graphSchema', () => {
 
         const result = GraphNode.safeParse(node)
         expect(result.success).toBe(true)
+    })
+
+    it('should have correct default layout configuration', () => {
+        // Verify DEFAULT_DOC has the optimal layout settings for demo
+        expect(DEFAULT_DOC.configuration?.layout?.algorithm).toBe('mrtree')
+        expect(DEFAULT_DOC.configuration?.layout?.direction).toBe('RIGHT')
+        expect(DEFAULT_DOC.configuration?.layout?.edgeRouting).toBe('POLYLINE')
+        expect(DEFAULT_DOC.configuration?.layout?.nodeSpacing).toBe(165)
+        expect(DEFAULT_DOC.configuration?.layout?.layerSpacing).toBe(250)
     })
 })
