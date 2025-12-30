@@ -486,62 +486,8 @@ function Shell() {
     }
   }
 
-  const handleNodeClick: NodeMouseHandler = useCallback((event, node) => {
-    if (linkMode) {
-      if (!linkModeFirstNode) {
-        // First node selected in link mode
-        setLinkModeFirstNode(node.id)
-        setNodes(nodes => nodes.map(n => ({
-          ...n,
-          selected: n.id === node.id
-        })))
-      } else if (linkModeFirstNode === node.id) {
-        // Clicked same node, deselect
-        setLinkModeFirstNode(null)
-        setNodes(nodes => nodes.map(n => ({
-          ...n,
-          selected: false
-        })))
-      } else {
-        // Second node selected, create connection
-        pushEvent(newEvent('add_edge', { 
-          edge: { 
-            id: cryptoRandomId(), 
-            source: linkModeFirstNode, 
-            target: node.id, 
-            style: { animated: true } 
-          } 
-        }))
-        // Reset link mode
-        setLinkMode(false)
-        setLinkModeFirstNode(null)
-        setNodes(nodes => nodes.map(n => ({
-          ...n,
-          selected: false
-        })))
-      }
-    }
-  }, [linkMode, linkModeFirstNode, pushEvent, setNodes])
-
-  // Handle long-press on node to activate link mode
-  const handleNodeLongPress = useCallback((nodeId: string) => {
-    if (!linkMode) {
-      // Activate link mode and select this node as first
-      setLinkMode(true)
-      setLinkModeFirstNode(nodeId)
-      setNodes(nodes => nodes.map(n => ({
-        ...n,
-        selected: n.id === nodeId
-      })))
-    }
-  }, [linkMode, setNodes])
-
-  useEffect(() => {
-    handleNodeLongPressRef.current = handleNodeLongPress
-  }, [handleNodeLongPress])
-
-  // Handle tap on node when in link mode (for mobile)
-  const handleLinkModeTap = useCallback((nodeId: string) => {
+  // Shared logic for link mode node selection (used by both desktop click and mobile tap)
+  const handleLinkModeNodeSelect = useCallback((nodeId: string) => {
     if (!linkModeFirstNode) {
       // First node selected in link mode
       setLinkModeFirstNode(nodeId)
@@ -550,7 +496,7 @@ function Shell() {
         selected: n.id === nodeId
       })))
     } else if (linkModeFirstNode === nodeId) {
-      // Tapped same node, deselect
+      // Clicked/tapped same node, deselect
       setLinkModeFirstNode(null)
       setNodes(nodes => nodes.map(n => ({
         ...n,
@@ -575,6 +521,34 @@ function Shell() {
       })))
     }
   }, [linkModeFirstNode, pushEvent, setNodes])
+
+  const handleNodeClick: NodeMouseHandler = useCallback((event, node) => {
+    if (linkMode) {
+      handleLinkModeNodeSelect(node.id)
+    }
+  }, [linkMode, handleLinkModeNodeSelect])
+
+  // Handle long-press on node to activate link mode
+  const handleNodeLongPress = useCallback((nodeId: string) => {
+    if (!linkMode) {
+      // Activate link mode and select this node as first
+      setLinkMode(true)
+      setLinkModeFirstNode(nodeId)
+      setNodes(nodes => nodes.map(n => ({
+        ...n,
+        selected: n.id === nodeId
+      })))
+    }
+  }, [linkMode, setNodes])
+
+  useEffect(() => {
+    handleNodeLongPressRef.current = handleNodeLongPress
+  }, [handleNodeLongPress])
+
+  // Handle tap on node when in link mode (for mobile)
+  const handleLinkModeTap = useCallback((nodeId: string) => {
+    handleLinkModeNodeSelect(nodeId)
+  }, [handleLinkModeNodeSelect])
 
   useEffect(() => {
     handleLinkModeTapRef.current = handleLinkModeTap

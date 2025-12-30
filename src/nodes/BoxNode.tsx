@@ -116,6 +116,8 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   }, [data, id])
 
   const handleTouchEnd = useCallback((e: React.TouchEvent) => {
+    // Track if timer was active to ensure tap detection only happens for valid touches
+    // (not on buttons/inputs where handleTouchStart early-returns)
     const hadTimer = !!longPressTimerRef.current
     
     if (longPressTimerRef.current) {
