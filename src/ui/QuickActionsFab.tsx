@@ -15,6 +15,7 @@ interface Props {
   onLinkModeChange?: (enabled: boolean) => void
   linkModeSelectionCount?: number
   selectionCount?: number
+  mobileIntegrated?: boolean
   hidden?: boolean
 }
 
@@ -27,6 +28,7 @@ export function QuickActionsFab({
   onLinkModeChange,
   linkModeSelectionCount = 0,
   selectionCount = 0,
+  mobileIntegrated = false,
   hidden = false
 }: Props) {
   const [isExpanded, setIsExpanded] = useState(false)
@@ -420,6 +422,58 @@ export function QuickActionsFab({
           gap: 12px;
           z-index: 4000;
         }
+        
+        ${mobileIntegrated ? `
+          @media (max-width: 768px) {
+            .quick-actions-fab-container {
+              position: static;
+              bottom: auto;
+              right: auto;
+              left: auto;
+              display: flex;
+              flex-direction: column-reverse;
+              align-items: center;
+              gap: 12px;
+              z-index: auto;
+            }
+            
+            .fab-actions-list {
+              flex-direction: column-reverse;
+              align-items: center;
+              gap: 8px;
+            }
+            
+            .fab-submenu-mobile,
+            .fab-submenu-desktop {
+              flex-direction: column-reverse;
+              align-items: center;
+            }
+            
+            .fab-toggle {
+              width: 56px;
+              height: 56px;
+              border-radius: 50%;
+              background: linear-gradient(135deg, #18181b 0%, #27272a 100%);
+              box-shadow: 
+                0 4px 16px rgba(0,0,0,0.2),
+                0 2px 4px rgba(0,0,0,0.1),
+                inset 0 1px 0 rgba(255,255,255,0.1);
+            }
+            
+            .fab-toggle:hover {
+              transform: scale(1.05);
+            }
+            
+            .fab-toggle:active {
+              background: linear-gradient(135deg, #27272a 0%, #3f3f46 100%);
+              transform: scale(0.95);
+            }
+            
+            .fab-toggle.expanded {
+              background: linear-gradient(135deg, #27272a 0%, #3f3f46 100%);
+            }
+          }
+        ` : ''}
         
         /* Main FAB toggle button */
         .fab-toggle {
@@ -879,6 +933,7 @@ export function QuickActionsFab({
         }
         
         /* ========== MOBILE STYLES ========== */
+        ${!mobileIntegrated ? `
         @media (max-width: 768px) {
           .quick-actions-fab-container {
             bottom: calc(24px + env(safe-area-inset-bottom, 0px));
@@ -1096,6 +1151,7 @@ export function QuickActionsFab({
             font-size: 13px;
           }
         }
+        ` : ''}
       `}</style>
     </div>
   )

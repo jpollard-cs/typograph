@@ -13,8 +13,10 @@ import { RightPanel } from './RightPanel'
 import { EventLogViewer } from './EventLogViewer'
 import { NodeDetailsModal } from './NodeDetailsModal'
 import { QuickActionsFab } from './QuickActionsFab'
+import { MobileControlBar } from './MobileControlBar'
 import { applyThemeToDOM, getEffectiveTheme, getBackgroundConfig } from '../core/themeUtils'
 import { pluginRegistry } from '../core/plugins'
+import type { DesktopPanelMode } from './RightPanel'
 
 const NODE_TYPES = { box: BoxNode }
 
@@ -62,6 +64,8 @@ function Shell() {
   })
   const [showEventLog, setShowEventLog] = useState(false)
   const [activeNodeDetails, setActiveNodeDetails] = useState<TGraphNode | null>(null)
+  const [desktopPanelMode, setDesktopPanelMode] = useState<DesktopPanelMode>('quarter')
+  const [mobilePanelMode, setMobilePanelMode] = useState<'hidden' | 'half' | 'full'>('hidden')
   const [isTopMenuOpen, setIsTopMenuOpen] = useState(false)
 
   const current = useMemo<TGraphState>(() => replay(doc, Math.min(cursor, (doc as any).events?.length ?? 0)), [doc, cursor])
@@ -254,8 +258,6 @@ function Shell() {
 
 
 
-
-
   const addNeighbor = useCallback((kind: string, fromId: string, side: 'left' | 'right' | 'top' | 'bottom') => {
     const base = current.nodes.find(n => n.id === fromId)
     const offset = 260
@@ -335,7 +337,6 @@ function Shell() {
     events.push(newEvent('add_node', { node: n }))
     events.push(newEvent('add_edge', { edge }))
 
-    pushEvent(events)
     pushEvent(events)
   }, [current, pushEvent, getNodes, doc.configuration?.nodeTypes])
 
@@ -718,7 +719,7 @@ function Shell() {
             onNodeDragStop={(_, node) => {
               pushEvent(newEvent('move_node', { id: node.id, position: node.position }))
             }}
-
+            className={linkMode ? 'linking-mode' : ''}
             nodeTypes={NODE_TYPES}
             defaultEdgeOptions={{ animated: true }}
             fitView
@@ -732,9 +733,30 @@ function Shell() {
         </div>
       </div>
 
+      {/* Desktop QuickActionsFab - hidden on mobile */}
+      <div className="desktop-fab-wrapper">
+        <QuickActionsFab
+          nodeTypes={doc.configuration?.nodeTypes || []}
+          onAddNode={addNode}
+          onDeleteSelected={onDeleteSelection}
+          onConnect={connectFromSelected}
+          linkMode={linkMode}
+          onLinkModeChange={setLinkMode}
+          linkModeSelectionCount={linkModeFirstNode ? 1 : 0}
+          selectionCount={selectionCount}
+          hidden={isTopMenuOpen}
+        />
+      </div>
 
-
-
+      {/* Mobile-only unified control bar */}
+      <MobileControlBar
+        nodeTypes={doc.configuration?.nodeTypes || []}
+        onAddNode={addNode}
+        onDeleteSelected={onDeleteSelection}
+        selectionCount={selectionCount}
+        panelMode={mobilePanelMode}
+        onPanelModeChange={setMobilePanelMode}
+      />
 
       <RightPanel
         doc={doc}
@@ -743,6 +765,10 @@ function Shell() {
         edges={edges}
         onNodeChange={useCallback((id: string, patch: Partial<TGraphNode>) => pushEvent(newEvent('update_node', { id, patch })), [pushEvent])}
         onEdgeChange={useCallback((id: string, patch: Partial<TGraphEdge>) => pushEvent(newEvent('update_edge', { id, patch })), [pushEvent])}
+        panelMode={mobilePanelMode}
+        onPanelModeChange={setMobilePanelMode}
+        desktopPanelMode={desktopPanelMode}
+        onDesktopPanelModeChange={setDesktopPanelMode}
         onAddType={useCallback((t: any) => {
           setDoc(d => {
             const existing = d.configuration?.nodeTypes || []
@@ -769,18 +795,6 @@ function Shell() {
             }
           }))
         }, [])}
-      />
-
-      <QuickActionsFab
-        nodeTypes={doc.configuration?.nodeTypes || []}
-        onAddNode={addNode}
-        onDeleteSelected={onDeleteSelection}
-        onConnect={connectFromSelected}
-        linkMode={linkMode}
-        onLinkModeChange={setLinkMode}
-        linkModeSelectionCount={linkModeFirstNode ? 1 : 0}
-        selectionCount={selectionCount}
-        hidden={isTopMenuOpen}
       />
     </div>
   )

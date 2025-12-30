@@ -1,0 +1,445 @@
+import { useState, useRef, useEffect, useMemo } from 'react'
+import { useReactFlow } from '@xyflow/react'
+import type { PanelMode } from './RightPanel'
+
+interface NodeType {
+  type: string
+  label: string
+  icon?: string
+}
+
+interface Props {
+  nodeTypes: NodeType[]
+  onAddNode: (type: string) => void
+  onDeleteSelected?: () => void
+  selectionCount?: number
+  panelMode?: PanelMode
+  onPanelModeChange?: (mode: PanelMode) => void
+}
+
+export function MobileControlBar({
+  nodeTypes,
+  onAddNode,
+  onDeleteSelected,
+  selectionCount = 0,
+  panelMode = 'hidden',
+  onPanelModeChange
+}: Props) {
+  const { fitView } = useReactFlow()
+  const [activeMenu, setActiveMenu] = useState<'panel' | 'actions' | null>(null)
+  const [showNodeTypes, setShowNodeTypes] = useState(false)
+  const [showSearch, setShowSearch] = useState(false)
+  const [filter, setFilter] = useState('')
+  const containerRef = useRef<HTMLDivElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+
+  // Close menus on click outside
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setActiveMenu(null)
+        setShowNodeTypes(false)
+        setShowSearch(false)
+        setFilter('')
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
+  // Focus search input when search mode activates
+  useEffect(() => {
+    if (showSearch && searchInputRef.current) {
+      searchInputRef.current.focus()
+    }
+  }, [showSearch])
+
+  const toggleMenu = (menu: 'panel' | 'actions') => {
+    setActiveMenu(activeMenu === menu ? null : menu)
+    setShowNodeTypes(false)
+    setShowSearch(false)
+    setFilter('')
+  }
+
+  const quickTypes = nodeTypes.slice(0, 4)
+  
+  // Filter node types for search
+  const filteredTypes = useMemo(() => {
+    if (!filter) return nodeTypes
+    const lower = filter.toLowerCase()
+    return nodeTypes.filter(t => 
+      t.label.toLowerCase().includes(lower) || 
+      t.type.toLowerCase().includes(lower)
+    )
+  }, [nodeTypes, filter])
+
+  return (
+    <div className="mobile-control-bar" ref={containerRef}>
+      <div className="mobile-control-buttons">
+        {/* Document Panel Button */}
+        <div className="mobile-btn-container">
+          {activeMenu === 'panel' && onPanelModeChange && (
+            <div className="mobile-menu-upward">
+              <button 
+                className="mobile-menu-btn"
+                onClick={() => { onPanelModeChange('hidden'); setActiveMenu(null) }}
+              >
+                <i className="fa-solid fa-xmark" />
+                <span className="menu-label">Hide</span>
+              </button>
+              <button 
+                className="mobile-menu-btn"
+                onClick={() => { onPanelModeChange('full'); setActiveMenu(null) }}
+              >
+                <span className="menu-icon-box" />
+                <span className="menu-label">Full</span>
+              </button>
+              <button 
+                className="mobile-menu-btn"
+                onClick={() => { onPanelModeChange('half'); setActiveMenu(null) }}
+              >
+                <i className="fa-solid fa-table-columns" />
+                <span className="menu-label">Half</span>
+              </button>
+              <div className="mobile-menu-label">Doc Panel</div>
+            </div>
+          )}
+          <button
+            className={`mobile-circle-btn ${activeMenu === 'panel' ? 'active' : ''}`}
+            onClick={() => toggleMenu('panel')}
+            title="Doc Panel"
+          >
+            <i className="fa-solid fa-file-lines" style={{ fontSize: '20px' }} />
+          </button>
+        </div>
+
+        {/* Fit View Button - Direct action, no menu */}
+        <button
+          className="mobile-circle-btn"
+          onClick={() => fitView({ padding: 0.2 })}
+          title="Fit View"
+        >
+          <i className="fa-solid fa-expand" style={{ fontSize: '20px' }} />
+        </button>
+
+        {/* Quick Actions Button */}
+        <div className="mobile-btn-container">
+          {activeMenu === 'actions' && !showNodeTypes && (
+            <div className="mobile-menu-upward">
+              {selectionCount > 0 && onDeleteSelected && (
+                <button 
+                  className="mobile-menu-btn danger"
+                  onClick={() => { onDeleteSelected(); setActiveMenu(null) }}
+                >
+                  <i className="fa-solid fa-trash" />
+                  <span className="menu-label">Delete ({selectionCount})</span>
+                </button>
+              )}
+              <button 
+                className="mobile-menu-btn"
+                onClick={() => setShowNodeTypes(true)}
+              >
+                <i className="fa-solid fa-plus" />
+                <span className="menu-label">New Node</span>
+              </button>
+            </div>
+          )}
+          {activeMenu === 'actions' && showNodeTypes && !showSearch && (
+            <div className="mobile-menu-upward">
+              <button 
+                className="mobile-menu-btn secondary"
+                onClick={() => setShowNodeTypes(false)}
+              >
+                <i className="fa-solid fa-chevron-left" />
+                <span className="menu-label">Back</span>
+              </button>
+              {quickTypes.map(t => (
+                <button
+                  key={t.type}
+                  className="mobile-menu-btn"
+                  onClick={() => { onAddNode(t.type); setActiveMenu(null); setShowNodeTypes(false) }}
+                >
+                  <span className="menu-icon">
+                    {t.icon?.startsWith('fa') ? <i className={t.icon} /> : (t.icon || '📦')}
+                  </span>
+                  <span className="menu-label">{t.label}</span>
+                </button>
+              ))}
+              <button 
+                className="mobile-menu-btn"
+                onClick={() => setShowSearch(true)}
+              >
+                <i className="fa-solid fa-magnifying-glass" />
+                <span className="menu-label">Search</span>
+              </button>
+            </div>
+          )}
+          {activeMenu === 'actions' && showNodeTypes && showSearch && (
+            <div className="mobile-menu-upward search-mode">
+              <button 
+                className="mobile-menu-btn secondary"
+                onClick={() => { setShowSearch(false); setFilter('') }}
+              >
+                <i className="fa-solid fa-chevron-left" />
+                <span className="menu-label">Back</span>
+              </button>
+              <div className="mobile-search-container">
+                <i className="fa-solid fa-magnifying-glass" />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  placeholder="Search types..."
+                  value={filter}
+                  onChange={e => setFilter(e.target.value)}
+                  className="mobile-search-input"
+                />
+              </div>
+              {filter && filteredTypes.slice(0, 5).map(t => (
+                <button
+                  key={t.type}
+                  className="mobile-menu-btn"
+                  onClick={() => { 
+                    onAddNode(t.type); 
+                    setActiveMenu(null); 
+                    setShowNodeTypes(false); 
+                    setShowSearch(false);
+                    setFilter('');
+                  }}
+                >
+                  <span className="menu-icon">
+                    {t.icon?.startsWith('fa') ? <i className={t.icon} /> : (t.icon || '📦')}
+                  </span>
+                  <span className="menu-label">{t.label}</span>
+                </button>
+              ))}
+              {filter && filteredTypes.length === 0 && (
+                <div className="mobile-no-results">No matching types</div>
+              )}
+            </div>
+          )}
+          <button
+            className={`mobile-circle-btn primary ${activeMenu === 'actions' ? 'active' : ''}`}
+            onClick={() => toggleMenu('actions')}
+            title="Quick Actions"
+          >
+            <i className="fa-solid fa-plus" />
+          </button>
+        </div>
+      </div>
+
+      <style>{`
+        .mobile-control-bar {
+          display: none;
+        }
+
+        @media (max-width: 768px) {
+          /* Hide desktop FAB wrapper */
+          .desktop-fab-wrapper {
+            display: none !important;
+          }
+          
+          .mobile-control-bar {
+            position: fixed;
+            bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: center;
+            z-index: 4000;
+            pointer-events: none;
+          }
+
+          .mobile-control-buttons {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            pointer-events: auto;
+          }
+
+          .mobile-btn-container {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+          }
+
+          /* Circular buttons - transparent background */
+          .mobile-circle-btn {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(24, 24, 27, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 18px;
+            box-shadow: 
+              0 4px 16px rgba(0,0,0,0.2),
+              0 2px 4px rgba(0,0,0,0.1);
+            transition: all 0.2s ease;
+            flex-shrink: 0;
+          }
+
+          .mobile-circle-btn:active,
+          .mobile-circle-btn.active {
+            background: rgba(39, 39, 42, 0.95);
+            transform: scale(0.95);
+          }
+
+          .mobile-circle-btn.primary {
+            background: linear-gradient(135deg, #18181b 0%, #27272a 100%);
+            box-shadow: 
+              0 6px 20px rgba(0,0,0,0.25),
+              0 2px 6px rgba(0,0,0,0.15);
+          }
+
+          /* Menu expanding upward - absolute positioned to not shift buttons */
+          .mobile-menu-upward {
+            position: absolute;
+            bottom: 60px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column-reverse;
+            gap: 5px;
+            animation: slideUpFade 0.2s ease-out;
+          }
+
+          @keyframes slideUpFade {
+            from {
+              opacity: 0;
+              transform: translateX(-50%) translateY(8px);
+            }
+            to {
+              opacity: 1;
+              transform: translateX(-50%) translateY(0);
+            }
+          }
+
+          /* Menu section label */
+          .mobile-menu-label {
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: rgba(255,255,255,0.5);
+            text-align: center;
+            padding: 6px 12px;
+            background: rgba(24, 24, 27, 0.75);
+            border-radius: 8px;
+          }
+
+          .mobile-menu-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 14px;
+            background: rgba(24, 24, 27, 0.92);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            white-space: nowrap;
+            box-shadow: 
+              0 2px 8px rgba(0,0,0,0.12),
+              0 1px 3px rgba(0,0,0,0.08);
+            transition: all 0.15s ease;
+          }
+
+          .mobile-menu-btn:active {
+            background: rgba(63, 63, 70, 0.95);
+            transform: scale(0.98);
+          }
+
+          .mobile-menu-btn.secondary {
+            background: rgba(63, 63, 70, 0.85);
+          }
+
+          .mobile-menu-btn.danger {
+            background: rgba(220, 38, 38, 0.9);
+          }
+
+          .mobile-menu-btn .menu-icon {
+            width: 16px;
+            text-align: center;
+            font-size: 14px;
+          }
+
+          .mobile-menu-btn .menu-label {
+            flex: 1;
+          }
+
+          .mobile-menu-btn i {
+            width: 16px;
+            text-align: center;
+            flex-shrink: 0;
+            font-size: 13px;
+          }
+
+          /* Full screen icon - white square */
+          .menu-icon-box {
+            width: 14px;
+            height: 14px;
+            background: white;
+            border-radius: 2px;
+            flex-shrink: 0;
+          }
+
+          /* Search container */
+          .mobile-search-container {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 12px;
+            background: rgba(24, 24, 27, 0.92);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-radius: 10px;
+            box-shadow: 
+              0 2px 8px rgba(0,0,0,0.12),
+              0 1px 3px rgba(0,0,0,0.08);
+          }
+
+          .mobile-search-container i {
+            color: rgba(255,255,255,0.5);
+            font-size: 12px;
+          }
+
+          .mobile-search-input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: white;
+            font-size: 13px;
+            outline: none;
+            min-width: 100px;
+          }
+
+          .mobile-search-input::placeholder {
+            color: rgba(255,255,255,0.4);
+          }
+
+          .mobile-no-results {
+            padding: 10px 14px;
+            color: rgba(255,255,255,0.5);
+            font-size: 12px;
+            text-align: center;
+            background: rgba(24, 24, 27, 0.92);
+            backdrop-filter: blur(12px);
+            border-radius: 10px;
+          }
+        }
+      `}</style>
+    </div>
+  )
+}

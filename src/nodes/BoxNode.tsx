@@ -335,7 +335,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
             
             {/* Type buttons wrapper - animates out when search is active */}
             <div className="toolbar-type-buttons-wrapper">
-              {quickTypes.map(t => (
+            {quickTypes.map(t => (
                 <button 
                   key={t.type}
                   className="toolbar-circle-btn type-btn"
@@ -359,7 +359,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
                 <span className="circle-icon">⋯</span>
                 <span className="circle-label">More</span>
               </button>
-            </div>
+          </div>
             
             {/* Search wrapper - expands when search is active */}
             <div className="toolbar-search-wrapper">
@@ -368,12 +368,12 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
                   <circle cx="11" cy="11" r="8" />
                   <path d="M21 21l-4.35-4.35" />
                 </svg>
-                <input
+              <input
                   ref={inputRef}
                   className="toolbar-search-inline"
                   placeholder="Search..."
-                  value={filter}
-                  onChange={e => setFilter(e.target.value)}
+                value={filter}
+                onChange={e => setFilter(e.target.value)}
                   onFocus={handleSearchFocus}
                   onClick={handleSearchFocus}
                 />
@@ -390,10 +390,10 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
                     >
                       <span className="result-icon">
                         {t.icon?.startsWith('fa') ? <i className={t.icon} /> : (t.icon || '📦')}
-                      </span>
+                        </span>
                       <span className="result-label">{t.label}</span>
-                    </button>
-                  ))}
+                      </button>
+                    ))}
                   {filteredTypes.length === 0 && (
                     <div className="toolbar-no-results">No matches</div>
                   )}
