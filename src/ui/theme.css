@@ -816,6 +816,32 @@ textarea {
   stroke: none !important;
 }
 
+/* Linking mode - visual indicator when connecting nodes */
+.react-flow.linking-mode {
+  cursor: crosshair;
+}
+
+.react-flow.linking-mode .react-flow__node {
+  cursor: crosshair;
+}
+
+.react-flow.linking-mode::after {
+  content: 'Click a node to connect • ESC to cancel';
+  position: absolute;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(37, 99, 235, 0.95);
+  color: white;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  z-index: 1000;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+
 /* Suppress global mermaid error div if it somehow appears */
 #dmermaid-error-container,
 .error-icon,

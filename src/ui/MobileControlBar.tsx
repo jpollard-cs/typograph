@@ -1,7 +1,6 @@
-import { useState, useCallback, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useMemo } from 'react'
 import { useReactFlow } from '@xyflow/react'
-import { QuickActionsFab } from './QuickActionsFab'
-import type { DesktopPanelMode } from './RightPanel'
+import type { PanelMode } from './RightPanel'
 
 interface NodeType {
   type: string
@@ -14,174 +13,217 @@ interface Props {
   onAddNode: (type: string) => void
   onDeleteSelected?: () => void
   selectionCount?: number
-  desktopPanelMode?: DesktopPanelMode
-  onDesktopPanelModeChange?: (mode: DesktopPanelMode) => void
+  panelMode?: PanelMode
+  onPanelModeChange?: (mode: PanelMode) => void
 }
 
-export function MobileControlBar({ 
-  nodeTypes, 
-  onAddNode, 
-  onDeleteSelected, 
+export function MobileControlBar({
+  nodeTypes,
+  onAddNode,
+  onDeleteSelected,
   selectionCount = 0,
-  desktopPanelMode = 'quarter',
-  onDesktopPanelModeChange 
+  panelMode = 'hidden',
+  onPanelModeChange
 }: Props) {
-  const { zoomIn, zoomOut, fitView } = useReactFlow()
-  const [showPanelMenu, setShowPanelMenu] = useState(false)
-  const [showCanvasMenu, setShowCanvasMenu] = useState(false)
+  const { fitView } = useReactFlow()
+  const [activeMenu, setActiveMenu] = useState<'panel' | 'actions' | null>(null)
+  const [showNodeTypes, setShowNodeTypes] = useState(false)
+  const [showSearch, setShowSearch] = useState(false)
+  const [filter, setFilter] = useState('')
   const containerRef = useRef<HTMLDivElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
 
   // Close menus on click outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setShowPanelMenu(false)
-        setShowCanvasMenu(false)
+        setActiveMenu(null)
+        setShowNodeTypes(false)
+        setShowSearch(false)
+        setFilter('')
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
+  // Focus search input when search mode activates
+  useEffect(() => {
+    if (showSearch && searchInputRef.current) {
+      searchInputRef.current.focus()
+    }
+  }, [showSearch])
+
+  const toggleMenu = (menu: 'panel' | 'actions') => {
+    setActiveMenu(activeMenu === menu ? null : menu)
+    setShowNodeTypes(false)
+    setShowSearch(false)
+    setFilter('')
+  }
+
+  const quickTypes = nodeTypes.slice(0, 4)
+  
+  // Filter node types for search
+  const filteredTypes = useMemo(() => {
+    if (!filter) return nodeTypes
+    const lower = filter.toLowerCase()
+    return nodeTypes.filter(t => 
+      t.label.toLowerCase().includes(lower) || 
+      t.type.toLowerCase().includes(lower)
+    )
+  }, [nodeTypes, filter])
+
   return (
     <div className="mobile-control-bar" ref={containerRef}>
-      {/* Panel Menu - expands upward */}
-      {showPanelMenu && onDesktopPanelModeChange && (
-        <div className="mobile-menu-popup">
-          <button 
-            className="mobile-menu-item"
-            onClick={() => {
-              onDesktopPanelModeChange('quarter')
-              setShowPanelMenu(false)
-            }}
-          >
-            <span>¼</span>
-            <span>Quarter</span>
-          </button>
-          <button 
-            className="mobile-menu-item"
-            onClick={() => {
-              onDesktopPanelModeChange('half')
-              setShowPanelMenu(false)
-            }}
-          >
-            <span>½</span>
-            <span>Half</span>
-          </button>
-          <button 
-            className="mobile-menu-item"
-            onClick={() => {
-              onDesktopPanelModeChange('full')
-              setShowPanelMenu(false)
-            }}
-          >
-            <span>⬛</span>
-            <span>Full</span>
-          </button>
-          <button 
-            className="mobile-menu-item"
-            onClick={() => {
-              onDesktopPanelModeChange('hidden')
-              setShowPanelMenu(false)
-            }}
-          >
-            <span>✕</span>
-            <span>Hide</span>
-          </button>
-        </div>
-      )}
-
-      {/* Canvas Controls Menu - expands upward */}
-      {showCanvasMenu && (
-        <div className="mobile-menu-popup canvas-menu">
-          <button 
-            className="mobile-menu-item"
-            onClick={() => {
-              zoomIn()
-              setShowCanvasMenu(false)
-            }}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="11" cy="11" r="8" />
-              <path d="M21 21l-4.35-4.35" />
-              <line x1="11" y1="8" x2="11" y2="14" />
-              <line x1="8" y1="11" x2="14" y2="11" />
-            </svg>
-            <span>Zoom In</span>
-          </button>
-          <button 
-            className="mobile-menu-item"
-            onClick={() => {
-              zoomOut()
-              setShowCanvasMenu(false)
-            }}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="11" cy="11" r="8" />
-              <path d="M21 21l-4.35-4.35" />
-              <line x1="8" y1="11" x2="14" y2="11" />
-            </svg>
-            <span>Zoom Out</span>
-          </button>
-          <button 
-            className="mobile-menu-item"
-            onClick={() => {
-              fitView({ padding: 0.2 })
-              setShowCanvasMenu(false)
-            }}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
-            </svg>
-            <span>Fit View</span>
-          </button>
-        </div>
-      )}
-
       <div className="mobile-control-buttons">
-        {/* Panel Controls Button - sidebar icon */}
-        {onDesktopPanelModeChange && (
+        {/* Document Panel Button */}
+        <div className="mobile-btn-container">
+          {activeMenu === 'panel' && onPanelModeChange && (
+            <div className="mobile-menu-upward">
+              <button 
+                className="mobile-menu-btn"
+                onClick={() => { onPanelModeChange('hidden'); setActiveMenu(null) }}
+              >
+                <i className="fa-solid fa-xmark" />
+                <span className="menu-label">Hide</span>
+              </button>
+              <button 
+                className="mobile-menu-btn"
+                onClick={() => { onPanelModeChange('full'); setActiveMenu(null) }}
+              >
+                <span className="menu-icon-box" />
+                <span className="menu-label">Full</span>
+              </button>
+              <button 
+                className="mobile-menu-btn"
+                onClick={() => { onPanelModeChange('half'); setActiveMenu(null) }}
+              >
+                <i className="fa-solid fa-table-columns" />
+                <span className="menu-label">Half</span>
+              </button>
+              <div className="mobile-menu-label">Doc Panel</div>
+            </div>
+          )}
           <button
-            className={`mobile-control-btn ${showPanelMenu ? 'active' : ''}`}
-            onClick={() => {
-              setShowPanelMenu(!showPanelMenu)
-              setShowCanvasMenu(false)
-            }}
-            title="Panel Size"
-            aria-label="Panel Size"
+            className={`mobile-circle-btn ${activeMenu === 'panel' ? 'active' : ''}`}
+            onClick={() => toggleMenu('panel')}
+            title="Doc Panel"
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <rect x="3" y="3" width="18" height="18" rx="2" />
-              <line x1="9" y1="3" x2="9" y2="21" />
-            </svg>
+            <i className="fa-solid fa-file-lines" style={{ fontSize: '20px' }} />
           </button>
-        )}
+        </div>
 
-        {/* Canvas Controls Button - layers/view icon */}
+        {/* Fit View Button - Direct action, no menu */}
         <button
-          className={`mobile-control-btn ${showCanvasMenu ? 'active' : ''}`}
-          onClick={() => {
-            setShowCanvasMenu(!showCanvasMenu)
-            setShowPanelMenu(false)
-          }}
-          title="View Controls"
-          aria-label="View Controls"
+          className="mobile-circle-btn"
+          onClick={() => fitView({ padding: 0.2 })}
+          title="Fit View"
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <polygon points="12 2 2 7 12 12 22 7 12 2" />
-            <polyline points="2 17 12 22 22 17" />
-            <polyline points="2 12 12 17 22 12" />
-          </svg>
+          <i className="fa-solid fa-expand" style={{ fontSize: '20px' }} />
         </button>
 
-        {/* QuickActionsFab - not integrated, standalone */}
-        <div className="mobile-control-fab-wrapper">
-          <QuickActionsFab
-            nodeTypes={nodeTypes}
-            onAddNode={onAddNode}
-            onDeleteSelected={onDeleteSelected}
-            selectionCount={selectionCount}
-          />
+        {/* Quick Actions Button */}
+        <div className="mobile-btn-container">
+          {activeMenu === 'actions' && !showNodeTypes && (
+            <div className="mobile-menu-upward">
+              {selectionCount > 0 && onDeleteSelected && (
+                <button 
+                  className="mobile-menu-btn danger"
+                  onClick={() => { onDeleteSelected(); setActiveMenu(null) }}
+                >
+                  <i className="fa-solid fa-trash" />
+                  <span className="menu-label">Delete ({selectionCount})</span>
+                </button>
+              )}
+              <button 
+                className="mobile-menu-btn"
+                onClick={() => setShowNodeTypes(true)}
+              >
+                <i className="fa-solid fa-plus" />
+                <span className="menu-label">New Node</span>
+              </button>
+            </div>
+          )}
+          {activeMenu === 'actions' && showNodeTypes && !showSearch && (
+            <div className="mobile-menu-upward">
+              <button 
+                className="mobile-menu-btn secondary"
+                onClick={() => setShowNodeTypes(false)}
+              >
+                <i className="fa-solid fa-chevron-left" />
+                <span className="menu-label">Back</span>
+              </button>
+              {quickTypes.map(t => (
+                <button
+                  key={t.type}
+                  className="mobile-menu-btn"
+                  onClick={() => { onAddNode(t.type); setActiveMenu(null); setShowNodeTypes(false) }}
+                >
+                  <span className="menu-icon">
+                    {t.icon?.startsWith('fa') ? <i className={t.icon} /> : (t.icon || '📦')}
+                  </span>
+                  <span className="menu-label">{t.label}</span>
+                </button>
+              ))}
+              <button 
+                className="mobile-menu-btn"
+                onClick={() => setShowSearch(true)}
+              >
+                <i className="fa-solid fa-magnifying-glass" />
+                <span className="menu-label">Search</span>
+              </button>
+            </div>
+          )}
+          {activeMenu === 'actions' && showNodeTypes && showSearch && (
+            <div className="mobile-menu-upward search-mode">
+              <button 
+                className="mobile-menu-btn secondary"
+                onClick={() => { setShowSearch(false); setFilter('') }}
+              >
+                <i className="fa-solid fa-chevron-left" />
+                <span className="menu-label">Back</span>
+              </button>
+              <div className="mobile-search-container">
+                <i className="fa-solid fa-magnifying-glass" />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  placeholder="Search types..."
+                  value={filter}
+                  onChange={e => setFilter(e.target.value)}
+                  className="mobile-search-input"
+                />
+              </div>
+              {filter && filteredTypes.slice(0, 5).map(t => (
+                <button
+                  key={t.type}
+                  className="mobile-menu-btn"
+                  onClick={() => { 
+                    onAddNode(t.type); 
+                    setActiveMenu(null); 
+                    setShowNodeTypes(false); 
+                    setShowSearch(false);
+                    setFilter('');
+                  }}
+                >
+                  <span className="menu-icon">
+                    {t.icon?.startsWith('fa') ? <i className={t.icon} /> : (t.icon || '📦')}
+                  </span>
+                  <span className="menu-label">{t.label}</span>
+                </button>
+              ))}
+              {filter && filteredTypes.length === 0 && (
+                <div className="mobile-no-results">No matching types</div>
+              )}
+            </div>
+          )}
+          <button
+            className={`mobile-circle-btn primary ${activeMenu === 'actions' ? 'active' : ''}`}
+            onClick={() => toggleMenu('actions')}
+            title="Quick Actions"
+          >
+            <i className="fa-solid fa-plus" />
+          </button>
         </div>
       </div>
 
@@ -191,98 +233,210 @@ export function MobileControlBar({
         }
 
         @media (max-width: 768px) {
+          /* Hide desktop FAB wrapper */
+          .desktop-fab-wrapper {
+            display: none !important;
+          }
+          
           .mobile-control-bar {
             position: fixed;
-            bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-            left: 50%;
-            transform: translateX(-50%);
+            bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+            left: 0;
+            right: 0;
             display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 12px;
+            justify-content: center;
             z-index: 4000;
+            pointer-events: none;
           }
 
           .mobile-control-buttons {
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 12px;
+            gap: 16px;
+            pointer-events: auto;
           }
 
-          .mobile-control-btn {
-            width: 56px;
-            height: 56px;
+          .mobile-btn-container {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+          }
+
+          /* Circular buttons - transparent background */
+          .mobile-circle-btn {
+            width: 52px;
+            height: 52px;
             border-radius: 50%;
             border: none;
-            background: linear-gradient(135deg, #18181b 0%, #27272a 100%);
+            background: rgba(24, 24, 27, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
             color: white;
             display: flex;
             align-items: center;
             justify-content: center;
             cursor: pointer;
-            font-size: 20px;
-            flex-shrink: 0;
+            font-size: 18px;
             box-shadow: 
               0 4px 16px rgba(0,0,0,0.2),
-              0 2px 4px rgba(0,0,0,0.1),
-              inset 0 1px 0 rgba(255,255,255,0.1);
+              0 2px 4px rgba(0,0,0,0.1);
             transition: all 0.2s ease;
+            flex-shrink: 0;
           }
 
-          .mobile-control-btn:active,
-          .mobile-control-btn.active {
-            background: linear-gradient(135deg, #27272a 0%, #3f3f46 100%);
+          .mobile-circle-btn:active,
+          .mobile-circle-btn.active {
+            background: rgba(39, 39, 42, 0.95);
             transform: scale(0.95);
           }
 
-          .mobile-control-fab-wrapper {
-            display: flex;
-            align-items: center;
-            flex-shrink: 0;
+          .mobile-circle-btn.primary {
+            background: linear-gradient(135deg, #18181b 0%, #27272a 100%);
+            box-shadow: 
+              0 6px 20px rgba(0,0,0,0.25),
+              0 2px 6px rgba(0,0,0,0.15);
           }
 
-          .mobile-menu-popup {
+          /* Menu expanding upward - absolute positioned to not shift buttons */
+          .mobile-menu-upward {
+            position: absolute;
+            bottom: 60px;
+            left: 50%;
+            transform: translateX(-50%);
             display: flex;
             flex-direction: column-reverse;
-            gap: 8px;
-            margin-bottom: 8px;
-            align-items: center;
+            gap: 5px;
+            animation: slideUpFade 0.2s ease-out;
           }
 
-          .mobile-menu-item {
+          @keyframes slideUpFade {
+            from {
+              opacity: 0;
+              transform: translateX(-50%) translateY(8px);
+            }
+            to {
+              opacity: 1;
+              transform: translateX(-50%) translateY(0);
+            }
+          }
+
+          /* Menu section label */
+          .mobile-menu-label {
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: rgba(255,255,255,0.5);
+            text-align: center;
+            padding: 6px 12px;
+            background: rgba(24, 24, 27, 0.75);
+            border-radius: 8px;
+          }
+
+          .mobile-menu-btn {
             display: flex;
             align-items: center;
-            gap: 12px;
-            padding: 14px 18px;
-            background: linear-gradient(135deg, #18181b 0%, #27272a 100%);
+            gap: 8px;
+            padding: 10px 14px;
+            background: rgba(24, 24, 27, 0.92);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
             color: white;
             border: none;
-            border-radius: 14px;
+            border-radius: 10px;
             cursor: pointer;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 500;
-            box-shadow: 
-              0 4px 16px rgba(0,0,0,0.2),
-              0 2px 4px rgba(0,0,0,0.1),
-              inset 0 1px 0 rgba(255,255,255,0.08);
-            transition: all 0.2s ease;
             white-space: nowrap;
+            box-shadow: 
+              0 2px 8px rgba(0,0,0,0.12),
+              0 1px 3px rgba(0,0,0,0.08);
+            transition: all 0.15s ease;
           }
 
-          .mobile-menu-item:active {
-            background: linear-gradient(135deg, #27272a 0%, #3f3f46 100%);
+          .mobile-menu-btn:active {
+            background: rgba(63, 63, 70, 0.95);
             transform: scale(0.98);
           }
 
-          .mobile-menu-item span:first-child {
-            font-size: 18px;
-            width: 24px;
-            text-align: center;
+          .mobile-menu-btn.secondary {
+            background: rgba(63, 63, 70, 0.85);
           }
 
-          .mobile-menu-item svg {
+          .mobile-menu-btn.danger {
+            background: rgba(220, 38, 38, 0.9);
+          }
+
+          .mobile-menu-btn .menu-icon {
+            width: 16px;
+            text-align: center;
+            font-size: 14px;
+          }
+
+          .mobile-menu-btn .menu-label {
+            flex: 1;
+          }
+
+          .mobile-menu-btn i {
+            width: 16px;
+            text-align: center;
             flex-shrink: 0;
+            font-size: 13px;
+          }
+
+          /* Full screen icon - white square */
+          .menu-icon-box {
+            width: 14px;
+            height: 14px;
+            background: white;
+            border-radius: 2px;
+            flex-shrink: 0;
+          }
+
+          /* Search container */
+          .mobile-search-container {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 12px;
+            background: rgba(24, 24, 27, 0.92);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-radius: 10px;
+            box-shadow: 
+              0 2px 8px rgba(0,0,0,0.12),
+              0 1px 3px rgba(0,0,0,0.08);
+          }
+
+          .mobile-search-container i {
+            color: rgba(255,255,255,0.5);
+            font-size: 12px;
+          }
+
+          .mobile-search-input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: white;
+            font-size: 13px;
+            outline: none;
+            min-width: 100px;
+          }
+
+          .mobile-search-input::placeholder {
+            color: rgba(255,255,255,0.4);
+          }
+
+          .mobile-no-results {
+            padding: 10px 14px;
+            color: rgba(255,255,255,0.5);
+            font-size: 12px;
+            text-align: center;
+            background: rgba(24, 24, 27, 0.92);
+            backdrop-filter: blur(12px);
+            border-radius: 10px;
           }
         }
       `}</style>

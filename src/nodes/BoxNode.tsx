@@ -17,6 +17,7 @@ type Props = {
     textColor?: string,
     addNeighbor?: (kind: string, fromId: string, side: 'left' | 'right' | 'top' | 'bottom') => void,
     onDeleteNode?: (nodeId: string) => void,
+    onStartLinking?: (nodeId: string) => void,
     id?: string,
     availableTypes?: Array<{ type: string, label: string, icon?: string }>,
     onOpenDetails?: (id: string) => void,
@@ -183,7 +184,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   return (
     <div className={`node-box kind-${data.kind} ${expanded ? 'expanded' : ''}`} style={style}>
       <NodeToolbar isVisible={!!selected && selectionCount === 1} position={Position.Top} offset={8}>
-        {/* Level 1: Primary action buttons - Add and Delete */}
+        {/* Level 1: Primary action buttons - Add, Link, and Delete */}
         {!showNodeTypes && (
           <div className="node-toolbar-primary">
             <button 
@@ -197,6 +198,19 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
                 </svg>
               </span>
               <span className="circle-label">Add</span>
+            </button>
+            <button 
+              className="toolbar-circle-btn link"
+              onClick={() => data.onStartLinking?.(id)}
+              title="Link to another node"
+            >
+              <span className="circle-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/>
+                  <path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/>
+                </svg>
+              </span>
+              <span className="circle-label">Link</span>
             </button>
             <button 
               className="toolbar-circle-btn delete"
@@ -236,7 +250,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
             
             {/* Type buttons wrapper - animates out when search is active */}
             <div className="toolbar-type-buttons-wrapper">
-              {quickTypes.map(t => (
+            {quickTypes.map(t => (
                 <button 
                   key={t.type}
                   className="toolbar-circle-btn type-btn"
@@ -260,7 +274,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
                 <span className="circle-icon">⋯</span>
                 <span className="circle-label">More</span>
               </button>
-            </div>
+          </div>
             
             {/* Search wrapper - expands when search is active */}
             <div className="toolbar-search-wrapper">
@@ -269,12 +283,12 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
                   <circle cx="11" cy="11" r="8" />
                   <path d="M21 21l-4.35-4.35" />
                 </svg>
-                <input
+              <input
                   ref={inputRef}
                   className="toolbar-search-inline"
                   placeholder="Search..."
-                  value={filter}
-                  onChange={e => setFilter(e.target.value)}
+                value={filter}
+                onChange={e => setFilter(e.target.value)}
                   onFocus={handleSearchFocus}
                   onClick={handleSearchFocus}
                 />
@@ -291,10 +305,10 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
                     >
                       <span className="result-icon">
                         {t.icon?.startsWith('fa') ? <i className={t.icon} /> : (t.icon || '📦')}
-                      </span>
+                        </span>
                       <span className="result-label">{t.label}</span>
-                    </button>
-                  ))}
+                      </button>
+                    ))}
                   {filteredTypes.length === 0 && (
                     <div className="toolbar-no-results">No matches</div>
                   )}
@@ -471,6 +485,14 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
         }
         .toolbar-circle-btn.delete:hover {
             background: #ef4444;
+        }
+        
+        /* Link button - blue tint */
+        .toolbar-circle-btn.link {
+            background: #2563eb;
+        }
+        .toolbar-circle-btn.link:hover {
+            background: #3b82f6;
         }
         
         /* Add button - default dark */

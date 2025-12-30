@@ -485,15 +485,9 @@ export function RightPanel({ doc, onTitleChange, nodes, edges, onNodeChange, onE
                         display: none;
                     }
                     
-                    /* Mobile floating panel buttons */
+                    /* Mobile floating panel buttons - HIDDEN, now controlled by MobileControlBar */
                     .mobile-panel-fab-container {
-                        position: fixed;
-                        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-                        right: 16px;
-                        display: flex;
-                        flex-direction: column;
-                        gap: 12px;
-                        z-index: 5000;
+                        display: none !important;
                     }
                     
                     .mobile-panel-fab {

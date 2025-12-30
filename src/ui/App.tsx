@@ -65,6 +65,7 @@ function Shell() {
   const [showEventLog, setShowEventLog] = useState(false)
   const [activeNodeDetails, setActiveNodeDetails] = useState<TGraphNode | null>(null)
   const [desktopPanelMode, setDesktopPanelMode] = useState<DesktopPanelMode>('quarter')
+  const [mobilePanelMode, setMobilePanelMode] = useState<'hidden' | 'half' | 'full'>('hidden')
 
   const current = useMemo<TGraphState>(() => replay(doc, Math.min(cursor, (doc as any).events?.length ?? 0)), [doc, cursor])
 
@@ -129,6 +130,12 @@ function Shell() {
     deleteNodeRef.current?.(nodeId)
   }, [])
 
+  // State for link mode - when active, clicking another node creates an edge
+  const [linkingFromNode, setLinkingFromNode] = useState<string | null>(null)
+  const startLinkingWrapper = useCallback((nodeId: string) => {
+    setLinkingFromNode(nodeId)
+  }, [])
+
   // Extract appearance config to stable values to avoid deep nested dependencies
   const appearanceConfig = useMemo(() => ({
     mermaidTheme: doc.configuration?.appearance?.mermaidTheme || 'default',
@@ -157,6 +164,7 @@ function Shell() {
         customTextColor,
         addNeighbor: addNeighborWrapper,
         onDeleteNode: deleteNodeWrapper,
+        onStartLinking: startLinkingWrapper,
         id: n.id,
         selectionCount,
         availableTypes: doc.configuration?.nodeTypes || [],
@@ -166,7 +174,7 @@ function Shell() {
       },
       selected: false,
     }
-  }, [doc.configuration?.nodeTypes, appearanceConfig, addNeighborWrapper, deleteNodeWrapper, selectionCount, onOpenDetails])
+  }, [doc.configuration?.nodeTypes, appearanceConfig, addNeighborWrapper, deleteNodeWrapper, startLinkingWrapper, selectionCount, onOpenDetails])
 
   const toRFEdge = useCallback((e: TGraphEdge) => ({
     id: e.id, source: e.source, target: e.target, label: e.label ?? '',
@@ -229,6 +237,41 @@ function Shell() {
     const edge: TGraphEdge = { id: cryptoRandomId(), source: params.source, target: params.target, label: '', style: { animated: true }, data: {} as any }
     pushEvent(newEvent('add_edge', { edge }))
   }, [pushEvent])
+
+  // Handle node clicks - when in linking mode, complete the link
+  const onNodeClick = useCallback((_: any, node: any) => {
+    if (linkingFromNode && node.id !== linkingFromNode) {
+      // Create edge from linking source to clicked node
+      const edge: TGraphEdge = { 
+        id: cryptoRandomId(), 
+        source: linkingFromNode, 
+        target: node.id, 
+        label: '', 
+        style: { animated: true }, 
+        data: {} as any 
+      }
+      pushEvent(newEvent('add_edge', { edge }))
+      setLinkingFromNode(null) // Exit linking mode
+    }
+  }, [linkingFromNode, pushEvent])
+
+  // Cancel linking mode on pane click or Escape
+  const onPaneClick = useCallback(() => {
+    if (linkingFromNode) {
+      setLinkingFromNode(null)
+    }
+  }, [linkingFromNode])
+
+  // Escape key handler for canceling linking mode
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && linkingFromNode) {
+        setLinkingFromNode(null)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [linkingFromNode])
 
 
 
@@ -589,10 +632,12 @@ function Shell() {
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={() => { }}
+            onNodeClick={onNodeClick}
+            onPaneClick={onPaneClick}
             onNodeDragStop={(_: any, node: any) => {
               pushEvent(newEvent('move_node', { id: node.id, position: node.position }))
             }}
-
+            className={linkingFromNode ? 'linking-mode' : ''}
             nodeTypes={NODE_TYPES}
             defaultEdgeOptions={{ animated: true }}
             fitView
@@ -622,8 +667,8 @@ function Shell() {
         onAddNode={addNode}
         onDeleteSelected={onDeleteSelection}
         selectionCount={selectionCount}
-        desktopPanelMode={desktopPanelMode}
-        onDesktopPanelModeChange={setDesktopPanelMode}
+        panelMode={mobilePanelMode}
+        onPanelModeChange={setMobilePanelMode}
       />
 
       <RightPanel
@@ -633,6 +678,8 @@ function Shell() {
         edges={edges}
         onNodeChange={useCallback((id: string, patch: Partial<TGraphNode>) => pushEvent(newEvent('update_node', { id, patch })), [pushEvent])}
         onEdgeChange={useCallback((id: string, patch: Partial<TGraphEdge>) => pushEvent(newEvent('update_edge', { id, patch })), [pushEvent])}
+        panelMode={mobilePanelMode}
+        onPanelModeChange={setMobilePanelMode}
         desktopPanelMode={desktopPanelMode}
         onDesktopPanelModeChange={setDesktopPanelMode}
         onAddType={useCallback((t: any) => {
