@@ -124,10 +124,23 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
     // Don't trigger on buttons or interactive elements
     const target = e.target as HTMLElement
     if (target.tagName === 'BUTTON' || target.tagName === 'INPUT' || target.closest('button, input')) {
+      touchStartPosRef.current = null
       return
     }
 
-    // Only trigger click if it was a quick tap (not long press) and user has onClick handler
+    // Check if user dragged (moved more than 10px) - if so, don't trigger click
+    if (touchStartPosRef.current && e.changedTouches[0]) {
+      const touch = e.changedTouches[0]
+      const dx = Math.abs(touch.clientX - touchStartPosRef.current.x)
+      const dy = Math.abs(touch.clientY - touchStartPosRef.current.y)
+      
+      if (dx > 10 || dy > 10) {
+        touchStartPosRef.current = null
+        return
+      }
+    }
+
+    // Only trigger click if it was a quick tap (not long press, not drag) and user has onClick handler
     if (hadTimer && !wasLongPressing && data.onClick) {
       data.onClick(id)
     }
