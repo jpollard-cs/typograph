@@ -41,21 +41,6 @@ export function QuickActionsFab({
   
   const linkMode = externalLinkMode
 
-  const resetViewport = useCallback(() => {
-    if (searchInputRef.current) {
-      searchInputRef.current.blur()
-    }
-    if (mobileSearchRef.current) {
-      mobileSearchRef.current.blur()
-    }
-    
-    const scrollTop = window.pageYOffset
-    window.scrollTo({ top: scrollTop + 1, behavior: 'auto' })
-    setTimeout(() => {
-      window.scrollTo({ top: scrollTop, behavior: 'auto' })
-    }, 10)
-  }, [])
-
   // Close on click outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -64,12 +49,11 @@ export function QuickActionsFab({
         setShowNodeTypes(false)
         setFilter('')
         setSearchFocused(false)
-        resetViewport()
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [resetViewport])
+  }, [])
 
   const handleToggle = useCallback(() => {
     if (isExpanded) {
@@ -91,8 +75,7 @@ export function QuickActionsFab({
     setIsExpanded(false)
     setShowNodeTypes(false)
     setFilter('')
-    resetViewport()
-  }, [onAddNode, resetViewport])
+  }, [onAddNode])
 
   const handleBack = useCallback(() => {
     if (searchFocused || filter) {
@@ -101,8 +84,7 @@ export function QuickActionsFab({
     } else {
       setShowNodeTypes(false)
     }
-    resetViewport()
-  }, [searchFocused, filter, resetViewport])
+  }, [searchFocused, filter])
 
   const handleDelete = useCallback(() => {
     if (onDeleteSelected) {

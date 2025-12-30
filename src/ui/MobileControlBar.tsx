@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
+import { useState, useRef, useEffect, useMemo } from 'react'
 import { useReactFlow } from '@xyflow/react'
 import type { PanelMode } from './RightPanel'
 
@@ -33,19 +33,6 @@ export function MobileControlBar({
   const containerRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
 
-  // Reset iOS viewport zoom after search interaction
-  const resetViewport = useCallback(() => {
-    if (searchInputRef.current) {
-      searchInputRef.current.blur()
-    }
-    
-    const scrollTop = window.pageYOffset
-    window.scrollTo({ top: scrollTop + 1, behavior: 'auto' })
-    setTimeout(() => {
-      window.scrollTo({ top: scrollTop, behavior: 'auto' })
-    }, 10)
-  }, [])
-
   // Close menus on click outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -54,12 +41,11 @@ export function MobileControlBar({
         setShowNodeTypes(false)
         setFilter('')
         setSearchFocused(false)
-        resetViewport()
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [resetViewport])
+  }, [])
 
   const toggleMenu = (menu: 'panel' | 'actions') => {
     setActiveMenu(activeMenu === menu ? null : menu)
@@ -75,7 +61,6 @@ export function MobileControlBar({
     } else {
       setShowNodeTypes(false)
     }
-    resetViewport()
   }
 
   const quickTypes = nodeTypes.slice(0, 4)
@@ -188,7 +173,6 @@ export function MobileControlBar({
                     setActiveMenu(null); 
                     setShowNodeTypes(false); 
                     setFilter('');
-                    resetViewport();
                   }}
                 >
                   <span className="menu-icon">
@@ -206,12 +190,7 @@ export function MobileControlBar({
                 <button
                   key={t.type}
                   className="mobile-menu-btn"
-                  onClick={() => { 
-                    onAddNode(t.type); 
-                    setActiveMenu(null); 
-                    setShowNodeTypes(false);
-                    resetViewport();
-                  }}
+                  onClick={() => { onAddNode(t.type); setActiveMenu(null); setShowNodeTypes(false) }}
                 >
                   <span className="menu-icon">
                     {t.icon?.startsWith('fa') ? <i className={t.icon} /> : (t.icon || '📦')}
@@ -223,10 +202,7 @@ export function MobileControlBar({
               {/* Back button - LAST in DOM = TOP visually */}
               <button 
                 className="mobile-menu-btn secondary"
-                onClick={() => {
-                  handleBack();
-                  resetViewport();
-                }}
+                onClick={handleBack}
               >
                 <i className="fa-solid fa-chevron-left" />
                 <span className="menu-label">Back</span>
@@ -417,12 +393,11 @@ export function MobileControlBar({
             display: flex;
             align-items: center;
             gap: 6px;
-            padding: 10px 14px;
+            padding: 8px 12px;
             background: rgba(24, 24, 27, 0.92);
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
             border-radius: 10px;
-            min-height: 54px;
             box-shadow: 
               0 2px 8px rgba(0,0,0,0.12),
               0 1px 3px rgba(0,0,0,0.08);
@@ -430,7 +405,7 @@ export function MobileControlBar({
 
           .mobile-search-container i {
             color: rgba(255,255,255,0.5);
-            font-size: 16px;
+            font-size: 12px;
           }
 
           .mobile-search-input {
@@ -438,7 +413,7 @@ export function MobileControlBar({
             background: transparent;
             border: none;
             color: white;
-            font-size: 16px;
+            font-size: 13px;
             outline: none;
             min-width: 100px;
           }
