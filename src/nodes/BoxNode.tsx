@@ -18,6 +18,8 @@ type Props = {
     addNeighbor?: (kind: string, fromId: string, side: 'left' | 'right' | 'top' | 'bottom') => void,
     onDeleteNode?: (nodeId: string) => void,
     onLongPress?: (nodeId: string) => void,
+    onLinkModeTap?: (nodeId: string) => void,
+    linkMode?: boolean,
     id?: string,
     availableTypes?: Array<{ type: string, label: string, icon?: string }>,
     onOpenDetails?: (id: string) => void,
@@ -83,12 +85,21 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   // Long-press detection for mobile link mode activation
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [isLongPressing, setIsLongPressing] = useState(false)
+  const touchStartRef = useRef<{ x: number, y: number, time: number } | null>(null)
 
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
     // Don't trigger long-press if clicking on buttons or interactive elements
     const target = e.target as HTMLElement
     if (target.tagName === 'BUTTON' || target.tagName === 'INPUT' || target.closest('button, input')) {
       return
+    }
+
+    // Record touch start position and time for tap detection
+    const touch = e.touches[0]
+    touchStartRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      time: Date.now()
     }
 
     setIsLongPressing(false)
@@ -104,13 +115,31 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
     }, 500) // 500ms for long-press
   }, [data, id])
 
-  const handleTouchEnd = useCallback(() => {
+  const handleTouchEnd = useCallback((e: React.TouchEvent) => {
+    const hadTimer = !!longPressTimerRef.current
+    
     if (longPressTimerRef.current) {
       clearTimeout(longPressTimerRef.current)
       longPressTimerRef.current = null
     }
+    
+    // Detect tap for link mode
+    if (data.linkMode && data.onLinkModeTap && touchStartRef.current && hadTimer) {
+      const touch = e.changedTouches[0]
+      const deltaX = Math.abs(touch.clientX - touchStartRef.current.x)
+      const deltaY = Math.abs(touch.clientY - touchStartRef.current.y)
+      const deltaTime = Date.now() - touchStartRef.current.time
+      
+      // Consider it a tap if: short duration (< 500ms), minimal movement (< 10px)
+      if (deltaTime < 500 && deltaX < 10 && deltaY < 10) {
+        // Trigger link mode tap
+        data.onLinkModeTap(id)
+      }
+    }
+    
+    touchStartRef.current = null
     setIsLongPressing(false)
-  }, [])
+  }, [data, id])
 
   const handleTouchMove = useCallback(() => {
     // Cancel long-press if user starts dragging
