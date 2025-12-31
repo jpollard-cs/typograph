@@ -586,6 +586,8 @@ function Shell() {
         selectionCount={selectionCount}
         panelMode={mobilePanelMode}
         onPanelModeChange={setMobilePanelMode}
+        linkMode={linkMode}
+        onConnect={() => setLinkMode(prev => !prev)}
       />
 
       <RightPanel

@@ -15,6 +15,8 @@ interface Props {
   selectionCount?: number
   panelMode?: PanelMode
   onPanelModeChange?: (mode: PanelMode) => void
+  linkMode?: boolean
+  onConnect?: () => void
 }
 
 export function MobileControlBar({
@@ -23,7 +25,9 @@ export function MobileControlBar({
   onDeleteSelected,
   selectionCount = 0,
   panelMode = 'hidden',
-  onPanelModeChange
+  onPanelModeChange,
+  linkMode = false,
+  onConnect
 }: Props) {
   const { fitView } = useReactFlow()
   const [activeMenu, setActiveMenu] = useState<'panel' | 'actions' | null>(null)
@@ -154,6 +158,18 @@ export function MobileControlBar({
                   <span className="menu-label">Delete ({selectionCount})</span>
                 </button>
               )}
+              
+              {(selectionCount === 0 || linkMode) && onConnect && (
+                <button 
+                  className={`mobile-menu-btn ${linkMode ? 'active' : ''}`}
+                  onClick={() => { onConnect(); setActiveMenu(null) }}
+                  title={linkMode ? 'Exit Link Mode' : 'Enter Link Mode to connect nodes'}
+                >
+                  <i className="fa-solid fa-link" />
+                  <span className="menu-label">{linkMode ? '✓ Link Mode' : 'Link Mode'}</span>
+                </button>
+              )}
+              
               <button 
                 className="mobile-menu-btn"
                 onClick={() => setShowNodeTypes(true)}
@@ -231,7 +247,7 @@ export function MobileControlBar({
             </div>
           )}
           <button
-            className={`mobile-circle-btn primary ${activeMenu === 'actions' ? 'active' : ''}`}
+            className={`mobile-circle-btn primary ${activeMenu === 'actions' ? 'active' : ''} ${linkMode ? 'link-mode-active' : ''}`}
             onClick={() => toggleMenu('actions')}
             title="Quick Actions"
           >
@@ -312,6 +328,14 @@ export function MobileControlBar({
               0 2px 6px rgba(0,0,0,0.15);
           }
 
+          .mobile-circle-btn.link-mode-active {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important;
+            box-shadow: 
+              0 6px 20px rgba(59, 130, 246, 0.4),
+              0 2px 6px rgba(37, 99, 235, 0.3),
+              0 0 0 3px rgba(59, 130, 246, 0.2) !important;
+          }
+
           /* Menu expanding upward - absolute positioned to not shift buttons */
           .mobile-menu-upward {
             position: absolute;
@@ -381,6 +405,10 @@ export function MobileControlBar({
 
           .mobile-menu-btn.danger {
             background: rgba(220, 38, 38, 0.9);
+          }
+
+          .mobile-menu-btn.active {
+            background: rgba(59, 130, 246, 0.9) !important;
           }
 
           .mobile-menu-btn .menu-icon {

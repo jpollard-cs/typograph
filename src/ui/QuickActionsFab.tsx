@@ -324,7 +324,7 @@ export function QuickActionsFab({
           {(selectionCount === 0 || linkMode) && onConnect && (
             <button
               className={`fab-action-item ${linkMode ? 'active' : 'secondary'}`}
-              onClick={handleToggleLinkMode}
+              onClick={handleConnect}
               title={linkMode ? 'Exit Link Mode' : 'Enter Link Mode to connect nodes'}
             >
               <span className="fab-action-icon">
