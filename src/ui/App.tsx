@@ -64,6 +64,8 @@ function Shell() {
     updateNode: domainUpdateNode,
     updateConfiguration: domainUpdateConfiguration,
     applyLayout: domainApplyLayout,
+    replaceDocument: domainReplaceDocument,
+    purgeAndReset: domainPurgeAndReset,
     error,
     isSaving,
     isLoading
@@ -362,25 +364,26 @@ function Shell() {
     download(`diagram-snapshot-${Date.now()}.html`, html)
   }, [doc, rfNodes, rfEdges])
 
-  const handleImportJSON = useCallback((file: File) => {
+  const handleImportJSON = useCallback(async (file: File) => {
     const reader = new FileReader()
-    reader.onload = (e) => {
+    reader.onload = async (e) => {
       try {
         const dto = JSON.parse(e.target?.result as string)
         const validated = GraphDoc.parse(dto)
         const restored = GraphDocumentMapper.toDomain(validated)
-        // Replace current doc with imported one
-        // Since useGraphDocument manages the doc, we need to use the domain methods
-        // For now, we'll reload from localStorage after saving
-        localStorage.setItem('diagram-manager.doc', JSON.stringify(dto))
-        window.location.reload()
+        
+        // Use domain layer to replace document
+        const success = await domainReplaceDocument(restored)
+        if (!success) {
+          alert('Failed to import diagram')
+        }
       } catch (err) {
         console.error('Import failed:', err)
         alert('Failed to import: Invalid JSON format')
       }
     }
     reader.readAsText(file)
-  }, [])
+  }, [domainReplaceDocument])
 
   const handlePluginExport = useCallback(async (format: string) => {
     if (!doc) return
@@ -408,23 +411,29 @@ function Shell() {
         const dto = await plugin.import(content)
         const validated = GraphDoc.parse(dto)
         const restored = GraphDocumentMapper.toDomain(validated)
-        // Replace current doc with imported one
-        localStorage.setItem('diagram-manager.doc', JSON.stringify(dto))
-        window.location.reload()
+        
+        // Use domain layer to replace document
+        const success = await domainReplaceDocument(restored)
+        if (!success) {
+          alert(`Import failed: Could not save diagram`)
+        }
       } catch (err: any) {
         console.error(`Import failed for ${format}:`, err)
         alert(`Import failed: ${err.message}`)
       }
     }
     reader.readAsText(file)
-  }, [])
+  }, [domainReplaceDocument])
 
-  const handlePurge = useCallback(() => {
-    if (confirm('This will delete all your diagrams. Are you sure?')) {
-      localStorage.removeItem('diagram-manager.doc')
-      window.location.reload()
+  const handlePurge = useCallback(async () => {
+    if (!confirm('This will delete all your diagrams. Are you sure?')) return
+    
+    // Use domain layer to purge and reset
+    const success = await domainPurgeAndReset()
+    if (!success) {
+      alert('Failed to clear diagrams')
     }
-  }, [])
+  }, [domainPurgeAndReset])
 
   // Theme/Appearance Handlers
   const handleThemeChange = useCallback((theme: TTheme) => {

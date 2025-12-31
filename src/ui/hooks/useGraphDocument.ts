@@ -225,6 +225,53 @@ export function useGraphDocument() {
         forceUpdate();
     }, [doc]);
 
+    const replaceDocument = useCallback(async (newDoc: GraphDocument) => {
+        setIsSaving(true);
+        setError(null);
+
+        const saveResult = await saveUseCase.current.execute({ document: newDoc });
+
+        if (saveResult.isFailure()) {
+            setError(formatDomainError(saveResult.getError()));
+            setIsSaving(false);
+            return false;
+        }
+
+        // Reload from repository to ensure consistency
+        const loadResult = await loadUseCase.current.execute({ graphId: 'current' });
+        
+        if (loadResult.isSuccess()) {
+            setDoc(loadResult.getValue());
+            setVersion(v => v + 1);
+        } else {
+            setError(formatDomainError(loadResult.getError()));
+        }
+
+        setIsSaving(false);
+        return saveResult.isSuccess() && loadResult.isSuccess();
+    }, []);
+
+    const purgeAndReset = useCallback(async () => {
+        setIsSaving(true);
+        setError(null);
+
+        const deleteResult = await container.current.getGraphRepository().delete('current');
+
+        if (deleteResult.isFailure()) {
+            setError(formatDomainError(deleteResult.getError()));
+            setIsSaving(false);
+            return false;
+        }
+
+        // Create a fresh default document
+        const defaultDTO = await getDefaultDocWithLayout();
+        const defaultDoc = GraphDocumentMapper.toDomain(defaultDTO);
+        setDoc(defaultDoc);
+        setVersion(v => v + 1);
+        setIsSaving(false);
+        return true;
+    }, []);
+
     return {
         doc,
         version,
@@ -242,6 +289,8 @@ export function useGraphDocument() {
         undo,
         redo,
         jumpTo,
+        replaceDocument,
+        purgeAndReset,
         error,
         isSaving,
         isLoading
