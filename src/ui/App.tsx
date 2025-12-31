@@ -189,6 +189,7 @@ function Shell() {
         onStartLinkMode: handleStartLinkMode,
         onLinkModeTap: handleLinkModeTap,
         linkMode: linkMode,
+        isLinkModeFirstNode: linkMode && linkModeFirstNode === n.id.toString(),
         onToggleExpand: (id: string, expanded: boolean) => {
           // Will trigger a domain update, which will cycle back via useEffect
           // preserving the expanded state in the domain model
@@ -198,7 +199,7 @@ function Shell() {
       },
       selected: false, // Managed by RF internal state? No, controlled.
     }
-  }, [doc, appearanceConfig, onOpenDetails, addNeighborWrapper, deleteNodeWrapper, handleStartLinkMode, handleLinkModeTap, linkMode, domainUpdateNode])
+  }, [doc, appearanceConfig, onOpenDetails, addNeighborWrapper, deleteNodeWrapper, handleStartLinkMode, handleLinkModeTap, linkMode, linkModeFirstNode, domainUpdateNode])
 
   const toRFEdge = useCallback((e: DomainEdge) => ({
     id: e.id.toString(), source: e.source, target: e.target, label: e.label ?? '',

@@ -388,9 +388,10 @@ export function QuickActionsFab({
               <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
             </svg>
             <span className="link-mode-text">
-              {linkModeSelectionCount === 0 ? 'Tap 2 nodes to connect' : 
-               linkModeSelectionCount === 1 ? 'Tap 1 more node' : 
-               'Connecting...'}
+              {linkModeSelectionCount === 0 
+                ? 'Link Mode Active - Click two nodes to connect'
+                : `${linkModeSelectionCount}/2 - Click the target node`
+              }
             </span>
           </div>
         </div>
