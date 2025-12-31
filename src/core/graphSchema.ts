@@ -86,16 +86,17 @@ export const GraphState = z.object({
 export const EventEnum = z.enum([
   'add_node', 'update_node', 'remove_node',
   'move_node', 'add_edge', 'update_edge', 'remove_edge',
-  'set_title', 'set_theme', 'bulk_update_positions'
+  'set_title', 'set_theme', 'bulk_update_positions',
+  'transaction'
 ])
 
-export const GraphEvent = z.object({
+export const GraphEvent: z.ZodType<any> = z.lazy(() => z.object({
   id: z.string(),
   ts: z.number(),
   actor: z.string().default('user'),
   op: EventEnum,
-  payload: z.record(z.string(), z.any())
-})
+  payload: z.record(z.string(), z.any()).or(z.object({ events: z.array(GraphEvent) }))
+}))
 
 /**
  * HINT: Visual theme for the entire diagram

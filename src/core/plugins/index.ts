@@ -26,7 +26,7 @@ export function registerBuiltinPlugins(): void {
   pluginRegistry.registerExportPlugin(new JsonExportPlugin())
   pluginRegistry.registerExportPlugin(new SnapshotExportPlugin())
   pluginRegistry.registerExportPlugin(new HtmlExportPlugin())
-  
+
   // Import plugins
   pluginRegistry.registerImportPlugin(new JsonImportPlugin())
 }
@@ -35,19 +35,20 @@ export function registerBuiltinPlugins(): void {
  * Register example plugins for demo/GitHub Pages builds
  * Controlled by VITE_ENABLE_DEMO_PLUGINS environment variable
  */
-export function registerDemoPlugins(): void {
-  // Only load example plugins if explicitly enabled (e.g., for GitHub Pages demo)
-  if (import.meta.env.VITE_ENABLE_DEMO_PLUGINS === 'true') {
-    // Lazy load to avoid bundling in production builds
-    import('./examples/mermaidExporter').then(({ MermaidExportPlugin }) => {
+export async function registerDemoPlugins(): Promise<void> {
+  // Only load example plugins if explicitly enabled or in DEV mode
+  if (import.meta.env.VITE_ENABLE_DEMO_PLUGINS === 'true' || import.meta.env.DEV) {
+    try {
+      const { MermaidExportPlugin } = await import('./examples/mermaidExporter');
       pluginRegistry.registerExportPlugin(new MermaidExportPlugin())
       console.info('Demo plugins enabled: Mermaid export plugin registered')
-    })
+    } catch (e) {
+      console.error('Failed to load demo plugins', e)
+    }
   }
 }
 
 // Auto-register built-in plugins when module is imported
 registerBuiltinPlugins()
 
-// Auto-register demo plugins if enabled
-registerDemoPlugins()
+// Auto-register demo plugins moved to App initialization to ensure UI sync

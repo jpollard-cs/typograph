@@ -70,3 +70,18 @@ export class UserId extends EntityId {
         return Result.ok(new UserId(id));
     }
 }
+
+export class EdgeId extends EntityId {
+    private constructor(id: string) {
+        super(id);
+    }
+
+    static create(): EdgeId {
+        return new EdgeId(generateId('edge_'));
+    }
+
+    static fromString(id: string): Result<EdgeId> {
+        if (!id) return Result.fail('EdgeId cannot be empty');
+        return Result.ok(new EdgeId(id));
+    }
+}

@@ -1,26 +1,103 @@
-import { useState, useCallback } from 'react';
+
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { Container } from '../../modules/diagram/infrastructure/container';
 import { SaveDiagramUseCase } from '../../modules/diagram/application/useCases/SaveDiagram/SaveDiagramUseCase';
+import { LoadGraphUseCase } from '../../modules/diagram/application/useCases/LoadGraph/LoadGraphUseCase';
 import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument';
-import { Result } from '../../modules/diagram/domain/shared/Result';
+import { Node } from '../../modules/diagram/domain/models/Node';
+import { Edge } from '../../modules/diagram/domain/models/Edge';
+import { NodeId, EdgeId } from '../../modules/diagram/domain/shared/EntityId';
+import { Position } from '../../modules/diagram/domain/models/Position';
+import { NodeData } from '../../modules/diagram/domain/models/NodeData';
+import { getDefaultDocWithLayout } from '../../core/graphSchema';
+import { GraphDocumentMapper } from '../../modules/diagram/infrastructure/mappers/GraphDocumentMapper';
 
 export function useGraphDocument() {
     const [doc, setDoc] = useState<GraphDocument | null>(null);
+    const [version, setVersion] = useState(0);
     const [error, setError] = useState<string | null>(null);
     const [isSaving, setIsSaving] = useState(false);
+    const [isLoading, setIsLoading] = useState(true);
 
-    // Dependency Injection
-    const container = Container.getInstance();
-    const graphRepo = container.getGraphRepository();
-    const saveUseCase = new SaveDiagramUseCase(graphRepo);
+    const container = useRef(Container.getInstance());
+    const saveUseCase = useRef(new SaveDiagramUseCase(container.current.getGraphRepository()));
+    const loadUseCase = useRef(new LoadGraphUseCase(container.current.getGraphRepository()));
 
-    const save = useCallback(async (document: GraphDocument) => {
+    useEffect(() => {
+        loadGraph();
+    }, []);
+
+    const loadGraph = async () => {
+        setIsLoading(true);
+        const result = await loadUseCase.current.execute({ graphId: 'current' });
+
+        if (result.isSuccess()) {
+            setDoc(result.getValue());
+        } else {
+            // If load fails (e.g. 404), create default with demo nodes and layout
+            const defaultDTO = await getDefaultDocWithLayout();
+            const defaultDoc = GraphDocumentMapper.toDomain(defaultDTO);
+            setDoc(defaultDoc);
+        }
+        setIsLoading(false);
+        setVersion(v => v + 1);
+    };
+
+    const forceUpdate = () => setVersion(v => v + 1);
+
+    const addNode = useCallback((nodeProps: any) => {
+        if (!doc) return;
+
+        const posRes = Position.create(nodeProps.position.x, nodeProps.position.y);
+        const nodeRes = Node.create({
+            ...nodeProps,
+            position: posRes.isSuccess() ? posRes.getValue() : Position.create(0, 0).getValue(),
+            data: NodeData.fromRaw(nodeProps.data)
+        });
+
+        if (nodeRes.isSuccess()) {
+            doc.addNode(nodeRes.getValue());
+            forceUpdate();
+        }
+    }, [doc]);
+
+    const moveNode = useCallback((id: string, x: number, y: number) => {
+        if (!doc) return;
+
+        const nodeIdRes = NodeId.fromString(id);
+        if (nodeIdRes.isSuccess()) {
+            doc.moveNode(nodeIdRes.getValue(), { x, y });
+            forceUpdate();
+        }
+    }, [doc]);
+
+    const removeNode = useCallback((id: string) => {
+        if (!doc) return;
+        const nodeIdRes = NodeId.fromString(id);
+        if (nodeIdRes.isSuccess()) {
+            doc.removeNode(nodeIdRes.getValue());
+            forceUpdate();
+        }
+    }, [doc]);
+
+    const removeNodes = useCallback((ids: string[]) => {
+        if (!doc) return;
+        doc.removeNodes(ids);
+        forceUpdate();
+    }, [doc]);
+
+    const updateNode = useCallback((id: string, patch: any) => {
+        if (!doc) return;
+        doc.updateNode(id, patch);
+        forceUpdate();
+    }, [doc]);
+
+    const save = useCallback(async () => {
+        if (!doc) return false;
         setIsSaving(true);
         setError(null);
 
-        const result = await saveUseCase.execute({
-            documentId: document.id.toString()
-        });
+        const result = await saveUseCase.current.execute({ document: doc });
 
         setIsSaving(false);
 
@@ -29,13 +106,73 @@ export function useGraphDocument() {
             return false;
         }
         return true;
-    }, [saveUseCase]);
+    }, [doc]);
+
+    const undo = useCallback(() => {
+        if (!doc) return;
+        const result = doc.undo();
+        if (result.isSuccess()) {
+            forceUpdate();
+        }
+    }, [doc]);
+
+    const redo = useCallback(() => {
+        if (!doc) return;
+        const result = doc.redo();
+        if (result.isSuccess()) {
+            forceUpdate();
+        }
+    }, [doc]);
+
+    const jumpTo = useCallback((index: number) => {
+        if (!doc) return;
+        const result = doc.jumpTo(index);
+        if (result.isSuccess()) {
+            forceUpdate();
+        }
+    }, [doc]);
+
+    const addEdge = useCallback((source: string, target: string) => {
+        if (!doc) return;
+
+        const edgeIdRes = EdgeId.create(); // Use EdgeId.create() directly? Wait, checked imports. EdgeId is exported.
+        // Wait, EdgeId.create() returns EdgeId object directly? 
+        // In previous edits I verified EdgeId.create() returns EdgeId. 
+        // But in view_file above line 118: const edgeId = EdgeId.create();
+        // and line 123: new Edge(edgeId, ...)
+        // Looks correct.
+
+        const sourceRes = NodeId.fromString(source);
+        const targetRes = NodeId.fromString(target);
+
+        if (sourceRes.isSuccess() && targetRes.isSuccess()) {
+            const edge = new Edge(
+                edgeIdRes, // Variable name in view_file was edgeId. I should stick to that naming or change it?
+                source,
+                target
+            );
+            doc.addEdge(edge);
+            forceUpdate();
+        }
+    }, [doc]);
 
     return {
         doc,
-        setDoc,
+        version,
+        nodes: doc ? doc.nodes : [],
+        edges: doc ? doc.edges : [],
+        addNode,
+        addEdge,
+        moveNode,
+        removeNode,
+        removeNodes,
+        updateNode,
         save,
+        undo,
+        redo,
+        jumpTo,
         error,
-        isSaving
+        isSaving,
+        isLoading
     };
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, waitForElementToBeRemoved } from '@testing-library/react'
 import App from '../App'
 
 // Mock React Flow to avoid canvas issues in JSDOM
@@ -49,23 +49,34 @@ describe('App Integration', () => {
         vi.clearAllMocks()
     })
 
-    it('renders the app structure', () => {
+    const waitForLoad = async () => {
+        await waitForElementToBeRemoved(() => screen.queryByText('Loading Diagram...'))
+    }
+
+    it('renders the app structure', async () => {
         render(<App />)
+        await waitForLoad()
         expect(screen.getByText('File')).toBeInTheDocument()
         expect(screen.getByText('Edit')).toBeInTheDocument()
         expect(screen.getByText('View')).toBeInTheDocument()
         expect(screen.getByText('Insert')).toBeInTheDocument()
     })
 
-    it('starts with default document', () => {
+    it('starts with default document', async () => {
         render(<App />)
-        // Check for title input in RightPanel
+        await waitForLoad()
+        // Check for title input in RightPanel - now loads demo doc
         const titleInput = screen.getByPlaceholderText('Untitled Diagram') as HTMLInputElement
         expect(titleInput.value).toBe('AI Agent Orchestration Demo')
     })
 
     it('opens insert menu and adds a node', async () => {
         render(<App />)
+        await waitForLoad()
+
+        // Wait for demo nodes to load (async layout)
+        const initialNodes = await screen.findAllByTestId('node')
+        const initialCount = initialNodes.length
 
         // Open Insert menu
         fireEvent.mouseEnter(screen.getByText('Insert'))
@@ -77,16 +88,16 @@ describe('App Integration', () => {
         // Click to add node
         fireEvent.click(serviceBtn)
 
-        // Verify node is added (mocked ReactFlow renders nodes as divs with data-testid="node")
+        // Verify a new node is added
         await waitFor(() => {
             const nodes = screen.getAllByTestId('node')
-            const serviceNode = nodes.find(n => n.textContent === 'Service')
-            expect(serviceNode).toBeInTheDocument()
+            expect(nodes.length).toBe(initialCount + 1)
         })
     })
 
     it('shows unsaved changes indicator', async () => {
         render(<App />)
+        await waitForLoad()
 
         // Add a node to trigger a change
         fireEvent.mouseEnter(screen.getByText('Insert'))

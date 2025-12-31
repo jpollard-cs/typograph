@@ -16,11 +16,14 @@
     "jsx": "react-jsx",
     "strict": true,
     "types": [
-      "node"
+      "node",
+      "vitest/globals"
     ],
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": [
+        "./src/*"
+      ]
     }
   },
   "include": [

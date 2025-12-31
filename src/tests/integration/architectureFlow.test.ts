@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Container } from '../../modules/diagram/infrastructure/container';
 import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument';
 import { Node } from '../../modules/diagram/domain/models/Node';
+import { Position } from '../../modules/diagram/domain/models/Position';
 import { NodeId } from '../../modules/diagram/domain/shared/EntityId';
 
 // Mock localStorage if missing
@@ -29,8 +30,8 @@ describe('Architecture Flow - EntityId & DDD', () => {
             id: nodeId.toString(),
             type: 'box',
             label: 'Test Node',
-            position: { x: 100, y: 100 }
-        }));
+            position: Position.create(100, 100).getValue()
+        }).getValue());
         expect(doc.nodes.length).toBe(1);
         expect(doc.nodes[0].id.equals(nodeId)).toBe(true);
 
