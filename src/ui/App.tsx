@@ -346,9 +346,14 @@ function Shell() {
   // Export/Import Handlers
   const handleExportJSON = useCallback(() => {
     if (!doc) return
-    const dto = GraphDocumentMapper.toDTO(doc)
-    const json = JSON.stringify(dto, null, 2)
-    download(`diagram-${Date.now()}.json`, json)
+    try {
+      const dto = GraphDocumentMapper.toDTO(doc)
+      const json = JSON.stringify(dto, null, 2)
+      download(`diagram-${Date.now()}.json`, json)
+    } catch (err) {
+      console.error('Export failed:', err)
+      alert('Failed to export JSON')
+    }
   }, [doc])
 
   const handleExportSnapshot = useCallback(() => {
@@ -605,17 +610,31 @@ function Shell() {
 
 function download(name: string, text: string) {
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+  const blob = new Blob([text], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  a.href = url
   a.download = name
   a.click()
+  // Clean up the blob URL to prevent memory leaks
+  setTimeout(() => URL.revokeObjectURL(url), 100)
 }
 
 function generateHTMLSnapshot(doc: GraphDocument, nodes: any[], edges: any[]): string {
   // Generate a standalone HTML file with embedded diagram
+  // Escape HTML to prevent XSS
+  const escapeHtml = (str: string) => str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+  
+  const jsonData = JSON.stringify(GraphDocumentMapper.toDTO(doc), null, 2)
+  
   return `<!DOCTYPE html>
 <html>
 <head>
-  <title>${doc.title} - Diagram Snapshot</title>
+  <title>${escapeHtml(doc.title)} - Diagram Snapshot</title>
   <meta charset="utf-8">
   <style>
     body {
@@ -648,15 +667,15 @@ function generateHTMLSnapshot(doc: GraphDocument, nodes: any[], edges: any[]): s
   </style>
 </head>
 <body>
-  <h1>${doc.title}</h1>
+  <h1>${escapeHtml(doc.title)}</h1>
   <div class="metadata">
     <p><strong>Nodes:</strong> ${nodes.length}</p>
     <p><strong>Edges:</strong> ${edges.length}</p>
-    <p><strong>Theme:</strong> ${doc.theme}</p>
-    <p><strong>Exported:</strong> ${new Date().toLocaleString()}</p>
+    <p><strong>Theme:</strong> ${escapeHtml(doc.theme)}</p>
+    <p><strong>Exported:</strong> ${escapeHtml(new Date().toLocaleString())}</p>
   </div>
   <h2>Diagram Data (JSON)</h2>
-  <pre>${JSON.stringify(GraphDocumentMapper.toDTO(doc), null, 2)}</pre>
+  <pre>${escapeHtml(jsonData)}</pre>
 </body>
 </html>`
 }
