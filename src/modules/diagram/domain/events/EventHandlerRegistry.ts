@@ -62,28 +62,7 @@ export class EventHandlerRegistry {
             return Result.fail(error as DomainError);
         }
 
-        // Direct state mutation on doc (accessed via internal/friend-like manner or public API?)
-        // Since Reducer is separate, it needs access.
-        // Option 1: GraphDocument generic "addNode" method (we have this).
-        // Option 2: GraphDocument exposes internal maps (it processes events).
-        // Let's use the public API `addNode` but we need to bypass "recording" the event again?
-        // Ah, `apply` is for *rehydrating* or *applying* an event that ALREADY happened.
-        // Calling `addNode` would create a NEW event.
-        // We need a way to mutate state WITHOUT side effects (recording).
-        // 'Internal' mutation methods on GraphDocument?
-
-        // For now, I will use "Actions" on Doc that MIGHT record events, which is wrong for Rehydration.
-        // I need to separate "Command" (creates event) vs "Apply" (updates state).
-        // This suggests I need to refactor GraphDocument to expose "applyNodeCreated" etc, 
-        // OR expose state modifiers to this Registry.
-
-        // Let's assume for this step, I will add `internalAddNode` etc to GraphDocument PUBLICLY but internal use.
-        // OR better: GraphDocument passes ITSELF to registry, and registry calls `doc.state.nodes.set(...)`.
-        // But `_nodes` is private.
-
-        // Let's add `internal*` methods to GraphDocument in the next step.
-        // For now, I'll write the logic assuming they exist or using `any` cast to access privates (pragmatic for now).
-
+        // Apply the node creation to the document state without recording a new event.
         const node = result.getValue();
         doc._applyNodeCreated(node);
         return Result.ok();
