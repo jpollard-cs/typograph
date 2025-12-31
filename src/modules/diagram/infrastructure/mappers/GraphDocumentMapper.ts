@@ -6,7 +6,6 @@ import { Edge } from '../../domain/models/Edge';
 import { GraphDomainEvent, TransactionEvent } from '../../domain/events/GraphDomainEvent';
 import { EntityId, EdgeId } from '../../domain/shared/EntityId';
 import { TGraphDoc, TGraphNode, TGraphEdge, TGraphEvent, DEFAULT_DOC } from '../../../../core/graphSchema';
-import { generateId } from '../../domain/shared/IdGenerator';
 
 export class GraphDocumentMapper {
     static toDomain(dto: TGraphDoc): GraphDocument {
@@ -100,6 +99,7 @@ export class GraphDocumentMapper {
             case 'add_node':
                 return {
                     type: 'NodeCreated',
+                    id: dto.id, // Preserve event ID
                     nodeId: dto.payload.node?.id || dto.payload.id, // Support varied payload shapes
                     nodeType: dto.payload.node?.type,
                     label: dto.payload.node?.label,
@@ -110,6 +110,7 @@ export class GraphDocumentMapper {
             case 'move_node':
                 return {
                     type: 'NodeMoved',
+                    id: dto.id, // Preserve event ID
                     nodeId: dto.payload.id,
                     position: dto.payload.position,
                     timestamp: dto.ts
@@ -117,12 +118,14 @@ export class GraphDocumentMapper {
             case 'remove_node':
                 return {
                     type: 'NodeRemoved',
+                    id: dto.id, // Preserve event ID
                     nodeId: dto.payload.id,
                     timestamp: dto.ts
                 };
             case 'add_edge':
                 return {
                     type: 'EdgeCreated',
+                    id: dto.id, // Preserve event ID
                     edgeId: dto.payload.edge?.id || dto.payload.id,
                     sourceIds: { source: dto.payload.edge?.source, target: dto.payload.edge?.target },
                     timestamp: dto.ts
@@ -130,6 +133,7 @@ export class GraphDocumentMapper {
             case 'remove_edge':
                 return {
                     type: 'EdgeRemoved',
+                    id: dto.id, // Preserve event ID
                     edgeId: dto.payload.id,
                     timestamp: dto.ts
                 };
@@ -137,6 +141,7 @@ export class GraphDocumentMapper {
                 if (dto.payload.patch?.label) {
                     return {
                         type: 'NodeLabelUpdated',
+                        id: dto.id, // Preserve event ID
                         nodeId: dto.payload.id,
                         label: dto.payload.patch.label,
                         timestamp: dto.ts
@@ -148,6 +153,7 @@ export class GraphDocumentMapper {
                 if (dto.payload.events) {
                     return {
                         type: 'TransactionCommitted',
+                        id: dto.id, // Preserve event ID
                         events: (dto.payload.events as TGraphEvent[]).map((e: TGraphEvent) => this.mapEventToDomain(e)).filter((e): e is GraphDomainEvent => e !== null),
                         timestamp: dto.ts
                     };
@@ -160,8 +166,8 @@ export class GraphDocumentMapper {
 
     private static mapEventToDTO(domain: GraphDomainEvent): TGraphEvent {
         const base = {
-            id: generateId('evt_'), // Regenerate ID or we should store it on domain event? (Domain event interface has no ID currently)
-            ts: (domain as any).timestamp || Date.now(),
+            id: domain.id,
+            ts: domain.timestamp,
             actor: 'user'
         };
 

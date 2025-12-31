@@ -6,6 +6,7 @@ import { NodeData } from '../models/NodeData';
 
 export interface NodeCreatedEvent {
     type: 'NodeCreated';
+    id: string; // Event ID for persistence stability
     nodeId: string; // Primitives for serialization
     nodeType: string;
     label: string;
@@ -16,6 +17,7 @@ export interface NodeCreatedEvent {
 
 export interface NodeMovedEvent {
     type: 'NodeMoved';
+    id: string; // Event ID for persistence stability
     nodeId: string;
     position: { x: number, y: number };
     timestamp: number;
@@ -23,6 +25,7 @@ export interface NodeMovedEvent {
 
 export interface NodeLabelUpdatedEvent {
     type: 'NodeLabelUpdated';
+    id: string; // Event ID for persistence stability
     nodeId: string;
     label: string;
     timestamp: number;
@@ -31,18 +34,21 @@ export interface NodeLabelUpdatedEvent {
 
 export interface NodeDataUpdatedEvent {
     type: 'NodeDataUpdated';
+    id: string; // Event ID for persistence stability
     nodeId: string;
     data: any; // Partial<NodeDataDTO>
     timestamp: number;
 }
 export interface NodeRemovedEvent {
     type: 'NodeRemoved';
+    id: string; // Event ID for persistence stability
     nodeId: string;
     timestamp: number;
 }
 
 export interface EdgeCreatedEvent {
     type: 'EdgeCreated';
+    id: string; // Event ID for persistence stability
     edgeId: string;
     sourceIds: { source: string, target: string };
     timestamp: number;
@@ -50,12 +56,14 @@ export interface EdgeCreatedEvent {
 
 export interface EdgeRemovedEvent {
     type: 'EdgeRemoved';
+    id: string; // Event ID for persistence stability
     edgeId: string;
     timestamp: number;
 }
 
 export interface TransactionEvent {
     type: 'TransactionCommitted';
+    id: string; // Event ID for persistence stability
     events: GraphDomainEvent[];
     timestamp: number;
 }
