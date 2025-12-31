@@ -23,11 +23,7 @@ export function useGraphDocument() {
     const saveUseCase = useRef(new SaveDiagramUseCase(container.current.getGraphRepository()));
     const loadUseCase = useRef(new LoadGraphUseCase(container.current.getGraphRepository()));
 
-    useEffect(() => {
-        loadGraph();
-    }, []);
-
-    const loadGraph = async () => {
+    const loadGraph = useCallback(async () => {
         setIsLoading(true);
         const result = await loadUseCase.current.execute({ graphId: 'current' });
 
@@ -41,7 +37,11 @@ export function useGraphDocument() {
         }
         setIsLoading(false);
         setVersion(v => v + 1);
-    };
+    }, []); // Empty dependency array since we only use refs and setState functions
+
+    useEffect(() => {
+        loadGraph();
+    }, [loadGraph]);
 
     const forceUpdate = () => setVersion(v => v + 1);
 
