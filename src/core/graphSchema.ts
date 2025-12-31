@@ -56,6 +56,8 @@ export const GraphNode = z.object({
     textColor: z.string().optional(),
     /** HINT: Node shape variant - overrides default for this node */
     shape: NodeShapeEnum.optional(),
+    /** HINT: Whether the node is visually expanded to show details */
+    expanded: z.boolean().optional(),
   }).default({})
 })
 

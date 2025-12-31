@@ -156,6 +156,18 @@ export function useGraphDocument() {
         }
     }, [doc]);
 
+    const updateConfiguration = useCallback((config: any) => {
+        if (!doc) return;
+        doc.updateConfiguration(config);
+        forceUpdate();
+    }, [doc]);
+
+    const applyLayout = useCallback((positions: { nodeId: string, x: number, y: number }[]) => {
+        if (!doc) return;
+        doc.applyLayout(positions);
+        forceUpdate();
+    }, [doc]);
+
     return {
         doc,
         version,
@@ -167,6 +179,8 @@ export function useGraphDocument() {
         removeNode,
         removeNodes,
         updateNode,
+        updateConfiguration,
+        applyLayout,
         save,
         undo,
         redo,

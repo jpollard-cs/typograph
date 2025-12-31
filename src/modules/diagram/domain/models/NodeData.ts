@@ -1,4 +1,5 @@
 import { Result } from '../shared/Result';
+import { DomainError } from '../shared/DomainError';
 
 /**
  * NodeData Value Object.
@@ -12,6 +13,7 @@ export class NodeData {
         public readonly tags: ReadonlyArray<string> = [],
         public readonly bgColor?: string,
         public readonly textColor?: string,
+        public readonly expanded?: boolean,
         public readonly customData: Readonly<Record<string, any>> = {}
     ) { }
 
@@ -25,14 +27,16 @@ export class NodeData {
         tags?: string[];
         bgColor?: string;
         textColor?: string;
+        expanded?: boolean;
         customData?: Record<string, any>;
-    }): Result<NodeData> {
+    }): Result<NodeData, DomainError> {
         return Result.ok(new NodeData(
             props.description,
             props.notes,
             props.tags ? [...props.tags] : [],
             props.bgColor,
             props.textColor,
+            props.expanded,
             props.customData ? { ...props.customData } : {}
         ));
     }
@@ -44,6 +48,7 @@ export class NodeData {
             this.tags,
             this.bgColor,
             this.textColor,
+            this.expanded,
             this.customData
         );
     }
@@ -57,6 +62,7 @@ export class NodeData {
             Array.isArray(raw.tags) ? raw.tags : [],
             raw.bgColor,
             raw.textColor,
+            raw.expanded,
             raw // Treat rest as custom data? Or just specific fields? For now, we mix.
         );
     }
@@ -66,6 +72,7 @@ export class NodeData {
             description: this.description,
             notes: this.notes,
             tags: [...this.tags],
+            expanded: this.expanded,
             ...this.customData
         };
     }

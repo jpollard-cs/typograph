@@ -17,4 +17,7 @@ export default defineConfig(({ command }) => ({
     environment: 'happy-dom',
     setupFiles: './src/test-setup.ts',
   },
+  build: {
+    target: 'esnext'
+  },
 }))

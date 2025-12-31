@@ -1,5 +1,6 @@
 import { Result } from '../shared/Result';
 import { NodeId } from '../shared/EntityId';
+import { DomainError, DomainErrors } from '../shared/DomainError';
 import { Entity } from '../shared/Entity';
 import { Position } from './Position';
 import { NodeData } from './NodeData';
@@ -63,12 +64,15 @@ export class Node extends Entity<NodeId> {
         label: string;
         position: { x: number, y: number };
         data?: any;
-    }): Result<Node> {
+    }): Result<Node, DomainError> {
         const idResult = NodeId.fromString(props.id);
-        if (idResult.isFailure()) return Result.fail(idResult.getError());
+        if (idResult.isFailure()) return Result.fail(DomainErrors.customValidation(idResult.getError())); // EntityId returns string
 
         const posResult = Position.create(props.position.x, props.position.y);
-        if (posResult.isFailure()) return Result.fail(posResult.getError());
+        if (posResult.isFailure()) {
+            const error = posResult.getError(); // Returns DomainError
+            return Result.fail(error);
+        }
 
         const data = NodeData.fromRaw(props.data);
 

@@ -48,7 +48,6 @@ export async function registerDemoPlugins(): Promise<void> {
   }
 }
 
-// Auto-register built-in plugins when module is imported
-registerBuiltinPlugins()
+// Auto-register built-in plugins removed in favor of top-level await in main.tsx
 
 // Auto-register demo plugins moved to App initialization to ensure UI sync

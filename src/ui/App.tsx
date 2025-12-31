@@ -14,8 +14,10 @@ import { NodeDetailsModal } from './NodeDetailsModal'
 import { QuickActionsFab } from './QuickActionsFab'
 import { MobileControlBar } from './MobileControlBar'
 import { applyThemeToDOM, getEffectiveTheme, getBackgroundConfig } from '../core/themeUtils'
-import { pluginRegistry, registerDemoPlugins } from '../core/plugins'
+
+import { pluginRegistry } from '../core/plugins'
 import type { DesktopPanelMode } from './RightPanel'
+
 
 // New Domain Imports
 import { useGraphDocument } from './hooks/useGraphDocument'
@@ -59,6 +61,8 @@ function Shell() {
     redo: domainRedo,
     jumpTo: domainJumpTo,
     updateNode: domainUpdateNode,
+    updateConfiguration: domainUpdateConfiguration,
+    applyLayout: domainApplyLayout,
     error,
     isSaving,
     isLoading
@@ -79,16 +83,11 @@ function Shell() {
   const [rfNodes, setRFNodes, onNodesChangeRF] = useNodesState<any>([])
   const [rfEdges, setRFEdges, onEdgesChangeRF] = useEdgesState<any>([])
 
-  const [pluginsLoaded, setPluginsLoaded] = useState(false)
+
 
   useEffect(() => {
     localStorage.setItem('diagram-manager.showMinimap', String(showMinimap))
   }, [showMinimap])
-
-  // Load plugins
-  useEffect(() => {
-    registerDemoPlugins().then(() => setPluginsLoaded(true))
-  }, [])
 
   // Apply theme
   useEffect(() => {
@@ -168,7 +167,16 @@ function Shell() {
         mermaidThemeVariables: appearanceConfig.mermaidThemeVariables,
         // Handlers
         addNeighbor: addNeighborWrapper,
-        onDeleteNode: deleteNodeWrapper
+        onDeleteNode: deleteNodeWrapper,
+        onStartLinkMode: handleStartLinkMode,
+        onLinkModeTap: handleLinkModeTap,
+        linkMode: linkMode,
+        onToggleExpand: (id: string, expanded: boolean) => {
+          // Will trigger a domain update, which will cycle back via useEffect
+          // preserving the expanded state in the domain model
+          domainUpdateNode(id, { data: { expanded } })
+        },
+        expanded: n.data.expanded
       },
       selected: false, // Managed by RF internal state? No, controlled.
     }
@@ -199,56 +207,52 @@ function Shell() {
   useEffect(() => {
     if (!doc) return
 
-    const nodeTypesDef = doc.configuration?.nodeTypes || []
+    setRFNodes((currentNodes) => {
+      const uiStateMap = new Map(currentNodes.map((n: any) => [n.id, {
+        selected: n.selected,
+        dragging: n.dragging,
+        position: n.position,
+        width: n.width,
+        height: n.height,
+        measured: n.measured
+      }]))
 
-    const newRFNodes = doc.nodes.map(n => {
-      const typeDef = nodeTypesDef.find(t => t.type === n.type)
-      return {
-        id: n.id.toString(),
-        type: 'box',
-        position: { x: n.position.x, y: n.position.y },
-        data: {
-          label: n.label,
-          kind: n.type,
-          description: n.data.description,
-          bgColor: n.data.bgColor ?? typeDef?.style?.bgColor,
-          textColor: n.data.textColor ?? typeDef?.style?.textColor,
-          customBgColor: n.data.bgColor,
-          customTextColor: n.data.textColor,
-          onOpenDetails: (nodeId: string) => {
-            const node = doc.nodes.find(dn => dn.id.toString() === nodeId)
-            if (node) setActiveNodeDetails(node)
-          },
-          selectionCount: 0,
-          availableTypes: nodeTypesDef,
-          mermaidTheme: doc.configuration?.appearance?.mermaidTheme || 'default',
-          mermaidThemeVariables: doc.configuration?.appearance?.mermaidThemeVariables,
-          addNeighbor: addNeighborWrapper,
-          onDeleteNode: deleteNodeWrapper,
-          onStartLinkMode: handleStartLinkMode,
-          onLinkModeTap: handleLinkModeTap,
-          linkMode: linkMode
-        },
-        selected: false,
-      }
+      return doc.nodes.map(n => {
+        const fresh = toRFNode(n)
+        const ui = uiStateMap.get(fresh.id)
+
+        if (ui) {
+          // Preserve UI state if matching node exists
+          return {
+            ...fresh,
+            selected: ui.selected,
+            dragging: ui.dragging,
+            // If dragging, trust UI position over domain position to prevent snapping back
+            position: ui.dragging ? ui.position : fresh.position,
+            // Preserve measured dimensions to prevent layout jitter/flicker
+            width: ui.width,
+            height: ui.height,
+            measured: ui.measured
+          }
+        }
+        return fresh
+      })
     })
 
-    const newRFEdges = doc.edges.map(e => ({
-      id: e.id.toString(),
-      source: e.source,
-      target: e.target,
-      label: e.label ?? '',
-      animated: e.style?.animated ?? true,
-      style: {
-        strokeDasharray: e.style?.dashed ? '6 4' : undefined,
-        stroke: e.style?.color || 'var(--accent)',
-        strokeWidth: e.style?.width
-      }
-    }))
+    setRFEdges((currentEdges) => {
+      const uiStateMap = new Map(currentEdges.map((e: any) => [e.id, { selected: e.selected }]))
 
-    setRFNodes(newRFNodes)
-    setRFEdges(newRFEdges)
-  }, [doc, version, addNeighborWrapper, deleteNodeWrapper, handleStartLinkMode, handleLinkModeTap, linkMode, setRFNodes, setRFEdges])
+      return doc.edges.map(e => {
+        const fresh = toRFEdge(e)
+        const ui = uiStateMap.get(fresh.id)
+        if (ui) {
+          return { ...fresh, selected: ui.selected }
+        }
+        return fresh
+      })
+    })
+
+  }, [doc, version, toRFNode, toRFEdge, setRFNodes, setRFEdges])
 
   // --- Actions ---
 
@@ -295,14 +299,47 @@ function Shell() {
 
 
 
-
   // --- Render ---
 
   const handleTitleChange = useCallback((t: string) => { /* setDoc(d => ({ ...d, title: t })) */ }, [])
   const handleEdgeChange = useCallback((id: string, patch: any) => {
     // TODO: domainUpdateEdge(id, patch)
-    console.log('Update edge', id, patch)
   }, [])
+
+  const handleLayout = useCallback(async () => {
+    if (!doc) return
+    const layoutOptions = doc.configuration?.layout || { algorithm: 'layered', direction: 'DOWN', edgeRouting: 'ORTHOGONAL' }
+
+    // Transform to ELK-ready graph
+    // Note: ELK expects explicit nodes/edges arrays in the first argument
+    const nodes = doc.nodes.map(n => ({ ...n.toDTO(), width: 180, height: 100 }))
+    const edges = doc.edges.map(e => ({ id: e.id.toString(), source: e.source, target: e.target }))
+
+    try {
+      const positions = await elkLayout({ nodes, edges }, layoutOptions as any)
+
+      const updates = Object.entries(positions).map(([id, pos]) => ({
+        nodeId: id,
+        x: pos.x,
+        y: pos.y
+      }))
+
+      domainApplyLayout(updates)
+      setTimeout(() => fitView({ padding: 0.2, duration: 800 }), 100)
+    } catch (err) {
+      console.error('Layout failed:', err)
+    }
+  }, [doc, domainApplyLayout, fitView])
+
+
+  const handleConfigChange = (key: string, value: any) => {
+    domainUpdateConfiguration({
+      layout: {
+        ...(doc?.configuration?.layout || {}),
+        [key]: value
+      }
+    })
+  }
 
 
   if (!doc || isLoading) return <div className="loading">Loading Diagram...</div>
@@ -325,7 +362,7 @@ function Shell() {
 
       <div className="main-content">
         <TopMenu
-          onLayout={() => { }} // TODO: Elk layout trigger
+          onLayout={handleLayout} // TODO: Elk layout trigger
           onFit={() => fitView({ padding: 0.2 })}
           onAddNode={handleAddNode}
           onDelete={handleDeleteSelection}
@@ -352,12 +389,16 @@ function Shell() {
           onBackgroundChange={() => { }}
           mermaidTheme={'default'}
           onMermaidThemeChange={() => { }}
-          layoutAlgorithm={'layered'}
-          onLayoutAlgorithmChange={() => { }}
-          layoutDirection={'DOWN'}
-          onLayoutDirectionChange={() => { }}
-          edgeRouting={'ORTHOGONAL'}
-          onEdgeRoutingChange={() => { }}
+          layoutAlgorithm={doc.configuration?.layout?.algorithm || 'layered'}
+          onLayoutAlgorithmChange={(algo) => handleConfigChange('algorithm', algo)}
+          layoutDirection={doc.configuration?.layout?.direction || 'DOWN'}
+          onLayoutDirectionChange={(dir) => handleConfigChange('direction', dir)}
+          edgeRouting={doc.configuration?.layout?.edgeRouting || 'ORTHOGONAL'}
+          onEdgeRoutingChange={(routing) => handleConfigChange('edgeRouting', routing)}
+          nodeSpacing={doc.configuration?.layout?.nodeSpacing || 80}
+          onNodeSpacingChange={(s) => handleConfigChange('nodeSpacing', s)}
+          layerSpacing={doc.configuration?.layout?.layerSpacing || 100}
+          onLayerSpacingChange={(s) => handleConfigChange('layerSpacing', s)}
         />
 
         <div className="canvas-container">

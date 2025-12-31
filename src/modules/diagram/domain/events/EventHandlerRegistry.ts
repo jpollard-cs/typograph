@@ -1,4 +1,5 @@
 import { Result } from '../shared/Result';
+import { DomainError, DomainErrors } from '../shared/DomainError';
 import { GraphDocument } from '../models/GraphDocument';
 import { GraphDomainEvent } from './GraphDomainEvent';
 import { Node } from '../models/Node';
@@ -7,7 +8,7 @@ import { NodeId, EdgeId } from '../shared/EntityId';
 import { Position } from '../models/Position';
 import { NodeData } from '../models/NodeData';
 
-export type ReducerFunction = (doc: GraphDocument, event: GraphDomainEvent) => Result<void>;
+export type ReducerFunction = (doc: GraphDocument, event: GraphDomainEvent) => Result<void, DomainError>;
 
 export class EventHandlerRegistry {
     private reducers: Map<string, ReducerFunction> = new Map();
@@ -20,13 +21,13 @@ export class EventHandlerRegistry {
         this.reducers.set(eventType, reducer);
     }
 
-    public apply(doc: GraphDocument, event: GraphDomainEvent): Result<void> {
+    public apply(doc: GraphDocument, event: GraphDomainEvent): Result<void, DomainError> {
         const reducer = this.reducers.get(event.type);
         if (!reducer) {
             // Ignore unknown events or fail? 
             // For robustness, ignoring might be safer for forward compat, 
             // but for strictness failure is better. Let's start strict.
-            return Result.fail(`No reducer registered for event type: ${event.type}`);
+            return Result.fail(DomainErrors.internalError(`No reducer registered for event type: ${event.type}`));
         }
         return reducer(doc, event);
     }
@@ -44,7 +45,7 @@ export class EventHandlerRegistry {
 
     // --- Reducers ---
 
-    private handleNodeCreated(doc: GraphDocument, event: import('./GraphDomainEvent').NodeCreatedEvent): Result<void> {
+    private handleNodeCreated(doc: GraphDocument, event: import('./GraphDomainEvent').NodeCreatedEvent): Result<void, DomainError> {
         const result = Node.restore({
             id: event.nodeId,
             type: event.nodeType,
@@ -53,7 +54,13 @@ export class EventHandlerRegistry {
             data: event.data
         });
 
-        if (result.isFailure()) return Result.fail(result.getError());
+        if (result.isFailure()) {
+            const error = result.getError();
+            if (typeof error === 'string') {
+                return Result.fail(DomainErrors.customValidation(error));
+            }
+            return Result.fail(error as DomainError);
+        }
 
         // Direct state mutation on doc (accessed via internal/friend-like manner or public API?)
         // Since Reducer is separate, it needs access.
@@ -78,45 +85,44 @@ export class EventHandlerRegistry {
         // For now, I'll write the logic assuming they exist or using `any` cast to access privates (pragmatic for now).
 
         const node = result.getValue();
-        (doc as any)._nodes.set(node.id.toString(), node);
+        doc._applyNodeCreated(node);
         return Result.ok();
     }
 
-    private handleNodeMoved(doc: GraphDocument, event: import('./GraphDomainEvent').NodeMovedEvent): Result<void> {
-        const node = (doc as any)._nodes.get(event.nodeId);
-        if (!node) return Result.fail(`Node not found: ${event.nodeId}`);
-
+    private handleNodeMoved(doc: GraphDocument, event: import('./GraphDomainEvent').NodeMovedEvent): Result<void, DomainError> {
         const posResult = Position.create(event.position.x, event.position.y);
-        if (posResult.isFailure()) return Result.fail(posResult.getError());
 
-        node.moveTo(posResult.getValue());
+        if (posResult.isFailure()) {
+            const error = posResult.getError();
+            if (typeof error === 'string') return Result.fail(DomainErrors.customValidation(error));
+            return Result.fail(error as DomainError);
+        }
+
+        doc._applyNodeMoved(event.nodeId, posResult.getValue());
         return Result.ok();
     }
 
-    private handleNodeLabelUpdated(doc: GraphDocument, event: import('./GraphDomainEvent').NodeLabelUpdatedEvent): Result<void> {
-        const node = (doc as any)._nodes.get(event.nodeId);
-        if (!node) return Result.fail(`Node not found: ${event.nodeId}`);
-        node.updateLabel(event.label);
+    private handleNodeLabelUpdated(doc: GraphDocument, event: import('./GraphDomainEvent').NodeLabelUpdatedEvent): Result<void, DomainError> {
+        doc._applyNodeLabelUpdated(event.nodeId, event.label);
         return Result.ok();
     }
 
-    private handleNodeDataUpdated(doc: GraphDocument, event: import('./GraphDomainEvent').NodeDataUpdatedEvent): Result<void> {
-        const node = (doc as any)._nodes.get(event.nodeId);
-        if (!node) return Result.fail(`Node not found: ${event.nodeId}`);
+    private handleNodeDataUpdated(doc: GraphDocument, event: import('./GraphDomainEvent').NodeDataUpdatedEvent): Result<void, DomainError> {
+        const newDataRes = NodeData.create(event.data);
 
-        const currentDTO = node.data.toDTO();
-        const merged = { ...currentDTO, ...event.data };
-        const newDataRes = NodeData.create(merged);
+        if (newDataRes.isFailure()) {
+            const error = newDataRes.getError();
+            if (typeof error === 'string') return Result.fail(DomainErrors.customValidation(error));
+            return Result.fail(error as DomainError);
+        }
 
-        if (newDataRes.isFailure()) return Result.fail(newDataRes.getError());
-
-        node.updateData(newDataRes.getValue());
+        doc._applyNodeDataUpdated(event.nodeId, newDataRes.getValue());
         return Result.ok();
     }
 
 
-    private handleNodeRemoved(doc: GraphDocument, event: import('./GraphDomainEvent').NodeRemovedEvent): Result<void> {
-        (doc as any)._nodes.delete(event.nodeId);
+    private handleNodeRemoved(doc: GraphDocument, event: import('./GraphDomainEvent').NodeRemovedEvent): Result<void, DomainError> {
+        doc._applyNodeRemoved(event.nodeId);
         // Also clean up edges? 
         // Event sourcing usually records EdgeRemoved events separately if they were removed.
         // But cascaded delete? If the command generated cascaded events, they are in the log.
@@ -124,25 +130,25 @@ export class EventHandlerRegistry {
         return Result.ok();
     }
 
-    private handleEdgeCreated(doc: GraphDocument, event: import('./GraphDomainEvent').EdgeCreatedEvent): Result<void> {
+    private handleEdgeCreated(doc: GraphDocument, event: import('./GraphDomainEvent').EdgeCreatedEvent): Result<void, DomainError> {
         const edgeIdRes = EdgeId.fromString(event.edgeId);
-        if (edgeIdRes.isFailure()) return Result.fail(edgeIdRes.getError());
+        if (edgeIdRes.isFailure()) return Result.fail(DomainErrors.customValidation(edgeIdRes.getError())); // EdgeId returns string error
 
         const edge = new Edge(
             edgeIdRes.getValue(),
             event.sourceIds.source,
             event.sourceIds.target
         );
-        (doc as any)._edges.set(edge.id.toString(), edge); // Assuming GraphDocument uses string keys for Map
+        doc._applyEdgeCreated(edge);
         return Result.ok();
     }
 
-    private handleEdgeRemoved(doc: GraphDocument, event: import('./GraphDomainEvent').EdgeRemovedEvent): Result<void> {
-        (doc as any)._edges.delete(event.edgeId);
+    private handleEdgeRemoved(doc: GraphDocument, event: import('./GraphDomainEvent').EdgeRemovedEvent): Result<void, DomainError> {
+        doc._applyEdgeRemoved(event.edgeId);
         return Result.ok();
     }
 
-    private handleTransaction(doc: GraphDocument, event: import('./GraphDomainEvent').TransactionEvent): Result<void> {
+    private handleTransaction(doc: GraphDocument, event: import('./GraphDomainEvent').TransactionEvent): Result<void, DomainError> {
         for (const subEvent of event.events) {
             const res = this.apply(doc, subEvent);
             if (res.isFailure()) return res;

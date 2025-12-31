@@ -32,7 +32,7 @@ class LegacyGraphServiceAdapter {
             id: 'current',
             configuration: DEFAULT_DOC.configuration
         })
-        if (res.isFailure()) throw new Error(res.getError())
+        if (res.isFailure()) throw new Error(JSON.stringify(res.getError()))
         const doc = res.getValue()
         await this.repo.save(doc)
         return {

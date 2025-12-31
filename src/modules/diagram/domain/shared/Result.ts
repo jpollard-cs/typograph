@@ -1,16 +1,16 @@
-export class Result<T> {
+export class Result<T, E = string> {
     private constructor(
         private readonly _isSuccess: boolean,
-        private readonly _error?: string,
+        private readonly _error?: E,
         private readonly _value?: T
     ) { }
 
-    static ok<U>(value?: U): Result<U> {
-        return new Result<U>(true, undefined, value);
+    static ok<U, E = never>(value?: U): Result<U, E> {
+        return new Result<U, E>(true, undefined, value);
     }
 
-    static fail<U>(error: string): Result<U> {
-        return new Result<U>(false, error);
+    static fail<U, E = string>(error: E): Result<U, E> {
+        return new Result<U, E>(false, error);
     }
 
     isSuccess(): boolean {
@@ -28,14 +28,14 @@ export class Result<T> {
         return this._value!;
     }
 
-    getError(): string {
+    getError(): E {
         if (this._isSuccess) {
             throw new Error('Cannot get error from successful result');
         }
         return this._error!;
     }
 
-    map<U>(fn: (value: T) => U): Result<U> {
+    map<U>(fn: (value: T) => U): Result<U, E> {
         if (this.isFailure()) {
             return Result.fail(this._error!);
         }

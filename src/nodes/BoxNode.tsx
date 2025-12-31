@@ -25,14 +25,16 @@ type Props = {
     availableTypes?: Array<{ type: string, label: string, icon?: string }>,
     onOpenDetails?: (id: string) => void,
     mermaidTheme?: TMermaidTheme,
-    mermaidThemeVariables?: Record<string, string>
+    mermaidThemeVariables?: Record<string, string>,
+    expanded?: boolean,
+    onToggleExpand?: (id: string, expanded: boolean) => void
   },
   selected?: boolean,
   id: string
 }
 
 // Selector to get selection count from ReactFlow store - this prevents unnecessary re-renders
-const selectionCountSelector = (state: any) => 
+const selectionCountSelector = (state: any) =>
   state.nodes.filter((n: any) => n.selected).length + state.edges.filter((e: any) => e.selected).length
 
 const badgeFor = (kind: string, types: any[]) => {
@@ -59,12 +61,12 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   // Use ReactFlow's store to get selection count without causing re-renders of all nodes
   const selectionCount = useStore(selectionCountSelector)
   const { setNodes } = useReactFlow()
-  
+
   const bg = data.bgColor
   // Only apply custom text color if user has explicitly set one
   // Otherwise, let CSS handle it with --node-ink for proper contrast
   const hasCustomTextColor = !!data.textColor
-  const style: React.CSSProperties = { 
+  const style: React.CSSProperties = {
     background: bg,
     // If user set a custom color, apply it to the whole node
     ...(hasCustomTextColor ? { color: data.textColor } : {})
@@ -73,7 +75,34 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   const [filter, setFilter] = useState('')
   const [searchFocused, setSearchFocused] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
-  const [expanded, setExpanded] = useState(false)
+
+  // Select this node programmatically - Moved up for hoisting
+  const selectThisNode = useCallback(() => {
+    setNodes(nodes => nodes.map(n => ({
+      ...n,
+      selected: n.id === id
+    })))
+  }, [id, setNodes])
+
+  // Use prop state if available, fall back to local
+  const [localExpanded, setLocalExpanded] = useState(false)
+  const expanded = data.expanded !== undefined ? data.expanded : localExpanded
+
+  const handleToggleExpand = useCallback((e: React.MouseEvent) => {
+    e.stopPropagation()
+    const newState = !expanded
+    if (data.onToggleExpand) {
+      data.onToggleExpand(id, newState)
+    } else {
+      setLocalExpanded(newState)
+    }
+
+    // Also select this node to ensure toolbar shows for the right node
+    if (!selected) {
+      selectThisNode()
+    }
+  }, [expanded, data.onToggleExpand, id, selected, selectThisNode])
+
   const hasDescription = !!data.description
 
   const descRef = useRef<HTMLDivElement>(null)
@@ -116,26 +145,26 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
     // Track if timer was active to ensure tap detection only happens for valid touches
     // (not on buttons/inputs where handleTouchStart early-returns)
     const hadTimer = !!longPressTimerRef.current
-    
+
     if (longPressTimerRef.current) {
       clearTimeout(longPressTimerRef.current)
       longPressTimerRef.current = null
     }
-    
+
     // Detect tap for link mode
     if (data.linkMode && data.onLinkModeTap && touchStartRef.current && hadTimer) {
       const touch = e.changedTouches[0]
       const deltaX = Math.abs(touch.clientX - touchStartRef.current.x)
       const deltaY = Math.abs(touch.clientY - touchStartRef.current.y)
       const deltaTime = Date.now() - touchStartRef.current.time
-      
+
       // Consider it a tap if: short duration (< 500ms), minimal movement (< 10px)
       if (deltaTime < 500 && deltaX < 10 && deltaY < 10) {
         // Trigger link mode tap
         data.onLinkModeTap(id)
       }
     }
-    
+
     touchStartRef.current = null
     setIsLongPressing(false)
   }, [data, id])
@@ -157,14 +186,8 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
       }
     }
   }, [])
-  
-  // Select this node programmatically
-  const selectThisNode = useCallback(() => {
-    setNodes(nodes => nodes.map(n => ({
-      ...n,
-      selected: n.id === id
-    })))
-  }, [id, setNodes])
+
+
 
   // Close toolbar submenu when selection changes
   useEffect(() => {
@@ -177,7 +200,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
 
   const allTypes = data.availableTypes || []
   const quickTypes = allTypes.slice(0, 4)
-  const filteredTypes = filter 
+  const filteredTypes = filter
     ? allTypes.filter(t => t.label.toLowerCase().includes(filter.toLowerCase()))
     : allTypes
 
@@ -228,8 +251,8 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   }), [selected, expanded, data.mermaidTheme, data.mermaidThemeVariables])
 
   return (
-    <div 
-      className={`node-box kind-${data.kind} ${expanded ? 'expanded' : ''} ${isLongPressing ? 'long-pressing' : ''}`} 
+    <div
+      className={`node-box kind-${data.kind} ${expanded ? 'expanded' : ''} ${isLongPressing ? 'long-pressing' : ''}`}
       style={style}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
@@ -239,19 +262,19 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
         {/* Level 1: Primary action buttons - Add, Link, and Delete */}
         {!showNodeTypes && (
           <div className="node-toolbar-primary">
-            <button 
+            <button
               className="toolbar-circle-btn add"
               onClick={handleAddConnection}
               title="Add connected node"
             >
               <span className="circle-icon">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                  <path d="M12 5v14M5 12h14"/>
+                  <path d="M12 5v14M5 12h14" />
                 </svg>
               </span>
               <span className="circle-label">Add</span>
             </button>
-            <button 
+            <button
               className="toolbar-circle-btn link"
               onClick={() => data.onStartLinkMode && data.onStartLinkMode(id)}
               title="Start Link Mode"
@@ -261,15 +284,15 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
               </span>
               <span className="circle-label">Link</span>
             </button>
-            <button 
+            <button
               className="toolbar-circle-btn delete"
               onClick={handleDelete}
               title="Delete node"
             >
               <span className="circle-icon">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14"/>
-                  <path d="M10 11v6M14 11v6"/>
+                  <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14" />
+                  <path d="M10 11v6M14 11v6" />
                 </svg>
               </span>
               <span className="circle-label">Delete</span>
@@ -282,20 +305,20 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
           <div className="toolbar-submenu-container">
             {/* Row of buttons: Back + Types */}
             <div className="toolbar-submenu-row">
-              <button 
+              <button
                 className="toolbar-circle-btn secondary"
                 onClick={handleBack}
                 title="Back"
               >
                 <span className="circle-icon">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M15 18l-6-6 6-6"/>
+                    <path d="M15 18l-6-6 6-6" />
                   </svg>
                 </span>
                 <span className="circle-label">Back</span>
               </button>
               {quickTypes.map(t => (
-                <button 
+                <button
                   key={t.type}
                   className="toolbar-circle-btn type-btn"
                   onClick={() => handleAddNode(t.type)}
@@ -308,7 +331,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
                 </button>
               ))}
             </div>
-            
+
             {/* Search input - always visible below buttons */}
             <div className="toolbar-search-pill">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -323,12 +346,12 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
                 onChange={e => setFilter(e.target.value)}
               />
             </div>
-            
+
             {/* Search results */}
             {filter && (
               <div className="toolbar-search-results">
                 {filteredTypes.map(t => (
-                  <button 
+                  <button
                     key={t.type}
                     className="toolbar-result-btn"
                     onClick={() => handleAddNode(t.type)}
@@ -353,14 +376,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
         {hasDescription && (
           <button
             className={`expand-btn ${expanded ? 'open' : ''}`}
-            onClick={(e) => { 
-              e.stopPropagation()
-              setExpanded(!expanded)
-              // Also select this node to ensure toolbar shows for the right node
-              if (!selected) {
-                selectThisNode()
-              }
-            }}
+            onClick={handleToggleExpand}
           >
             <i className="fa-solid fa-chevron-down" />
           </button>
@@ -407,7 +423,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
               onClick={(e) => { e.stopPropagation(); data.onOpenDetails && data.onOpenDetails(id) }}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+                <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
               </svg>
               <span>View Full</span>
             </button>

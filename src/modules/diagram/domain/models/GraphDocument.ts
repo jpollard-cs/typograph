@@ -1,27 +1,19 @@
 import { Result } from '../shared/Result';
+import { DomainError, DomainErrors } from '../shared/DomainError';
 import { GraphId, NodeId, UserId } from '../shared/EntityId';
 import { GraphDomainEvent, TransactionEvent } from '../events/GraphDomainEvent';
 import { EventHandlerRegistry } from '../events/EventHandlerRegistry';
 import { EventFactory } from '../events/EventFactory';
 import { Node } from './Node';
+import { NodeData } from './NodeData';
 import { Edge } from './Edge';
 import { Position } from './Position';
-import type { TTheme } from '../../../../core/graphSchema';
+import type { TTheme, TGraphDoc } from '../../../../core/graphSchema';
 
 export interface GraphConfiguration {
-    nodeTypes?: {
-        type: string;
-        label: string;
-        style?: {
-            bgColor?: string;
-            textColor?: string;
-            borderColor?: string;
-            shape?: string;
-        };
-        icon?: string;
-    }[];
-    appearance?: any;
-    layout?: any;
+    nodeTypes?: NonNullable<NonNullable<TGraphDoc['configuration']>['nodeTypes']>;
+    appearance?: NonNullable<NonNullable<TGraphDoc['configuration']>['appearance']>;
+    layout?: NonNullable<NonNullable<TGraphDoc['configuration']>['layout']>;
 }
 
 export class GraphDocument {
@@ -60,9 +52,9 @@ export class GraphDocument {
         userId?: string;
         id?: string;
         configuration?: GraphConfiguration;
-    }): Result<GraphDocument> {
+    }): Result<GraphDocument, DomainError> {
         if (props.title.trim().length === 0) {
-            return Result.fail('Title cannot be empty');
+            return Result.fail(DomainErrors.emptyField('title'));
         }
 
         const graphId = props.id
@@ -96,7 +88,7 @@ export class GraphDocument {
         userId?: string;
         theme?: string;
         configuration?: GraphConfiguration;
-    }): Result<GraphDocument> { // Return Result to capture restore errors
+    }): Result<GraphDocument, DomainError> { // Return Result to capture restore errors
         const nodeMap = new Map<string, Node>();
         props.nodes.forEach(n => nodeMap.set(n.id.toString(), n));
 
@@ -104,7 +96,7 @@ export class GraphDocument {
         props.edges.forEach(e => edgeMap.set(e.id.toString(), e));
 
         const graphIdRes = GraphId.fromString(props.id);
-        if (graphIdRes.isFailure()) return Result.fail(graphIdRes.getError());
+        if (graphIdRes.isFailure()) return Result.fail(DomainErrors.customValidation(graphIdRes.getError())); // GraphId is EntityId -> string error
 
         const userId = props.userId ? UserId.fromString(props.userId).getValue() : undefined;
 
@@ -121,26 +113,60 @@ export class GraphDocument {
         ));
     }
 
+    // --- Configuration ---
+
+    updateConfiguration(config: Partial<GraphConfiguration>): Result<void, DomainError> {
+        this.configuration = {
+            ...this.configuration,
+            ...config
+        };
+        // TODO: Emit ConfigurationUpdated event if we want undo/redo for settings
+        return Result.ok();
+    }
+
+    applyLayout(positions: { nodeId: string, x: number, y: number }[]): Result<void, DomainError> {
+        const events: GraphDomainEvent[] = [];
+
+        for (const pos of positions) {
+            const node = this._nodes.get(pos.nodeId);
+            if (!node) continue; // Skip missing nodes? Or fail? Skipping is safer for partial layouts.
+
+            // Check if moved
+            if (node.position.x === pos.x && node.position.y === pos.y) continue;
+
+            const positionResult = Position.create(pos.x, pos.y);
+            if (positionResult.isFailure()) {
+                const error = positionResult.getError();
+                if (typeof error === 'string') return Result.fail(DomainErrors.customValidation(error));
+                return Result.fail(error as DomainError);
+            }
+
+            events.push(EventFactory.nodeMoved(pos.nodeId, positionResult.getValue()));
+        }
+
+        return this.commitTransaction(events);
+    }
+
     // --- Actions ---
 
-    addNode(node: Node): Result<void> {
+    addNode(node: Node): Result<void, DomainError> {
         if (this._nodes.has(node.id.toString())) {
-            return Result.fail('Node already exists');
+            return Result.fail(DomainErrors.nodeAlreadyExists(node.id.toString()));
         }
         const event = EventFactory.nodeCreated(node);
         const result = this.registry.apply(this, event);
-        if (result.isFailure()) return result;
+        if (result.isFailure()) return result as any; // Temporary cast until Registry updated
         this.recordEvent(event);
         return Result.ok();
     }
 
-    removeNode(id: NodeId): Result<void> {
+    removeNode(id: NodeId): Result<void, DomainError> {
         return this.removeNodes([id.toString()]);
     }
 
-    updateNode(id: string, patch: { label?: string, data?: any }): Result<void> {
+    updateNode(id: string, patch: { label?: string, data?: any }): Result<void, DomainError> {
         const node = this._nodes.get(id);
-        if (!node) return Result.fail('Node not found');
+        if (!node) return Result.fail(DomainErrors.nodeNotFound(id));
 
         const events: GraphDomainEvent[] = [];
 
@@ -149,7 +175,14 @@ export class GraphDocument {
         }
 
         if (patch.data) {
-            events.push(EventFactory.nodeDataUpdated(id, patch.data));
+            // Merge with existing data to prevent data loss
+            // We need to convert existing NodeData to a plain object to merge with the patch
+            const currentData = node.data.toDTO();
+            const mergedData = { ...currentData, ...patch.data };
+
+            // Re-create proper NodeData object (validation happens here implicitly via factory if used, 
+            // but here we just pass the raw merged object for the event to carry)
+            events.push(EventFactory.nodeDataUpdated(id, mergedData));
         }
 
         if (events.length === 0) return Result.ok(); // No changes
@@ -166,7 +199,7 @@ export class GraphDocument {
     }
 
 
-    removeNodes(ids: string[]): Result<void> {
+    removeNodes(ids: string[]): Result<void, DomainError> {
         const events: GraphDomainEvent[] = [];
         const processedNodes = new Set<string>();
 
@@ -217,12 +250,16 @@ export class GraphDocument {
     }
 
 
-    moveNode(id: NodeId, position: { x: number, y: number }): Result<void> {
+    moveNode(id: NodeId, position: { x: number, y: number }): Result<void, DomainError> {
         const node = this._nodes.get(id.toString());
-        if (!node) return Result.fail('Node not found');
+        if (!node) return Result.fail(DomainErrors.nodeNotFound(id.toString()));
 
         const posResult = Position.create(position.x, position.y);
-        if (posResult.isFailure()) return Result.fail(posResult.getError());
+        if (posResult.isFailure()) {
+            const error = posResult.getError();
+            if (typeof error === 'string') return Result.fail(DomainErrors.customValidation(error));
+            return Result.fail(error as DomainError);
+        }
 
         const event = EventFactory.nodeMoved(id.toString(), posResult.getValue());
 
@@ -233,10 +270,10 @@ export class GraphDocument {
         return Result.ok();
     }
 
-    addEdge(edge: Edge): Result<void> {
-        if (this._edges.has(edge.id.toString())) return Result.fail('Edge already exists');
-        if (!this._nodes.has(edge.source)) return Result.fail('Source node not found');
-        if (!this._nodes.has(edge.target)) return Result.fail('Target node not found');
+    addEdge(edge: Edge): Result<void, DomainError> {
+        if (this._edges.has(edge.id.toString())) return Result.fail(DomainErrors.customValidation('Edge already exists'));
+        if (!this._nodes.has(edge.source)) return Result.fail(DomainErrors.nodeNotFound(edge.source));
+        if (!this._nodes.has(edge.target)) return Result.fail(DomainErrors.nodeNotFound(edge.target));
 
         const event = EventFactory.edgeCreated(edge);
 
@@ -247,8 +284,8 @@ export class GraphDocument {
         return Result.ok();
     }
 
-    removeEdge(id: { toString(): string }): Result<void> {
-        if (!this._edges.has(id.toString())) return Result.fail('Edge not found');
+    removeEdge(id: { toString(): string }): Result<void, DomainError> {
+        if (!this._edges.has(id.toString())) return Result.fail(DomainErrors.edgeNotFound(id.toString()));
 
         const event = EventFactory.edgeRemoved(id.toString());
 
@@ -259,7 +296,7 @@ export class GraphDocument {
         return Result.ok();
     }
 
-    commitTransaction(events: GraphDomainEvent[]): Result<void> {
+    commitTransaction(events: GraphDomainEvent[]): Result<void, DomainError> {
         if (events.length === 0) return Result.ok();
 
         const batchEvent = EventFactory.transaction(events);
@@ -282,14 +319,14 @@ export class GraphDocument {
         return this._cursor < this._events.length;
     }
 
-    undo(): Result<void> {
+    undo(): Result<void, DomainError> {
         if (!this.canUndo()) return Result.ok();
 
         this._cursor--;
         return this.rebuildState();
     }
 
-    redo(): Result<void> {
+    redo(): Result<void, DomainError> {
         if (!this.canRedo()) return Result.ok();
 
         const event = this._events[this._cursor];
@@ -299,13 +336,13 @@ export class GraphDocument {
         return this.registry.apply(this, event);
     }
 
-    jumpTo(index: number): Result<void> {
-        if (index < 0 || index > this._events.length) return Result.fail(`Invalid index: ${index}`);
+    jumpTo(index: number): Result<void, DomainError> {
+        if (index < 0 || index > this._events.length) return Result.fail(DomainErrors.outOfRange('index', 0, this._events.length, index));
         this._cursor = index;
         return this.rebuildState();
     }
 
-    private rebuildState(): Result<void> {
+    private rebuildState(): Result<void, DomainError> {
         this._nodes.clear();
         this._edges.clear();
 
@@ -321,6 +358,42 @@ export class GraphDocument {
         }
 
         return Result.ok();
+    }
+
+    // --- Internal State Mutators (for EventHandlerRegistry) ---
+    /** @internal */
+    _applyNodeCreated(node: Node): void {
+        this._nodes.set(node.id.toString(), node);
+    }
+
+    /** @internal */
+    _applyNodeRemoved(nodeId: string): void {
+        this._nodes.delete(nodeId);
+    }
+
+    /** @internal */
+    _applyNodeMoved(nodeId: string, position: Position): void {
+        this._nodes.get(nodeId)?.moveTo(position);
+    }
+
+    /** @internal */
+    _applyNodeLabelUpdated(nodeId: string, label: string): void {
+        this._nodes.get(nodeId)?.updateLabel(label);
+    }
+
+    /** @internal */
+    _applyNodeDataUpdated(nodeId: string, data: NodeData): void {
+        this._nodes.get(nodeId)?.updateData(data);
+    }
+
+    /** @internal */
+    _applyEdgeCreated(edge: Edge): void {
+        this._edges.set(edge.id.toString(), edge);
+    }
+
+    /** @internal */
+    _applyEdgeRemoved(edgeId: string): void {
+        this._edges.delete(edgeId);
     }
 
     // --- Accessors ---
