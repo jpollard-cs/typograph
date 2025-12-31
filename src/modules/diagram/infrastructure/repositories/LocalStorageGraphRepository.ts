@@ -3,6 +3,7 @@ import { Result } from '../../domain/shared/Result';
 import { GraphDocument } from '../../domain/models/GraphDocument';
 import { GraphDocumentMapper } from '../mappers/GraphDocumentMapper';
 import { GraphId, UserId } from '../../domain/shared/EntityId';
+import { GraphDoc } from '../../../../core/graphSchema';
 
 export class LocalStorageGraphRepository implements IGraphRepository {
     private readonly STORAGE_KEY = 'diagram-manager.doc';
@@ -22,7 +23,15 @@ export class LocalStorageGraphRepository implements IGraphRepository {
             const raw = localStorage.getItem(this.STORAGE_KEY);
             if (!raw) return Result.ok(null);
 
-            const dto = JSON.parse(raw);
+            const parsed = JSON.parse(raw);
+            
+            // Validate with Zod schema to ensure nodes/edges/events are always arrays
+            const validation = GraphDoc.safeParse(parsed);
+            if (!validation.success) {
+                return Result.fail(`Invalid document format: ${validation.error.message}`);
+            }
+            
+            const dto = validation.data;
             const doc = GraphDocumentMapper.toDomain(dto);
 
             // Check ID match? For single-doc local mode, we ignore mismatch or 'current'
