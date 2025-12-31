@@ -21,6 +21,7 @@ type Props = {
     onLinkModeTap?: (nodeId: string) => void,
     onStartLinkMode?: (nodeId: string) => void,
     linkMode?: boolean,
+    isLinkModeFirstNode?: boolean,
     id?: string,
     availableTypes?: Array<{ type: string, label: string, icon?: string }>,
     onOpenDetails?: (id: string) => void,
@@ -252,7 +253,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
 
   return (
     <div
-      className={`node-box kind-${data.kind} ${expanded ? 'expanded' : ''} ${isLongPressing ? 'long-pressing' : ''}`}
+      className={`node-box kind-${data.kind} ${expanded ? 'expanded' : ''} ${isLongPressing ? 'long-pressing' : ''} ${data.isLinkModeFirstNode ? 'link-mode-first-node' : ''}`}
       style={style}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}

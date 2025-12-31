@@ -549,6 +549,30 @@ select.input-field {
   background: var(--eventbus);
 }
 
+/* Link mode first node indicator */
+.node-box.link-mode-first-node {
+  box-shadow: 
+    0 0 0 3px rgba(59, 130, 246, 0.6),
+    0 8px 24px rgba(59, 130, 246, 0.4),
+    var(--shadow);
+  animation: linkModeFirstNodePulse 2s ease-in-out infinite;
+}
+
+@keyframes linkModeFirstNodePulse {
+  0%, 100% {
+    box-shadow: 
+      0 0 0 3px rgba(59, 130, 246, 0.6),
+      0 8px 24px rgba(59, 130, 246, 0.4),
+      var(--shadow);
+  }
+  50% {
+    box-shadow: 
+      0 0 0 4px rgba(59, 130, 246, 0.8),
+      0 12px 32px rgba(59, 130, 246, 0.6),
+      var(--shadow);
+  }
+}
+
 .section {
   margin-top: 12px;
 }
