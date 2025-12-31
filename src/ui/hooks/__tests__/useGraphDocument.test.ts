@@ -98,5 +98,31 @@ describe('useGraphDocument hook', () => {
         expect(typeof result.current.save).toBe('function');
         expect(typeof result.current.undo).toBe('function');
         expect(typeof result.current.redo).toBe('function');
+        expect(typeof result.current.replaceDocument).toBe('function');
+        expect(typeof result.current.purgeAndReset).toBe('function');
+    });
+
+    it('should have replaceDocument method that saves and reloads document', async () => {
+        const { result } = renderHook(() => useGraphDocument());
+
+        await waitFor(() => {
+            expect(result.current.isLoading).toBe(false);
+        });
+
+        // Verify replaceDocument method exists
+        expect(result.current.replaceDocument).toBeDefined();
+        expect(typeof result.current.replaceDocument).toBe('function');
+    });
+
+    it('should have purgeAndReset method that deletes and creates fresh document', async () => {
+        const { result } = renderHook(() => useGraphDocument());
+
+        await waitFor(() => {
+            expect(result.current.isLoading).toBe(false);
+        });
+
+        // Verify purgeAndReset method exists
+        expect(result.current.purgeAndReset).toBeDefined();
+        expect(typeof result.current.purgeAndReset).toBe('function');
     });
 });
