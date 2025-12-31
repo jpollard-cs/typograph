@@ -22,7 +22,7 @@ export class LoadGraphUseCase {
                 // If not found, perhaps create a default one? 
                 // For now, return a failure or specific error code.
                 // Or better: Let the UI handle "Doc Not Found" -> Create New.
-                return Result.fail(DomainErrors.customValidation('Graph not found'));
+                return Result.fail(DomainErrors.graphNotFound(request.graphId));
             }
 
             return Result.ok(doc);

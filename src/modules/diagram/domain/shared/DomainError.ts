@@ -91,6 +91,11 @@ export const DomainErrors = {
         edgeId
     }),
 
+    graphNotFound: (graphId: string): DomainError => ({
+        type: 'not-found/graph',
+        graphId
+    }),
+
     // Conflicts
     nodeAlreadyExists: (nodeId: string): DomainError => ({
         type: 'conflict/node-already-exists',
