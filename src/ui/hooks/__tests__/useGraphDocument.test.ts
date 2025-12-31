@@ -3,20 +3,16 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { useGraphDocument } from '../useGraphDocument';
 
 // Mock modules to avoid real I/O and dependencies
-vi.mock('../../../modules/diagram/infrastructure/container', () => {
-    let mockExecute: any;
-    return {
-        Container: {
-            getInstance: () => ({
-                getGraphRepository: () => ({
-                    save: vi.fn().mockResolvedValue({ isSuccess: () => true }),
-                    findById: mockExecute || vi.fn().mockResolvedValue({ isSuccess: () => false })
-                }),
-                _setMockExecute: (fn: any) => { mockExecute = fn; }
+vi.mock('../../../modules/diagram/infrastructure/container', () => ({
+    Container: {
+        getInstance: () => ({
+            getGraphRepository: () => ({
+                save: vi.fn().mockResolvedValue({ isSuccess: () => true }),
+                findById: vi.fn().mockResolvedValue({ isSuccess: () => false })
             })
-        }
-    };
-});
+        })
+    }
+}));
 
 vi.mock('../../../core/graphSchema', () => ({
     getDefaultDocWithLayout: vi.fn().mockResolvedValue({
@@ -80,8 +76,10 @@ describe('useGraphDocument hook', () => {
         await new Promise(resolve => setTimeout(resolve, 100));
 
         // Should not have additional renders after loading completes
-        // Allow for a small number of renders during mount and load
-        expect(renderCount).toBeLessThan(10);
+        // React 19+ may have a few renders during mount and async state updates (typically 2-4)
+        // but should not exceed a reasonable threshold indicating an infinite loop
+        const MAX_EXPECTED_RENDERS = 10;
+        expect(renderCount).toBeLessThan(MAX_EXPECTED_RENDERS);
         expect(renderCount).toBe(renderCountAfterLoad);
     });
 
