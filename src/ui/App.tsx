@@ -116,6 +116,20 @@ function Shell() {
   const deleteNodeRef = useRef<any>(null)
   const deleteNodeWrapper = useCallback((nodeId: string) => deleteNodeRef.current?.(nodeId), [])
 
+  // Link Mode Handlers
+  const handleStartLinkMode = useCallback((nodeId: string) => {
+    setLinkMode(true)
+    setLinkModeFirstNode(nodeId)
+  }, [])
+
+  const handleLinkModeTap = useCallback((nodeId: string) => {
+    if (linkMode && linkModeFirstNode && nodeId !== linkModeFirstNode) {
+      domainAddEdge(linkModeFirstNode, nodeId)
+      setLinkMode(false)
+      setLinkModeFirstNode(null)
+    }
+  }, [linkMode, linkModeFirstNode, domainAddEdge])
+
   // Assign refs
   useEffect(() => {
     if (!doc) return
@@ -180,27 +194,13 @@ function Shell() {
       },
       selected: false, // Managed by RF internal state? No, controlled.
     }
-  }, [doc, appearanceConfig, onOpenDetails, addNeighborWrapper, deleteNodeWrapper])
+  }, [doc, appearanceConfig, onOpenDetails, addNeighborWrapper, deleteNodeWrapper, handleStartLinkMode, handleLinkModeTap, linkMode, domainUpdateNode])
 
   const toRFEdge = useCallback((e: DomainEdge) => ({
     id: e.id.toString(), source: e.source, target: e.target, label: e.label ?? '',
     animated: e.style?.animated ?? true,
     style: { strokeDasharray: e.style?.dashed ? '6 4' : undefined, stroke: e.style?.color || 'var(--accent)', strokeWidth: e.style?.width }
   }), [])
-
-  // Link Mode Handlers
-  const handleStartLinkMode = useCallback((nodeId: string) => {
-    setLinkMode(true)
-    setLinkModeFirstNode(nodeId)
-  }, [])
-
-  const handleLinkModeTap = useCallback((nodeId: string) => {
-    if (linkMode && linkModeFirstNode && nodeId !== linkModeFirstNode) {
-      domainAddEdge(linkModeFirstNode, nodeId)
-      setLinkMode(false)
-      setLinkModeFirstNode(null)
-    }
-  }, [linkMode, linkModeFirstNode, domainAddEdge])
 
   // Sync Domain -> RF
   // We depend on doc for initial load, and version for mutations
