@@ -55,11 +55,7 @@ export class EventHandlerRegistry {
         });
 
         if (result.isFailure()) {
-            const error = result.getError();
-            if (typeof error === 'string') {
-                return Result.fail(DomainErrors.customValidation(error));
-            }
-            return Result.fail(error as DomainError);
+            return Result.fail(result.getError());
         }
 
         // Apply the node creation to the document state without recording a new event.
@@ -72,9 +68,7 @@ export class EventHandlerRegistry {
         const posResult = Position.create(event.position.x, event.position.y);
 
         if (posResult.isFailure()) {
-            const error = posResult.getError();
-            if (typeof error === 'string') return Result.fail(DomainErrors.customValidation(error));
-            return Result.fail(error as DomainError);
+            return Result.fail(posResult.getError());
         }
 
         doc._applyNodeMoved(event.nodeId, posResult.getValue());
@@ -90,9 +84,7 @@ export class EventHandlerRegistry {
         const newDataRes = NodeData.create(event.data);
 
         if (newDataRes.isFailure()) {
-            const error = newDataRes.getError();
-            if (typeof error === 'string') return Result.fail(DomainErrors.customValidation(error));
-            return Result.fail(error as DomainError);
+            return Result.fail(newDataRes.getError());
         }
 
         doc._applyNodeDataUpdated(event.nodeId, newDataRes.getValue());
@@ -111,7 +103,7 @@ export class EventHandlerRegistry {
 
     private handleEdgeCreated(doc: GraphDocument, event: import('./GraphDomainEvent').EdgeCreatedEvent): Result<void, DomainError> {
         const edgeIdRes = EdgeId.fromString(event.edgeId);
-        if (edgeIdRes.isFailure()) return Result.fail(DomainErrors.customValidation(edgeIdRes.getError())); // EdgeId returns string error
+        if (edgeIdRes.isFailure()) return Result.fail(edgeIdRes.getError());
 
         const edge = new Edge(
             edgeIdRes.getValue(),

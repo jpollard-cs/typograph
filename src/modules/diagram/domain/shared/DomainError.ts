@@ -91,6 +91,13 @@ export const DomainErrors = {
         value
     }),
 
+    invalidFormat: (field: string, format: string, value: string): DomainError => ({
+        type: 'validation/invalid-format',
+        field,
+        format,
+        value
+    }),
+
     // Not Found
     nodeNotFound: (nodeId: string): DomainError => ({
         type: 'not-found/node',
@@ -111,6 +118,11 @@ export const DomainErrors = {
     nodeAlreadyExists: (nodeId: string): DomainError => ({
         type: 'conflict/node-already-exists',
         nodeId
+    }),
+
+    edgeAlreadyExists: (edgeId: string): DomainError => ({
+        type: 'conflict/edge-already-exists',
+        edgeId
     }),
 
     // Invariants

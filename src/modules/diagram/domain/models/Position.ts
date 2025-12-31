@@ -14,12 +14,12 @@ export class Position {
 
     public static create(x: number, y: number): Result<Position, DomainError> {
         if (!Number.isFinite(x) || !Number.isFinite(y)) {
-            return Result.fail(DomainErrors.customValidation('Position coordinates must be finite numbers'));
+            return Result.fail(DomainErrors.invalidFormat('coordinates', 'finite numbers', `x=${x}, y=${y}`));
         }
 
         // Relaxing non-negative check to support infinite canvas panning/dragging
         // if (x < 0 || y < 0) {
-        //    return Result.fail(DomainErrors.customValidation('Position coordinates must be non-negative'));
+        //    return Result.fail(DomainErrors.invalidFormat('coordinates', 'non-negative numbers', `x=${x}, y=${y}`));
         // }
 
         return Result.ok(new Position(x, y));
