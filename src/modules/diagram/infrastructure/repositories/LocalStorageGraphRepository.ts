@@ -5,6 +5,11 @@ import { GraphDocumentMapper } from '../mappers/GraphDocumentMapper';
 import { GraphId, UserId } from '../../domain/shared/EntityId';
 import { GraphDoc } from '../../../../core/graphSchema';
 import { DomainError, DomainErrors } from '../../domain/shared/DomainError';
+import type { ZodIssue } from 'zod';
+
+function formatValidationErrors(issues: ZodIssue[]): string {
+    return issues.map(e => `${e.path.join('.')}: ${e.message}`).join('; ');
+}
 
 export class LocalStorageGraphRepository implements IGraphRepository {
     private readonly STORAGE_KEY = 'diagram-manager.doc';
@@ -29,8 +34,9 @@ export class LocalStorageGraphRepository implements IGraphRepository {
             const validation = GraphDoc.safeParse(parsed);
             
             if (!validation.success) {
-                const errors = validation.error.issues.map(e => `${e.path.join('.')}: ${e.message}`).join('; ');
-                return Result.fail(DomainErrors.deserializationFailed(errors));
+                return Result.fail(DomainErrors.deserializationFailed(
+                    formatValidationErrors(validation.error.issues)
+                ));
             }
             
             const dto = validation.data;
