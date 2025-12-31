@@ -15,7 +15,7 @@ export class LocalStorageGraphRepository implements IGraphRepository {
             localStorage.setItem(this.STORAGE_KEY, JSON.stringify(dto));
             return Result.ok();
         } catch (error) {
-            return Result.fail(DomainErrors.internalError(`Failed to save: ${(error as Error).message}`));
+            return Result.fail(DomainErrors.saveFailed((error as Error).message));
         }
     }
 
@@ -30,7 +30,7 @@ export class LocalStorageGraphRepository implements IGraphRepository {
             
             if (!validation.success) {
                 const errors = validation.error.issues.map(e => `${e.path.join('.')}: ${e.message}`).join('; ');
-                return Result.fail(DomainErrors.customValidation(`Invalid document format: ${errors}`));
+                return Result.fail(DomainErrors.deserializationFailed(errors));
             }
             
             const dto = validation.data;
@@ -42,7 +42,7 @@ export class LocalStorageGraphRepository implements IGraphRepository {
             return Result.ok(doc);
         } catch (error) {
             console.error(error);
-            return Result.fail(DomainErrors.internalError(`Failed to load: ${(error as Error).message}`));
+            return Result.fail(DomainErrors.loadFailed((error as Error).message));
         }
     }
 

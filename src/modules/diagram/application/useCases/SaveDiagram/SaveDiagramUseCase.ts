@@ -14,7 +14,7 @@ export class SaveDiagramUseCase {
 
     async execute(request: SaveDiagramDTO): Promise<Result<void, DomainError>> {
         if (request.document.nodes.length === 0) {
-            return Result.fail(DomainErrors.customValidation('Cannot save empty diagram'));
+            return Result.fail(DomainErrors.emptyDiagram());
         }
 
         // Save

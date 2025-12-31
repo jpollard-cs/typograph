@@ -4,6 +4,7 @@ export type DomainError =
     | ConflictError
     | InvariantViolationError
     | AuthorizationError
+    | PersistenceError
 
 /**
  * Validation errors
@@ -42,6 +43,7 @@ export type InvariantViolationError =
     | { type: 'invariant/invalid-state-transition'; from: string; to: string }
     | { type: 'invariant/graph-must-have-title' }
     | { type: 'invariant/cannot-undo'; reason: string }
+    | { type: 'invariant/empty-diagram' }
     | { type: 'invariant/internal-error'; message: string }
 
 /**
@@ -50,6 +52,15 @@ export type InvariantViolationError =
 export type AuthorizationError =
     | { type: 'authorization/user-not-owner'; userId: string; ownerId: string }
     | { type: 'authorization/permission-denied'; resource: string; action: string }
+
+/**
+ * Persistence/Infrastructure errors
+ */
+export type PersistenceError =
+    | { type: 'persistence/save-failed'; reason: string }
+    | { type: 'persistence/load-failed'; reason: string }
+    | { type: 'persistence/corrupted-data'; details: string }
+    | { type: 'persistence/deserialization-failed'; details: string }
 
 // Error helpers
 export const DomainErrors = {
@@ -109,7 +120,32 @@ export const DomainErrors = {
         edgeCount
     }),
 
-    // Generic/Migration helpers
+    emptyDiagram: (): DomainError => ({
+        type: 'invariant/empty-diagram'
+    }),
+
+    // Persistence
+    saveFailed: (reason: string): DomainError => ({
+        type: 'persistence/save-failed',
+        reason
+    }),
+
+    loadFailed: (reason: string): DomainError => ({
+        type: 'persistence/load-failed',
+        reason
+    }),
+
+    corruptedData: (details: string): DomainError => ({
+        type: 'persistence/corrupted-data',
+        details
+    }),
+
+    deserializationFailed: (details: string): DomainError => ({
+        type: 'persistence/deserialization-failed',
+        details
+    }),
+
+    // Generic/Migration helpers (to be deprecated)
     customValidation: (message: string): DomainError => ({
         type: 'validation/custom',
         message

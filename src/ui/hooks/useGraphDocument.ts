@@ -52,8 +52,18 @@ function formatDomainError(error: DomainError): string {
             return 'Graph must have a title';
         case 'invariant/cannot-undo':
             return `Cannot undo: ${error.reason}`;
+        case 'invariant/empty-diagram':
+            return 'Cannot save an empty diagram';
         case 'invariant/internal-error':
             return error.message;
+        case 'persistence/save-failed':
+            return `Failed to save: ${error.reason}`;
+        case 'persistence/load-failed':
+            return `Failed to load: ${error.reason}`;
+        case 'persistence/corrupted-data':
+            return `Data is corrupted: ${error.details}`;
+        case 'persistence/deserialization-failed':
+            return `Invalid data format: ${error.details}`;
         case 'authorization/user-not-owner':
             return 'You do not have permission to perform this action';
         case 'authorization/permission-denied':
