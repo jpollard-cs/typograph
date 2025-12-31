@@ -63,7 +63,6 @@ describe('GraphDocument Aggregate', () => {
         expect(res.isSuccess()).toBe(true);
         expect(doc.nodes.length).toBe(0);
         // events: add_node, remove_node
-        expect(doc.events.length).toBe(2);
         expect(doc.events.length).toBe(2); // remove_node is now atomic transaction or single event?
         // In verify: removeNode commits [EdgeRemoved..., NodeRemoved]. 
         // If it was just NodeRemoved:
