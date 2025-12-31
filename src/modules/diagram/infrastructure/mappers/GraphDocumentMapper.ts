@@ -167,8 +167,8 @@ export class GraphDocumentMapper {
 
     private static mapEventToDTO(domain: GraphDomainEvent): TGraphEvent {
         const base = {
-            id: (domain as any).id || generateId('evt_'), // Use stored ID or generate new one
-            ts: (domain as any).timestamp || Date.now(),
+            id: domain.id || generateId('evt_'), // Use stored ID or generate new one
+            ts: domain.timestamp,
             actor: 'user'
         };
 
