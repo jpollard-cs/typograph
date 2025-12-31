@@ -6,7 +6,6 @@ import { Edge } from '../../domain/models/Edge';
 import { GraphDomainEvent, TransactionEvent } from '../../domain/events/GraphDomainEvent';
 import { EntityId, EdgeId } from '../../domain/shared/EntityId';
 import { TGraphDoc, TGraphNode, TGraphEdge, TGraphEvent, DEFAULT_DOC } from '../../../../core/graphSchema';
-import { generateId } from '../../domain/shared/IdGenerator';
 
 export class GraphDocumentMapper {
     static toDomain(dto: TGraphDoc): GraphDocument {
@@ -167,7 +166,7 @@ export class GraphDocumentMapper {
 
     private static mapEventToDTO(domain: GraphDomainEvent): TGraphEvent {
         const base = {
-            id: domain.id || generateId('evt_'), // Use stored ID or generate new one
+            id: domain.id,
             ts: domain.timestamp,
             actor: 'user'
         };
