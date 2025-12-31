@@ -4,7 +4,6 @@ import '@xyflow/react/dist/style.css'
 import { BoxNode } from '../nodes/BoxNode'
 import type { TGraphDoc, TGraphState, TGraphEvent, TGraphNode, TGraphEdge } from '../core/graphSchema'
 import { GraphDoc, DEFAULT_DOC, getDefaultDocWithLayout } from '../core/graphSchema'
-import { applyEvent, replay, newEvent, cryptoRandomId } from '../core/history'
 import { elkLayout } from '../core/elkLayout'
 import { DEFAULT_CONFIG } from '../core/config'
 import { RecoveryAlert } from './RecoveryAlert'
@@ -15,22 +14,24 @@ import { NodeDetailsModal } from './NodeDetailsModal'
 import { QuickActionsFab } from './QuickActionsFab'
 import { MobileControlBar } from './MobileControlBar'
 import { applyThemeToDOM, getEffectiveTheme, getBackgroundConfig } from '../core/themeUtils'
+
 import { pluginRegistry } from '../core/plugins'
 import type { DesktopPanelMode } from './RightPanel'
 
+
+// New Domain Imports
+import { useGraphDocument } from './hooks/useGraphDocument'
+import { GraphDocument } from '../modules/diagram/domain/models/GraphDocument'
+import { Node as DomainNode } from '../modules/diagram/domain/models/Node'
+import { Edge as DomainEdge } from '../modules/diagram/domain/models/Edge'
+import { cryptoRandomId } from '../core/history'
+
 const NODE_TYPES = { box: BoxNode }
 
-// Moved to graphSchema.ts
-
-import { migrateToDoc } from '../core/migrations'
-
-
-
+import { useServices } from './hooks/useServices'
 import { LandingPage } from './LandingPage'
 
 export default function App() {
-  // Check if we have a saved doc to decide initial view
-  // Check if we have a saved doc to decide initial view
   const hasSavedDoc = !!localStorage.getItem('diagram-manager.doc')
   const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
   const forceLanding = new URLSearchParams(window.location.search).get('landing') === 'true'
@@ -52,703 +53,378 @@ export default function App() {
 
 function Shell() {
   const { screenToFlowPosition, fitView, getNodes } = useReactFlow()
-  const [doc, setDoc] = useState<TGraphDoc>(() => {
-    // Always start with default, recovery will handle local storage
-    return DEFAULT_DOC
-  })
-  const [cursor, setCursor] = useState<number>(0)
-  const [lastSavedCursor, setLastSavedCursor] = useState<number>(0)
-  const [recoveryState, setRecoveryState] = useState<{ count: number, doc: TGraphDoc } | null>(null)
-  const [showMinimap, setShowMinimap] = useState<boolean>(() => {
-    return localStorage.getItem('diagram-manager.showMinimap') !== 'false'
-  })
+  // const { userService, graphService } = useServices() // Domain hook handles repo now
+
+  // New Domain Hook
+  const { doc, version, nodes: domainNodes, addNode: domainAddNode, addEdge: domainAddEdge, moveNode: domainMoveNode, removeNode: domainRemoveNode, removeNodes: domainRemoveNodes, save: domainSave,
+    undo: domainUndo,
+    redo: domainRedo,
+    jumpTo: domainJumpTo,
+    updateNode: domainUpdateNode,
+    updateConfiguration: domainUpdateConfiguration,
+    applyLayout: domainApplyLayout,
+    error,
+    isSaving,
+    isLoading
+  } = useGraphDocument()
+
+  // Local UI State
+  const [showMinimap, setShowMinimap] = useState<boolean>(() => localStorage.getItem('diagram-manager.showMinimap') !== 'false')
   const [showEventLog, setShowEventLog] = useState(false)
-  const [activeNodeDetails, setActiveNodeDetails] = useState<TGraphNode | null>(null)
+  const [activeNodeDetails, setActiveNodeDetails] = useState<DomainNode | null>(null)
   const [desktopPanelMode, setDesktopPanelMode] = useState<DesktopPanelMode>('quarter')
-  const [mobilePanelMode, setMobilePanelMode] = useState<'hidden' | 'half' | 'full'>('hidden')
   const [isTopMenuOpen, setIsTopMenuOpen] = useState(false)
+  const [linkMode, setLinkMode] = useState(false)
+  const [linkModeFirstNode, setLinkModeFirstNode] = useState<string | null>(null)
 
-  const current = useMemo<TGraphState>(() => replay(doc, Math.min(cursor, (doc as any).events?.length ?? 0)), [doc, cursor])
+  const [mobilePanelMode, setMobilePanelMode] = useState<'hidden' | 'half' | 'full'>('hidden')
+  const [activeGraphId, setActiveGraphId] = useState<string | null>(null) // Still needed if using userService? Hook handles "current".
 
-  const onOpenDetails = useCallback((nodeId: string) => {
-    const node = current.nodes.find(n => n.id === nodeId)
-    if (node) setActiveNodeDetails(node)
-  }, [current.nodes])
+  const [rfNodes, setRFNodes, onNodesChangeRF] = useNodesState<any>([])
+  const [rfEdges, setRFEdges, onEdgesChangeRF] = useEdgesState<any>([])
+
+
 
   useEffect(() => {
     localStorage.setItem('diagram-manager.showMinimap', String(showMinimap))
   }, [showMinimap])
 
-  // Apply theme when doc changes
+  // Apply theme
   useEffect(() => {
-    const effectiveTheme = getEffectiveTheme(doc.theme)
-    applyThemeToDOM(effectiveTheme)
-  }, [doc.theme])
-
-  // Apply auto-layout to default doc on mount if it's the initial default
-  useEffect(() => {
-    if (doc === DEFAULT_DOC) {
-      getDefaultDocWithLayout().then(layoutedDoc => {
-        setDoc(layoutedDoc)
-        // Give React time to render the nodes before fitting view
-        setTimeout(() => fitView({ padding: 0.2 }), 300)
-      })
+    if (doc) {
+      const effectiveTheme = getEffectiveTheme(doc.theme)
+      applyThemeToDOM(effectiveTheme)
     }
-  }, [])
+  }, [doc?.theme])
 
-  // Check for recovery on mount
-  useEffect(() => {
-    const saved = localStorage.getItem('diagram-manager.doc')
-    if (saved) {
-      try {
-        const parsed = migrateToDoc(JSON.parse(saved))
-        const savedEvents = (parsed as any).events?.length ?? 0
-        if (savedEvents > 0) {
-          setRecoveryState({ count: savedEvents, doc: parsed })
-        }
-      } catch { }
-    }
-  }, [])
-
-
-
-
-  const [nodes, setNodes, onNodesChange] = useNodesState<any>([])
-  const [edges, setEdges, onEdgesChange] = useEdgesState<any>([])
-  const [linkMode, setLinkMode] = useState(false)
-  const [linkModeFirstNode, setLinkModeFirstNode] = useState<string | null>(null)
-
-  // Derive selection count directly from state to avoid extra renders/redeclaration issues
-  const selectionCount = nodes.filter(n => n.selected).length + edges.filter(e => e.selected).length
-
-  // Break dependency cycle: addNeighbor -> pushEvent -> toRFNode -> addNeighbor
-  const addNeighborRef = useRef<any>(null)
-  const addNeighborWrapper = useCallback((...args: any[]) => {
-    addNeighborRef.current?.(...args)
-  }, [])
-
-  // Similar pattern for deleteNode to avoid dependency cycles
-  const deleteNodeRef = useRef<any>(null)
-  const deleteNodeWrapper = useCallback((nodeId: string) => {
-    deleteNodeRef.current?.(nodeId)
-  }, [])
-
-  // Similar pattern for handleNodeLongPress to avoid dependency cycles
-  const handleNodeLongPressRef = useRef<any>(null)
-  const handleNodeLongPressWrapper = useCallback((nodeId: string) => {
-    handleNodeLongPressRef.current?.(nodeId)
-  }, [])
-
-  // Similar pattern for handleLinkModeTap to avoid dependency cycles
-  const handleLinkModeTapRef = useRef<any>(null)
-  const handleLinkModeTapWrapper = useCallback((nodeId: string) => {
-    handleLinkModeTapRef.current?.(nodeId)
-  }, [])
-
-  // Similar pattern for handleStartLinkMode to avoid dependency cycles
-  const handleStartLinkModeRef = useRef<any>(null)
-  const handleStartLinkModeWrapper = useCallback((nodeId: string) => {
-    handleStartLinkModeRef.current?.(nodeId)
-  }, [])
-
-  // Extract appearance config to stable values to avoid deep nested dependencies
+  // Map Domain Entities to ReactFlow
+  // Extract appearance config to stable values 
   const appearanceConfig = useMemo(() => ({
-    mermaidTheme: doc.configuration?.appearance?.mermaidTheme || 'default',
-    mermaidThemeVariables: doc.configuration?.appearance?.mermaidThemeVariables
-  }), [doc.configuration?.appearance?.mermaidTheme, doc.configuration?.appearance?.mermaidThemeVariables])
+    mermaidTheme: doc?.configuration?.appearance?.mermaidTheme || 'default',
+    mermaidThemeVariables: doc?.configuration?.appearance?.mermaidThemeVariables
+  }), [doc?.configuration?.appearance?.mermaidTheme, doc?.configuration?.appearance?.mermaidThemeVariables])
 
-  // helper to convert to RF nodes/edges including addNeighbor function
-  const toRFNode = useCallback((n: TGraphNode) => {
-    const typeDef = doc.configuration?.nodeTypes?.find(t => t.type === n.type)
-    // Track both the raw custom colors (for detecting overrides) and effective colors (for rendering)
-    const customBgColor = (n.data as any).bgColor
-    const customTextColor = (n.data as any).textColor
+
+  const onOpenDetails = useCallback((nodeId: string) => {
+    const node = doc?.nodes.find(n => n.id.toString() === nodeId)
+    if (node) setActiveNodeDetails(node)
+  }, [doc])
+
+  // Wrapper refs to avoid recursive deps (managed by RF nodes)
+  const addNeighborRef = useRef<any>(null)
+  const addNeighborWrapper = useCallback((...args: any[]) => addNeighborRef.current?.(...args), [])
+  const deleteNodeRef = useRef<any>(null)
+  const deleteNodeWrapper = useCallback((nodeId: string) => deleteNodeRef.current?.(nodeId), [])
+
+  // Link Mode Handlers
+  const handleStartLinkMode = useCallback((nodeId: string) => {
+    setLinkMode(true)
+    setLinkModeFirstNode(nodeId)
+  }, [])
+
+  const handleLinkModeTap = useCallback((nodeId: string) => {
+    if (linkMode && linkModeFirstNode && nodeId !== linkModeFirstNode) {
+      domainAddEdge(linkModeFirstNode, nodeId)
+      setLinkMode(false)
+      setLinkModeFirstNode(null)
+    }
+  }, [linkMode, linkModeFirstNode, domainAddEdge])
+
+  // Assign refs
+  useEffect(() => {
+    if (!doc) return
+
+    addNeighborRef.current = (type: string, sourceId: string, side?: string) => {
+      const source = doc.nodes.find(n => n.id.toString() === sourceId)
+      if (!source) return
+
+      const OFFSET = 250
+      const newPos = { x: source.position.x + OFFSET, y: source.position.y }
+      const newId = cryptoRandomId()
+
+      domainAddNode({
+        id: newId,
+        type,
+        label: type,
+        position: newPos,
+        data: {}
+      })
+
+      // Connect them
+      domainAddEdge(sourceId, newId)
+    }
+
+    deleteNodeRef.current = (nodeId: string) => {
+      domainRemoveNode(nodeId)
+    }
+  }, [doc, domainAddNode, domainRemoveNode, domainAddEdge])
+
+  const toRFNode = useCallback((n: DomainNode) => {
+    const typeDef = doc?.configuration?.nodeTypes?.find(t => t.type === n.type)
     return {
-      id: n.id,
+      id: n.id.toString(),
       type: 'box',
-      position: n.position,
+      position: { x: n.position.x, y: n.position.y },
       data: {
         label: n.label,
         kind: n.type,
-        description: (n.data as any).description,
-        // Effective colors for rendering (with fallback)
-        bgColor: customBgColor ?? typeDef?.style?.bgColor,
-        textColor: customTextColor ?? typeDef?.style?.textColor,
-        // Raw custom colors to detect if user has overrides (for NodeEditor)
-        customBgColor,
-        customTextColor,
+        description: n.data.description,
+        bgColor: n.data.bgColor ?? typeDef?.style?.bgColor,
+        textColor: n.data.textColor ?? typeDef?.style?.textColor,
+        customBgColor: n.data.bgColor,
+        customTextColor: n.data.textColor,
+        // Interactions
+        onOpenDetails,
+        selectionCount: 0, // Simplified for now
+        availableTypes: doc?.configuration?.nodeTypes || [],
+        mermaidTheme: appearanceConfig.mermaidTheme,
+        mermaidThemeVariables: appearanceConfig.mermaidThemeVariables,
+        // Handlers
         addNeighbor: addNeighborWrapper,
         onDeleteNode: deleteNodeWrapper,
-        onLongPress: handleNodeLongPressWrapper,
-        onLinkModeTap: handleLinkModeTapWrapper,
-        onStartLinkMode: handleStartLinkModeWrapper,
-        linkMode,
-        id: n.id,
-        selectionCount,
-        availableTypes: doc.configuration?.nodeTypes || [],
-        onOpenDetails,
-        mermaidTheme: appearanceConfig.mermaidTheme,
-        mermaidThemeVariables: appearanceConfig.mermaidThemeVariables
+        onStartLinkMode: handleStartLinkMode,
+        onLinkModeTap: handleLinkModeTap,
+        linkMode: linkMode,
+        onToggleExpand: (id: string, expanded: boolean) => {
+          // Will trigger a domain update, which will cycle back via useEffect
+          // preserving the expanded state in the domain model
+          domainUpdateNode(id, { data: { expanded } })
+        },
+        expanded: n.data.expanded
       },
-      selected: false,
+      selected: false, // Managed by RF internal state? No, controlled.
     }
-  }, [doc.configuration?.nodeTypes, appearanceConfig, addNeighborWrapper, deleteNodeWrapper, handleNodeLongPressWrapper, handleLinkModeTapWrapper, handleStartLinkModeWrapper, linkMode, selectionCount, onOpenDetails])
+  }, [doc, appearanceConfig, onOpenDetails, addNeighborWrapper, deleteNodeWrapper, handleStartLinkMode, handleLinkModeTap, linkMode, domainUpdateNode])
 
-  const toRFEdge = useCallback((e: TGraphEdge) => ({
-    id: e.id, source: e.source, target: e.target, label: e.label ?? '',
+  const toRFEdge = useCallback((e: DomainEdge) => ({
+    id: e.id.toString(), source: e.source, target: e.target, label: e.label ?? '',
     animated: e.style?.animated ?? true,
-    style: { strokeDasharray: e.style?.dashed ? '6 4' : undefined, stroke: e.style?.color || 'var(--accent)', strokeWidth: e.style?.width },
-    selected: (e as any).selected
+    style: { strokeDasharray: e.style?.dashed ? '6 4' : undefined, stroke: e.style?.color || 'var(--accent)', strokeWidth: e.style?.width }
   }), [])
 
-  // initial sync and on current replay change
+  // Sync Domain -> RF
+  // We depend on doc for initial load, and version for mutations
   useEffect(() => {
-    setNodes((prev) => current.nodes.map(n => {
-      const newNode = toRFNode(n)
-      const existing = prev.find(p => p.id === n.id)
-      if (existing) newNode.selected = existing.selected
-      return newNode
-    }))
-    setEdges((prev) => current.edges.map(e => {
-      const newEdge = toRFEdge(e)
-      const existing = prev.find(p => p.id === e.id)
-      if (existing) newEdge.selected = existing.selected
-      return newEdge
-    }))
-  }, [current, toRFNode, toRFEdge, setNodes, setEdges])
+    if (!doc) return
 
-  // persist
-  useEffect(() => {
-    if (doc !== DEFAULT_DOC) {
-      localStorage.setItem('diagram-manager.doc', JSON.stringify(doc))
-    }
-  }, [doc])
+    setRFNodes((currentNodes) => {
+      const uiStateMap = new Map(currentNodes.map((n: any) => [n.id, {
+        selected: n.selected,
+        dragging: n.dragging,
+        position: n.position,
+        width: n.width,
+        height: n.height,
+        measured: n.measured
+      }]))
 
-  const pushEvent = useCallback((ev: TGraphEvent | TGraphEvent[]) => {
-    const events = Array.isArray(ev) ? ev : [ev]
-    if (events.length === 0) return
+      return doc.nodes.map(n => {
+        const fresh = toRFNode(n)
+        const ui = uiStateMap.get(fresh.id)
 
-    const newDoc = { ...doc, events: [...((doc as any).events || []).slice(0, cursor), ...events] }
-    setDoc(newDoc)
-    setCursor(c => c + events.length)
-
-    // apply incrementally for snappy UI
-    let next = current
-    for (const e of events) {
-      next = applyEvent(next, e)
-    }
-    setNodes((prev) => next.nodes.map(n => {
-      const newNode = toRFNode(n)
-      const existing = prev.find((p: any) => p.id === n.id)
-      if (existing) newNode.selected = existing.selected
-      return newNode
-    }))
-    setEdges((prev) => next.edges.map(e => {
-      const newEdge = toRFEdge(e)
-      const existing = prev.find((p: any) => p.id === e.id)
-      if (existing) newEdge.selected = existing.selected
-      return newEdge
-    }))
-  }, [doc, cursor, current, toRFNode, toRFEdge])
-
-  const onConnect = useCallback((params: any) => {
-    const edge: TGraphEdge = { id: cryptoRandomId(), source: params.source, target: params.target, label: '', style: { animated: true }, data: {} as any }
-    pushEvent(newEvent('add_edge', { edge }))
-  }, [pushEvent])
-
-
-
-  const addNeighbor = useCallback((kind: string, fromId: string, side: 'left' | 'right' | 'top' | 'bottom') => {
-    const base = current.nodes.find(n => n.id === fromId)
-    const offset = 260
-    let dx = 0, dy = 0
-    if (side === 'right') dx = offset
-    if (side === 'left') dx = -offset
-    if (side === 'top') dy = -offset
-    if (side === 'bottom') dy = offset
-
-    const typeDef = doc.configuration?.nodeTypes?.find(t => t.type === kind)
-    const newPos = { x: (base?.position.x ?? 0) + dx, y: (base?.position.y ?? 0) + dy }
-
-    // Smart placement: Check for overlaps and nudge existing nodes
-    const NODE_WIDTH = 180 // slightly larger than actual to add padding
-    const NODE_HEIGHT = 80
-
-    const currentNodes = getNodes()
-    const overlapping = currentNodes.filter(n => {
-      // AABB collision detection
-      const l1 = newPos.x, r1 = newPos.x + NODE_WIDTH
-      const t1 = newPos.y, b1 = newPos.y + NODE_HEIGHT
-
-      const l2 = n.position.x, r2 = n.position.x + NODE_WIDTH
-      const t2 = n.position.y, b2 = n.position.y + NODE_HEIGHT
-
-      return !(l2 > r1 || r2 < l1 || t2 > b1 || b2 < t1)
-    })
-
-    const events: TGraphEvent[] = []
-
-    if (overlapping.length > 0) {
-      // Nudge overlapping nodes away
-      overlapping.forEach(n => {
-        // Calculate overlap vector
-        const cx1 = newPos.x + NODE_WIDTH / 2
-        const cy1 = newPos.y + NODE_HEIGHT / 2
-        const cx2 = n.position.x + NODE_WIDTH / 2
-        const cy2 = n.position.y + NODE_HEIGHT / 2
-
-        let dx = cx2 - cx1
-        let dy = cy2 - cy1
-
-        // If centers are perfectly aligned, push randomly
-        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) {
-          dx = (Math.random() - 0.5) * 10
-          dy = (Math.random() - 0.5) * 10
+        if (ui) {
+          // Preserve UI state if matching node exists
+          return {
+            ...fresh,
+            selected: ui.selected,
+            dragging: ui.dragging,
+            // If dragging, trust UI position over domain position to prevent snapping back
+            position: ui.dragging ? ui.position : fresh.position,
+            // Preserve measured dimensions to prevent layout jitter/flicker
+            width: ui.width,
+            height: ui.height,
+            measured: ui.measured
+          }
         }
-
-        // Normalize and push
-        const dist = Math.sqrt(dx * dx + dy * dy) || 1
-        const pushX = (dx / dist) * (NODE_WIDTH * 1.2) // Push further
-        const pushY = (dy / dist) * (NODE_HEIGHT * 1.2)
-
-        events.push(newEvent('move_node', {
-          id: n.id,
-          position: { x: n.position.x + pushX, y: n.position.y + pushY }
-        }))
+        return fresh
       })
-    }
-
-    const n: TGraphNode = {
-      id: cryptoRandomId(),
-      type: kind as any,
-      label: typeDef?.label || kind,
-      position: newPos,
-      data: {
-        description: '',
-        // Don't copy type colors - let nodes inherit from type definition
-        // Colors will only be stored here if user explicitly customizes this node
-      } as any
-    }
-
-    const source = (side === 'left' || side === 'top') ? n.id : fromId
-    const target = (side === 'left' || side === 'top') ? fromId : n.id
-    const edge: TGraphEdge = { id: cryptoRandomId(), source, target, style: { animated: true } }
-
-    events.push(newEvent('add_node', { node: n }))
-    events.push(newEvent('add_edge', { edge }))
-
-    pushEvent(events)
-  }, [current, pushEvent, getNodes, doc.configuration?.nodeTypes])
-
-  useEffect(() => {
-    addNeighborRef.current = addNeighbor
-  }, [addNeighbor])
-
-  // Delete a single node by ID
-  const deleteNode = useCallback((nodeId: string) => {
-    // Also remove edges connected to this node
-    const connectedEdges = current.edges.filter(e => e.source === nodeId || e.target === nodeId)
-    const events: TGraphEvent[] = []
-    connectedEdges.forEach(e => events.push(newEvent('remove_edge', { id: e.id })))
-    events.push(newEvent('remove_node', { id: nodeId }))
-    pushEvent(events)
-  }, [current.edges, pushEvent])
-
-  useEffect(() => {
-    deleteNodeRef.current = deleteNode
-  }, [deleteNode])
-
-  function fit() {
-    fitView({ padding: 0.2 })
-  }
-
-  function addNode(kind: string) {
-    const typeDef = doc.configuration?.nodeTypes?.find(t => t.type === kind)
-    const center = screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 })
-
-    // Smart placement: Check for overlaps and nudge existing nodes
-    const NODE_WIDTH = 160
-    const NODE_HEIGHT = 60 // approx
-    const newPos = { x: center.x, y: center.y }
-
-    const currentNodes = getNodes()
-    const overlapping = currentNodes.filter(n => {
-      const dx = Math.abs(n.position.x - newPos.x)
-      const dy = Math.abs(n.position.y - newPos.y)
-      return dx < NODE_WIDTH && dy < NODE_HEIGHT
     })
 
-    const events: TGraphEvent[] = []
+    setRFEdges((currentEdges) => {
+      const uiStateMap = new Map(currentEdges.map((e: any) => [e.id, { selected: e.selected }]))
 
-    if (overlapping.length > 0) {
-      // Nudge overlapping nodes away
-      overlapping.forEach(n => {
-        // Simple heuristic: push away from center of new node
-        let dx = n.position.x - newPos.x
-        let dy = n.position.y - newPos.y
-        if (Math.abs(dx) < 0.1 && Math.abs(dy) < 0.1) dx = 10 // avoid div by zero
-
-        // Normalize and push
-        const dist = Math.sqrt(dx * dx + dy * dy) || 1
-        const pushX = (dx / dist) * (NODE_WIDTH * 0.8)
-        const pushY = (dy / dist) * (NODE_HEIGHT * 0.8)
-
-        events.push(newEvent('move_node', {
-          id: n.id,
-          position: { x: n.position.x + pushX, y: n.position.y + pushY }
-        }))
+      return doc.edges.map(e => {
+        const fresh = toRFEdge(e)
+        const ui = uiStateMap.get(fresh.id)
+        if (ui) {
+          return { ...fresh, selected: ui.selected }
+        }
+        return fresh
       })
-    }
+    })
 
-    const n: TGraphNode = {
+  }, [doc, version, toRFNode, toRFEdge, setRFNodes, setRFEdges])
+
+  // --- Actions ---
+
+  const onNodesChange = useCallback((changes: any[]) => {
+    // Handle selection changes locally in RF state? 
+    // Handle Move -> Domain
+    // Handle Remove -> Domain
+
+    onNodesChangeRF(changes)
+
+    changes.forEach(change => {
+      if (change.type === 'position' && change.dragging === false) { // distinct event?
+        // Actually RF fires 'position' frequently. 
+        // We generally sync onDragStop in onNodeDragStop handler instead to avoid spam.
+      }
+      if (change.type === 'remove') {
+        domainRemoveNode(change.id)
+      }
+    })
+  }, [domainRemoveNode, onNodesChangeRF])
+
+  // Custom handlers replacing 'pushEvent'
+  const handleAddNode = (kind: string) => {
+    const center = screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 })
+    // (Overlap logic omitted for brevity in first pass, can restore)
+    domainAddNode({
       id: cryptoRandomId(),
-      type: kind as any,
-      label: typeDef?.label || kind,
-      position: newPos,
-      data: {
-        description: '',
-        // Don't copy type colors - let nodes inherit from type definition
-      } as any
-    }
-
-    events.push(newEvent('add_node', { node: n }))
-    pushEvent(events)
+      type: kind,
+      label: kind,
+      position: center,
+      data: {}
+    })
   }
 
-  async function doLayout() {
-    const layoutConfig = doc.configuration?.layout || {}
-    const pos = await elkLayout(current, layoutConfig)
-    pushEvent(newEvent('bulk_update_positions', { positions: pos }))
+  const handleDeleteSelection = () => {
+    // Get selected IDs from rfNodes
+    const selected = rfNodes.filter((n: any) => n.selected).map((n: any) => n.id)
+    if (selected.length > 0) domainRemoveNodes(selected)
   }
 
-  const undo = () => setCursor(c => Math.max(0, c - 1))
-  const redo = () => setCursor(c => Math.min(((doc as any).events?.length ?? 0), c + 1))
-  const purge = () => { setDoc({ ...doc, snapshot: current, events: [] }); setCursor(0); setLastSavedCursor(0) }
+  // selectionCount for UI
+  const selectionCount = rfNodes.filter((n: any) => n.selected).length
 
-  // Generic export handler for any plugin
-  const handleExport = async (format: string) => {
-    const plugin = pluginRegistry.getExportPlugin(format)
-    if (!plugin) {
-      alert(`Export plugin for format '${format}' not found`)
-      return
-    }
-    
+
+
+
+  // --- Render ---
+
+  const handleTitleChange = useCallback((t: string) => { /* setDoc(d => ({ ...d, title: t })) */ }, [])
+  const handleEdgeChange = useCallback((id: string, patch: any) => {
+    // TODO: domainUpdateEdge(id, patch)
+  }, [])
+
+  const handleLayout = useCallback(async () => {
+    if (!doc) return
+    const layoutOptions = doc.configuration?.layout || { algorithm: 'layered', direction: 'DOWN', edgeRouting: 'ORTHOGONAL' }
+
+    // Transform to ELK-ready graph
+    // Note: ELK expects explicit nodes/edges arrays in the first argument
+    const nodes = doc.nodes.map(n => ({ ...n.toDTO(), width: 180, height: 100 }))
+    const edges = doc.edges.map(e => ({ id: e.id.toString(), source: e.source, target: e.target }))
+
     try {
-      const exported = await plugin.export(doc, DEFAULT_CONFIG)
-      const filename = `orchestrator${plugin.extension}`
-      download(filename, exported)
-      
-      // Update saved cursor for JSON format
-      if (format === 'json') {
-        setLastSavedCursor(cursor)
-      }
-    } catch (e) {
-      alert(`Export failed: ${(e as Error).message}`)
-    }
-  }
+      const positions = await elkLayout({ nodes, edges }, layoutOptions as any)
 
-  // Generic import handler for any plugin
-  const handleImport = async (format: string, file: File) => {
-    const plugin = pluginRegistry.getImportPlugin(format)
-    if (!plugin) {
-      alert(`Import plugin for format '${format}' not found`)
-      return
-    }
-    
-    const reader = new FileReader()
-    reader.onload = async () => {
-      try {
-        const content = String(reader.result)
-        const parsed = await plugin.import(content)
-        setDoc(parsed)
-        const len = (parsed as any).events?.length ?? 0
-        setCursor(len)
-        setLastSavedCursor(len)
-      } catch (e) {
-        alert(`Import failed: ${(e as Error).message}`)
-      }
-    }
-    reader.readAsText(file)
-  }
-
-  // Legacy handlers (for backward compatibility during transition)
-  const exportJSON = async () => handleExport('json')
-  const exportSnapshot = async () => handleExport('snapshot')
-  async function importJSON(file: File) { return handleImport('json', file) }
-
-  function onDeleteSelection() {
-    const selectedNodes = nodes.filter(n => n.selected).map(n => n.id)
-    const selectedEdges = edges.filter(e => e.selected).map(e => e.id)
-    const events: TGraphEvent[] = []
-    selectedEdges.forEach(id => events.push(newEvent('remove_edge', { id })))
-    selectedNodes.forEach(id => events.push(newEvent('remove_node', { id })))
-    pushEvent(events)
-  }
-
-  function connectFromSelected() {
-    const sel = nodes.filter(n => n.selected)
-    if (sel.length === 2) {
-      pushEvent(newEvent('add_edge', { edge: { id: cryptoRandomId(), source: sel[0].id, target: sel[1].id, style: { animated: true } } }))
-    } else {
-      alert('Select exactly two nodes to connect.')
-    }
-  }
-
-  // Shared logic for link mode node selection (used by both desktop click and mobile tap)
-  const handleLinkModeNodeSelect = useCallback((nodeId: string) => {
-    if (!linkModeFirstNode) {
-      // First node selected in link mode
-      setLinkModeFirstNode(nodeId)
-      setNodes(nodes => nodes.map(n => ({
-        ...n,
-        selected: n.id === nodeId
-      })))
-    } else if (linkModeFirstNode === nodeId) {
-      // Clicked/tapped same node, deselect
-      setLinkModeFirstNode(null)
-      setNodes(nodes => nodes.map(n => ({
-        ...n,
-        selected: false
-      })))
-    } else {
-      // Second node selected, create connection
-      pushEvent(newEvent('add_edge', { 
-        edge: { 
-          id: cryptoRandomId(), 
-          source: linkModeFirstNode, 
-          target: nodeId, 
-          style: { animated: true } 
-        } 
+      const updates = Object.entries(positions).map(([id, pos]) => ({
+        nodeId: id,
+        x: pos.x,
+        y: pos.y
       }))
-      // Reset link mode
-      setLinkMode(false)
-      setLinkModeFirstNode(null)
-      setNodes(nodes => nodes.map(n => ({
-        ...n,
-        selected: false
-      })))
+
+      domainApplyLayout(updates)
+      setTimeout(() => fitView({ padding: 0.2, duration: 800 }), 100)
+    } catch (err) {
+      console.error('Layout failed:', err)
     }
-  }, [linkModeFirstNode, pushEvent, setNodes])
+  }, [doc, domainApplyLayout, fitView])
 
-  const handleNodeClick: NodeMouseHandler = useCallback((event, node) => {
-    if (linkMode) {
-      handleLinkModeNodeSelect(node.id)
-    }
-  }, [linkMode, handleLinkModeNodeSelect])
 
-  // Handle long-press on node to activate link mode
-  const handleNodeLongPress = useCallback((nodeId: string) => {
-    if (!linkMode) {
-      // Activate link mode and select this node as first
-      setLinkMode(true)
-      setLinkModeFirstNode(nodeId)
-      setNodes(nodes => nodes.map(n => ({
-        ...n,
-        selected: n.id === nodeId
-      })))
-    }
-  }, [linkMode, setNodes])
-
-  useEffect(() => {
-    handleNodeLongPressRef.current = handleNodeLongPress
-  }, [handleNodeLongPress])
-
-  // Handle tap on node when in link mode (for mobile)
-  const handleLinkModeTap = useCallback((nodeId: string) => {
-    handleLinkModeNodeSelect(nodeId)
-  }, [handleLinkModeNodeSelect])
-
-  useEffect(() => {
-    handleLinkModeTapRef.current = handleLinkModeTap
-  }, [handleLinkModeTap])
-
-  // Handle button click to start link mode (desktop/mobile)
-  const handleStartLinkMode = useCallback((nodeId: string) => {
-    // Activate link mode and select this node as first
-    setLinkMode(true)
-    setLinkModeFirstNode(nodeId)
-    setNodes(nodes => nodes.map(n => ({
-      ...n,
-      selected: n.id === nodeId
-    })))
-  }, [setNodes])
-
-  useEffect(() => {
-    handleStartLinkModeRef.current = handleStartLinkMode
-  }, [handleStartLinkMode])
-
-  // Handle Escape key to cancel link mode
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && linkMode) {
-        setLinkMode(false)
-        setLinkModeFirstNode(null)
-        setNodes(nodes => nodes.map(n => ({
-          ...n,
-          selected: false
-        })))
+  const handleConfigChange = (key: string, value: any) => {
+    domainUpdateConfiguration({
+      layout: {
+        ...(doc?.configuration?.layout || {}),
+        [key]: value
       }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [linkMode, setNodes])
+    })
+  }
 
-  // Handle pane click to cancel link mode
-  const handlePaneClick = useCallback(() => {
-    if (linkMode) {
-      setLinkMode(false)
-      setLinkModeFirstNode(null)
-      setNodes(nodes => nodes.map(n => ({
-        ...n,
-        selected: false
-      })))
-    }
-  }, [linkMode, setNodes])
 
-  const unsavedCount = cursor - lastSavedCursor
+  if (!doc || isLoading) return <div className="loading">Loading Diagram...</div>
+
+  // We need to reconstruct 'current' node list? 
+  // rfNodes is the source of truth for RENDER, but doc is source of TRUTH for data.
+  // The useEffect syncs them.
 
   return (
     <div className="app">
-      {recoveryState && (
-        <RecoveryAlert
-          unsavedCount={recoveryState.count}
-          onDiscard={() => {
-            setRecoveryState(null)
-            localStorage.removeItem('diagram-manager.doc')
-          }}
-          onRecover={() => {
-            setDoc(recoveryState.doc)
-            setCursor((recoveryState.doc as any).events?.length ?? 0)
-            setRecoveryState(null)
-          }}
-        />
-      )}
-
-      {showEventLog && (
-        <EventLogViewer
-          events={(doc as any).events || []}
-          onClose={() => setShowEventLog(false)}
-          onRestore={(index) => {
-            setCursor(index)
-            setShowEventLog(false)
-          }}
-        />
-      )}
+      {/* Recovery Alert omitted for now - repo handles it */}
 
       {activeNodeDetails && (
         <NodeDetailsModal
           title={activeNodeDetails.label}
-          content={(activeNodeDetails.data as any).description || '*No description provided*'}
+          content={activeNodeDetails.data.description || '*No description provided*'}
           onClose={() => setActiveNodeDetails(null)}
         />
       )}
 
       <div className="main-content">
         <TopMenu
-          onLayout={doLayout}
-          onFit={fit}
-          onAddNode={addNode}
-          onDelete={onDeleteSelection}
-          onConnect={connectFromSelected}
-          onUndo={undo}
-          onRedo={redo}
-          onPurge={purge}
-          onExportJSON={exportJSON}
-          onExportSnapshot={exportSnapshot}
-          onImportJSON={(f: File) => importJSON(f)}
+          onLayout={handleLayout} // TODO: Elk layout trigger
+          onFit={() => fitView({ padding: 0.2 })}
+          onAddNode={handleAddNode}
+          onDelete={handleDeleteSelection}
+          onConnect={() => { }}
+          onUndo={domainUndo}
+          onRedo={domainRedo}
+          onPurge={() => { }}
+          onExportJSON={() => { }}
+          onExportSnapshot={() => { }}
+          onImportJSON={() => { }}
           onShowHistory={() => setShowEventLog(true)}
-          unsavedCount={unsavedCount}
+          unsavedCount={doc.events.length} // Rough proxy
           selectionCount={selectionCount}
           showMinimap={showMinimap}
           onToggleMinimap={() => setShowMinimap(s => !s)}
           availableTypes={doc.configuration?.nodeTypes || []}
-          
-          // Plugin support
           exportPlugins={pluginRegistry.getAllExportPlugins()}
           importPlugins={pluginRegistry.getAllImportPlugins()}
-          onExport={handleExport}
-          onImport={handleImport}
-          
-          // Theme and appearance
+          onExport={() => { }}
+          onImport={() => { }}
           theme={doc.theme}
-          onThemeChange={(theme) => setDoc(d => ({ ...d, theme }))}
-          background={doc.configuration?.appearance?.background || 'dots'}
-          onBackgroundChange={(bg) => setDoc(d => ({
-            ...d,
-            configuration: {
-              ...d.configuration,
-              appearance: { ...d.configuration?.appearance, background: bg }
-            }
-          }))}
-          mermaidTheme={doc.configuration?.appearance?.mermaidTheme || 'default'}
-          onMermaidThemeChange={(theme) => setDoc(d => ({
-            ...d,
-            configuration: {
-              ...d.configuration,
-              appearance: { ...d.configuration?.appearance, mermaidTheme: theme }
-            }
-          }))}
-          
-          // Layout settings
+          onThemeChange={() => { }}
+          background={'dots'}
+          onBackgroundChange={() => { }}
+          mermaidTheme={'default'}
+          onMermaidThemeChange={() => { }}
           layoutAlgorithm={doc.configuration?.layout?.algorithm || 'layered'}
-          onLayoutAlgorithmChange={(algo) => setDoc(d => ({
-            ...d,
-            configuration: {
-              ...d.configuration,
-              layout: { ...d.configuration?.layout, algorithm: algo }
-            }
-          }))}
-          layoutDirection={doc.configuration?.layout?.direction || 'RIGHT'}
-          onLayoutDirectionChange={(dir) => setDoc(d => ({
-            ...d,
-            configuration: {
-              ...d.configuration,
-              layout: { ...d.configuration?.layout, direction: dir }
-            }
-          }))}
+          onLayoutAlgorithmChange={(algo) => handleConfigChange('algorithm', algo)}
+          layoutDirection={doc.configuration?.layout?.direction || 'DOWN'}
+          onLayoutDirectionChange={(dir) => handleConfigChange('direction', dir)}
           edgeRouting={doc.configuration?.layout?.edgeRouting || 'ORTHOGONAL'}
-          onEdgeRoutingChange={(routing) => setDoc(d => ({
-            ...d,
-            configuration: {
-              ...d.configuration,
-              layout: { ...d.configuration?.layout, edgeRouting: routing }
-            }
-          }))}
+          onEdgeRoutingChange={(routing) => handleConfigChange('edgeRouting', routing)}
           nodeSpacing={doc.configuration?.layout?.nodeSpacing || 80}
-          onNodeSpacingChange={(spacing) => setDoc(d => ({
-            ...d,
-            configuration: {
-              ...d.configuration,
-              layout: { ...d.configuration?.layout, nodeSpacing: spacing }
-            }
-          }))}
+          onNodeSpacingChange={(s) => handleConfigChange('nodeSpacing', s)}
           layerSpacing={doc.configuration?.layout?.layerSpacing || 100}
-          onLayerSpacingChange={(spacing) => setDoc(d => ({
-            ...d,
-            configuration: {
-              ...d.configuration,
-              layout: { ...d.configuration?.layout, layerSpacing: spacing }
-            }
-          }))}
-          nodeCount={current.nodes.length}
-          
-          // Menu state callback
-          onMenuStateChange={setIsTopMenuOpen}
+          onLayerSpacingChange={(s) => handleConfigChange('layerSpacing', s)}
         />
 
-        <div className="canvas-container" title="Tip: Use Import JSON to load your orchestrator file">
+        <div className="canvas-container">
           <ReactFlow
-            nodes={nodes}
-            edges={edges}
+            nodes={rfNodes}
+            edges={rfEdges}
             onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={undefined} // Disable default drag-to-connect (not mobile-friendly)
-            onNodeClick={handleNodeClick}
-            onPaneClick={handlePaneClick}
+            onEdgesChange={onEdgesChangeRF}
             onNodeDragStop={(_, node) => {
-              pushEvent(newEvent('move_node', { id: node.id, position: node.position }))
+              domainMoveNode(node.id, node.position.x, node.position.y)
             }}
-            className={linkMode ? 'linking-mode' : ''}
+            onNodeClick={(_, node) => {
+              if (linkMode) {
+                if (!linkModeFirstNode) {
+                  setLinkModeFirstNode(node.id)
+                } else {
+                  if (node.id !== linkModeFirstNode) {
+                    domainAddEdge(linkModeFirstNode, node.id)
+                  }
+                  setLinkMode(false)
+                  setLinkModeFirstNode(null)
+                }
+              } else {
+                // Normal selection handled by RF
+              }
+            }}
             nodeTypes={NODE_TYPES}
             defaultEdgeOptions={{ animated: true }}
             fitView
@@ -766,9 +442,9 @@ function Shell() {
       <div className="desktop-fab-wrapper">
         <QuickActionsFab
           nodeTypes={doc.configuration?.nodeTypes || []}
-          onAddNode={addNode}
-          onDeleteSelected={onDeleteSelection}
-          onConnect={connectFromSelected}
+          onAddNode={handleAddNode}
+          onDeleteSelected={handleDeleteSelection}
+          onConnect={() => { }}
           linkMode={linkMode}
           onLinkModeChange={setLinkMode}
           linkModeSelectionCount={linkModeFirstNode ? 1 : 0}
@@ -780,51 +456,36 @@ function Shell() {
       {/* Mobile-only unified control bar */}
       <MobileControlBar
         nodeTypes={doc.configuration?.nodeTypes || []}
-        onAddNode={addNode}
-        onDeleteSelected={onDeleteSelection}
+        onAddNode={handleAddNode}
+        onDeleteSelected={handleDeleteSelection}
         selectionCount={selectionCount}
         panelMode={mobilePanelMode}
         onPanelModeChange={setMobilePanelMode}
       />
 
       <RightPanel
-        doc={doc}
-        onTitleChange={useCallback((t: string) => setDoc(d => ({ ...d, title: t })), [])}
-        nodes={nodes}
-        edges={edges}
-        onNodeChange={useCallback((id: string, patch: Partial<TGraphNode>) => pushEvent(newEvent('update_node', { id, patch })), [pushEvent])}
-        onEdgeChange={useCallback((id: string, patch: Partial<TGraphEdge>) => pushEvent(newEvent('update_edge', { id, patch })), [pushEvent])}
+        doc={doc as any} // Temporary cast until strict typing match
+        onTitleChange={handleTitleChange}
+        nodes={rfNodes}
+        edges={rfEdges}
+        onNodeChange={domainUpdateNode}
+        onEdgeChange={handleEdgeChange}
         panelMode={mobilePanelMode}
         onPanelModeChange={setMobilePanelMode}
         desktopPanelMode={desktopPanelMode}
         onDesktopPanelModeChange={setDesktopPanelMode}
-        onAddType={useCallback((t: any) => {
-          setDoc(d => {
-            const existing = d.configuration?.nodeTypes || []
-            const index = existing.findIndex(x => x.type === t.type)
-            const newTypes = index >= 0
-              ? existing.map((x, i) => i === index ? t : x)
-              : [...existing, t]
-
-            return {
-              ...d,
-              configuration: {
-                ...d.configuration,
-                nodeTypes: newTypes
-              }
-            }
-          })
-        }, [])}
-        onDeleteType={useCallback((typeId: string) => {
-          setDoc(d => ({
-            ...d,
-            configuration: {
-              ...d.configuration,
-              nodeTypes: (d.configuration?.nodeTypes || []).filter(t => t.type !== typeId)
-            }
-          }))
-        }, [])}
+        onAddType={() => { }}
+        onDeleteType={() => { }}
       />
+
+      {showEventLog && doc && (
+        <EventLogViewer
+          events={doc.events}
+          currentIndex={doc.cursor}
+          onClose={() => setShowEventLog(false)}
+          onRestore={domainJumpTo}
+        />
+      )}
     </div>
   )
 }

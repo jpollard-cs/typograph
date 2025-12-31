@@ -1,0 +1,48 @@
+import { Entity } from '../shared/Entity';
+import { EntityId } from '../shared/EntityId'; // We might need an EdgeId VO later, using string/generic for now or create one.
+// Actually, let's stick to string ID for Edge for now or defined EdgeId if strictly following plan.
+// Plan said "Refactor Edge to Entity". Let's treat ID as string wrapper or use generic ID.
+// GraphDocument uses string for edge map keys.
+
+// Match graphSchema
+export interface EdgeStyle {
+    dashed?: boolean;
+    animated?: boolean;
+    color?: string;
+    width?: number;
+    type?: 'default' | 'straight' | 'step' | 'smoothstep' | 'bezier';
+}
+
+export interface EdgeData {
+    [key: string]: any;
+}
+
+export class Edge extends Entity<EntityId> { // Using generic EntityId for now
+    constructor(
+        id: EntityId,
+        public readonly source: string,
+        public readonly target: string,
+        public readonly label?: string,
+        public readonly style?: EdgeStyle,
+        public readonly data?: EdgeData
+    ) {
+        super(id);
+    }
+
+    // Simplistic implementation for now, mirroring previous interface but as class
+    // Will expand in future phases if Edges get behavior.
+
+    get sourceId(): string { return this.source; }
+    get targetId(): string { return this.target; }
+
+    public clone(): Edge {
+        return new Edge(
+            this.id,
+            this.source,
+            this.target,
+            this.label,
+            this.style, // Shallow copy of style object? Ideally deep clone if mutable.
+            this.data
+        );
+    }
+}

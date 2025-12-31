@@ -1,41 +1,46 @@
 import * as React from 'react'
-import type { TGraphEvent } from '../core/graphSchema'
+import type { GraphDomainEvent } from '../modules/diagram/domain/events/GraphDomainEvent'
 
 type Props = {
-    events: TGraphEvent[]
-    onClose: () => void
-    onRestore: (index: number) => void
+  events: GraphDomainEvent[]
+  onClose: () => void
+  onRestore: (index: number) => void
+  currentIndex?: number
 }
 
-export function EventLogViewer({ events, onClose, onRestore }: Props) {
-    return (
-        <div className="event-log-overlay">
-            <div className="event-log-modal">
-                <div className="header">
-                    <h3>Event Log ({events.length})</h3>
-                    <button className="close-btn" onClick={onClose}>×</button>
+export function EventLogViewer({ events, onClose, onRestore, currentIndex }: Props) {
+  return (
+    <div className="event-log-overlay">
+      <div className="event-log-modal">
+        <div className="header">
+          <h3>Event Log ({events.length})</h3>
+          <button className="close-btn" onClick={onClose}>×</button>
+        </div>
+        <div className="log-list">
+          {events.length === 0 && <div className="empty">No events recorded.</div>}
+          {events.map((e, i) => {
+            const isActive = currentIndex !== undefined && i < currentIndex;
+            const isFuture = currentIndex !== undefined && i >= currentIndex;
+            return (
+              <div key={i} className={`log-entry ${isFuture ? 'future' : 'active'}`}>
+                <div className="entry-header">
+                  <span className="index">#{i + 1}</span>
+                  <span className="type">{e.type}</span>
+                  <span className="time">{new Date(e.timestamp).toLocaleTimeString()}</span>
+                  <button className="restore-btn" onClick={() => onRestore(i + 1)}>Jump Here</button>
                 </div>
-                <div className="log-list">
-                    {events.length === 0 && <div className="empty">No events recorded.</div>}
-                    {events.map((e, i) => (
-                        <div key={i} className="log-entry">
-                            <div className="entry-header">
-                                <span className="index">#{i + 1}</span>
-                                <span className="type">{e.op}</span>
-                                <span className="time">{new Date().toLocaleTimeString()}</span> {/* Placeholder for real timestamp if we had it */}
-                                <button className="restore-btn" onClick={() => onRestore(i + 1)}>Jump Here</button>
-                            </div>
-                            <div className="payload">
-                                {JSON.stringify(e, (key, value) => {
-                                    if (key === 'op') return undefined
-                                    return value
-                                }, 2)}
-                            </div>
-                        </div>
-                    ))}
+                <div className="payload">
+                  {JSON.stringify(e, (key, value) => {
+                    if (key === 'type' || key === 'timestamp') return undefined
+                    return value
+                  }, 2)}
                 </div>
-            </div>
-            <style>{`
+              </div>
+            )
+          })}
+        </div>
+      </div>
+      <style>{`
         .event-log-overlay {
           position: fixed;
           top: 0;
@@ -46,7 +51,7 @@ export function EventLogViewer({ events, onClose, onRestore }: Props) {
           display: flex;
           align-items: center;
           justify-content: center;
-          z-index: 10000; /* Must be above MobileBottomSheet (9999) */
+          z-index: 10000;
         }
         .event-log-modal {
           background: white;
@@ -57,6 +62,15 @@ export function EventLogViewer({ events, onClose, onRestore }: Props) {
           flex-direction: column;
           box-shadow: 0 4px 20px rgba(0,0,0,0.2);
         }
+        /* ... styles ... */
+        .log-entry.future {
+            opacity: 0.5;
+            background: #fdfdfd;
+        }
+        .log-entry.active {
+            border-left: 3px solid #4CAF50;
+        }
+        /* Keep existing styles */
         .header {
           padding: 16px;
           border-bottom: 1px solid #eee;
@@ -134,6 +148,6 @@ export function EventLogViewer({ events, onClose, onRestore }: Props) {
           padding: 40px;
         }
       `}</style>
-        </div>
-    )
+    </div>
+  )
 }

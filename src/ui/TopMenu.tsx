@@ -85,11 +85,11 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
     const handleMouseLeave = () => {
         if (!isMobile) setActiveMenu(null)
     }
-    
+
     // Close menu on outside click (mobile)
     useEffect(() => {
         if (!isMobile || !activeMenu) return
-        
+
         const handleOutsideClick = (e: MouseEvent | TouchEvent) => {
             const target = e.target as HTMLElement
             // If clicking outside the menu bar
@@ -97,23 +97,23 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 setActiveMenu(null)
             }
         }
-        
+
         // Use bubble phase to avoid conflicts with other event handlers
         // (capture phase was causing issues with menu overlay and dropdown interactions)
         document.addEventListener('touchstart', handleOutsideClick, false)
         document.addEventListener('mousedown', handleOutsideClick, false)
-        
+
         return () => {
             document.removeEventListener('touchstart', handleOutsideClick, false)
             document.removeEventListener('mousedown', handleOutsideClick, false)
         }
     }, [isMobile, activeMenu])
-    
+
     // Close menu handler for buttons
     const closeMenu = useCallback(() => {
         setActiveMenu(null)
     }, [])
-    
+
     // Handle menu item click - close after action on mobile
     const handleMenuItemClick = useCallback((action: () => void) => {
         action()
@@ -152,10 +152,10 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
             {isMobile && activeMenu && (
                 <div className="menu-overlay" onClick={closeMenu} />
             )}
-            
+
             <div className="menu-bar">
                 <div className="menu-group" onMouseEnter={() => handleMouseEnter('file')} onMouseLeave={handleMouseLeave}>
-                    <button 
+                    <button
                         className={`menu-btn ${activeMenu === 'file' ? 'active' : ''}`}
                         onClick={() => handleMenuClick('file')}
                     >
@@ -169,11 +169,11 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                                     <button className="dropdown-close" onClick={closeMenu}>✕</button>
                                 </div>
                             )}
-                            
+
                             {/* Dynamic Export Plugins */}
                             {props.exportPlugins && props.exportPlugins.length > 0 ? (
                                 props.exportPlugins.map(plugin => (
-                                    <button 
+                                    <button
                                         key={plugin.format}
                                         onClick={() => handleMenuItemClick(() => props.onExport?.(plugin.format))}
                                     >
@@ -188,9 +188,9 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                                     <button onClick={() => handleMenuItemClick(props.onExportSnapshot)}>Export Snapshot (HTML)</button>
                                 </>
                             )}
-                            
+
                             <div className="separator" />
-                            
+
                             {/* Dynamic Import Plugins */}
                             {props.importPlugins && props.importPlugins.length > 0 ? (
                                 props.importPlugins.map(plugin => (
@@ -212,14 +212,14 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                             ) : (
                                 <button onClick={() => handleMenuItemClick(() => fileInputRef.current?.click())}>Import JSON...</button>
                             )}
-                            
-                            <button onClick={() => handleMenuItemClick(props.onPurge)} className="danger">Clear All</button>
+
+                            <button onClick={() => handleMenuItemClick(props.onPurge)} className="danger" style={{ marginTop: 8 }}>Clear All</button>
                         </div>
                     )}
                 </div>
 
                 <div className="menu-group" onMouseEnter={() => handleMouseEnter('edit')} onMouseLeave={handleMouseLeave}>
-                    <button 
+                    <button
                         className={`menu-btn ${activeMenu === 'edit' ? 'active' : ''}`}
                         onClick={() => handleMenuClick('edit')}
                     >
@@ -240,7 +240,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 </div>
 
                 <div className="menu-group" onMouseEnter={() => handleMouseEnter('view')} onMouseLeave={handleMouseLeave}>
-                    <button 
+                    <button
                         className={`menu-btn ${activeMenu === 'view' ? 'active' : ''}`}
                         onClick={() => handleMenuClick('view')}
                     >
@@ -254,9 +254,9 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                                     <button className="dropdown-close" onClick={closeMenu}>✕</button>
                                 </div>
                             )}
-                            
+
                             {/* Minimap Toggle - Moved to top for visibility */}
-                            <button 
+                            <button
                                 className={`minimap-toggle ${props.showMinimap ? 'active' : ''}`}
                                 onClick={() => handleMenuItemClick(props.onToggleMinimap)}
                             >
@@ -268,7 +268,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                             </button>
 
                             <div className="separator" />
-                            
+
                             {/* Layout Settings Section */}
                             <div className="section-label">Layout</div>
                             <div className="layout-settings-container" onClick={e => e.stopPropagation()}>
@@ -339,7 +339,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 </div>
 
                 <div className="menu-group" onMouseEnter={() => handleMouseEnter('history')} onMouseLeave={handleMouseLeave}>
-                    <button 
+                    <button
                         className={`menu-btn ${activeMenu === 'history' ? 'active' : ''}`}
                         onClick={() => handleMenuClick('history')}
                     >
@@ -362,7 +362,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 </div>
 
                 <div className="menu-group" onMouseEnter={() => handleMouseEnter('insert')} onMouseLeave={handleMouseLeave}>
-                    <button 
+                    <button
                         className={`menu-btn ${activeMenu === 'insert' ? 'active' : ''}`}
                         onClick={() => handleMenuClick('insert')}
                     >

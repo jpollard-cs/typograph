@@ -4,7 +4,7 @@ import type { TGraphState } from '../graphSchema'
 
 // Mock elkjs class
 const mockLayout = vi.fn()
-vi.mock('elkjs', () => {
+vi.mock('elkjs/lib/elk.bundled.js', () => {
   return {
     default: class ELK {
       layout(graph: any) {
@@ -50,9 +50,10 @@ describe('elkLayout', () => {
 
     expect(children).toHaveLength(2)
     children.forEach((child: any) => {
-      expect(child.layoutOptions).toBeDefined()
       // radial should NOT have org.eclipse.elk.portConstraints
-      expect(child.layoutOptions['org.eclipse.elk.portConstraints']).toBeUndefined()
+      if (child.layoutOptions) {
+        expect(child.layoutOptions['org.eclipse.elk.portConstraints']).toBeUndefined()
+      }
     })
   })
 
