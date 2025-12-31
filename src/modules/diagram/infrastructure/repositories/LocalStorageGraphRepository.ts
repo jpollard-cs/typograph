@@ -23,12 +23,13 @@ export class LocalStorageGraphRepository implements IGraphRepository {
             const raw = localStorage.getItem(this.STORAGE_KEY);
             if (!raw) return Result.ok(null);
 
+            // Parse and validate with Zod schema to ensure nodes/edges/events are always arrays
             const parsed = JSON.parse(raw);
-            
-            // Validate with Zod schema to ensure nodes/edges/events are always arrays
             const validation = GraphDoc.safeParse(parsed);
+            
             if (!validation.success) {
-                return Result.fail(`Invalid document format: ${validation.error.message}`);
+                const errors = validation.error.issues.map(e => `${e.path.join('.')}: ${e.message}`).join('; ');
+                return Result.fail(`Invalid document format: ${errors}`);
             }
             
             const dto = validation.data;
