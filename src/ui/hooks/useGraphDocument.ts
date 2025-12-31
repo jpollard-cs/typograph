@@ -136,11 +136,6 @@ export function useGraphDocument() {
         if (!doc) return;
 
         const edgeIdRes = EdgeId.create(); // Use EdgeId.create() directly? Wait, checked imports. EdgeId is exported.
-        // Wait, EdgeId.create() returns EdgeId object directly? 
-        // In previous edits I verified EdgeId.create() returns EdgeId. 
-        // But in view_file above line 118: const edgeId = EdgeId.create();
-        // and line 123: new Edge(edgeId, ...)
-        // Looks correct.
 
         const sourceRes = NodeId.fromString(source);
         const targetRes = NodeId.fromString(target);
