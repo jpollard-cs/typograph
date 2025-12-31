@@ -10,7 +10,7 @@ import { TGraphDoc, TGraphNode, TGraphEdge, TGraphEvent, DEFAULT_DOC } from '../
 export class GraphDocumentMapper {
     static toDomain(dto: TGraphDoc): GraphDocument {
         // Handle Nodes
-        const nodes = (dto.snapshot.nodes || []).map(n => {
+        const nodes = dto.snapshot.nodes.map(n => {
             const result = Node.restore({
                 id: n.id,
                 type: n.type,
@@ -22,7 +22,7 @@ export class GraphDocumentMapper {
         }).filter((n): n is Node => n !== null);
 
         // Handle Edges
-        const edges = (dto.snapshot.edges || []).map(e => {
+        const edges = dto.snapshot.edges.map(e => {
             const edgeIdResult = EdgeId.fromString(e.id);
             if (edgeIdResult.isFailure()) return null;
 
@@ -37,7 +37,7 @@ export class GraphDocumentMapper {
         }).filter((e): e is Edge => e !== null);
 
         // Handle Events
-        const events = (dto.events || []).map(ev => this.mapEventToDomain(ev)).filter((e): e is GraphDomainEvent => e !== null);
+        const events = dto.events.map(ev => this.mapEventToDomain(ev)).filter((e): e is GraphDomainEvent => e !== null);
 
         const result = GraphDocument.restore({
             id: (dto.metadata as any)?.id || 'current',

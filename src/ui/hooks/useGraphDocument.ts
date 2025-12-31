@@ -11,6 +11,68 @@ import { Position } from '../../modules/diagram/domain/models/Position';
 import { NodeData } from '../../modules/diagram/domain/models/NodeData';
 import { getDefaultDocWithLayout } from '../../core/graphSchema';
 import { GraphDocumentMapper } from '../../modules/diagram/infrastructure/mappers/GraphDocumentMapper';
+import { DomainError } from '../../modules/diagram/domain/shared/DomainError';
+
+// Helper to format DomainError for display
+function formatDomainError(error: DomainError): string {
+    switch (error.type) {
+        case 'validation/empty-field':
+            return `${error.field} is required`;
+        case 'validation/too-long':
+            return `${error.field} is too long (max: ${error.maxLength})`;
+        case 'validation/too-short':
+            return `${error.field} is too short (min: ${error.minLength})`;
+        case 'validation/invalid-format':
+            return `${error.field} has invalid format`;
+        case 'validation/out-of-range':
+            return `${error.field} is out of range (${error.min}-${error.max})`;
+        case 'validation/invalid-color':
+            return `Invalid color: ${error.value}`;
+        case 'validation/custom':
+            return error.message;
+        case 'not-found/node':
+            return `Node not found: ${error.nodeId}`;
+        case 'not-found/edge':
+            return `Edge not found: ${error.edgeId}`;
+        case 'not-found/graph':
+            return `Graph not found: ${error.graphId}`;
+        case 'not-found/user':
+            return `User not found: ${error.userId}`;
+        case 'conflict/node-already-exists':
+            return `Node already exists: ${error.nodeId}`;
+        case 'conflict/edge-already-exists':
+            return `Edge already exists: ${error.edgeId}`;
+        case 'conflict/duplicate-label':
+            return `Duplicate label: ${error.label}`;
+        case 'invariant/cannot-delete-connected-node':
+            return `Cannot delete node with ${error.edgeCount} connections`;
+        case 'invariant/invalid-state-transition':
+            return `Invalid state transition from ${error.from} to ${error.to}`;
+        case 'invariant/graph-must-have-title':
+            return 'Graph must have a title';
+        case 'invariant/cannot-undo':
+            return `Cannot undo: ${error.reason}`;
+        case 'invariant/empty-diagram':
+            return 'Cannot save an empty diagram';
+        case 'invariant/internal-error':
+            return error.message;
+        case 'persistence/save-failed':
+            return `Failed to save: ${error.reason}`;
+        case 'persistence/load-failed':
+            return `Failed to load: ${error.reason}`;
+        case 'persistence/corrupted-data':
+            return `Data is corrupted: ${error.details}`;
+        case 'persistence/deserialization-failed':
+            return `Invalid data format: ${error.details}`;
+        case 'authorization/user-not-owner':
+            return 'You do not have permission to perform this action';
+        case 'authorization/permission-denied':
+            return `Permission denied for ${error.action} on ${error.resource}`;
+        default:
+            // This should never happen as all error types are covered above
+            return 'An unexpected error occurred. Please try again.';
+    }
+}
 
 export function useGraphDocument() {
     const [doc, setDoc] = useState<GraphDocument | null>(null);
@@ -102,7 +164,7 @@ export function useGraphDocument() {
         setIsSaving(false);
 
         if (result.isFailure()) {
-            setError(result.getError());
+            setError(formatDomainError(result.getError()));
             return false;
         }
         return true;
