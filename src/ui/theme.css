@@ -573,6 +573,52 @@ select.input-field {
   }
 }
 
+/* Mobile link mode banner */
+.mobile-link-mode-banner {
+  display: none; /* Hidden on desktop */
+  position: fixed;
+  top: 64px; /* Below TopMenu (48px) + spacing */
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5000; /* Above canvas, below modals */
+  pointer-events: none; /* Don't block clicks */
+}
+
+.mobile-link-mode-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  color: white;
+  border-radius: 20px;
+  box-shadow: 
+    0 4px 16px rgba(59, 130, 246, 0.4),
+    0 2px 6px rgba(0,0,0,0.2);
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: auto; /* Badge itself can be clicked */
+  animation: linkModePulse 2s ease-in-out infinite;
+  cursor: pointer;
+}
+
+.mobile-link-mode-text {
+  white-space: nowrap;
+}
+
+@keyframes linkModePulse {
+  0%, 100% {
+    box-shadow: 
+      0 4px 16px rgba(59, 130, 246, 0.4),
+      0 2px 6px rgba(0,0,0,0.2);
+  }
+  50% {
+    box-shadow: 
+      0 6px 20px rgba(59, 130, 246, 0.6),
+      0 3px 8px rgba(0,0,0,0.25);
+  }
+}
+
 .section {
   margin-top: 12px;
 }
@@ -976,6 +1022,16 @@ textarea {
   
   /* Hide desktop QuickActionsFab on mobile - targets the parent in App.tsx */
   .desktop-fab-wrapper {
+    display: none !important;
+  }
+  
+  /* Show mobile banner, hide desktop banner */
+  .mobile-link-mode-banner {
+    display: block;
+  }
+  
+  /* Hide desktop banner on mobile */
+  .fab-link-mode-indicator {
     display: none !important;
   }
   
