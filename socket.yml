@@ -1,0 +1,35 @@
+version: v1
+projectId: your-project-id  # Will be generated on first run
+issueRules:
+  # Block on high severity
+  - type: high
+    action: error
+  
+  # Warn on medium
+  - type: medium
+    action: warn
+  
+  # Block known malware
+  - type: malware
+    action: error
+  
+  # Block install scripts (supply chain attack vector)
+  - type: install-scripts
+    action: error
+  
+  # Warn on deprecated packages
+  - type: deprecated
+    action: warn
+
+# Allowed licenses
+licenses:
+  allowed:
+    - MIT
+    - Apache-2.0
+    - BSD-2-Clause
+    - BSD-3-Clause
+    - ISC
+  
+  denied:
+    - GPL-3.0
+    - AGPL-3.0
