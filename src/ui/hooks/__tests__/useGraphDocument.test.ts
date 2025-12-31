@@ -1,0 +1,104 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { renderHook, waitFor } from '@testing-library/react';
+import { useGraphDocument } from '../useGraphDocument';
+
+// Mock modules to avoid real I/O and dependencies
+vi.mock('../../../modules/diagram/infrastructure/container', () => {
+    let mockExecute: any;
+    return {
+        Container: {
+            getInstance: () => ({
+                getGraphRepository: () => ({
+                    save: vi.fn().mockResolvedValue({ isSuccess: () => true }),
+                    findById: mockExecute || vi.fn().mockResolvedValue({ isSuccess: () => false })
+                }),
+                _setMockExecute: (fn: any) => { mockExecute = fn; }
+            })
+        }
+    };
+});
+
+vi.mock('../../../core/graphSchema', () => ({
+    getDefaultDocWithLayout: vi.fn().mockResolvedValue({
+        id: 'default',
+        title: 'Default Document',
+        nodes: [],
+        edges: [],
+        configuration: {}
+    })
+}));
+
+vi.mock('../../../modules/diagram/infrastructure/mappers/GraphDocumentMapper', () => ({
+    GraphDocumentMapper: {
+        toDomain: (dto: any) => ({
+            ...dto,
+            nodes: [],
+            edges: [],
+            addNode: vi.fn(),
+            removeNode: vi.fn(),
+            moveNode: vi.fn()
+        })
+    }
+}));
+
+describe('useGraphDocument hook', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        localStorage.clear();
+    });
+
+    it('should load graph on mount without infinite re-renders', async () => {
+        const { result } = renderHook(() => useGraphDocument());
+
+        // Initially loading
+        expect(result.current.isLoading).toBe(true);
+
+        // Wait for loading to complete
+        await waitFor(() => {
+            expect(result.current.isLoading).toBe(false);
+        }, { timeout: 3000 });
+
+        // Should have a document loaded (default in this case)
+        expect(result.current.doc).not.toBeNull();
+    });
+
+    it('should not cause infinite re-renders when loadGraph is properly memoized', async () => {
+        let renderCount = 0;
+        
+        const { result } = renderHook(() => {
+            renderCount++;
+            return useGraphDocument();
+        });
+
+        await waitFor(() => {
+            expect(result.current.isLoading).toBe(false);
+        }, { timeout: 3000 });
+
+        const renderCountAfterLoad = renderCount;
+
+        // Wait a bit to ensure no additional renders happen
+        await new Promise(resolve => setTimeout(resolve, 100));
+
+        // Should not have additional renders after loading completes
+        // Allow for a small number of renders during mount and load
+        expect(renderCount).toBeLessThan(10);
+        expect(renderCount).toBe(renderCountAfterLoad);
+    });
+
+    it('should expose expected API methods', async () => {
+        const { result } = renderHook(() => useGraphDocument());
+
+        await waitFor(() => {
+            expect(result.current.isLoading).toBe(false);
+        });
+
+        // Check that all expected methods are present
+        expect(typeof result.current.addNode).toBe('function');
+        expect(typeof result.current.addEdge).toBe('function');
+        expect(typeof result.current.moveNode).toBe('function');
+        expect(typeof result.current.removeNode).toBe('function');
+        expect(typeof result.current.save).toBe('function');
+        expect(typeof result.current.undo).toBe('function');
+        expect(typeof result.current.redo).toBe('function');
+    });
+});
