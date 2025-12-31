@@ -11,6 +11,21 @@ import { Position } from '../../modules/diagram/domain/models/Position';
 import { NodeData } from '../../modules/diagram/domain/models/NodeData';
 import { getDefaultDocWithLayout } from '../../core/graphSchema';
 import { GraphDocumentMapper } from '../../modules/diagram/infrastructure/mappers/GraphDocumentMapper';
+import { DomainError } from '../../modules/diagram/domain/shared/DomainError';
+
+// Helper to format DomainError for display
+function formatDomainError(error: DomainError): string {
+    switch (error.type) {
+        case 'validation/custom':
+            return error.message;
+        case 'invariant/internal-error':
+            return error.message;
+        case 'not-found/graph':
+            return `Graph not found: ${error.graphId}`;
+        default:
+            return JSON.stringify(error);
+    }
+}
 
 export function useGraphDocument() {
     const [doc, setDoc] = useState<GraphDocument | null>(null);
@@ -102,7 +117,7 @@ export function useGraphDocument() {
         setIsSaving(false);
 
         if (result.isFailure()) {
-            setError(result.getError());
+            setError(formatDomainError(result.getError()));
             return false;
         }
         return true;

@@ -4,21 +4,22 @@ import { GraphDocument } from '../../domain/models/GraphDocument';
 import { GraphDocumentMapper } from '../mappers/GraphDocumentMapper';
 import { GraphId, UserId } from '../../domain/shared/EntityId';
 import { GraphDoc } from '../../../../core/graphSchema';
+import { DomainError, DomainErrors } from '../../domain/shared/DomainError';
 
 export class LocalStorageGraphRepository implements IGraphRepository {
     private readonly STORAGE_KEY = 'diagram-manager.doc';
 
-    async save(doc: GraphDocument): Promise<Result<void>> {
+    async save(doc: GraphDocument): Promise<Result<void, DomainError>> {
         try {
             const dto = GraphDocumentMapper.toDTO(doc);
             localStorage.setItem(this.STORAGE_KEY, JSON.stringify(dto));
             return Result.ok();
         } catch (error) {
-            return Result.fail(`Failed to save: ${(error as Error).message}`);
+            return Result.fail(DomainErrors.internalError(`Failed to save: ${(error as Error).message}`));
         }
     }
 
-    async findById(id: GraphId | string): Promise<Result<GraphDocument | null>> {
+    async findById(id: GraphId | string): Promise<Result<GraphDocument | null, DomainError>> {
         try {
             const raw = localStorage.getItem(this.STORAGE_KEY);
             if (!raw) return Result.ok(null);
@@ -29,7 +30,7 @@ export class LocalStorageGraphRepository implements IGraphRepository {
             
             if (!validation.success) {
                 const errors = validation.error.issues.map(e => `${e.path.join('.')}: ${e.message}`).join('; ');
-                return Result.fail(`Invalid document format: ${errors}`);
+                return Result.fail(DomainErrors.customValidation(`Invalid document format: ${errors}`));
             }
             
             const dto = validation.data;
@@ -41,23 +42,23 @@ export class LocalStorageGraphRepository implements IGraphRepository {
             return Result.ok(doc);
         } catch (error) {
             console.error(error);
-            return Result.fail(`Failed to load: ${(error as Error).message}`);
+            return Result.fail(DomainErrors.internalError(`Failed to load: ${(error as Error).message}`));
         }
     }
 
-    async findByUserId(userId: UserId | string): Promise<Result<GraphDocument[]>> {
+    async findByUserId(userId: UserId | string): Promise<Result<GraphDocument[], DomainError>> {
         const res = await this.findById('current');
         if (res.isFailure()) return Result.fail(res.getError());
         const doc = res.getValue();
         return Result.ok(doc ? [doc] : []);
     }
 
-    async delete(id: GraphId | string): Promise<Result<void>> {
+    async delete(id: GraphId | string): Promise<Result<void, DomainError>> {
         localStorage.removeItem(this.STORAGE_KEY);
         return Result.ok();
     }
 
-    async listRecent(limit: number): Promise<Result<GraphDocument[]>> {
+    async listRecent(limit: number): Promise<Result<GraphDocument[], DomainError>> {
         return this.findByUserId('any');
     }
 }
