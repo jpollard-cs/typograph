@@ -59,7 +59,8 @@ function formatDomainError(error: DomainError): string {
         case 'authorization/permission-denied':
             return `Permission denied for ${error.action} on ${error.resource}`;
         default:
-            return 'An error occurred';
+            // This should never happen as all error types are covered above
+            return 'An unexpected error occurred. Please try again.';
     }
 }
 
