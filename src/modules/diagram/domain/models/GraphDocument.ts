@@ -96,7 +96,7 @@ export class GraphDocument {
         props.edges.forEach(e => edgeMap.set(e.id.toString(), e));
 
         const graphIdRes = GraphId.fromString(props.id);
-        if (graphIdRes.isFailure()) return Result.fail(DomainErrors.customValidation(graphIdRes.getError())); // GraphId is EntityId -> string error
+        if (graphIdRes.isFailure()) return Result.fail(graphIdRes.getError());
 
         const userId = props.userId ? UserId.fromString(props.userId).getValue() : undefined;
 
@@ -136,9 +136,7 @@ export class GraphDocument {
 
             const positionResult = Position.create(pos.x, pos.y);
             if (positionResult.isFailure()) {
-                const error = positionResult.getError();
-                if (typeof error === 'string') return Result.fail(DomainErrors.customValidation(error));
-                return Result.fail(error as DomainError);
+                return Result.fail(positionResult.getError());
             }
 
             events.push(EventFactory.nodeMoved(pos.nodeId, positionResult.getValue()));
@@ -256,9 +254,7 @@ export class GraphDocument {
 
         const posResult = Position.create(position.x, position.y);
         if (posResult.isFailure()) {
-            const error = posResult.getError();
-            if (typeof error === 'string') return Result.fail(DomainErrors.customValidation(error));
-            return Result.fail(error as DomainError);
+            return Result.fail(posResult.getError());
         }
 
         const event = EventFactory.nodeMoved(id.toString(), posResult.getValue());
@@ -271,7 +267,7 @@ export class GraphDocument {
     }
 
     addEdge(edge: Edge): Result<void, DomainError> {
-        if (this._edges.has(edge.id.toString())) return Result.fail(DomainErrors.customValidation('Edge already exists'));
+        if (this._edges.has(edge.id.toString())) return Result.fail(DomainErrors.edgeAlreadyExists(edge.id.toString()));
         if (!this._nodes.has(edge.source)) return Result.fail(DomainErrors.nodeNotFound(edge.source));
         if (!this._nodes.has(edge.target)) return Result.fail(DomainErrors.nodeNotFound(edge.target));
 

@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { GraphDocument } from '../GraphDocument';
 import { Node } from '../Node';
 import { Position } from '../Position';
-import { NodeId } from '../../shared/EntityId';
+import { NodeId, EdgeId } from '../../shared/EntityId';
+import { Edge } from '../Edge';
 
 describe('GraphDocument Aggregate', () => {
     it('should create a valid document', () => {
@@ -136,6 +137,100 @@ describe('GraphDocument Aggregate', () => {
 
             doc.redo();
             expect(doc.nodes.length).toBe(1);
+        });
+    });
+
+    describe('Error handling with specific domain errors', () => {
+        it('should return edgeAlreadyExists error when adding duplicate edge', () => {
+            const doc = GraphDocument.create({ title: 'Test' }).getValue();
+            const node1 = Node.create({
+                id: 'n1',
+                type: 'default',
+                label: 'Node 1',
+                position: Position.create(0, 0).getValue()
+            }).getValue();
+            const node2 = Node.create({
+                id: 'n2',
+                type: 'default',
+                label: 'Node 2',
+                position: Position.create(100, 100).getValue()
+            }).getValue();
+
+            doc.addNode(node1);
+            doc.addNode(node2);
+
+            const edgeId = EdgeId.fromString('e1').getValue();
+            const edge = new Edge(edgeId, 'n1', 'n2', 'edge');
+
+            const res1 = doc.addEdge(edge);
+            expect(res1.isSuccess()).toBe(true);
+
+            const res2 = doc.addEdge(edge);
+            expect(res2.isFailure()).toBe(true);
+            const error = res2.getError();
+            expect(error.type).toBe('conflict/edge-already-exists');
+            if (error.type === 'conflict/edge-already-exists') {
+                expect(error.edgeId).toBe('e1');
+            }
+        });
+
+        it('should return invalidFormat error when restoring with empty graph id', () => {
+            const res = GraphDocument.restore({
+                id: '',
+                title: 'Test',
+                nodes: [],
+                edges: [],
+                events: [],
+                cursor: 0
+            });
+            expect(res.isFailure()).toBe(true);
+            const error = res.getError();
+            expect(error.type).toBe('validation/invalid-format');
+            if (error.type === 'validation/invalid-format') {
+                expect(error.field).toBe('GraphId');
+            }
+        });
+
+        it('should return invalidFormat error when moving node to invalid position', () => {
+            const doc = GraphDocument.create({ title: 'Test' }).getValue();
+            const node = Node.create({
+                id: 'n1',
+                type: 'default',
+                label: 'Node 1',
+                position: Position.create(0, 0).getValue()
+            }).getValue();
+
+            doc.addNode(node);
+
+            const res = doc.moveNode(node.id, { x: Infinity, y: 0 });
+            expect(res.isFailure()).toBe(true);
+            const error = res.getError();
+            expect(error.type).toBe('validation/invalid-format');
+            if (error.type === 'validation/invalid-format') {
+                expect(error.field).toBe('coordinates');
+            }
+        });
+
+        it('should return invalidFormat error when applying layout with invalid positions', () => {
+            const doc = GraphDocument.create({ title: 'Test' }).getValue();
+            const node = Node.create({
+                id: 'n1',
+                type: 'default',
+                label: 'Node 1',
+                position: Position.create(0, 0).getValue()
+            }).getValue();
+
+            doc.addNode(node);
+
+            const res = doc.applyLayout([
+                { nodeId: 'n1', x: NaN, y: 100 }
+            ]);
+            expect(res.isFailure()).toBe(true);
+            const error = res.getError();
+            expect(error.type).toBe('validation/invalid-format');
+            if (error.type === 'validation/invalid-format') {
+                expect(error.field).toBe('coordinates');
+            }
         });
     });
 });

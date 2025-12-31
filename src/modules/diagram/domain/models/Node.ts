@@ -66,7 +66,7 @@ export class Node extends Entity<NodeId> {
         data?: any;
     }): Result<Node, DomainError> {
         const idResult = NodeId.fromString(props.id);
-        if (idResult.isFailure()) return Result.fail(DomainErrors.customValidation(idResult.getError())); // EntityId returns string
+        if (idResult.isFailure()) return Result.fail(idResult.getError());
 
         const posResult = Position.create(props.position.x, props.position.y);
         if (posResult.isFailure()) {

@@ -59,4 +59,28 @@ describe('DomainErrors', () => {
             })
         })
     })
+
+    describe('invalidFormat', () => {
+        it('should create a ValidationError with the correct type, field, format, and value', () => {
+            const error = DomainErrors.invalidFormat('GraphId', 'non-empty string', '(empty)')
+
+            expect(error).toEqual({
+                type: 'validation/invalid-format',
+                field: 'GraphId',
+                format: 'non-empty string',
+                value: '(empty)'
+            })
+        })
+    })
+
+    describe('edgeAlreadyExists', () => {
+        it('should create a ConflictError with the correct type and edgeId', () => {
+            const error = DomainErrors.edgeAlreadyExists('edge-123')
+
+            expect(error).toEqual({
+                type: 'conflict/edge-already-exists',
+                edgeId: 'edge-123'
+            })
+        })
+    })
 })
