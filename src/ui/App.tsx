@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
 import { ReactFlow, Background, Controls, MiniMap, ReactFlowProvider, useEdgesState, useNodesState, useReactFlow, type NodeMouseHandler, type Node } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { BoxNode } from '../nodes/BoxNode'
-import type { TGraphDoc, TGraphState, TGraphEvent, TGraphNode, TGraphEdge } from '../core/graphSchema'
+import type { TGraphDoc, TGraphState, TGraphEvent, TGraphNode, TGraphEdge, TTheme, TMermaidTheme, TBackgroundPattern } from '../core/graphSchema'
 import { GraphDoc, DEFAULT_DOC, getDefaultDocWithLayout } from '../core/graphSchema'
 import { elkLayout } from '../core/elkLayout'
 import { DEFAULT_CONFIG } from '../core/config'
@@ -25,6 +25,7 @@ import { GraphDocument } from '../modules/diagram/domain/models/GraphDocument'
 import { Node as DomainNode } from '../modules/diagram/domain/models/Node'
 import { Edge as DomainEdge } from '../modules/diagram/domain/models/Edge'
 import { cryptoRandomId } from '../core/history'
+import { GraphDocumentMapper } from '../modules/diagram/infrastructure/mappers/GraphDocumentMapper'
 
 const NODE_TYPES = { box: BoxNode }
 
@@ -83,7 +84,8 @@ function Shell() {
   const [rfNodes, setRFNodes, onNodesChangeRF] = useNodesState<any>([])
   const [rfEdges, setRFEdges, onEdgesChangeRF] = useEdgesState<any>([])
 
-
+  // Ref for file input
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     localStorage.setItem('diagram-manager.showMinimap', String(showMinimap))
@@ -341,6 +343,115 @@ function Shell() {
     })
   }
 
+  // Export/Import Handlers
+  const handleExportJSON = useCallback(() => {
+    if (!doc) return
+    const dto = GraphDocumentMapper.toDTO(doc)
+    const json = JSON.stringify(dto, null, 2)
+    download(`diagram-${Date.now()}.json`, json)
+  }, [doc])
+
+  const handleExportSnapshot = useCallback(() => {
+    if (!doc) return
+    const html = generateHTMLSnapshot(doc, rfNodes, rfEdges)
+    download(`diagram-snapshot-${Date.now()}.html`, html)
+  }, [doc, rfNodes, rfEdges])
+
+  const handleImportJSON = useCallback((file: File) => {
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      try {
+        const dto = JSON.parse(e.target?.result as string)
+        const validated = GraphDoc.parse(dto)
+        const restored = GraphDocumentMapper.toDomain(validated)
+        // Replace current doc with imported one
+        // Since useGraphDocument manages the doc, we need to use the domain methods
+        // For now, we'll reload from localStorage after saving
+        localStorage.setItem('diagram-manager.doc', JSON.stringify(dto))
+        window.location.reload()
+      } catch (err) {
+        console.error('Import failed:', err)
+        alert('Failed to import: Invalid JSON format')
+      }
+    }
+    reader.readAsText(file)
+  }, [])
+
+  const handlePluginExport = useCallback(async (format: string) => {
+    if (!doc) return
+    const plugin = pluginRegistry.getExportPlugin(format)
+    if (!plugin) return
+    
+    try {
+      const config = doc.configuration || DEFAULT_CONFIG
+      const output = await plugin.export(GraphDocumentMapper.toDTO(doc), config as any)
+      download(`diagram-${Date.now()}${plugin.extension}`, output)
+    } catch (err: any) {
+      console.error(`Export failed for ${format}:`, err)
+      alert(`Export failed: ${err.message}`)
+    }
+  }, [doc])
+
+  const handlePluginImport = useCallback((format: string, file: File) => {
+    const plugin = pluginRegistry.getImportPlugin(format)
+    if (!plugin) return
+    
+    const reader = new FileReader()
+    reader.onload = async (e) => {
+      try {
+        const content = e.target?.result as string
+        const dto = await plugin.import(content)
+        const validated = GraphDoc.parse(dto)
+        const restored = GraphDocumentMapper.toDomain(validated)
+        // Replace current doc with imported one
+        localStorage.setItem('diagram-manager.doc', JSON.stringify(dto))
+        window.location.reload()
+      } catch (err: any) {
+        console.error(`Import failed for ${format}:`, err)
+        alert(`Import failed: ${err.message}`)
+      }
+    }
+    reader.readAsText(file)
+  }, [])
+
+  const handlePurge = useCallback(() => {
+    if (confirm('This will delete all your diagrams. Are you sure?')) {
+      localStorage.removeItem('diagram-manager.doc')
+      window.location.reload()
+    }
+  }, [])
+
+  // Theme/Appearance Handlers
+  const handleThemeChange = useCallback((theme: TTheme) => {
+    if (!doc) return
+    domainUpdateConfiguration({ 
+      appearance: { 
+        ...doc.configuration?.appearance, 
+        theme 
+      } 
+    })
+  }, [doc, domainUpdateConfiguration])
+
+  const handleBackgroundChange = useCallback((background: TBackgroundPattern) => {
+    if (!doc) return
+    domainUpdateConfiguration({ 
+      appearance: { 
+        ...doc.configuration?.appearance, 
+        background 
+      } 
+    })
+  }, [doc, domainUpdateConfiguration])
+
+  const handleMermaidThemeChange = useCallback((mermaidTheme: TMermaidTheme) => {
+    if (!doc) return
+    domainUpdateConfiguration({ 
+      appearance: { 
+        ...doc.configuration?.appearance, 
+        mermaidTheme 
+      } 
+    })
+  }, [doc, domainUpdateConfiguration])
+
 
   if (!doc || isLoading) return <div className="loading">Loading Diagram...</div>
 
@@ -362,33 +473,33 @@ function Shell() {
 
       <div className="main-content">
         <TopMenu
-          onLayout={handleLayout} // TODO: Elk layout trigger
+          onLayout={handleLayout}
           onFit={() => fitView({ padding: 0.2 })}
           onAddNode={handleAddNode}
           onDelete={handleDeleteSelection}
-          onConnect={() => { }}
+          onConnect={() => setLinkMode(prev => !prev)}
           onUndo={domainUndo}
           onRedo={domainRedo}
-          onPurge={() => { }}
-          onExportJSON={() => { }}
-          onExportSnapshot={() => { }}
-          onImportJSON={() => { }}
+          onPurge={handlePurge}
+          onExportJSON={handleExportJSON}
+          onExportSnapshot={handleExportSnapshot}
+          onImportJSON={handleImportJSON}
           onShowHistory={() => setShowEventLog(true)}
-          unsavedCount={doc.events.length} // Rough proxy
+          unsavedCount={doc.events.length}
           selectionCount={selectionCount}
           showMinimap={showMinimap}
           onToggleMinimap={() => setShowMinimap(s => !s)}
           availableTypes={doc.configuration?.nodeTypes || []}
           exportPlugins={pluginRegistry.getAllExportPlugins()}
           importPlugins={pluginRegistry.getAllImportPlugins()}
-          onExport={() => { }}
-          onImport={() => { }}
+          onExport={handlePluginExport}
+          onImport={handlePluginImport}
           theme={doc.theme}
-          onThemeChange={() => { }}
-          background={'dots'}
-          onBackgroundChange={() => { }}
-          mermaidTheme={'default'}
-          onMermaidThemeChange={() => { }}
+          onThemeChange={handleThemeChange}
+          background={doc.configuration?.appearance?.background || 'dots'}
+          onBackgroundChange={handleBackgroundChange}
+          mermaidTheme={doc.configuration?.appearance?.mermaidTheme || 'default'}
+          onMermaidThemeChange={handleMermaidThemeChange}
           layoutAlgorithm={doc.configuration?.layout?.algorithm || 'layered'}
           onLayoutAlgorithmChange={(algo) => handleConfigChange('algorithm', algo)}
           layoutDirection={doc.configuration?.layout?.direction || 'DOWN'}
@@ -444,7 +555,7 @@ function Shell() {
           nodeTypes={doc.configuration?.nodeTypes || []}
           onAddNode={handleAddNode}
           onDeleteSelected={handleDeleteSelection}
-          onConnect={() => { }}
+          onConnect={() => setLinkMode(prev => !prev)}
           linkMode={linkMode}
           onLinkModeChange={setLinkMode}
           linkModeSelectionCount={linkModeFirstNode ? 1 : 0}
@@ -497,4 +608,55 @@ function download(name: string, text: string) {
   a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
   a.download = name
   a.click()
+}
+
+function generateHTMLSnapshot(doc: GraphDocument, nodes: any[], edges: any[]): string {
+  // Generate a standalone HTML file with embedded diagram
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <title>${doc.title} - Diagram Snapshot</title>
+  <meta charset="utf-8">
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 1200px;
+      margin: 40px auto;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    h1 {
+      color: #333;
+      border-bottom: 2px solid #007bff;
+      padding-bottom: 10px;
+    }
+    .metadata {
+      background: white;
+      padding: 15px;
+      border-radius: 8px;
+      margin: 20px 0;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    pre {
+      background: #1e1e1e;
+      color: #d4d4d4;
+      padding: 20px;
+      border-radius: 8px;
+      overflow-x: auto;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+  </style>
+</head>
+<body>
+  <h1>${doc.title}</h1>
+  <div class="metadata">
+    <p><strong>Nodes:</strong> ${nodes.length}</p>
+    <p><strong>Edges:</strong> ${edges.length}</p>
+    <p><strong>Theme:</strong> ${doc.theme}</p>
+    <p><strong>Exported:</strong> ${new Date().toLocaleString()}</p>
+  </div>
+  <h2>Diagram Data (JSON)</h2>
+  <pre>${JSON.stringify(GraphDocumentMapper.toDTO(doc), null, 2)}</pre>
+</body>
+</html>`
 }
