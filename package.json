@@ -12,6 +12,7 @@
     "test": "vitest",
     "validate": "npm run typecheck && npm run lint:check && npm run format:check && npm run test:ci",
     "security": "socket npm audit --strict",
+    "security:ci": "socket npm audit --strict",
     "security:report": "socket report create --view",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives",
     "lint:check": "eslint . --ext ts,tsx --report-unused-disable-directives",
