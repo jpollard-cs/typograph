@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+
 import { elkLayout } from '../elkLayout'
+
 import type { TGraphState } from '../graphSchema'
 
 // Mock elkjs class
@@ -10,7 +12,7 @@ vi.mock('elkjs/lib/elk.bundled.js', () => {
       layout(graph: any) {
         return mockLayout(graph)
       }
-    }
+    },
   }
 })
 
@@ -18,11 +20,9 @@ describe('elkLayout', () => {
   const mockState: TGraphState = {
     nodes: [
       { id: '1', type: 'box', label: 'Node 1', position: { x: 0, y: 0 }, data: {} },
-      { id: '2', type: 'box', label: 'Node 2', position: { x: 0, y: 0 }, data: {} }
+      { id: '2', type: 'box', label: 'Node 2', position: { x: 0, y: 0 }, data: {} },
     ],
-    edges: [
-      { id: 'e1-2', source: '1', target: '2' }
-    ]
+    edges: [{ id: 'e1-2', source: '1', target: '2' }],
   }
 
   beforeEach(() => {
@@ -35,8 +35,8 @@ describe('elkLayout', () => {
         children: graph.children.map((n: any) => ({
           ...n,
           x: 0,
-          y: 0
-        }))
+          y: 0,
+        })),
       }
     })
   })

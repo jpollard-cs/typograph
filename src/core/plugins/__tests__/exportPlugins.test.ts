@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest'
+
+import { DEFAULT_CONFIG } from '../../config'
+import { HtmlExportPlugin } from '../exporters/htmlExporter'
 import { JsonExportPlugin } from '../exporters/jsonExporter'
 import { SnapshotExportPlugin } from '../exporters/snapshotExporter'
-import { HtmlExportPlugin } from '../exporters/htmlExporter'
-import { DEFAULT_CONFIG } from '../../config'
+
 import type { TGraphDoc } from '../../graphSchema'
 
 const mockDoc: TGraphDoc = {
@@ -12,7 +14,7 @@ const mockDoc: TGraphDoc = {
   theme: 'light',
   snapshot: {
     nodes: [],
-    edges: []
+    edges: [],
   },
   events: [
     {
@@ -20,16 +22,18 @@ const mockDoc: TGraphDoc = {
       ts: Date.now(),
       actor: 'user',
       op: 'add_node',
-      payload: { node: { id: 'n1', type: 'service', label: 'Service A', position: { x: 0, y: 0 }, data: {} } }
-    }
-  ]
+      payload: {
+        node: { id: 'n1', type: 'service', label: 'Service A', position: { x: 0, y: 0 }, data: {} },
+      },
+    },
+  ],
 }
 
 describe('JsonExportPlugin', () => {
   it('should export document as JSON', async () => {
     const plugin = new JsonExportPlugin()
     const result = await plugin.export(mockDoc, DEFAULT_CONFIG)
-    
+
     expect(result).toBeTypeOf('string')
     const parsed = JSON.parse(result)
     expect(parsed.kind).toBe('orchestrator.graph')
@@ -51,7 +55,7 @@ describe('SnapshotExportPlugin', () => {
   it('should export document without events', async () => {
     const plugin = new SnapshotExportPlugin()
     const result = await plugin.export(mockDoc, DEFAULT_CONFIG)
-    
+
     expect(result).toBeTypeOf('string')
     const parsed = JSON.parse(result)
     expect(parsed.kind).toBe('orchestrator.graph')
@@ -62,7 +66,7 @@ describe('SnapshotExportPlugin', () => {
   it('should preserve snapshot state', async () => {
     const plugin = new SnapshotExportPlugin()
     const result = await plugin.export(mockDoc, DEFAULT_CONFIG)
-    
+
     const parsed = JSON.parse(result)
     expect(parsed.snapshot.nodes).toHaveLength(1)
     expect(parsed.snapshot.nodes[0].id).toBe('n1')
@@ -81,7 +85,7 @@ describe('HtmlExportPlugin', () => {
   it('should export document as HTML', async () => {
     const plugin = new HtmlExportPlugin()
     const result = await plugin.export(mockDoc, DEFAULT_CONFIG)
-    
+
     expect(result).toBeTypeOf('string')
     expect(result).toContain('<!DOCTYPE html>')
     expect(result).toContain('<html')
@@ -91,7 +95,7 @@ describe('HtmlExportPlugin', () => {
   it('should embed document data in HTML', async () => {
     const plugin = new HtmlExportPlugin()
     const result = await plugin.export(mockDoc, DEFAULT_CONFIG)
-    
+
     expect(result).toContain('orchestrator.graph')
     expect(result).toContain('Service A')
   })

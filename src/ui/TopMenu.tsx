@@ -1,448 +1,547 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
-import { DEFAULT_CONFIG } from '../core/config'
-import type { TGraphNode, TTheme, TBackgroundPattern, TLayoutAlgorithm, TLayoutDirection, TEdgeRouting, TMermaidTheme } from '../core/graphSchema'
+
 import { LayoutSettings } from './LayoutSettings'
+
+import type {
+  TTheme,
+  TBackgroundPattern,
+  TLayoutAlgorithm,
+  TLayoutDirection,
+  TEdgeRouting,
+  TMermaidTheme,
+} from '../core/graphSchema'
 import type { IExportPlugin, IImportPlugin } from '../core/plugins/types'
 
 type Props = {
-    onLayout: () => void
-    onFit: () => void
-    onAddNode: (kind: string) => void
-    onDelete: () => void
-    onConnect: () => void
-    onUndo: () => void
-    onRedo: () => void
-    onPurge: () => void
-    onExportJSON: () => void
-    onExportSnapshot: () => void
-    onImportJSON: (file: File) => void
-    onShowHistory: () => void
-    unsavedCount: number
-    selectionCount: number
-    showMinimap: boolean
-    onToggleMinimap: () => void
-    availableTypes: Array<{ type: string, label: string, icon?: string }>
+  onLayout: () => void
+  onFit: () => void
+  onAddNode: (kind: string) => void
+  onDelete: () => void
+  onConnect: () => void
+  onUndo: () => void
+  onRedo: () => void
+  onPurge: () => void
+  onExportJSON: () => void
+  onExportSnapshot: () => void
+  onImportJSON: (file: File) => void
+  onShowHistory: () => void
+  unsavedCount: number
+  selectionCount: number
+  showMinimap: boolean
+  onToggleMinimap: () => void
+  availableTypes: Array<{ type: string; label: string; icon?: string }>
 
-    // Plugin support
-    exportPlugins?: IExportPlugin[]
-    importPlugins?: IImportPlugin[]
-    onExport?: (format: string) => void
-    onImport?: (format: string, file: File) => void
+  // Plugin support
+  exportPlugins?: IExportPlugin[]
+  importPlugins?: IImportPlugin[]
+  onExport?: (format: string) => void
+  onImport?: (format: string, file: File) => void
 
-    // Theme and appearance
-    theme: TTheme
-    onThemeChange: (theme: TTheme) => void
-    background: TBackgroundPattern
-    onBackgroundChange: (bg: TBackgroundPattern) => void
-    mermaidTheme: TMermaidTheme
-    onMermaidThemeChange: (theme: TMermaidTheme) => void
+  // Theme and appearance
+  theme: TTheme
+  onThemeChange: (theme: TTheme) => void
+  background: TBackgroundPattern
+  onBackgroundChange: (bg: TBackgroundPattern) => void
+  mermaidTheme: TMermaidTheme
+  onMermaidThemeChange: (theme: TMermaidTheme) => void
 
-    // Layout settings
-    layoutAlgorithm: TLayoutAlgorithm
-    onLayoutAlgorithmChange: (algo: TLayoutAlgorithm) => void
-    layoutDirection: TLayoutDirection
-    onLayoutDirectionChange: (dir: TLayoutDirection) => void
-    edgeRouting: TEdgeRouting
-    onEdgeRoutingChange: (routing: TEdgeRouting) => void
-    nodeSpacing?: number
-    onNodeSpacingChange?: (spacing: number) => void
-    layerSpacing?: number
-    onLayerSpacingChange?: (spacing: number) => void
-    nodeCount?: number
+  // Layout settings
+  layoutAlgorithm: TLayoutAlgorithm
+  onLayoutAlgorithmChange: (algo: TLayoutAlgorithm) => void
+  layoutDirection: TLayoutDirection
+  onLayoutDirectionChange: (dir: TLayoutDirection) => void
+  edgeRouting: TEdgeRouting
+  onEdgeRoutingChange: (routing: TEdgeRouting) => void
+  nodeSpacing?: number
+  onNodeSpacingChange?: (spacing: number) => void
+  layerSpacing?: number
+  onLayerSpacingChange?: (spacing: number) => void
+  nodeCount?: number
 }
 
 export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) => void }) {
-    const [activeMenu, setActiveMenu] = useState<string | null>(null)
-    const fileInputRef = useRef<HTMLInputElement>(null)
-    const importFileInputRefs = useRef<Record<string, HTMLInputElement | null>>({})
-    const menuRef = useRef<HTMLDivElement>(null)
-    const [isMobile, setIsMobile] = useState(false)
+  const [activeMenu, setActiveMenu] = useState<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const importFileInputRefs = useRef<Record<string, HTMLInputElement | null>>({})
+  const menuRef = useRef<HTMLDivElement>(null)
+  const [isMobile, setIsMobile] = useState(false)
 
-    // Detect mobile
-    useEffect(() => {
-        const checkMobile = () => setIsMobile(window.innerWidth < 768)
-        checkMobile()
-        window.addEventListener('resize', checkMobile)
-        return () => window.removeEventListener('resize', checkMobile)
-    }, [])
+  // Detect mobile
+  useEffect(() => {
+    const checkMobile = () => setIsMobile(window.innerWidth < 768)
+    checkMobile()
+    window.addEventListener('resize', checkMobile)
+    return () => window.removeEventListener('resize', checkMobile)
+  }, [])
 
-    // Notify parent when menu state changes
-    // Note: Parent should memoize onMenuStateChange with useCallback to avoid unnecessary re-renders
-    useEffect(() => {
-        props.onMenuStateChange?.(activeMenu !== null)
-    }, [activeMenu, props.onMenuStateChange])
+  // Notify parent when menu state changes
+  // Note: Parent should memoize onMenuStateChange with useCallback to avoid unnecessary re-renders
+  useEffect(() => {
+    props.onMenuStateChange?.(activeMenu !== null)
+  }, [activeMenu, props.onMenuStateChange])
 
-    // Mobile: toggle on click, Desktop: hover behavior
-    const handleMenuClick = useCallback((menu: string) => {
-        if (isMobile) {
-            setActiveMenu(prev => prev === menu ? null : menu)
-        }
-    }, [isMobile])
+  // Mobile: toggle on click, Desktop: hover behavior
+  const handleMenuClick = useCallback(
+    (menu: string) => {
+      if (isMobile) {
+        setActiveMenu((prev) => (prev === menu ? null : menu))
+      }
+    },
+    [isMobile]
+  )
 
-    const handleMouseEnter = (menu: string) => {
-        if (!isMobile) setActiveMenu(menu)
-    }
-    const handleMouseLeave = () => {
-        if (!isMobile) setActiveMenu(null)
-    }
+  const handleMouseEnter = (menu: string) => {
+    if (!isMobile) setActiveMenu(menu)
+  }
+  const handleMouseLeave = () => {
+    if (!isMobile) setActiveMenu(null)
+  }
 
-    // Close menu on outside click (mobile)
-    useEffect(() => {
-        if (!isMobile || !activeMenu) return
+  // Close menu on outside click (mobile)
+  useEffect(() => {
+    if (!isMobile || !activeMenu) return
 
-        const handleOutsideClick = (e: MouseEvent | TouchEvent) => {
-            const target = e.target as HTMLElement
-            // If clicking outside the menu bar
-            if (menuRef.current && !menuRef.current.contains(target)) {
-                setActiveMenu(null)
-            }
-        }
-
-        // Use bubble phase to avoid conflicts with other event handlers
-        // (capture phase was causing issues with menu overlay and dropdown interactions)
-        document.addEventListener('touchstart', handleOutsideClick, false)
-        document.addEventListener('mousedown', handleOutsideClick, false)
-
-        return () => {
-            document.removeEventListener('touchstart', handleOutsideClick, false)
-            document.removeEventListener('mousedown', handleOutsideClick, false)
-        }
-    }, [isMobile, activeMenu])
-
-    // Close menu handler for buttons
-    const closeMenu = useCallback(() => {
+    const handleOutsideClick = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as HTMLElement
+      // If clicking outside the menu bar
+      if (menuRef.current && !menuRef.current.contains(target)) {
         setActiveMenu(null)
-    }, [])
+      }
+    }
 
-    // Handle menu item click - close after action on mobile
-    const handleMenuItemClick = useCallback((action: () => void) => {
-        action()
-        if (isMobile) {
-            setActiveMenu(null)
+    // Use bubble phase to avoid conflicts with other event handlers
+    // (capture phase was causing issues with menu overlay and dropdown interactions)
+    document.addEventListener('touchstart', handleOutsideClick, false)
+    document.addEventListener('mousedown', handleOutsideClick, false)
+
+    return () => {
+      document.removeEventListener('touchstart', handleOutsideClick, false)
+      document.removeEventListener('mousedown', handleOutsideClick, false)
+    }
+  }, [isMobile, activeMenu])
+
+  // Close menu handler for buttons
+  const closeMenu = useCallback(() => {
+    setActiveMenu(null)
+  }, [])
+
+  // Handle menu item click - close after action on mobile
+  const handleMenuItemClick = useCallback(
+    (action: () => void) => {
+      action()
+      if (isMobile) {
+        setActiveMenu(null)
+      }
+    },
+    [isMobile]
+  )
+
+  const [filter, setFilter] = useState('')
+
+  useEffect(() => {
+    if (activeMenu !== 'insert') {
+      setFilter('')
+    }
+  }, [activeMenu])
+
+  // Handler for import file changes
+  const handleImportFileChange = useCallback(
+    (format: string) => {
+      return (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (e.target.files?.[0]) {
+          props.onImport?.(format, e.target.files[0])
+          e.target.value = '' // Reset input
         }
-    }, [isMobile])
+      }
+    },
+    [props]
+  )
 
-    const [filter, setFilter] = useState('')
+  const quickTypes = props.availableTypes.slice(0, 5)
+  const otherTypes = props.availableTypes.filter(
+    (t) =>
+      t.label.toLowerCase().includes(filter.toLowerCase()) &&
+      (!filter ? !quickTypes.includes(t) : true)
+  )
 
-    useEffect(() => {
-        if (activeMenu !== 'insert') {
-            setFilter('')
-        }
-    }, [activeMenu])
+  return (
+    <div className="top-menu" ref={menuRef}>
+      {/* Mobile overlay for tap-outside dismiss */}
+      {isMobile && activeMenu && <div className="menu-overlay" onClick={closeMenu} />}
 
-    // Handler for import file changes
-    const handleImportFileChange = useCallback((format: string) => {
-        return (e: React.ChangeEvent<HTMLInputElement>) => {
-            if (e.target.files?.[0]) {
-                props.onImport?.(format, e.target.files[0])
-                e.target.value = '' // Reset input
-            }
-        }
-    }, [props])
-
-    const quickTypes = props.availableTypes.slice(0, 5)
-    const otherTypes = props.availableTypes.filter(t =>
-        t.label.toLowerCase().includes(filter.toLowerCase()) &&
-        (!filter ? !quickTypes.includes(t) : true)
-    )
-
-    return (
-        <div className="top-menu" ref={menuRef}>
-            {/* Mobile overlay for tap-outside dismiss */}
-            {isMobile && activeMenu && (
-                <div className="menu-overlay" onClick={closeMenu} />
-            )}
-
-            <div className="menu-bar">
-                <div className="menu-group" onMouseEnter={() => handleMouseEnter('file')} onMouseLeave={handleMouseLeave}>
-                    <button
-                        className={`menu-btn ${activeMenu === 'file' ? 'active' : ''}`}
-                        onClick={() => handleMenuClick('file')}
-                    >
-                        File
-                    </button>
-                    {activeMenu === 'file' && (
-                        <div className="dropdown">
-                            {isMobile && (
-                                <div className="dropdown-header">
-                                    <span>File</span>
-                                    <button className="dropdown-close" onClick={closeMenu}>✕</button>
-                                </div>
-                            )}
-
-                            {/* Dynamic Export Plugins */}
-                            {props.exportPlugins && props.exportPlugins.length > 0 ? (
-                                props.exportPlugins.map(plugin => (
-                                    <button
-                                        key={plugin.format}
-                                        onClick={() => handleMenuItemClick(() => props.onExport?.(plugin.format))}
-                                    >
-                                        {plugin.menuLabel} {plugin.format === 'json' && props.unsavedCount > 0 && `(${props.unsavedCount}*)`}
-                                    </button>
-                                ))
-                            ) : (
-                                <>
-                                    <button onClick={() => handleMenuItemClick(props.onExportJSON)}>
-                                        Export JSON {props.unsavedCount > 0 && `(${props.unsavedCount}*)`}
-                                    </button>
-                                    <button onClick={() => handleMenuItemClick(props.onExportSnapshot)}>Export Snapshot (HTML)</button>
-                                </>
-                            )}
-
-                            <div className="separator" />
-
-                            {/* Dynamic Import Plugins */}
-                            {props.importPlugins && props.importPlugins.length > 0 ? (
-                                props.importPlugins.map(plugin => (
-                                    <div key={plugin.format}>
-                                        <button onClick={() => handleMenuItemClick(() => {
-                                            importFileInputRefs.current[plugin.format]?.click()
-                                        })}>
-                                            {plugin.menuLabel}
-                                        </button>
-                                        <input
-                                            ref={el => { importFileInputRefs.current[plugin.format] = el }}
-                                            type="file"
-                                            accept={plugin.extensions.join(',')}
-                                            onChange={handleImportFileChange(plugin.format)}
-                                            style={{ display: 'none' }}
-                                        />
-                                    </div>
-                                ))
-                            ) : (
-                                <button onClick={() => handleMenuItemClick(() => fileInputRef.current?.click())}>Import JSON...</button>
-                            )}
-
-                            <button onClick={() => handleMenuItemClick(props.onPurge)} className="danger" style={{ marginTop: 8 }}>Clear All</button>
-                        </div>
-                    )}
+      <div className="menu-bar">
+        <div
+          className="menu-group"
+          onMouseEnter={() => handleMouseEnter('file')}
+          onMouseLeave={handleMouseLeave}
+        >
+          <button
+            className={`menu-btn ${activeMenu === 'file' ? 'active' : ''}`}
+            onClick={() => handleMenuClick('file')}
+          >
+            File
+          </button>
+          {activeMenu === 'file' && (
+            <div className="dropdown">
+              {isMobile && (
+                <div className="dropdown-header">
+                  <span>File</span>
+                  <button className="dropdown-close" onClick={closeMenu}>
+                    ✕
+                  </button>
                 </div>
+              )}
 
-                <div className="menu-group" onMouseEnter={() => handleMouseEnter('edit')} onMouseLeave={handleMouseLeave}>
+              {/* Dynamic Export Plugins */}
+              {props.exportPlugins && props.exportPlugins.length > 0 ? (
+                props.exportPlugins.map((plugin) => (
+                  <button
+                    key={plugin.format}
+                    onClick={() => handleMenuItemClick(() => props.onExport?.(plugin.format))}
+                  >
+                    {plugin.menuLabel}{' '}
+                    {plugin.format === 'json' &&
+                      props.unsavedCount > 0 &&
+                      `(${props.unsavedCount}*)`}
+                  </button>
+                ))
+              ) : (
+                <>
+                  <button onClick={() => handleMenuItemClick(props.onExportJSON)}>
+                    Export JSON {props.unsavedCount > 0 && `(${props.unsavedCount}*)`}
+                  </button>
+                  <button onClick={() => handleMenuItemClick(props.onExportSnapshot)}>
+                    Export Snapshot (HTML)
+                  </button>
+                </>
+              )}
+
+              <div className="separator" />
+
+              {/* Dynamic Import Plugins */}
+              {props.importPlugins && props.importPlugins.length > 0 ? (
+                props.importPlugins.map((plugin) => (
+                  <div key={plugin.format}>
                     <button
-                        className={`menu-btn ${activeMenu === 'edit' ? 'active' : ''}`}
-                        onClick={() => handleMenuClick('edit')}
+                      onClick={() =>
+                        handleMenuItemClick(() => {
+                          importFileInputRefs.current[plugin.format]?.click()
+                        })
+                      }
                     >
-                        Edit
+                      {plugin.menuLabel}
                     </button>
-                    {activeMenu === 'edit' && (
-                        <div className="dropdown">
-                            {isMobile && (
-                                <div className="dropdown-header">
-                                    <span>Edit</span>
-                                    <button className="dropdown-close" onClick={closeMenu}>✕</button>
-                                </div>
-                            )}
-                            <button onClick={() => handleMenuItemClick(props.onDelete)} disabled={props.selectionCount === 0}>Delete Selection</button>
-                            <button onClick={() => handleMenuItemClick(props.onConnect)} disabled={props.selectionCount !== 2}>Connect Selected</button>
-                        </div>
-                    )}
-                </div>
+                    <input
+                      ref={(el) => {
+                        importFileInputRefs.current[plugin.format] = el
+                      }}
+                      type="file"
+                      accept={plugin.extensions.join(',')}
+                      onChange={handleImportFileChange(plugin.format)}
+                      style={{ display: 'none' }}
+                    />
+                  </div>
+                ))
+              ) : (
+                <button onClick={() => handleMenuItemClick(() => fileInputRef.current?.click())}>
+                  Import JSON...
+                </button>
+              )}
 
-                <div className="menu-group" onMouseEnter={() => handleMouseEnter('view')} onMouseLeave={handleMouseLeave}>
-                    <button
-                        className={`menu-btn ${activeMenu === 'view' ? 'active' : ''}`}
-                        onClick={() => handleMenuClick('view')}
-                    >
-                        View
-                    </button>
-                    {activeMenu === 'view' && (
-                        <div className="dropdown view-dropdown">
-                            {isMobile && (
-                                <div className="dropdown-header">
-                                    <span>View</span>
-                                    <button className="dropdown-close" onClick={closeMenu}>✕</button>
-                                </div>
-                            )}
-
-                            {/* Minimap Toggle - Moved to top for visibility */}
-                            <button
-                                className={`minimap-toggle ${props.showMinimap ? 'active' : ''}`}
-                                onClick={() => handleMenuItemClick(props.onToggleMinimap)}
-                            >
-                                <span className="minimap-icon"><i className="fa-solid fa-map" /></span>
-                                <span className="minimap-label">Minimap</span>
-                                <span className="pill-toggle">
-                                    <span className={`pill-knob ${props.showMinimap ? 'on' : 'off'}`} />
-                                </span>
-                            </button>
-
-                            <div className="separator" />
-
-                            {/* Layout Settings Section */}
-                            <div className="section-label">Layout</div>
-                            <div className="layout-settings-container" onClick={e => e.stopPropagation()}>
-                                <LayoutSettings
-                                    algorithm={props.layoutAlgorithm}
-                                    direction={props.layoutDirection}
-                                    edgeRouting={props.edgeRouting}
-                                    nodeSpacing={props.nodeSpacing}
-                                    layerSpacing={props.layerSpacing}
-                                    nodeCount={props.nodeCount}
-                                    onAlgorithmChange={props.onLayoutAlgorithmChange}
-                                    onDirectionChange={props.onLayoutDirectionChange}
-                                    onEdgeRoutingChange={props.onEdgeRoutingChange}
-                                    onNodeSpacingChange={props.onNodeSpacingChange}
-                                    onLayerSpacingChange={props.onLayerSpacingChange}
-                                    onApplyLayout={() => handleMenuItemClick(props.onLayout)}
-                                    compact={isMobile}
-                                />
-                            </div>
-                            <button onClick={() => handleMenuItemClick(props.onFit)}>Fit View</button>
-
-                            <div className="separator" />
-                            <div className="section-label">Theme</div>
-                            <div className="dropdown-select">
-                                <select
-                                    value={props.theme}
-                                    onChange={e => props.onThemeChange(e.target.value as TTheme)}
-                                    onClick={e => e.stopPropagation()}
-                                >
-                                    <option value="light">Light</option>
-                                    <option value="dark">Dark</option>
-                                    <option value="neutral">Neutral</option>
-                                    <option value="blueprint">Blueprint</option>
-                                    <option value="pastel">Pastel</option>
-                                </select>
-                            </div>
-
-                            <div className="section-label">Background</div>
-                            <div className="dropdown-select">
-                                <select
-                                    value={props.background}
-                                    onChange={e => props.onBackgroundChange(e.target.value as TBackgroundPattern)}
-                                    onClick={e => e.stopPropagation()}
-                                >
-                                    <option value="dots">Dots</option>
-                                    <option value="lines">Lines</option>
-                                    <option value="cross">Cross</option>
-                                    <option value="none">None</option>
-                                </select>
-                            </div>
-
-                            <div className="section-label">Mermaid Theme</div>
-                            <div className="dropdown-select">
-                                <select
-                                    value={props.mermaidTheme}
-                                    onChange={e => props.onMermaidThemeChange(e.target.value as TMermaidTheme)}
-                                    onClick={e => e.stopPropagation()}
-                                >
-                                    <option value="default">Default</option>
-                                    <option value="dark">Dark</option>
-                                    <option value="forest">Forest</option>
-                                    <option value="neutral">Neutral</option>
-                                    <option value="base">Base</option>
-                                </select>
-                            </div>
-                        </div>
-                    )}
-                </div>
-
-                <div className="menu-group" onMouseEnter={() => handleMouseEnter('history')} onMouseLeave={handleMouseLeave}>
-                    <button
-                        className={`menu-btn ${activeMenu === 'history' ? 'active' : ''}`}
-                        onClick={() => handleMenuClick('history')}
-                    >
-                        History
-                    </button>
-                    {activeMenu === 'history' && (
-                        <div className="dropdown">
-                            {isMobile && (
-                                <div className="dropdown-header">
-                                    <span>History</span>
-                                    <button className="dropdown-close" onClick={closeMenu}>✕</button>
-                                </div>
-                            )}
-                            <button onClick={() => handleMenuItemClick(props.onUndo)}>Undo</button>
-                            <button onClick={() => handleMenuItemClick(props.onRedo)}>Redo</button>
-                            <div className="separator" />
-                            <button onClick={() => handleMenuItemClick((props as any).onShowHistory)}>Event Log...</button>
-                        </div>
-                    )}
-                </div>
-
-                <div className="menu-group" onMouseEnter={() => handleMouseEnter('insert')} onMouseLeave={handleMouseLeave}>
-                    <button
-                        className={`menu-btn ${activeMenu === 'insert' ? 'active' : ''}`}
-                        onClick={() => handleMenuClick('insert')}
-                    >
-                        Insert
-                    </button>
-                    {activeMenu === 'insert' && (
-                        <div className="dropdown insert-dropdown">
-                            {isMobile && (
-                                <div className="dropdown-header">
-                                    <span>Insert Node</span>
-                                    <button className="dropdown-close" onClick={closeMenu}>✕</button>
-                                </div>
-                            )}
-                            {quickTypes.map(t => (
-                                <button key={t.type} onClick={() => handleMenuItemClick(() => props.onAddNode(t.type))}>
-                                    <span style={{ marginRight: 8, width: 16, display: 'inline-block', textAlign: 'center' }}>
-                                        {t.icon?.startsWith('fa') ? <i className={t.icon} /> : (t.icon || '🔹')}
-                                    </span>
-                                    {t.label}
-                                </button>
-                            ))}
-
-                            <div className="separator" />
-
-                            <div className="search-container">
-                                <input
-                                    className="menu-search"
-                                    placeholder="Find other..."
-                                    value={filter}
-                                    onChange={e => setFilter(e.target.value)}
-                                    autoFocus={!isMobile}
-                                    onClick={e => e.stopPropagation()}
-                                />
-                            </div>
-
-                            {filter && (
-                                <div className="filtered-list">
-                                    {otherTypes.map(t => (
-                                        <button key={t.type} onClick={() => handleMenuItemClick(() => props.onAddNode(t.type))}>
-                                            <span style={{ marginRight: 8, width: 16, display: 'inline-block', textAlign: 'center' }}>
-                                                {t.icon?.startsWith('fa') ? <i className={t.icon} /> : (t.icon || '🔹')}
-                                            </span>
-                                            {t.label}
-                                        </button>
-                                    ))}
-                                    {otherTypes.length === 0 && <div className="no-results">No matches</div>}
-                                </div>
-                            )}
-                        </div>
-                    )}
-                </div>
+              <button
+                onClick={() => handleMenuItemClick(props.onPurge)}
+                className="danger"
+                style={{ marginTop: 8 }}
+              >
+                Clear All
+              </button>
             </div>
+          )}
+        </div>
 
-            <div className="toolbar-actions">
-                {props.selectionCount === 2 && (
-                    <button className="action-btn primary" onClick={props.onConnect}>
-                        Connect Nodes
-                    </button>
-                )}
-                {props.selectionCount > 0 && (
-                    <button className="action-btn" onClick={props.onDelete}>
-                        Delete ({props.selectionCount})
-                    </button>
-                )}
+        <div
+          className="menu-group"
+          onMouseEnter={() => handleMouseEnter('edit')}
+          onMouseLeave={handleMouseLeave}
+        >
+          <button
+            className={`menu-btn ${activeMenu === 'edit' ? 'active' : ''}`}
+            onClick={() => handleMenuClick('edit')}
+          >
+            Edit
+          </button>
+          {activeMenu === 'edit' && (
+            <div className="dropdown">
+              {isMobile && (
+                <div className="dropdown-header">
+                  <span>Edit</span>
+                  <button className="dropdown-close" onClick={closeMenu}>
+                    ✕
+                  </button>
+                </div>
+              )}
+              <button
+                onClick={() => handleMenuItemClick(props.onDelete)}
+                disabled={props.selectionCount === 0}
+              >
+                Delete Selection
+              </button>
+              <button
+                onClick={() => handleMenuItemClick(props.onConnect)}
+                disabled={props.selectionCount !== 2}
+              >
+                Connect Selected
+              </button>
             </div>
+          )}
+        </div>
 
-            <input
-                type="file"
-                ref={fileInputRef}
-                style={{ display: 'none' }}
-                accept=".json"
-                onChange={e => {
-                    if (e.target.files?.[0]) {
-                        props.onImportJSON(e.target.files[0])
-                        e.target.value = ''
-                    }
-                }}
-            />
+        <div
+          className="menu-group"
+          onMouseEnter={() => handleMouseEnter('view')}
+          onMouseLeave={handleMouseLeave}
+        >
+          <button
+            className={`menu-btn ${activeMenu === 'view' ? 'active' : ''}`}
+            onClick={() => handleMenuClick('view')}
+          >
+            View
+          </button>
+          {activeMenu === 'view' && (
+            <div className="dropdown view-dropdown">
+              {isMobile && (
+                <div className="dropdown-header">
+                  <span>View</span>
+                  <button className="dropdown-close" onClick={closeMenu}>
+                    ✕
+                  </button>
+                </div>
+              )}
 
-            <style>{`
+              {/* Minimap Toggle - Moved to top for visibility */}
+              <button
+                className={`minimap-toggle ${props.showMinimap ? 'active' : ''}`}
+                onClick={() => handleMenuItemClick(props.onToggleMinimap)}
+              >
+                <span className="minimap-icon">
+                  <i className="fa-solid fa-map" />
+                </span>
+                <span className="minimap-label">Minimap</span>
+                <span className="pill-toggle">
+                  <span className={`pill-knob ${props.showMinimap ? 'on' : 'off'}`} />
+                </span>
+              </button>
+
+              <div className="separator" />
+
+              {/* Layout Settings Section */}
+              <div className="section-label">Layout</div>
+              <div className="layout-settings-container" onClick={(e) => e.stopPropagation()}>
+                <LayoutSettings
+                  algorithm={props.layoutAlgorithm}
+                  direction={props.layoutDirection}
+                  edgeRouting={props.edgeRouting}
+                  nodeSpacing={props.nodeSpacing}
+                  layerSpacing={props.layerSpacing}
+                  nodeCount={props.nodeCount}
+                  onAlgorithmChange={props.onLayoutAlgorithmChange}
+                  onDirectionChange={props.onLayoutDirectionChange}
+                  onEdgeRoutingChange={props.onEdgeRoutingChange}
+                  onNodeSpacingChange={props.onNodeSpacingChange}
+                  onLayerSpacingChange={props.onLayerSpacingChange}
+                  onApplyLayout={() => handleMenuItemClick(props.onLayout)}
+                  compact={isMobile}
+                />
+              </div>
+              <button onClick={() => handleMenuItemClick(props.onFit)}>Fit View</button>
+
+              <div className="separator" />
+              <div className="section-label">Theme</div>
+              <div className="dropdown-select">
+                <select
+                  value={props.theme}
+                  onChange={(e) => props.onThemeChange(e.target.value as TTheme)}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
+                  <option value="neutral">Neutral</option>
+                  <option value="blueprint">Blueprint</option>
+                  <option value="pastel">Pastel</option>
+                </select>
+              </div>
+
+              <div className="section-label">Background</div>
+              <div className="dropdown-select">
+                <select
+                  value={props.background}
+                  onChange={(e) => props.onBackgroundChange(e.target.value as TBackgroundPattern)}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <option value="dots">Dots</option>
+                  <option value="lines">Lines</option>
+                  <option value="cross">Cross</option>
+                  <option value="none">None</option>
+                </select>
+              </div>
+
+              <div className="section-label">Mermaid Theme</div>
+              <div className="dropdown-select">
+                <select
+                  value={props.mermaidTheme}
+                  onChange={(e) => props.onMermaidThemeChange(e.target.value as TMermaidTheme)}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <option value="default">Default</option>
+                  <option value="dark">Dark</option>
+                  <option value="forest">Forest</option>
+                  <option value="neutral">Neutral</option>
+                  <option value="base">Base</option>
+                </select>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div
+          className="menu-group"
+          onMouseEnter={() => handleMouseEnter('history')}
+          onMouseLeave={handleMouseLeave}
+        >
+          <button
+            className={`menu-btn ${activeMenu === 'history' ? 'active' : ''}`}
+            onClick={() => handleMenuClick('history')}
+          >
+            History
+          </button>
+          {activeMenu === 'history' && (
+            <div className="dropdown">
+              {isMobile && (
+                <div className="dropdown-header">
+                  <span>History</span>
+                  <button className="dropdown-close" onClick={closeMenu}>
+                    ✕
+                  </button>
+                </div>
+              )}
+              <button onClick={() => handleMenuItemClick(props.onUndo)}>Undo</button>
+              <button onClick={() => handleMenuItemClick(props.onRedo)}>Redo</button>
+              <div className="separator" />
+              <button onClick={() => handleMenuItemClick((props as any).onShowHistory)}>
+                Event Log...
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div
+          className="menu-group"
+          onMouseEnter={() => handleMouseEnter('insert')}
+          onMouseLeave={handleMouseLeave}
+        >
+          <button
+            className={`menu-btn ${activeMenu === 'insert' ? 'active' : ''}`}
+            onClick={() => handleMenuClick('insert')}
+          >
+            Insert
+          </button>
+          {activeMenu === 'insert' && (
+            <div className="dropdown insert-dropdown">
+              {isMobile && (
+                <div className="dropdown-header">
+                  <span>Insert Node</span>
+                  <button className="dropdown-close" onClick={closeMenu}>
+                    ✕
+                  </button>
+                </div>
+              )}
+              {quickTypes.map((t) => (
+                <button
+                  key={t.type}
+                  onClick={() => handleMenuItemClick(() => props.onAddNode(t.type))}
+                >
+                  <span
+                    style={{
+                      marginRight: 8,
+                      width: 16,
+                      display: 'inline-block',
+                      textAlign: 'center',
+                    }}
+                  >
+                    {t.icon?.startsWith('fa') ? <i className={t.icon} /> : t.icon || '🔹'}
+                  </span>
+                  {t.label}
+                </button>
+              ))}
+
+              <div className="separator" />
+
+              <div className="search-container">
+                <input
+                  className="menu-search"
+                  placeholder="Find other..."
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                  autoFocus={!isMobile}
+                  onClick={(e) => e.stopPropagation()}
+                />
+              </div>
+
+              {filter && (
+                <div className="filtered-list">
+                  {otherTypes.map((t) => (
+                    <button
+                      key={t.type}
+                      onClick={() => handleMenuItemClick(() => props.onAddNode(t.type))}
+                    >
+                      <span
+                        style={{
+                          marginRight: 8,
+                          width: 16,
+                          display: 'inline-block',
+                          textAlign: 'center',
+                        }}
+                      >
+                        {t.icon?.startsWith('fa') ? <i className={t.icon} /> : t.icon || '🔹'}
+                      </span>
+                      {t.label}
+                    </button>
+                  ))}
+                  {otherTypes.length === 0 && <div className="no-results">No matches</div>}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="toolbar-actions">
+        {props.selectionCount === 2 && (
+          <button className="action-btn primary" onClick={props.onConnect}>
+            Connect Nodes
+          </button>
+        )}
+        {props.selectionCount > 0 && (
+          <button className="action-btn" onClick={props.onDelete}>
+            Delete ({props.selectionCount})
+          </button>
+        )}
+      </div>
+
+      <input
+        type="file"
+        ref={fileInputRef}
+        style={{ display: 'none' }}
+        accept=".json"
+        onChange={(e) => {
+          if (e.target.files?.[0]) {
+            props.onImportJSON(e.target.files[0])
+            e.target.value = ''
+          }
+        }}
+      />
+
+      <style>{`
         .top-menu {
           display: flex;
           align-items: center;
@@ -1059,6 +1158,6 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
           background: #1565c0;
         }
       `}</style>
-        </div>
-    )
+    </div>
+  )
 }

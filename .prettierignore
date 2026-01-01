@@ -1,0 +1,9 @@
+dist
+build
+node_modules
+.git
+coverage
+pnpm-lock.yaml
+package-lock.json
+*.min.js
+*.min.css

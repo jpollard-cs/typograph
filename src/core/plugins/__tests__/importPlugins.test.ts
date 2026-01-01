@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+
 import { JsonImportPlugin } from '../importers/jsonImporter'
 
 describe('JsonImportPlugin', () => {
@@ -11,15 +12,15 @@ describe('JsonImportPlugin', () => {
       theme: 'dark',
       snapshot: {
         nodes: [
-          { id: 'n1', type: 'service', label: 'Service A', position: { x: 0, y: 0 }, data: {} }
+          { id: 'n1', type: 'service', label: 'Service A', position: { x: 0, y: 0 }, data: {} },
         ],
-        edges: []
+        edges: [],
       },
-      events: []
+      events: [],
     })
 
     const result = await plugin.import(jsonContent)
-    
+
     expect(result.kind).toBe('orchestrator.graph')
     expect(result.title).toBe('Imported Diagram')
     expect(result.theme).toBe('dark')
@@ -30,13 +31,13 @@ describe('JsonImportPlugin', () => {
     const plugin = new JsonImportPlugin()
     const legacyContent = JSON.stringify({
       nodes: [
-        { id: 'n1', type: 'service', label: 'Service A', position: { x: 0, y: 0 }, data: {} }
+        { id: 'n1', type: 'service', label: 'Service A', position: { x: 0, y: 0 }, data: {} },
       ],
-      edges: []
+      edges: [],
     })
 
     const result = await plugin.import(legacyContent)
-    
+
     expect(result.kind).toBe('orchestrator.graph')
     expect(result.snapshot.nodes).toHaveLength(1)
   })
