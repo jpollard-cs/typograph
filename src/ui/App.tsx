@@ -36,6 +36,7 @@ import { BoxNode } from '../nodes/BoxNode'
 // Handler Hooks
 
 import type { DesktopPanelMode } from './RightPanel'
+import type { AppNode, AppEdge } from '../types/reactflow'
 
 const NODE_TYPES = { box: BoxNode }
 
@@ -99,8 +100,8 @@ function Shell() {
 
   const [mobilePanelMode, setMobilePanelMode] = useState<'hidden' | 'half' | 'full'>('hidden')
 
-  const [rfNodes, setRFNodes, onNodesChangeRF] = useNodesState<any>([])
-  const [rfEdges, setRFEdges, onEdgesChangeRF] = useEdgesState<any>([])
+  const [rfNodes, setRFNodes, onNodesChangeRF] = useNodesState<AppNode>([])
+  const [rfEdges, setRFEdges, onEdgesChangeRF] = useEdgesState<AppEdge>([])
 
   // Handler Hooks
   const {
@@ -183,11 +184,11 @@ function Shell() {
   )
 
   const toRFNode = useCallback(
-    (n: DomainNode) => {
+    (n: DomainNode): AppNode => {
       const typeDef = doc?.configuration?.nodeTypes?.find((t) => t.type === n.type)
       return {
         id: n.id.toString(),
-        type: 'box',
+        type: 'box' as const,
         position: { x: n.position.x, y: n.position.y },
         data: {
           label: n.label,
@@ -257,7 +258,7 @@ function Shell() {
 
     setRFNodes((currentNodes) => {
       const uiStateMap = new Map(
-        currentNodes.map((n: any) => [
+        currentNodes.map((n) => [
           n.id,
           {
             selected: n.selected,

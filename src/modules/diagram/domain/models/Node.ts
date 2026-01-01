@@ -7,8 +7,18 @@ import { Entity } from '../shared/Entity'
 import { NodeId } from '../shared/EntityId'
 import { Result } from '../shared/Result'
 
+import type { JsonObject } from '../../../../core/types/json'
+
 // Define domain events locally for now, or import if centralized.
 // Plan calls for Phase 2 to define strict events. For now, adapting to existing GraphEvent for compatibility.
+
+export interface NodeDTO {
+  id: string
+  type: string
+  label: string
+  position: { x: number; y: number }
+  data: JsonObject
+}
 
 /**
  * Node Entity.
@@ -125,7 +135,7 @@ export class Node extends Entity<NodeId> {
   }
 
   // Compat helper for DTO/Mappers
-  public toDTO(): any {
+  public toDTO(): NodeDTO {
     return {
       id: this.id.toString(),
       type: this.type,

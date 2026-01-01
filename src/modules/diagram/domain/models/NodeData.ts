@@ -1,3 +1,4 @@
+import { JsonObject, sanitizeForJson } from '../../../../core/types/json'
 import { DomainError } from '../shared/DomainError'
 import { Result } from '../shared/Result'
 
@@ -14,7 +15,7 @@ export class NodeData {
     public readonly bgColor?: string,
     public readonly textColor?: string,
     public readonly expanded?: boolean,
-    public readonly customData: Readonly<Record<string, any>> = {}
+    public readonly customData: Readonly<JsonObject> = {}
   ) {}
 
   public static empty(): NodeData {
@@ -28,7 +29,7 @@ export class NodeData {
     bgColor?: string
     textColor?: string
     expanded?: boolean
-    customData?: Record<string, any>
+    customData?: JsonObject
   }): Result<NodeData, DomainError> {
     return Result.ok(
       new NodeData(
@@ -56,25 +57,61 @@ export class NodeData {
   }
 
   // Adapt from raw object (for mapping from DTO/legacy)
-  public static fromRaw(raw: any): NodeData {
-    if (!raw) return NodeData.empty()
+  public static fromRaw(raw: unknown): NodeData {
+    if (!raw || typeof raw !== 'object') return NodeData.empty()
+
+    const input = raw as Record<string, unknown>
+
+    // Extract known fields
+    const knownFields = new Set([
+      'description',
+      'notes',
+      'tags',
+      'bgColor',
+      'textColor',
+      'expanded',
+    ])
+    const customFields: Record<string, unknown> = {}
+    for (const [key, value] of Object.entries(input)) {
+      if (!knownFields.has(key)) {
+        customFields[key] = value
+      }
+    }
+
+    // Sanitize custom data to ensure JSON-serializable
+    let safeCustomData: JsonObject = {}
+    try {
+      safeCustomData = sanitizeForJson<JsonObject>(customFields)
+    } catch {
+      // If sanitization fails (e.g., circular refs), use empty object
+      safeCustomData = {}
+    }
+
     return new NodeData(
-      raw.description,
-      raw.notes,
-      Array.isArray(raw.tags) ? raw.tags : [],
-      raw.bgColor,
-      raw.textColor,
-      raw.expanded,
-      raw // Treat rest as custom data? Or just specific fields? For now, we mix.
+      typeof input.description === 'string' ? input.description : undefined,
+      typeof input.notes === 'string' ? input.notes : undefined,
+      Array.isArray(input.tags) ? input.tags.filter((t): t is string => typeof t === 'string') : [],
+      typeof input.bgColor === 'string' ? input.bgColor : undefined,
+      typeof input.textColor === 'string' ? input.textColor : undefined,
+      typeof input.expanded === 'boolean' ? input.expanded : undefined,
+      safeCustomData
     )
   }
 
-  public toDTO(): any {
-    return {
-      description: this.description,
-      notes: this.notes,
+  public toDTO(): JsonObject {
+    const result: JsonObject = {
       tags: [...this.tags],
-      expanded: this.expanded,
+    }
+
+    if (this.description !== undefined) result.description = this.description
+    if (this.notes !== undefined) result.notes = this.notes
+    if (this.bgColor !== undefined) result.bgColor = this.bgColor
+    if (this.textColor !== undefined) result.textColor = this.textColor
+    if (this.expanded !== undefined) result.expanded = this.expanded
+
+    // Merge custom data
+    return {
+      ...result,
       ...this.customData,
     }
   }
