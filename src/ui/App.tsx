@@ -79,6 +79,7 @@ function Shell() {
     jumpTo: domainJumpTo,
     updateNode: domainUpdateNode,
     updateConfiguration: domainUpdateConfiguration,
+    updateTheme: domainUpdateTheme,
     applyLayout: domainApplyLayout,
     replaceDocument: domainReplaceDocument,
     purgeAndReset: domainPurgeAndReset,
@@ -516,14 +517,10 @@ function Shell() {
   const handleThemeChange = useCallback(
     (theme: TTheme) => {
       if (!doc) return
-      domainUpdateConfiguration({
-        appearance: {
-          ...doc.configuration?.appearance,
-          theme,
-        },
-      })
+      // Update doc.theme directly at root level (matches schema)
+      domainUpdateTheme(theme)
     },
-    [doc, domainUpdateConfiguration]
+    [doc, domainUpdateTheme]
   )
 
   const handleBackgroundChange = useCallback(
@@ -567,6 +564,8 @@ function Shell() {
           title={activeNodeDetails.label}
           content={activeNodeDetails.data.description || '*No description provided*'}
           onClose={() => setActiveNodeDetails(null)}
+          mermaidTheme={doc?.configuration?.appearance?.mermaidTheme || 'default'}
+          mermaidThemeVariables={doc?.configuration?.appearance?.mermaidThemeVariables}
         />
       )}
 

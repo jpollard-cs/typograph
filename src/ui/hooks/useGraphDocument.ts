@@ -243,6 +243,15 @@ export function useGraphDocument() {
     [doc]
   )
 
+  const updateTheme = useCallback(
+    (theme: any) => {
+      if (!doc) return
+      doc.theme = theme
+      forceUpdate()
+    },
+    [doc]
+  )
+
   const applyLayout = useCallback(
     (positions: { nodeId: string; x: number; y: number }[]) => {
       if (!doc) return
@@ -311,6 +320,7 @@ export function useGraphDocument() {
     removeNodes,
     updateNode,
     updateConfiguration,
+    updateTheme,
     applyLayout,
     save,
     undo,

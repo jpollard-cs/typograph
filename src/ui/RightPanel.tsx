@@ -637,9 +637,11 @@ export function RightPanel({
 function DescriptionEditor({
   value,
   onChange,
+  doc,
 }: {
   value: string
   onChange: (val: string) => void
+  doc: TGraphDoc
 }) {
   const [cursorOffset, setCursorOffset] = useState(0)
 
@@ -702,7 +704,12 @@ function DescriptionEditor({
               Mermaid Preview
             </span>
           </div>
-          <MermaidDiagram code={activeMermaidCode} className="mermaid-render-area" />
+          <MermaidDiagram
+            code={activeMermaidCode}
+            className="mermaid-render-area"
+            theme={doc.configuration?.appearance?.mermaidTheme || 'default'}
+            themeVariables={doc.configuration?.appearance?.mermaidThemeVariables}
+          />
         </div>
       )}
     </div>
@@ -792,6 +799,7 @@ function NodeEditor({
       <DescriptionEditor
         value={node.data.description ?? ''}
         onChange={(val) => onChange(node.id, { data: { ...node.data, description: val } })}
+        doc={doc}
       />
 
       <div className="row color-row">
