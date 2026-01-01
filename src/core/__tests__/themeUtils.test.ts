@@ -1,5 +1,7 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
+
 import { applyThemeToDOM, THEME_COLORS } from '../themeUtils'
+
 import type { TTheme } from '../graphSchema'
 
 describe('themeUtils', () => {
@@ -75,7 +77,7 @@ describe('themeUtils', () => {
 
       expect(root.style.getPropertyValue('--service')).toBe(colors.service)
       expect(root.style.getPropertyValue('--tool')).toBe(colors.tool)
-      
+
       // Verify blueprint has dark canvas
       expect(colors.bg).toBe('#0f172a') // Dark slate canvas
       // But nodes are light with dark text
@@ -112,16 +114,16 @@ describe('themeUtils', () => {
       expect(root.style.getPropertyValue('--muted')).toBe(colors.muted)
       expect(root.style.getPropertyValue('--accent')).toBe(colors.accent)
       expect(root.style.getPropertyValue('--accent-soft')).toBe(colors.accentSoft)
-      
+
       // Check node-specific text colors (always dark for readability)
       expect(root.style.getPropertyValue('--node-ink')).toBe(colors.nodeInk)
       expect(root.style.getPropertyValue('--node-muted')).toBe(colors.nodeMuted)
     })
-    
+
     it('should ensure node text colors are always dark regardless of theme', () => {
       // All themes should have dark node text colors for readability
       const themes: TTheme[] = ['light', 'dark', 'neutral', 'blueprint', 'pastel']
-      
+
       for (const theme of themes) {
         const colors = THEME_COLORS[theme]
         // Node ink should always be dark (for light node backgrounds)

@@ -1,9 +1,9 @@
-"use client"
+'use client'
 
-import * as React from "react"
-import { motion, AnimatePresence, PanInfo } from "framer-motion"
+import { motion, AnimatePresence, PanInfo } from 'framer-motion'
+import * as React from 'react'
 
-export type SheetMode = "hidden" | "half" | "full"
+export type SheetMode = 'hidden' | 'half' | 'full'
 
 interface MobileBottomSheetProps {
   mode: SheetMode
@@ -13,7 +13,7 @@ interface MobileBottomSheetProps {
 }
 
 function cn(...inputs: (string | boolean | undefined | null)[]) {
-  return inputs.filter(Boolean).join(" ")
+  return inputs.filter(Boolean).join(' ')
 }
 
 const CONTROL_BAR_HEIGHT = 80 // Approximate height of control bar + safe area
@@ -26,21 +26,23 @@ export function MobileBottomSheet({
   className,
 }: MobileBottomSheetProps) {
   const containerRef = React.useRef<HTMLDivElement>(null)
-  const [windowHeight, setWindowHeight] = React.useState(typeof window !== "undefined" ? window.innerHeight : 800)
+  const [windowHeight, setWindowHeight] = React.useState(
+    typeof window !== 'undefined' ? window.innerHeight : 800
+  )
 
   React.useEffect(() => {
     const updateHeight = () => setWindowHeight(window.innerHeight)
-    window.addEventListener("resize", updateHeight)
-    return () => window.removeEventListener("resize", updateHeight)
+    window.addEventListener('resize', updateHeight)
+    return () => window.removeEventListener('resize', updateHeight)
   }, [])
 
   const getSheetHeight = (currentMode: SheetMode): number => {
     switch (currentMode) {
-      case "hidden":
+      case 'hidden':
         return 0
-      case "half":
+      case 'half':
         return (windowHeight - TOP_MENU_HEIGHT - CONTROL_BAR_HEIGHT) * 0.5
-      case "full":
+      case 'full':
         return windowHeight - TOP_MENU_HEIGHT - CONTROL_BAR_HEIGHT
       default:
         return 0
@@ -55,19 +57,19 @@ export function MobileBottomSheet({
     const velocity = info.velocity.y
     const offset = info.offset.y
 
-    if (mode === "hidden") {
+    if (mode === 'hidden') {
       if (offset < -30 || velocity < -300) {
-        onModeChange("half")
+        onModeChange('half')
       }
-    } else if (mode === "half") {
+    } else if (mode === 'half') {
       if (offset < -50 || velocity < -400) {
-        onModeChange("full")
+        onModeChange('full')
       } else if (offset > 50 || velocity > 400) {
-        onModeChange("hidden")
+        onModeChange('hidden')
       }
-    } else if (mode === "full") {
+    } else if (mode === 'full') {
       if (offset > 50 || velocity > 400) {
-        onModeChange("half")
+        onModeChange('half')
       }
     }
   }
@@ -78,21 +80,21 @@ export function MobileBottomSheet({
     <>
       {/* Backdrop */}
       <AnimatePresence>
-        {mode !== "hidden" && (
+        {mode !== 'hidden' && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 0.4 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             className="fixed inset-0 bg-black z-40"
-            onClick={() => onModeChange("hidden")}
+            onClick={() => onModeChange('hidden')}
           />
         )}
       </AnimatePresence>
 
       {/* Sheet Container - Always at bottom */}
-      <div 
-        style={{ 
+      <div
+        style={{
           position: 'fixed',
           left: 0,
           right: 0,
@@ -101,20 +103,20 @@ export function MobileBottomSheet({
           display: 'flex',
           flexDirection: 'column',
           pointerEvents: 'none',
-          paddingBottom: "env(safe-area-inset-bottom, 0px)"
+          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         }}
       >
         {/* Sliding Panel Content */}
         <motion.div
           ref={containerRef}
           className={cn(
-            "bg-white rounded-t-2xl shadow-2xl border-t border-neutral-200 overflow-hidden pointer-events-auto",
+            'bg-white rounded-t-2xl shadow-2xl border-t border-neutral-200 overflow-hidden pointer-events-auto',
             className
           )}
           initial={{ height: 0 }}
           animate={{ height: sheetHeight }}
           transition={{
-            type: "spring",
+            type: 'spring',
             damping: 30,
             stiffness: 300,
           }}
@@ -130,7 +132,7 @@ export function MobileBottomSheet({
           </div>
 
           {/* Content */}
-          <div 
+          <div
             className="flex-1 overflow-y-auto overscroll-contain px-4"
             style={{ height: `calc(100% - 28px)` }}
           >
@@ -148,68 +150,77 @@ export function MobileBottomSheet({
                 initial={false}
                 animate={{
                   x:
-                    mode === "hidden"
+                    mode === 'hidden'
                       ? 0
-                      : mode === "half"
-                      ? "calc(100% + 6px)"
-                      : "calc(200% + 12px)",
-                  width: "calc(33.333% - 4px)",
+                      : mode === 'half'
+                        ? 'calc(100% + 6px)'
+                        : 'calc(200% + 12px)',
+                  width: 'calc(33.333% - 4px)',
                 }}
                 transition={{
-                  type: "spring",
+                  type: 'spring',
                   damping: 25,
                   stiffness: 300,
                 }}
                 style={{
-                  height: "calc(100% - 8px)",
-                  top: "4px",
-                  left: "4px",
+                  height: 'calc(100% - 8px)',
+                  top: '4px',
+                  left: '4px',
                 }}
               />
               <button
-                onClick={() => onModeChange("hidden")}
+                onClick={() => onModeChange('hidden')}
                 className={cn(
-                  "flex-1 relative z-10 px-3 py-2 text-sm font-medium rounded-lg transition-colors duration-200 min-h-[44px]",
-                  mode === "hidden"
-                    ? "text-neutral-900"
-                    : "text-neutral-500 hover:text-neutral-700"
+                  'flex-1 relative z-10 px-3 py-2 text-sm font-medium rounded-lg transition-colors duration-200 min-h-[44px]',
+                  mode === 'hidden' ? 'text-neutral-900' : 'text-neutral-500 hover:text-neutral-700'
                 )}
               >
                 <span className="flex flex-col items-center gap-0.5">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M19 9l-7 7-7-7"
+                    />
                   </svg>
                   <span className="text-xs">Hide</span>
                 </span>
               </button>
               <button
-                onClick={() => onModeChange("half")}
+                onClick={() => onModeChange('half')}
                 className={cn(
-                  "flex-1 relative z-10 px-3 py-2 text-sm font-medium rounded-lg transition-colors duration-200 min-h-[44px]",
-                  mode === "half"
-                    ? "text-neutral-900"
-                    : "text-neutral-500 hover:text-neutral-700"
+                  'flex-1 relative z-10 px-3 py-2 text-sm font-medium rounded-lg transition-colors duration-200 min-h-[44px]',
+                  mode === 'half' ? 'text-neutral-900' : 'text-neutral-500 hover:text-neutral-700'
                 )}
               >
                 <span className="flex flex-col items-center gap-0.5">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 12h16" />
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M4 12h16"
+                    />
                   </svg>
                   <span className="text-xs">Half</span>
                 </span>
               </button>
               <button
-                onClick={() => onModeChange("full")}
+                onClick={() => onModeChange('full')}
                 className={cn(
-                  "flex-1 relative z-10 px-3 py-2 text-sm font-medium rounded-lg transition-colors duration-200 min-h-[44px]",
-                  mode === "full"
-                    ? "text-neutral-900"
-                    : "text-neutral-500 hover:text-neutral-700"
+                  'flex-1 relative z-10 px-3 py-2 text-sm font-medium rounded-lg transition-colors duration-200 min-h-[44px]',
+                  mode === 'full' ? 'text-neutral-900' : 'text-neutral-500 hover:text-neutral-700'
                 )}
               >
                 <span className="flex flex-col items-center gap-0.5">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M5 15l7-7 7 7"
+                    />
                   </svg>
                   <span className="text-xs">Full</span>
                 </span>

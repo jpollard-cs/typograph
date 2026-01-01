@@ -1,32 +1,36 @@
 import { useEffect, useRef } from 'react'
 
 type Props = {
-    onRecover: () => void
-    onDiscard: () => void
-    unsavedCount: number
+  onRecover: () => void
+  onDiscard: () => void
+  unsavedCount: number
 }
 
 export function RecoveryAlert({ onRecover, onDiscard, unsavedCount }: Props) {
-    const dialogRef = useRef<HTMLDialogElement>(null)
+  const dialogRef = useRef<HTMLDialogElement>(null)
 
-    useEffect(() => {
-        if (dialogRef.current && !dialogRef.current.open) {
-            dialogRef.current.showModal()
-        }
-    }, [])
+  useEffect(() => {
+    if (dialogRef.current && !dialogRef.current.open) {
+      dialogRef.current.showModal()
+    }
+  }, [])
 
-    return (
-        <dialog ref={dialogRef} className="recovery-dialog">
-            <h3>Unsaved Changes Detected</h3>
-            <p>
-                We found {unsavedCount} unsaved changes from a previous session.
-                Would you like to restore them?
-            </p>
-            <div className="actions">
-                <button onClick={onDiscard} className="secondary">Discard</button>
-                <button onClick={onRecover} className="primary">Restore</button>
-            </div>
-            <style>{`
+  return (
+    <dialog ref={dialogRef} className="recovery-dialog">
+      <h3>Unsaved Changes Detected</h3>
+      <p>
+        We found {unsavedCount} unsaved changes from a previous session. Would you like to restore
+        them?
+      </p>
+      <div className="actions">
+        <button onClick={onDiscard} className="secondary">
+          Discard
+        </button>
+        <button onClick={onRecover} className="primary">
+          Restore
+        </button>
+      </div>
+      <style>{`
         .recovery-dialog {
           padding: 20px;
           border: 1px solid #ccc;
@@ -62,6 +66,6 @@ export function RecoveryAlert({ onRecover, onDiscard, unsavedCount }: Props) {
           cursor: pointer;
         }
       `}</style>
-        </dialog>
-    )
+    </dialog>
+  )
 }

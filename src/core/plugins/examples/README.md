@@ -33,6 +33,7 @@ When enabled, example plugins are automatically registered and appear in the Fil
 **Tests**: `mermaidExporter.test.ts`
 
 Exports Typograph diagrams to Mermaid flowchart format with node type mappings:
+
 - `service`, `agent` → Rectangle
 - `database`, `storage` → Cylinder
 - `queue`, `eventbus` → Stadium
@@ -64,6 +65,7 @@ npx tsx src/cli/cli.ts export diagram.json -f mermaid -o output.mmd
 ## Creating Your Own Plugin
 
 See the comprehensive guide in `docs/PLUGIN_ARCHITECTURE.md` for:
+
 - Step-by-step plugin creation
 - Interface documentation
 - Testing strategies
@@ -90,17 +92,17 @@ export class MyCustomExportPlugin implements IExportPlugin {
   format = 'myformat'
   description = 'My custom export format'
   extension = '.myext'
-  
+
   async export(doc: TGraphDoc, config: TTypographConfig): Promise<string> {
     // Your custom logic here
   }
-  
+
   private getNodeShape(type: string) {
     // Map YOUR domain-specific types
     const shapes = {
-      'frontend': { open: '[', close: ']' },
-      'backend': { open: '[(', close: ')]' },
-      'api': { open: '{{', close: '}}' },
+      frontend: { open: '[', close: ']' },
+      backend: { open: '[(', close: ')]' },
+      api: { open: '{{', close: '}}' },
       // etc.
     }
     return shapes[type] || { open: '[', close: ']' }

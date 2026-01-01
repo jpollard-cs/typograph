@@ -1,4 +1,5 @@
 import ELK, { ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk.bundled.js'
+
 import type { TGraphState, TLayoutAlgorithm, TLayoutDirection, TEdgeRouting } from './graphSchema'
 
 const elk = new ELK()
@@ -15,21 +16,21 @@ const ELK_OPTIONS = {
   RADIAL_RADIUS: 'elk.radial.radius',
   RADIAL_CENTER_ON_ROOT: 'elk.radial.centerOnRoot',
   RADIAL_COMPACTOR: 'elk.radial.compactor',
-  PORT_CONSTRAINTS: 'org.eclipse.elk.portConstraints'
+  PORT_CONSTRAINTS: 'org.eclipse.elk.portConstraints',
 } as const
 
 // Maximum nodes for potentially slow algorithms
 const MAX_NODES_FOR_SLOW_ALGORITHMS: Record<string, number> = {
-  radial: 20,   // Radial can hang with complex graphs
-  stress: 30,   // Stress is O(n²) or worse
-  force: 50,    // Force can be slow on large graphs
+  radial: 20, // Radial can hang with complex graphs
+  stress: 30, // Stress is O(n²) or worse
+  force: 50, // Force can be slow on large graphs
 }
 
 // Map our algorithm names to ELK algorithm identifiers
 // ELK requires fully qualified algorithm IDs
 const ELK_ALGORITHM_MAP: Record<TLayoutAlgorithm, string> = {
   layered: 'org.eclipse.elk.layered',
-  tree: 'org.eclipse.elk.mrtree',      // ELK doesn't have 'tree', use mrtree
+  tree: 'org.eclipse.elk.mrtree', // ELK doesn't have 'tree', use mrtree
   mrtree: 'org.eclipse.elk.mrtree',
   force: 'org.eclipse.elk.force',
   radial: 'org.eclipse.elk.radial',
@@ -64,9 +65,7 @@ export interface LayoutOptions {
 function withTimeout<T>(promise: Promise<T>, ms: number, errorMsg: string): Promise<T> {
   return Promise.race([
     promise,
-    new Promise<T>((_, reject) => 
-      setTimeout(() => reject(new Error(errorMsg)), ms)
-    )
+    new Promise<T>((_, reject) => setTimeout(() => reject(new Error(errorMsg)), ms)),
   ])
 }
 
@@ -80,13 +79,13 @@ function withTimeout<T>(promise: Promise<T>, ms: number, errorMsg: string): Prom
 export async function elkLayout(
   state: TGraphState,
   options: LayoutOptions = {}
-): Promise<Record<string, { x: number, y: number }>> {
+): Promise<Record<string, { x: number; y: number }>> {
   const {
     algorithm = 'layered',
     direction = 'RIGHT',
     edgeRouting = 'ORTHOGONAL',
     nodeSpacing = 80,
-    layerSpacing = 100
+    layerSpacing = 100,
   } = options
 
   // For empty graphs, return empty positions
@@ -99,7 +98,7 @@ export async function elkLayout(
   if (maxNodes && state.nodes.length > maxNodes) {
     throw new Error(
       `The "${algorithm}" algorithm is limited to ${maxNodes} nodes to prevent browser freezing. ` +
-      `Your graph has ${state.nodes.length} nodes. Please use "layered" or "tree" for larger graphs.`
+        `Your graph has ${state.nodes.length} nodes. Please use "layered" or "tree" for larger graphs.`
     )
   }
 
@@ -109,19 +108,19 @@ export async function elkLayout(
     const baseWidth = 220
     const baseHeight = 64
     // If node has description and might be expanded, allocate more space
-    const hasDescription = !!(n.data as any)?.description
+    const hasDescription = !!n.data?.description
     return {
       width: baseWidth,
-      height: hasDescription ? Math.max(baseHeight, 100) : baseHeight
+      height: hasDescription ? Math.max(baseHeight, 100) : baseHeight,
     }
   }
 
-  const elkNodes: ElkNode[] = state.nodes.map(n => {
+  const elkNodes: ElkNode[] = state.nodes.map((n) => {
     const size = estimateNodeSize(n)
     const node: ElkNode = {
       id: n.id,
       width: size.width,
-      height: size.height
+      height: size.height,
     }
 
     // Only apply port constraints for hierarchical algorithms where direction matters
@@ -130,30 +129,30 @@ export async function elkLayout(
     const hierarchicalAlgorithms = ['layered', 'tree', 'mrtree']
     if (algorithm && hierarchicalAlgorithms.includes(algorithm)) {
       node.layoutOptions = {
-        [ELK_OPTIONS.PORT_CONSTRAINTS]: 'FIXED_SIDE'
+        [ELK_OPTIONS.PORT_CONSTRAINTS]: 'FIXED_SIDE',
       }
     }
 
     return node
   })
 
-  const nodeIds = new Set(state.nodes.map(n => n.id))
-  const validEdges = state.edges.filter(e => nodeIds.has(e.source) && nodeIds.has(e.target))
+  const nodeIds = new Set(state.nodes.map((n) => n.id))
+  const validEdges = state.edges.filter((e) => nodeIds.has(e.source) && nodeIds.has(e.target))
 
-  const elkEdges: ElkExtendedEdge[] = validEdges.map(e => ({
+  const elkEdges: ElkExtendedEdge[] = validEdges.map((e) => ({
     id: e.id,
     sources: [e.source],
-    targets: [e.target]
+    targets: [e.target],
   }))
 
   // Build layout options based on configuration
   // Use the mapped ELK algorithm ID (e.g., 'layered' -> 'org.eclipse.elk.layered')
   const elkAlgorithmId = ELK_ALGORITHM_MAP[algorithm] || `org.eclipse.elk.${algorithm}`
-  
+
   const layoutOptions: Record<string, string> = {
     [ELK_OPTIONS.ALGORITHM]: elkAlgorithmId,
     [ELK_OPTIONS.NODE_SPACING]: String(nodeSpacing),
-    [ELK_OPTIONS.EDGE_ROUTING]: edgeRouting
+    [ELK_OPTIONS.EDGE_ROUTING]: edgeRouting,
   }
 
   // Algorithm-specific options
@@ -186,15 +185,15 @@ export async function elkLayout(
         id: 'root',
         layoutOptions,
         children: elkNodes,
-        edges: elkEdges
+        edges: elkEdges,
       }),
       LAYOUT_TIMEOUT_MS,
       `Layout algorithm "${algorithm}" timed out after ${LAYOUT_TIMEOUT_MS / 1000}s. Try a different algorithm.`
     )
 
     // map id -> position
-    const pos: Record<string, { x: number, y: number }> = {}
-    g.children?.forEach(c => {
+    const pos: Record<string, { x: number; y: number }> = {}
+    g.children?.forEach((c) => {
       pos[c.id] = { x: c.x ?? 0, y: c.y ?? 0 }
     })
     return pos

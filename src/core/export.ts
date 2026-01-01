@@ -1,6 +1,7 @@
-import type { TGraphDoc } from './graphSchema'
-import type { TTypographConfig } from './config'
 import { pluginRegistry } from './plugins'
+
+import type { TTypographConfig } from './config'
+import type { TGraphDoc } from './graphSchema'
 
 /**
  * @deprecated Use pluginRegistry.getExportPlugin('html') instead
