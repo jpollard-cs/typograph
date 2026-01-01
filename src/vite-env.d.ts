@@ -11,3 +11,22 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv
 }
+
+declare global {
+  interface Window {
+    /**
+     * Embedded diagram data for standalone HTML exports
+     * When present, the app will seed localStorage with this data on first load
+     */
+    __EMBEDDED_DIAGRAM__?: import('./core/graphSchema').TGraphDoc | null
+  }
+
+  /**
+   * Global constant defined at build time for export template
+   * Will be replaced with actual diagram data when generating exports
+   */
+
+  var __EMBEDDED_DIAGRAM__: import('./core/graphSchema').TGraphDoc | null | undefined
+}
+
+export {}
