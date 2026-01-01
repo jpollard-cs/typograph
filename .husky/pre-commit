@@ -3,9 +3,9 @@
 # Socket.dev security scan (optional locally, required in CI)
 if [ -n "$SOCKET_SECURITY_API_KEY" ]; then
   echo "🔒 Running Socket.dev security scan..."
-  pnpm run security || {
+  npm run security || {
     echo "❌ Security vulnerabilities detected!"
-    echo "   Run 'pnpm run security:report' for details"
+    echo "   Run 'npm run security:report' for details"
     exit 1
   }
 else
@@ -15,19 +15,19 @@ else
 fi
 
 echo "📝 Formatting and linting staged files..."
-pnpm exec lint-staged || {
+npx lint-staged || {
   echo "❌ Linting/formatting failed. Please fix the issues above."
   exit 1
 }
 
 echo "🔎 Type checking..."
-pnpm run typecheck || {
+npm run typecheck || {
   echo "❌ Type check failed. Please fix type errors."
   exit 1
 }
 
 echo "🧪 Running tests..."
-pnpm run test:unit || {
+npm run test:unit || {
   echo "❌ Tests failed. Please fix failing tests."
   exit 1
 }
