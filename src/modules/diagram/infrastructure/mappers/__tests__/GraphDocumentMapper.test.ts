@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
 
+import { GraphDoc } from '../../../../../core/graphSchema'
+import { EventFactory } from '../../../domain/events/EventFactory'
 import { GraphDocument } from '../../../domain/models/GraphDocument'
 import { Node } from '../../../domain/models/Node'
 import { Position } from '../../../domain/models/Position'
@@ -130,6 +132,145 @@ describe('GraphDocumentMapper', () => {
       expect(dto.events[0].id).toBeDefined()
       expect(typeof dto.events[0].id).toBe('string')
       expect(dto.events[0].id.length).toBeGreaterThan(0)
+    })
+  })
+
+  describe('NodeDataUpdated event handling', () => {
+    it('should map NodeDataUpdated domain event to DTO format', () => {
+      const domainEvent = EventFactory.nodeDataUpdated('node-1', {
+        description: 'Updated description',
+        bgColor: '#ff0000',
+        expanded: true,
+      })
+
+      const dtoEvent = GraphDocumentMapper['mapEventToDTO'](domainEvent)
+
+      expect(dtoEvent.op).toBe('update_node')
+      expect(dtoEvent.payload.id).toBe('node-1')
+      expect(dtoEvent.payload.patch.data).toEqual({
+        description: 'Updated description',
+        bgColor: '#ff0000',
+        expanded: true,
+      })
+    })
+
+    it('should handle NodeDataUpdated in full document export', () => {
+      const mockDoc = {
+        kind: 'orchestrator.graph',
+        version: '1.0.0',
+        title: 'Test Diagram',
+        theme: 'neutral',
+        snapshot: {
+          nodes: [
+            {
+              id: 'node-1',
+              type: 'service',
+              label: 'Service',
+              position: { x: 0, y: 0 },
+              data: { description: 'Test', expanded: true },
+            },
+          ],
+          edges: [],
+        },
+        events: [
+          {
+            id: 'evt_1',
+            op: 'add_node',
+            ts: Date.now(),
+            actor: 'user',
+            payload: {
+              node: {
+                id: 'node-1',
+                type: 'service',
+                label: 'Service',
+                position: { x: 0, y: 0 },
+                data: {},
+              },
+            },
+          },
+          {
+            id: 'evt_2',
+            op: 'update_node',
+            ts: Date.now(),
+            actor: 'user',
+            payload: {
+              id: 'node-1',
+              patch: { data: { expanded: true } },
+            },
+          },
+        ],
+      }
+
+      const validated = GraphDoc.parse(mockDoc)
+      const domainDoc = GraphDocumentMapper.toDomain(validated)
+
+      // Should not throw when exporting
+      expect(() => {
+        const exported = GraphDocumentMapper.toDTO(domainDoc)
+        expect(exported.events).toHaveLength(2)
+        expect(exported.events[1].op).toBe('update_node')
+      }).not.toThrow()
+    })
+
+    it('should handle complex NodeDataUpdated scenarios', () => {
+      const testCases = [
+        { bgColor: '#00ff00' },
+        { textColor: '#ffffff' },
+        { expanded: true },
+        { description: 'New text' },
+        {
+          bgColor: '#ff0000',
+          textColor: '#000000',
+          description: 'Complex update',
+          expanded: false,
+        },
+      ]
+
+      testCases.forEach((data) => {
+        const event = EventFactory.nodeDataUpdated('test-node', data)
+        const dto = GraphDocumentMapper['mapEventToDTO'](event)
+
+        expect(dto.op).toBe('update_node')
+        expect(dto.payload.patch.data).toEqual(data)
+      })
+    })
+
+    it('should preserve event IDs during round-trip conversion', () => {
+      const originalEvent = EventFactory.nodeDataUpdated('node-1', { expanded: true })
+      const dto = GraphDocumentMapper['mapEventToDTO'](originalEvent)
+      const restored = GraphDocumentMapper['mapEventToDomain'](dto as any)
+
+      expect(restored?.id).toBe(originalEvent.id)
+      expect(restored?.type).toBe('NodeDataUpdated')
+      expect((restored as any)?.nodeId).toBe('node-1')
+    })
+
+    it('should map DTO update_node with patch.data to NodeDataUpdated domain event', () => {
+      const dtoEvent = {
+        id: 'evt_test',
+        op: 'update_node' as const,
+        ts: Date.now(),
+        actor: 'user',
+        payload: {
+          id: 'node-1',
+          patch: {
+            data: {
+              bgColor: '#ff0000',
+              expanded: true,
+            },
+          },
+        },
+      }
+
+      const domainEvent = GraphDocumentMapper['mapEventToDomain'](dtoEvent)
+
+      expect(domainEvent).not.toBeNull()
+      expect(domainEvent?.type).toBe('NodeDataUpdated')
+      expect((domainEvent as any)?.nodeId).toBe('node-1')
+      expect((domainEvent as any)?.data).toEqual({
+        bgColor: '#ff0000',
+        expanded: true,
+      })
     })
   })
 })
