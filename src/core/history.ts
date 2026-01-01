@@ -1,4 +1,5 @@
 import { produce } from 'immer'
+
 import type { TGraphDoc, TGraphEvent, TGraphState, TGraphNode, TGraphEdge } from './graphSchema'
 
 export function emptyState(): TGraphState {
@@ -6,7 +7,7 @@ export function emptyState(): TGraphState {
 }
 
 export function applyEvent(state: TGraphState, ev: TGraphEvent): TGraphState {
-  return produce(state, draft => {
+  return produce(state, (draft) => {
     switch (ev.op) {
       case 'add_node': {
         draft.nodes.push(ev.payload.node as TGraphNode)
@@ -14,20 +15,20 @@ export function applyEvent(state: TGraphState, ev: TGraphEvent): TGraphState {
       }
       case 'update_node': {
         const { id, patch } = ev.payload
-        const n = draft.nodes.find(n => n.id === id)
+        const n = draft.nodes.find((n) => n.id === id)
         if (n) Object.assign(n, patch)
         break
       }
       case 'move_node': {
         const { id, position } = ev.payload
-        const n = draft.nodes.find(n => n.id === id)
+        const n = draft.nodes.find((n) => n.id === id)
         if (n) n.position = position
         break
       }
       case 'remove_node': {
         const { id } = ev.payload
-        draft.nodes = draft.nodes.filter(n => n.id !== id)
-        draft.edges = draft.edges.filter(e => e.source !== id && e.target !== id)
+        draft.nodes = draft.nodes.filter((n) => n.id !== id)
+        draft.edges = draft.edges.filter((e) => e.source !== id && e.target !== id)
         break
       }
       case 'add_edge': {
@@ -36,18 +37,18 @@ export function applyEvent(state: TGraphState, ev: TGraphEvent): TGraphState {
       }
       case 'remove_edge': {
         const { id } = ev.payload
-        draft.edges = draft.edges.filter(e => e.id !== id)
+        draft.edges = draft.edges.filter((e) => e.id !== id)
         break
       }
       case 'update_edge': {
         const { id, patch } = ev.payload
-        const e = draft.edges.find(e => e.id === id)
+        const e = draft.edges.find((e) => e.id === id)
         if (e) Object.assign(e, patch)
         break
       }
       case 'bulk_update_positions': {
-        const map = ev.payload.positions as Record<string, { x: number, y: number }>
-        draft.nodes.forEach(n => {
+        const map = ev.payload.positions as Record<string, { x: number; y: number }>
+        draft.nodes.forEach((n) => {
           if (map[n.id]) n.position = map[n.id]
         })
         break
@@ -76,7 +77,7 @@ export function newEvent(op: TGraphEvent['op'], payload: any): TGraphEvent {
     ts: Date.now(),
     actor: 'user',
     op,
-    payload
+    payload,
   }
 }
 

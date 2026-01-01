@@ -1,9 +1,9 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import App from './ui/App'
-import './index.css'
 
 import { registerBuiltinPlugins, registerDemoPlugins } from './core/plugins'
+import App from './ui/App'
+import './index.css'
 
 // Initialize application
 // Top-level await is supported in modern Vite/Browsers

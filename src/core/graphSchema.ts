@@ -1,4 +1,5 @@
 import { z } from 'zod'
+
 import { elkLayout } from './elkLayout'
 
 /**
@@ -15,7 +16,9 @@ export const NodeTypeEnum = z.string()
  * - 'card': Card-like with shadow and border (good for detailed items)
  * - 'minimal': Borderless, flat style (good for labels/annotations)
  */
-export const NodeShapeEnum = z.enum(['rounded', 'sharp', 'pill', 'card', 'minimal']).default('rounded')
+export const NodeShapeEnum = z
+  .enum(['rounded', 'sharp', 'pill', 'card', 'minimal'])
+  .default('rounded')
 
 /**
  * HINT: Edge type for connection visualization
@@ -25,7 +28,9 @@ export const NodeShapeEnum = z.enum(['rounded', 'sharp', 'pill', 'card', 'minima
  * - 'smoothstep': Smooth stepped path (good for diagrams with clear flow)
  * - 'bezier': Smooth curve (good for organic relationships)
  */
-export const EdgeTypeEnum = z.enum(['default', 'straight', 'step', 'smoothstep', 'bezier']).default('default')
+export const EdgeTypeEnum = z
+  .enum(['default', 'straight', 'step', 'smoothstep', 'bezier'])
+  .default('default')
 
 /**
  * HINT: Background pattern for the diagram canvas
@@ -44,21 +49,25 @@ export const GraphNode = z.object({
   type: NodeTypeEnum,
   label: z.string(),
   position: z.object({ x: z.number(), y: z.number() }),
-  data: z.object({
-    description: z.string().optional(),
-    notes: z.string().optional(),
-    tags: z.array(z.string()).optional(),
-    doc: z.object({
-      markdown: z.string().optional(),
-      mermaid: z.string().optional(),
-    }).optional(),
-    bgColor: z.string().optional(),
-    textColor: z.string().optional(),
-    /** HINT: Node shape variant - overrides default for this node */
-    shape: NodeShapeEnum.optional(),
-    /** HINT: Whether the node is visually expanded to show details */
-    expanded: z.boolean().optional(),
-  }).default({})
+  data: z
+    .object({
+      description: z.string().optional(),
+      notes: z.string().optional(),
+      tags: z.array(z.string()).optional(),
+      doc: z
+        .object({
+          markdown: z.string().optional(),
+          mermaid: z.string().optional(),
+        })
+        .optional(),
+      bgColor: z.string().optional(),
+      textColor: z.string().optional(),
+      /** HINT: Node shape variant - overrides default for this node */
+      shape: NodeShapeEnum.optional(),
+      /** HINT: Whether the node is visually expanded to show details */
+      expanded: z.boolean().optional(),
+    })
+    .default({}),
 })
 
 /**
@@ -69,15 +78,17 @@ export const GraphEdge = z.object({
   source: z.string(),
   target: z.string(),
   label: z.string().optional(),
-  style: z.object({
-    dashed: z.boolean().optional(),
-    animated: z.boolean().optional(),
-    color: z.string().optional(),
-    width: z.number().optional(),
-    /** HINT: Edge type - controls how the connection is drawn */
-    type: EdgeTypeEnum.optional(),
-  }).optional(),
-  data: z.record(z.string(), z.any()).optional()
+  style: z
+    .object({
+      dashed: z.boolean().optional(),
+      animated: z.boolean().optional(),
+      color: z.string().optional(),
+      width: z.number().optional(),
+      /** HINT: Edge type - controls how the connection is drawn */
+      type: EdgeTypeEnum.optional(),
+    })
+    .optional(),
+  data: z.record(z.string(), z.any()).optional(),
 })
 
 export const GraphState = z.object({
@@ -86,19 +97,28 @@ export const GraphState = z.object({
 })
 
 export const EventEnum = z.enum([
-  'add_node', 'update_node', 'remove_node',
-  'move_node', 'add_edge', 'update_edge', 'remove_edge',
-  'set_title', 'set_theme', 'bulk_update_positions',
-  'transaction'
+  'add_node',
+  'update_node',
+  'remove_node',
+  'move_node',
+  'add_edge',
+  'update_edge',
+  'remove_edge',
+  'set_title',
+  'set_theme',
+  'bulk_update_positions',
+  'transaction',
 ])
 
-export const GraphEvent: z.ZodType<any> = z.lazy(() => z.object({
-  id: z.string(),
-  ts: z.number(),
-  actor: z.string().default('user'),
-  op: EventEnum,
-  payload: z.record(z.string(), z.any()).or(z.object({ events: z.array(GraphEvent) }))
-}))
+export const GraphEvent: z.ZodType<any> = z.lazy(() =>
+  z.object({
+    id: z.string(),
+    ts: z.number(),
+    actor: z.string().default('user'),
+    op: EventEnum,
+    payload: z.record(z.string(), z.any()).or(z.object({ events: z.array(GraphEvent) })),
+  })
+)
 
 /**
  * HINT: Visual theme for the entire diagram
@@ -108,7 +128,9 @@ export const GraphEvent: z.ZodType<any> = z.lazy(() => z.object({
  * - 'blueprint': Engineering blueprint style (good for technical diagrams)
  * - 'pastel': Soft pastel colors (good for creative/design work)
  */
-export const ThemeEnum = z.enum(['light', 'dark', 'neutral', 'blueprint', 'pastel']).default('light')
+export const ThemeEnum = z
+  .enum(['light', 'dark', 'neutral', 'blueprint', 'pastel'])
+  .default('light')
 
 /**
  * HINT: Mermaid diagram theme options
@@ -118,7 +140,9 @@ export const ThemeEnum = z.enum(['light', 'dark', 'neutral', 'blueprint', 'paste
  * - 'neutral': Neutral colors (professional, accessible)
  * - 'base': Minimal base theme (clean, simple)
  */
-export const MermaidThemeEnum = z.enum(['default', 'dark', 'forest', 'neutral', 'base']).default('default')
+export const MermaidThemeEnum = z
+  .enum(['default', 'dark', 'forest', 'neutral', 'base'])
+  .default('default')
 
 /**
  * HINT: Auto-layout algorithm for node positioning
@@ -130,7 +154,9 @@ export const MermaidThemeEnum = z.enum(['default', 'dark', 'forest', 'neutral', 
  * - 'box': Box layout (good for compact arrangements)
  * - 'stress': Stress-minimization layout (good for general graphs)
  */
-export const LayoutAlgorithmEnum = z.enum(['layered', 'force', 'radial', 'tree', 'mrtree', 'box', 'stress']).default('layered')
+export const LayoutAlgorithmEnum = z
+  .enum(['layered', 'force', 'radial', 'tree', 'mrtree', 'box', 'stress'])
+  .default('layered')
 
 /**
  * HINT: Layout direction for hierarchical algorithms
@@ -160,48 +186,60 @@ export const GraphDoc = z.object({
   theme: ThemeEnum,
   snapshot: GraphState,
   events: z.array(GraphEvent).default([]),
-  configuration: z.object({
-    nodeTypes: z.array(z.object({
-      type: z.string(),
-      label: z.string(),
-      style: z.object({
-        bgColor: z.string().optional(),
-        textColor: z.string().optional(),
-        borderColor: z.string().optional(),
-        /** HINT: Default shape for all nodes of this type */
-        shape: NodeShapeEnum.optional(),
-      }).optional(),
-      icon: z.string().optional()
-    })).optional(),
-    /** HINT: Visual preferences for diagram presentation */
-    appearance: z.object({
-      /** HINT: Background pattern for the canvas */
-      background: BackgroundPatternEnum.optional(),
-      /** HINT: Default node shape if not specified per-type */
-      defaultNodeShape: NodeShapeEnum.optional(),
-      /** HINT: Default edge type if not specified per-edge */
-      defaultEdgeType: EdgeTypeEnum.optional(),
-      /** HINT: Mermaid diagram theme for embedded diagrams */
-      mermaidTheme: MermaidThemeEnum.optional(),
-      /** HINT: Custom Mermaid theme variables for brand-aligned diagrams */
-      mermaidThemeVariables: z.record(z.string(), z.string()).optional(),
-    }).optional(),
-    /** HINT: Auto-layout algorithm settings */
-    layout: z.object({
-      /** HINT: ELK layout algorithm to use */
-      algorithm: LayoutAlgorithmEnum.optional(),
-      /** HINT: Flow direction for hierarchical layouts */
-      direction: LayoutDirectionEnum.optional(),
-      /** HINT: Edge routing style */
-      edgeRouting: EdgeRoutingEnum.optional(),
-      /** HINT: Spacing between nodes in pixels */
-      nodeSpacing: z.number().optional(),
-      /** HINT: Spacing between layers in pixels */
-      layerSpacing: z.number().optional(),
-    }).optional(),
-  }).optional(),
+  configuration: z
+    .object({
+      nodeTypes: z
+        .array(
+          z.object({
+            type: z.string(),
+            label: z.string(),
+            style: z
+              .object({
+                bgColor: z.string().optional(),
+                textColor: z.string().optional(),
+                borderColor: z.string().optional(),
+                /** HINT: Default shape for all nodes of this type */
+                shape: NodeShapeEnum.optional(),
+              })
+              .optional(),
+            icon: z.string().optional(),
+          })
+        )
+        .optional(),
+      /** HINT: Visual preferences for diagram presentation */
+      appearance: z
+        .object({
+          /** HINT: Background pattern for the canvas */
+          background: BackgroundPatternEnum.optional(),
+          /** HINT: Default node shape if not specified per-type */
+          defaultNodeShape: NodeShapeEnum.optional(),
+          /** HINT: Default edge type if not specified per-edge */
+          defaultEdgeType: EdgeTypeEnum.optional(),
+          /** HINT: Mermaid diagram theme for embedded diagrams */
+          mermaidTheme: MermaidThemeEnum.optional(),
+          /** HINT: Custom Mermaid theme variables for brand-aligned diagrams */
+          mermaidThemeVariables: z.record(z.string(), z.string()).optional(),
+        })
+        .optional(),
+      /** HINT: Auto-layout algorithm settings */
+      layout: z
+        .object({
+          /** HINT: ELK layout algorithm to use */
+          algorithm: LayoutAlgorithmEnum.optional(),
+          /** HINT: Flow direction for hierarchical layouts */
+          direction: LayoutDirectionEnum.optional(),
+          /** HINT: Edge routing style */
+          edgeRouting: EdgeRoutingEnum.optional(),
+          /** HINT: Spacing between nodes in pixels */
+          nodeSpacing: z.number().optional(),
+          /** HINT: Spacing between layers in pixels */
+          layerSpacing: z.number().optional(),
+        })
+        .optional(),
+    })
+    .optional(),
   templates: z.record(z.string(), GraphState).optional(),
-  metadata: z.record(z.string(), z.any()).optional()
+  metadata: z.record(z.string(), z.any()).optional(),
 })
 
 export type NodeType = z.infer<typeof NodeTypeEnum>
@@ -226,16 +264,43 @@ export const DEFAULT_DOC: TGraphDoc = {
   theme: 'light',
   snapshot: {
     nodes: [
-      { id: 'n1', type: 'agent', label: 'AI Orchestrator', position: { x: 0, y: 0 }, data: { description: 'Central orchestrator that coordinates all services and manages workflow.\n\n```mermaid\nflowchart LR\n    A[Request] --> B[Route]\n    B --> C[Execute]\n    C --> D[Response]\n```' } },
+      {
+        id: 'n1',
+        type: 'agent',
+        label: 'AI Orchestrator',
+        position: { x: 0, y: 0 },
+        data: {
+          description:
+            'Central orchestrator that coordinates all services and manages workflow.\n\n```mermaid\nflowchart LR\n    A[Request] --> B[Route]\n    B --> C[Execute]\n    C --> D[Response]\n```',
+        },
+      },
       { id: 'n2', type: 'eventbus', label: 'Event Bus', position: { x: 0, y: 0 }, data: {} },
-      { id: 'n3', type: 'service', label: 'Code Analysis', position: { x: 0, y: 0 }, data: { description: 'Analyzes code structure and quality.\n\n```mermaid\nflowchart TB\n    Parse --> AST\n    AST --> Analyze\n    Analyze --> Report\n```' } },
+      {
+        id: 'n3',
+        type: 'service',
+        label: 'Code Analysis',
+        position: { x: 0, y: 0 },
+        data: {
+          description:
+            'Analyzes code structure and quality.\n\n```mermaid\nflowchart TB\n    Parse --> AST\n    AST --> Analyze\n    Analyze --> Report\n```',
+        },
+      },
       { id: 'n4', type: 'service', label: 'Documentation', position: { x: 0, y: 0 }, data: {} },
-      { id: 'n5', type: 'tool', label: 'GitHub API', position: { x: 0, y: 0 }, data: { description: 'Interface to GitHub repositories and metadata.\n\n```mermaid\nsequenceDiagram\n    Client->>API: Request\n    API->>GitHub: Fetch\n    GitHub-->>API: Data\n    API-->>Client: Response\n```' } },
+      {
+        id: 'n5',
+        type: 'tool',
+        label: 'GitHub API',
+        position: { x: 0, y: 0 },
+        data: {
+          description:
+            'Interface to GitHub repositories and metadata.\n\n```mermaid\nsequenceDiagram\n    Client->>API: Request\n    API->>GitHub: Fetch\n    GitHub-->>API: Data\n    API-->>Client: Response\n```',
+        },
+      },
       { id: 'n6', type: 'storage', label: 'Embeddings Store', position: { x: 0, y: 0 }, data: {} },
       { id: 'n7', type: 'tool', label: 'Search Engine', position: { x: 0, y: 0 }, data: {} },
       { id: 'n8', type: 'repo', label: 'Code Repository', position: { x: 0, y: 0 }, data: {} },
       { id: 'n9', type: 'queue', label: 'Task Queue', position: { x: 0, y: 0 }, data: {} },
-      { id: 'n10', type: 'domain', label: 'Auth Service', position: { x: 0, y: 0 }, data: {} }
+      { id: 'n10', type: 'domain', label: 'Auth Service', position: { x: 0, y: 0 }, data: {} },
     ],
     edges: [
       { id: 'e2-1', source: 'n2', target: 'n1', label: 'triggers', style: { animated: true } },
@@ -248,22 +313,74 @@ export const DEFAULT_DOC: TGraphDoc = {
       { id: 'e4-7', source: 'n4', target: 'n7', label: 'searches', style: { animated: true } },
       { id: 'e5-8', source: 'n5', target: 'n8', label: 'reads', style: { animated: true } },
       { id: 'e7-9', source: 'n7', target: 'n9', label: 'enqueues', style: { animated: true } },
-      { id: 'e1-10', source: 'n1', target: 'n10', label: 'authenticates', style: { animated: true } },
+      {
+        id: 'e1-10',
+        source: 'n1',
+        target: 'n10',
+        label: 'authenticates',
+        style: { animated: true },
+      },
       { id: 'e10-6', source: 'n10', target: 'n6', style: { animated: true } },
-      { id: 'e6-3', source: 'n6', target: 'n3', label: 'embeddings', style: { animated: true, color: '#94a3b8' } }
-    ]
+      {
+        id: 'e6-3',
+        source: 'n6',
+        target: 'n3',
+        label: 'embeddings',
+        style: { animated: true, color: '#94a3b8' },
+      },
+    ],
   },
   events: [],
   configuration: {
     nodeTypes: [
-      { type: 'agent', label: 'Orchestrator', style: { bgColor: '#ffffff', textColor: '#000000' }, icon: 'fa-solid fa-robot' },
-      { type: 'service', label: 'Service', style: { bgColor: '#e3f2fd', textColor: '#0d47a1' }, icon: 'fa-solid fa-microchip' },
-      { type: 'tool', label: 'Tool', style: { bgColor: '#f3e5f5', textColor: '#4a148c' }, icon: 'fa-solid fa-wrench' },
-      { type: 'repo', label: 'Repository', style: { bgColor: '#e8f5e9', textColor: '#1b5e20' }, icon: 'fa-brands fa-git-alt' },
-      { type: 'queue', label: 'Message Queue', style: { bgColor: '#fff3e0', textColor: '#e65100' }, icon: 'fa-solid fa-layer-group' },
-      { type: 'storage', label: 'Vector Store', style: { bgColor: '#fbe9e7', textColor: '#bf360c' }, icon: 'fa-solid fa-database' },
-      { type: 'domain', label: 'Domain Service', style: { bgColor: '#f9fbe7', textColor: '#827717' }, icon: 'fa-solid fa-cube' },
-      { type: 'eventbus', label: 'Event Bus', style: { bgColor: '#eceff1', textColor: '#263238' }, icon: 'fa-solid fa-bolt' },
+      {
+        type: 'agent',
+        label: 'Orchestrator',
+        style: { bgColor: '#ffffff', textColor: '#000000' },
+        icon: 'fa-solid fa-robot',
+      },
+      {
+        type: 'service',
+        label: 'Service',
+        style: { bgColor: '#e3f2fd', textColor: '#0d47a1' },
+        icon: 'fa-solid fa-microchip',
+      },
+      {
+        type: 'tool',
+        label: 'Tool',
+        style: { bgColor: '#f3e5f5', textColor: '#4a148c' },
+        icon: 'fa-solid fa-wrench',
+      },
+      {
+        type: 'repo',
+        label: 'Repository',
+        style: { bgColor: '#e8f5e9', textColor: '#1b5e20' },
+        icon: 'fa-brands fa-git-alt',
+      },
+      {
+        type: 'queue',
+        label: 'Message Queue',
+        style: { bgColor: '#fff3e0', textColor: '#e65100' },
+        icon: 'fa-solid fa-layer-group',
+      },
+      {
+        type: 'storage',
+        label: 'Vector Store',
+        style: { bgColor: '#fbe9e7', textColor: '#bf360c' },
+        icon: 'fa-solid fa-database',
+      },
+      {
+        type: 'domain',
+        label: 'Domain Service',
+        style: { bgColor: '#f9fbe7', textColor: '#827717' },
+        icon: 'fa-solid fa-cube',
+      },
+      {
+        type: 'eventbus',
+        label: 'Event Bus',
+        style: { bgColor: '#eceff1', textColor: '#263238' },
+        icon: 'fa-solid fa-bolt',
+      },
     ],
     appearance: {
       background: 'dots',
@@ -277,24 +394,23 @@ export const DEFAULT_DOC: TGraphDoc = {
       edgeRouting: 'POLYLINE',
       nodeSpacing: 165,
       layerSpacing: 250,
-    }
-  }
+    },
+  },
 }
 
 // Apply auto-layout to default doc on initialization
 export async function getDefaultDocWithLayout(): Promise<TGraphDoc> {
   const positions = await elkLayout(DEFAULT_DOC.snapshot, DEFAULT_DOC.configuration?.layout)
-  const layoutedNodes = DEFAULT_DOC.snapshot.nodes.map(node => ({
+  const layoutedNodes = DEFAULT_DOC.snapshot.nodes.map((node) => ({
     ...node,
-    position: positions[node.id] || node.position
+    position: positions[node.id] || node.position,
   }))
 
   return {
     ...DEFAULT_DOC,
     snapshot: {
       ...DEFAULT_DOC.snapshot,
-      nodes: layoutedNodes
-    }
+      nodes: layoutedNodes,
+    },
   }
 }
-

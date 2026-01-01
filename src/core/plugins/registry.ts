@@ -110,8 +110,8 @@ export class PluginRegistry {
    */
   findImportPluginByExtension(extension: string): IImportPlugin | undefined {
     const normalized = extension.toLowerCase()
-    return Array.from(this.importPlugins.values()).find(plugin =>
-      plugin.extensions.some(ext => ext.toLowerCase() === normalized)
+    return Array.from(this.importPlugins.values()).find((plugin) =>
+      plugin.extensions.some((ext) => ext.toLowerCase() === normalized)
     )
   }
 }

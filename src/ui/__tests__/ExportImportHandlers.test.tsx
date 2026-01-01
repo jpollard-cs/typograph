@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+
 import App from '../App'
 
 // Mock React Flow
@@ -10,7 +11,9 @@ vi.mock('@xyflow/react', async () => {
     ReactFlow: ({ children, nodes }: any) => (
       <div data-testid="react-flow">
         {nodes.map((n: any) => (
-          <div key={n.id} data-testid="node">{n.data.label}</div>
+          <div key={n.id} data-testid="node">
+            {n.data.label}
+          </div>
         ))}
         {children}
       </div>
@@ -30,24 +33,24 @@ vi.mock('@xyflow/react', async () => {
     useReactFlow: () => ({
       fitView: vi.fn(),
       zoomTo: vi.fn(),
-      screenToFlowPosition: (pos: { x: number, y: number }) => pos,
+      screenToFlowPosition: (pos: { x: number; y: number }) => pos,
       getNodes: vi.fn().mockReturnValue([]),
-    })
+    }),
   }
 })
 
 // Mock ResizeObserver
 global.ResizeObserver = class ResizeObserver {
-  observe() { }
-  unobserve() { }
-  disconnect() { }
+  observe() {}
+  unobserve() {}
+  disconnect() {}
 }
 
 describe('Export/Import Handlers', () => {
   beforeEach(() => {
     localStorage.clear()
     vi.clearAllMocks()
-    
+
     // Mock window.location.reload
     delete (window as any).location
     ;(window as any).location = { reload: vi.fn(), hostname: 'localhost' }
@@ -59,9 +62,9 @@ describe('Export/Import Handlers', () => {
 
   it('should have exportJSON handler wired up', async () => {
     const createElementSpy = vi.spyOn(document, 'createElement')
-    
+
     render(<App />)
-    
+
     // Wait for app to load
     await waitFor(() => {
       expect(screen.queryByText('Loading Diagram...')).not.toBeInTheDocument()
@@ -84,9 +87,9 @@ describe('Export/Import Handlers', () => {
     window.confirm = vi.fn().mockReturnValue(false)
     const reloadSpy = vi.fn()
     ;(window as any).location.reload = reloadSpy
-    
+
     render(<App />)
-    
+
     await waitFor(() => {
       expect(screen.queryByText('Loading Diagram...')).not.toBeInTheDocument()
     })
@@ -94,7 +97,7 @@ describe('Export/Import Handlers', () => {
     // The purge handler should check for confirmation
     // Since it's behind menu items, we verify it exists via props
     expect(window.confirm).not.toHaveBeenCalled() // Not called yet
-    
+
     // Restore
     if (originalConfirm) {
       window.confirm = originalConfirm
@@ -110,7 +113,7 @@ describe('Link Mode Handlers', () => {
 
   it('should have link mode toggle handler', async () => {
     render(<App />)
-    
+
     await waitFor(() => {
       expect(screen.queryByText('Loading Diagram...')).not.toBeInTheDocument()
     })
@@ -129,7 +132,7 @@ describe('Theme Change Handlers', () => {
 
   it('should render with theme handlers wired up', async () => {
     render(<App />)
-    
+
     await waitFor(() => {
       expect(screen.queryByText('Loading Diagram...')).not.toBeInTheDocument()
     })

@@ -14,6 +14,12 @@ else
   echo "   Get free key at https://socket.dev"
 fi
 
+echo "📝 Formatting and linting staged files..."
+npx lint-staged || {
+  echo "❌ Linting/formatting failed. Please fix the issues above."
+  exit 1
+}
+
 echo "🔎 Type checking..."
 npm run typecheck || {
   echo "❌ Type check failed. Please fix type errors."
@@ -21,7 +27,7 @@ npm run typecheck || {
 }
 
 echo "🧪 Running tests..."
-npm run test -- --run || {
+npm run test:unit || {
   echo "❌ Tests failed. Please fix failing tests."
   exit 1
 }

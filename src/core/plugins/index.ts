@@ -12,11 +12,11 @@ export { JsonImportPlugin } from './importers/jsonImporter'
 export { MermaidExportPlugin } from './examples/mermaidExporter'
 
 // Setup default plugins
-import { pluginRegistry } from './registry'
+import { HtmlExportPlugin } from './exporters/htmlExporter'
 import { JsonExportPlugin } from './exporters/jsonExporter'
 import { SnapshotExportPlugin } from './exporters/snapshotExporter'
-import { HtmlExportPlugin } from './exporters/htmlExporter'
 import { JsonImportPlugin } from './importers/jsonImporter'
+import { pluginRegistry } from './registry'
 
 /**
  * Register all built-in plugins
@@ -39,7 +39,7 @@ export async function registerDemoPlugins(): Promise<void> {
   // Only load example plugins if explicitly enabled or in DEV mode
   if (import.meta.env.VITE_ENABLE_DEMO_PLUGINS === 'true' || import.meta.env.DEV) {
     try {
-      const { MermaidExportPlugin } = await import('./examples/mermaidExporter');
+      const { MermaidExportPlugin } = await import('./examples/mermaidExporter')
       pluginRegistry.registerExportPlugin(new MermaidExportPlugin())
       console.info('Demo plugins enabled: Mermaid export plugin registered')
     } catch (e) {
