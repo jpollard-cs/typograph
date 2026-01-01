@@ -56,7 +56,8 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
-      - run: npm ci
+      - name: Install dependencies
+        run: npm install
       - run: npm run typecheck
 
   lint:
@@ -69,7 +70,8 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
-      - run: npm ci
+      - name: Install dependencies
+        run: npm install
       - run: npm run lint:check
 
   format:
@@ -82,7 +84,8 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
-      - run: npm ci
+      - name: Install dependencies
+        run: npm install
       - run: npm run format:check
 
   test:
@@ -95,7 +98,8 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
-      - run: npm ci
+      - name: Install dependencies
+        run: npm install
       - run: npm run test:ci
 
   build:
@@ -108,7 +112,8 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
-      - run: npm ci
+      - name: Install dependencies
+        run: npm install
       - run: npm run build:skip-validation
       
       - name: Upload build artifacts
