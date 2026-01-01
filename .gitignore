@@ -9,5 +9,8 @@ coverage
 .gemini
 *.log
 
+# We use pnpm, not npm
+package-lock.json
+
 # Socket.dev
 .socket/
