@@ -1,10 +1,12 @@
 import { Handle, Position, NodeToolbar, useStore, useReactFlow } from '@xyflow/react'
-import { memo, useState, useRef, useEffect, useCallback } from 'react'
+import { memo, useState, useRef, useCallback } from 'react'
 import React from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
+import { useLongPress } from '../hooks/useLongPress'
 import { useOverflow } from '../hooks/useOverflow'
+import { useToolbarState } from '../hooks/useToolbarState'
 import { MermaidDiagram } from '../ui/MermaidDiagram'
 import nodeStyles from './BoxNode/styles/node.module.css'
 import toolbarStyles from './BoxNode/styles/toolbar.module.css'
@@ -85,9 +87,6 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
     // If user set a custom color, apply it to the whole node
     ...(hasCustomTextColor ? { color: data.textColor } : {}),
   }
-  const [showNodeTypes, setShowNodeTypes] = useState(false)
-  const [filter, setFilter] = useState('')
-  const [searchFocused, setSearchFocused] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
   // Select this node programmatically - Moved up for hoisting
@@ -127,128 +126,32 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   const descRef = useRef<HTMLDivElement>(null)
   const isOverflowing = useOverflow(descRef as React.RefObject<HTMLElement>, expanded)
 
-  // Long-press detection for mobile link mode activation
-  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [isLongPressing, setIsLongPressing] = useState(false)
-  const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null)
-
-  const handleTouchStart = useCallback(
-    (e: React.TouchEvent) => {
-      // Don't trigger long-press if clicking on buttons or interactive elements
-      const target = e.target as HTMLElement
-      if (
-        target.tagName === 'BUTTON' ||
-        target.tagName === 'INPUT' ||
-        target.closest('button, input')
-      ) {
-        return
-      }
-
-      // Record touch start position and time for tap detection
-      const touch = e.touches[0]
-      touchStartRef.current = {
-        x: touch.clientX,
-        y: touch.clientY,
-        time: Date.now(),
-      }
-
-      setIsLongPressing(false)
-      longPressTimerRef.current = setTimeout(() => {
-        setIsLongPressing(true)
-        if (data.onLongPress) {
-          data.onLongPress(id)
-          // Add haptic feedback if available
-          if (navigator.vibrate) {
-            navigator.vibrate(50)
-          }
-        }
-      }, 500) // 500ms for long-press
-    },
-    [data, id]
-  )
-
-  const handleTouchEnd = useCallback(
-    (e: React.TouchEvent) => {
-      // Track if timer was active to ensure tap detection only happens for valid touches
-      // (not on buttons/inputs where handleTouchStart early-returns)
-      const hadTimer = !!longPressTimerRef.current
-
-      if (longPressTimerRef.current) {
-        clearTimeout(longPressTimerRef.current)
-        longPressTimerRef.current = null
-      }
-
-      // Detect tap for link mode
-      if (data.linkMode && data.onLinkModeTap && touchStartRef.current && hadTimer) {
-        const touch = e.changedTouches[0]
-        const deltaX = Math.abs(touch.clientX - touchStartRef.current.x)
-        const deltaY = Math.abs(touch.clientY - touchStartRef.current.y)
-        const deltaTime = Date.now() - touchStartRef.current.time
-
-        // Consider it a tap if: short duration (< 500ms), minimal movement (< 10px)
-        if (deltaTime < 500 && deltaX < 10 && deltaY < 10) {
-          // Trigger link mode tap
-          data.onLinkModeTap(id)
-        }
-      }
-
-      touchStartRef.current = null
-      setIsLongPressing(false)
-    },
-    [data, id]
-  )
-
-  const handleTouchMove = useCallback(() => {
-    // Cancel long-press if user starts dragging
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current)
-      longPressTimerRef.current = null
-    }
-    setIsLongPressing(false)
-  }, [])
-
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      if (longPressTimerRef.current) {
-        clearTimeout(longPressTimerRef.current)
-      }
-    }
-  }, [])
-
-  // Close toolbar submenu when selection changes
-  useEffect(() => {
-    if (!selected) {
-      setShowNodeTypes(false)
-      setFilter('')
-      setSearchFocused(false)
-    }
-  }, [selected])
+  // Use custom hooks for long-press and toolbar state
+  const { isLongPressing, handleTouchStart, handleTouchEnd, handleTouchMove } = useLongPress({
+    id,
+    onLongPress: data.onLongPress,
+    onTap: data.onLinkModeTap,
+    linkMode: data.linkMode,
+    delay: 500,
+  })
 
   const allTypes = data.availableTypes || []
-  const quickTypes = allTypes.slice(0, 4)
-  const filteredTypes = filter
-    ? allTypes.filter((t) => t.label.toLowerCase().includes(filter.toLowerCase()))
-    : allTypes
-
-  const handleAddConnection = () => {
-    setShowNodeTypes(true)
-  }
-
-  const handleBack = () => {
-    if (searchFocused || filter) {
-      setSearchFocused(false)
-      setFilter('')
-    } else {
-      setShowNodeTypes(false)
-    }
-  }
-
-  const handleAddNode = (type: string) => {
-    data.addNeighbor && data.addNeighbor(type, id, 'right')
-    setShowNodeTypes(false)
-    setFilter('')
-  }
+  const {
+    showNodeTypes,
+    filter,
+    searchFocused,
+    quickTypes,
+    filteredTypes,
+    handleAddConnection,
+    handleBack,
+    handleNodeTypeClick,
+    setFilter,
+    setSearchFocused,
+  } = useToolbarState({
+    nodeTypes: allTypes,
+    onAddNode: (type: string) => data.addNeighbor && data.addNeighbor(type, id, 'right'),
+    selected,
+  })
 
   const handleDelete = () => {
     data.onDeleteNode && data.onDeleteNode(id)
@@ -378,7 +281,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
                 <button
                   key={t.type}
                   className={`${toolbarStyles['toolbar-circle-btn']} ${toolbarStyles['type-btn']}`}
-                  onClick={() => handleAddNode(t.type)}
+                  onClick={() => handleNodeTypeClick(t.type)}
                   title={t.label}
                 >
                   <span className={toolbarStyles['circle-icon']}>
@@ -418,7 +321,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
                   <button
                     key={t.type}
                     className={toolbarStyles['toolbar-result-btn']}
-                    onClick={() => handleAddNode(t.type)}
+                    onClick={() => handleNodeTypeClick(t.type)}
                   >
                     <span className={toolbarStyles['result-icon']}>
                       {t.icon?.startsWith('fa') ? <i className={t.icon} /> : t.icon || '📦'}
