@@ -1,16 +1,20 @@
 import { useState, useEffect, useCallback } from 'react'
+
 import type { TLayoutAlgorithm, TLayoutDirection, TEdgeRouting } from '../core/graphSchema'
 
 // Algorithm metadata - which settings apply to each algorithm
-const ALGORITHM_INFO: Record<TLayoutAlgorithm, {
-  label: string
-  description: string
-  supportsDirection: boolean
-  supportsEdgeRouting: boolean
-  supportsLayerSpacing: boolean
-  additionalSettings?: string[]
-  maxNodes?: number  // Limit for slow algorithms
-}> = {
+const ALGORITHM_INFO: Record<
+  TLayoutAlgorithm,
+  {
+    label: string
+    description: string
+    supportsDirection: boolean
+    supportsEdgeRouting: boolean
+    supportsLayerSpacing: boolean
+    additionalSettings?: string[]
+    maxNodes?: number // Limit for slow algorithms
+  }
+> = {
   layered: {
     label: 'Layered (Hierarchical)',
     description: 'Best for directed flows like pipelines, DAGs, and hierarchies',
@@ -47,7 +51,7 @@ const ALGORITHM_INFO: Record<TLayoutAlgorithm, {
     supportsDirection: false,
     supportsEdgeRouting: false,
     supportsLayerSpacing: false,
-    maxNodes: 20,  // Radial can hang with complex graphs
+    maxNodes: 20, // Radial can hang with complex graphs
   },
   stress: {
     label: 'Stress',
@@ -98,7 +102,7 @@ interface Props {
   edgeRouting: TEdgeRouting
   nodeSpacing?: number
   layerSpacing?: number
-  nodeCount?: number  // Current number of nodes in graph
+  nodeCount?: number // Current number of nodes in graph
   onAlgorithmChange: (algo: TLayoutAlgorithm) => void
   onDirectionChange: (dir: TLayoutDirection) => void
   onEdgeRoutingChange: (routing: TEdgeRouting) => void
@@ -125,17 +129,17 @@ export function LayoutSettings({
 }: Props) {
   const [savedSettings, setSavedSettings] = useState<AllAlgorithmSettings>(loadSettings)
   const [showAdvanced, setShowAdvanced] = useState(false)
-  
+
   const info = ALGORITHM_INFO[algorithm]
-  
+
   // Check if this algorithm has a node limit and if we exceed it
   const isOverLimit = Boolean(info.maxNodes && nodeCount > info.maxNodes)
-  const nodeWarning = isOverLimit 
+  const nodeWarning = isOverLimit
     ? `⚠️ Limited to ${info.maxNodes} nodes (you have ${nodeCount})`
-    : info.maxNodes 
+    : info.maxNodes
       ? `Best for ≤${info.maxNodes} nodes`
       : null
-  
+
   // When algorithm changes, restore its saved settings
   useEffect(() => {
     const settings = savedSettings[algorithm]
@@ -154,7 +158,7 @@ export function LayoutSettings({
       }
     }
   }, [algorithm]) // Only run when algorithm changes
-  
+
   // Save current settings when they change
   const saveCurrentSettings = useCallback(() => {
     const newSettings: AllAlgorithmSettings = {
@@ -164,18 +168,18 @@ export function LayoutSettings({
         edgeRouting: info.supportsEdgeRouting ? edgeRouting : undefined,
         nodeSpacing,
         layerSpacing: info.supportsLayerSpacing ? layerSpacing : undefined,
-      }
+      },
     }
     setSavedSettings(newSettings)
     saveSettings(newSettings)
   }, [algorithm, direction, edgeRouting, nodeSpacing, layerSpacing, savedSettings, info])
-  
+
   // Auto-save when settings change
   useEffect(() => {
     const timeoutId = setTimeout(saveCurrentSettings, 500)
     return () => clearTimeout(timeoutId)
   }, [direction, edgeRouting, nodeSpacing, layerSpacing])
-  
+
   const handleAlgorithmChange = (newAlgo: TLayoutAlgorithm) => {
     // Save current settings before switching
     saveCurrentSettings()
@@ -190,7 +194,7 @@ export function LayoutSettings({
         <select
           className={`setting-select ${isOverLimit ? 'over-limit' : ''}`}
           value={algorithm}
-          onChange={e => handleAlgorithmChange(e.target.value as TLayoutAlgorithm)}
+          onChange={(e) => handleAlgorithmChange(e.target.value as TLayoutAlgorithm)}
         >
           {Object.entries(ALGORITHM_INFO).map(([key, algoInfo]) => (
             <option key={key} value={key}>
@@ -199,16 +203,12 @@ export function LayoutSettings({
             </option>
           ))}
         </select>
-        {!compact && (
-          <p className="setting-description">{info.description}</p>
-        )}
+        {!compact && <p className="setting-description">{info.description}</p>}
         {nodeWarning && (
-          <p className={`setting-warning ${isOverLimit ? 'error' : 'info'}`}>
-            {nodeWarning}
-          </p>
+          <p className={`setting-warning ${isOverLimit ? 'error' : 'info'}`}>{nodeWarning}</p>
         )}
       </div>
-      
+
       {/* Direction - only for hierarchical algorithms */}
       {info.supportsDirection && (
         <div className="setting-group">
@@ -216,7 +216,7 @@ export function LayoutSettings({
           <select
             className="setting-select"
             value={direction}
-            onChange={e => onDirectionChange(e.target.value as TLayoutDirection)}
+            onChange={(e) => onDirectionChange(e.target.value as TLayoutDirection)}
           >
             <option value="RIGHT">Left → Right</option>
             <option value="DOWN">Top → Bottom</option>
@@ -225,7 +225,7 @@ export function LayoutSettings({
           </select>
         </div>
       )}
-      
+
       {/* Edge Routing - only for hierarchical algorithms */}
       {info.supportsEdgeRouting && (
         <div className="setting-group">
@@ -233,7 +233,7 @@ export function LayoutSettings({
           <select
             className="setting-select"
             value={edgeRouting}
-            onChange={e => onEdgeRoutingChange(e.target.value as TEdgeRouting)}
+            onChange={(e) => onEdgeRoutingChange(e.target.value as TEdgeRouting)}
           >
             <option value="ORTHOGONAL">Orthogonal (Right angles)</option>
             <option value="POLYLINE">Polyline (Straight)</option>
@@ -241,53 +241,46 @@ export function LayoutSettings({
           </select>
         </div>
       )}
-      
+
       {/* Advanced Settings Toggle */}
-      <button 
-        className="advanced-toggle"
-        onClick={() => setShowAdvanced(!showAdvanced)}
-      >
+      <button className="advanced-toggle" onClick={() => setShowAdvanced(!showAdvanced)}>
         {showAdvanced ? '▼' : '▶'} Advanced Settings
       </button>
-      
+
       {showAdvanced && (
         <div className="advanced-settings">
           {/* Node Spacing - all algorithms */}
           <div className="setting-group">
-            <label className="setting-label">
-              Node Spacing: {nodeSpacing}px
-            </label>
+            <label className="setting-label">Node Spacing: {nodeSpacing}px</label>
             <input
               type="range"
               min="40"
               max="200"
               value={nodeSpacing}
-              onChange={e => onNodeSpacingChange?.(Number(e.target.value))}
+              onChange={(e) => onNodeSpacingChange?.(Number(e.target.value))}
               className="setting-slider"
             />
           </div>
-          
+
           {/* Layer Spacing - only for hierarchical algorithms */}
           {info.supportsLayerSpacing && (
             <div className="setting-group">
-              <label className="setting-label">
-                Layer Spacing: {layerSpacing}px
-              </label>
+              <label className="setting-label">Layer Spacing: {layerSpacing}px</label>
               <input
                 type="range"
                 min="60"
                 max="250"
                 value={layerSpacing}
-                onChange={e => onLayerSpacingChange?.(Number(e.target.value))}
+                onChange={(e) => onLayerSpacingChange?.(Number(e.target.value))}
                 className="setting-slider"
               />
             </div>
           )}
         </div>
       )}
-      
+
       {/* Apply Button */}
-      <button 
+      <button
         className={`apply-layout-btn ${isOverLimit ? 'disabled' : ''}`}
         onClick={onApplyLayout}
         disabled={isOverLimit}
@@ -295,7 +288,7 @@ export function LayoutSettings({
       >
         Apply {info.label} Layout
       </button>
-      
+
       <style>{`
         .layout-settings {
           display: flex;

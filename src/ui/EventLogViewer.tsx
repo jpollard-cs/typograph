@@ -1,4 +1,5 @@
 import * as React from 'react'
+
 import type { GraphDomainEvent } from '../modules/diagram/domain/events/GraphDomainEvent'
 
 type Props = {
@@ -14,26 +15,34 @@ export function EventLogViewer({ events, onClose, onRestore, currentIndex }: Pro
       <div className="event-log-modal">
         <div className="header">
           <h3>Event Log ({events.length})</h3>
-          <button className="close-btn" onClick={onClose}>×</button>
+          <button className="close-btn" onClick={onClose}>
+            ×
+          </button>
         </div>
         <div className="log-list">
           {events.length === 0 && <div className="empty">No events recorded.</div>}
           {events.map((e, i) => {
-            const isActive = currentIndex !== undefined && i < currentIndex;
-            const isFuture = currentIndex !== undefined && i >= currentIndex;
+            const isActive = currentIndex !== undefined && i < currentIndex
+            const isFuture = currentIndex !== undefined && i >= currentIndex
             return (
               <div key={i} className={`log-entry ${isFuture ? 'future' : 'active'}`}>
                 <div className="entry-header">
                   <span className="index">#{i + 1}</span>
                   <span className="type">{e.type}</span>
                   <span className="time">{new Date(e.timestamp).toLocaleTimeString()}</span>
-                  <button className="restore-btn" onClick={() => onRestore(i + 1)}>Jump Here</button>
+                  <button className="restore-btn" onClick={() => onRestore(i + 1)}>
+                    Jump Here
+                  </button>
                 </div>
                 <div className="payload">
-                  {JSON.stringify(e, (key, value) => {
-                    if (key === 'type' || key === 'timestamp') return undefined
-                    return value
-                  }, 2)}
+                  {JSON.stringify(
+                    e,
+                    (key, value) => {
+                      if (key === 'type' || key === 'timestamp') return undefined
+                      return value
+                    },
+                    2
+                  )}
                 </div>
               </div>
             )

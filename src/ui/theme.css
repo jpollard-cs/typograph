@@ -11,16 +11,16 @@
   --accent: #18181b;
   --accent-hover: #27272a;
   --accent-soft: rgba(24, 24, 27, 0.08);
-  
+
   /* Node text colors (always dark for readability on light node backgrounds) */
   --node-ink: #202124;
   --node-muted: #5f6368;
-  
+
   /* Layout */
   --node-radius: 12px;
-  --shadow: 0 2px 10px rgba(0, 0, 0, .05);
+  --shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
   --touch-target-min: 44px;
-  
+
   /* Node type background colors (always light/pastel for readability) */
   --agent: #e3f2fd;
   --service: #ffe9e3;
@@ -41,7 +41,9 @@ body,
 
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans',
+    'Helvetica Neue', sans-serif;
   color: var(--ink);
 }
 
@@ -172,7 +174,7 @@ body {
 
 .code-editor {
   min-height: 100%;
-  font-family: "Fira Code", "Fira Mono", monospace;
+  font-family: 'Fira Code', 'Fira Mono', monospace;
 }
 
 /* Form Groups */
@@ -305,7 +307,7 @@ body {
   padding: 8px 0;
 }
 
-.checkbox-label input[type="checkbox"] {
+.checkbox-label input[type='checkbox'] {
   -webkit-appearance: none;
   appearance: none;
   width: 44px;
@@ -319,7 +321,7 @@ body {
   flex-shrink: 0;
 }
 
-.checkbox-label input[type="checkbox"]::after {
+.checkbox-label input[type='checkbox']::after {
   content: '';
   position: absolute;
   top: 2px;
@@ -329,32 +331,32 @@ body {
   background: white;
   border-radius: 50%;
   transition: all 0.2s ease;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
 }
 
-.checkbox-label input[type="checkbox"]:checked {
+.checkbox-label input[type='checkbox']:checked {
   background: var(--accent, #18181b);
 }
 
-.checkbox-label input[type="checkbox"]:checked::after {
+.checkbox-label input[type='checkbox']:checked::after {
   left: 22px;
 }
 
-.checkbox-label input[type="checkbox"]:hover {
+.checkbox-label input[type='checkbox']:hover {
   background: var(--border-hover, #a1a1aa);
 }
 
-.checkbox-label input[type="checkbox"]:checked:hover {
+.checkbox-label input[type='checkbox']:checked:hover {
   background: var(--accent-hover, #27272a);
 }
 
 /* Select/Dropdown Styling */
-.input-field[type="number"] {
+.input-field[type='number'] {
   -moz-appearance: textfield;
 }
 
-.input-field[type="number"]::-webkit-outer-spin-button,
-.input-field[type="number"]::-webkit-inner-spin-button {
+.input-field[type='number']::-webkit-outer-spin-button,
+.input-field[type='number']::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
@@ -484,7 +486,9 @@ select.input-field {
   background: var(--panel);
   /* Node text is always dark for readability (unless user overrides) */
   color: var(--node-ink);
-  transition: box-shadow 0.2s, height 0.2s ease-out;
+  transition:
+    box-shadow 0.2s,
+    height 0.2s ease-out;
   will-change: transform, height;
   /* Hardware acceleration for mobile */
   transform: translateZ(0);
@@ -495,7 +499,9 @@ select.input-field {
 
 /* Long-press visual feedback */
 .node-box.long-pressing {
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.5), var(--shadow);
+  box-shadow:
+    0 0 0 3px rgba(59, 130, 246, 0.5),
+    var(--shadow);
   transform: scale(1.02) translateZ(0);
 }
 
@@ -551,7 +557,7 @@ select.input-field {
 
 /* Link mode first node indicator */
 .node-box.link-mode-first-node {
-  box-shadow: 
+  box-shadow:
     0 0 0 3px rgba(59, 130, 246, 0.6),
     0 8px 24px rgba(59, 130, 246, 0.4),
     var(--shadow);
@@ -559,14 +565,15 @@ select.input-field {
 }
 
 @keyframes linkModeFirstNodePulse {
-  0%, 100% {
-    box-shadow: 
+  0%,
+  100% {
+    box-shadow:
       0 0 0 3px rgba(59, 130, 246, 0.6),
       0 8px 24px rgba(59, 130, 246, 0.4),
       var(--shadow);
   }
   50% {
-    box-shadow: 
+    box-shadow:
       0 0 0 4px rgba(59, 130, 246, 0.8),
       0 12px 32px rgba(59, 130, 246, 0.6),
       var(--shadow);
@@ -592,9 +599,9 @@ select.input-field {
   background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
   color: white;
   border-radius: 20px;
-  box-shadow: 
+  box-shadow:
     0 4px 16px rgba(59, 130, 246, 0.4),
-    0 2px 6px rgba(0,0,0,0.2);
+    0 2px 6px rgba(0, 0, 0, 0.2);
   font-size: 13px;
   font-weight: 600;
   pointer-events: auto; /* Badge itself can be clicked */
@@ -607,15 +614,16 @@ select.input-field {
 }
 
 @keyframes linkModePulse {
-  0%, 100% {
-    box-shadow: 
+  0%,
+  100% {
+    box-shadow:
       0 4px 16px rgba(59, 130, 246, 0.4),
-      0 2px 6px rgba(0,0,0,0.2);
+      0 2px 6px rgba(0, 0, 0, 0.2);
   }
   50% {
-    box-shadow: 
+    box-shadow:
       0 6px 20px rgba(59, 130, 246, 0.6),
-      0 3px 8px rgba(0,0,0,0.25);
+      0 3px 8px rgba(0, 0, 0, 0.25);
   }
 }
 
@@ -649,8 +657,6 @@ textarea {
   box-shadow: none;
   padding: 0;
 }
-
-
 
 /* Edge default color uses --accent when none provided */
 .react-flow__edge-path {
@@ -915,7 +921,7 @@ textarea {
   font-weight: 500;
   z-index: 1000;
   pointer-events: none;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
 /* Suppress global mermaid error div if it somehow appears */
@@ -982,7 +988,7 @@ textarea {
   .node-box {
     width: 220px;
   }
-  
+
   .node-box.expanded {
     width: 280px;
   }
@@ -1014,76 +1020,76 @@ textarea {
   .editor-wrapper {
     height: 200px;
   }
-  
+
   /* ReactFlow controls - hide on mobile since we have canvas controls in mobile control bar */
   .canvas-container .react-flow__controls {
     display: none !important;
   }
-  
+
   /* Hide desktop QuickActionsFab on mobile - targets the parent in App.tsx */
   .desktop-fab-wrapper {
     display: none !important;
   }
-  
+
   /* Show mobile banner, hide desktop banner */
   .mobile-link-mode-banner {
     display: block;
   }
-  
+
   /* Hide desktop banner on mobile */
   .fab-link-mode-indicator {
     display: none !important;
   }
-  
+
   /* Hide right panel desktop controls on mobile - consolidated in mobile control bar */
   .desktop-panel-controls {
     display: none !important;
   }
-  
+
   /* Hide right panel mobile FABs on mobile - consolidated in mobile control bar */
   .mobile-panel-fab-container {
     display: none !important;
   }
-  
+
   /* Form group tweaks for mobile */
   .form-group {
     margin-bottom: 12px;
   }
-  
+
   .form-group label {
     font-size: 14px;
     margin-bottom: 6px;
     display: block;
   }
-  
+
   /* Panel section spacing */
   .panel-section {
     gap: 12px;
   }
-  
+
   .panel-divider {
     margin: 8px 0;
     height: 1px;
     background: var(--muted, #e5e7eb);
   }
-  
+
   /* Empty state on mobile */
   .empty-state {
     padding: 24px 16px;
     font-size: 14px;
   }
-  
+
   /* Color inputs touch-friendly */
   .color-input {
     width: 100%;
     height: 48px;
   }
-  
+
   .row {
     flex-direction: column;
     gap: 12px;
   }
-  
+
   .row .col {
     flex: none;
     width: 100%;
@@ -1094,7 +1100,7 @@ textarea {
   .node-box {
     width: 200px;
   }
-  
+
   .node-box.expanded {
     width: 260px;
   }
@@ -1112,11 +1118,11 @@ textarea {
     padding-bottom: 80px;
     gap: 12px;
   }
-  
+
   .editor-wrapper {
     height: 180px;
   }
-  
+
   /* Smaller panel title */
   .panel-title {
     font-size: 14px;
@@ -1129,7 +1135,7 @@ textarea {
     .right-panel {
       padding-bottom: calc(80px + env(safe-area-inset-bottom));
     }
-    
+
     /* No padding needed for canvas-container - mobile controls are position: fixed */
   }
 }

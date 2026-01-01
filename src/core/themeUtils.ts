@@ -1,8 +1,9 @@
+import { BackgroundVariant } from '@xyflow/react'
+
 import type { TTheme, TBackgroundPattern } from './graphSchema'
 
 // Import BackgroundVariant enum from @xyflow/react
 // This provides the enum values (Dots, Lines, Cross) for background pattern configuration
-import { BackgroundVariant } from '@xyflow/react'
 
 /**
  * Theme colors and CSS variables for each theme mode
@@ -47,14 +48,14 @@ export interface ThemeColors {
  * These ensure good contrast with dark text regardless of canvas theme
  */
 const LIGHT_NODE_COLORS = {
-  agent: '#e3f2fd',    // Light blue
-  service: '#ffe9e3',  // Light coral
-  tool: '#eef7e8',     // Light green
-  repo: '#e6f5f5',     // Light teal
-  queue: '#fff0d4',    // Light amber
-  storage: '#eae8ff',  // Light purple
-  domain: '#f5e8f7',   // Light magenta
-  eventbus: '#f0f9ff'  // Light sky
+  agent: '#e3f2fd', // Light blue
+  service: '#ffe9e3', // Light coral
+  tool: '#eef7e8', // Light green
+  repo: '#e6f5f5', // Light teal
+  queue: '#fff0d4', // Light amber
+  storage: '#eae8ff', // Light purple
+  domain: '#f5e8f7', // Light magenta
+  eventbus: '#f0f9ff', // Light sky
 }
 
 /**
@@ -62,8 +63,8 @@ const LIGHT_NODE_COLORS = {
  * These are used for text inside nodes regardless of theme
  */
 const NODE_TEXT_COLORS = {
-  ink: '#202124',      // Dark text for node labels
-  muted: '#5f6368'     // Muted dark for secondary text
+  ink: '#202124', // Dark text for node labels
+  muted: '#5f6368', // Muted dark for secondary text
 }
 
 export const THEME_COLORS: Record<TTheme, ThemeColors> = {
@@ -78,7 +79,7 @@ export const THEME_COLORS: Record<TTheme, ThemeColors> = {
     nodeInk: NODE_TEXT_COLORS.ink,
     nodeMuted: NODE_TEXT_COLORS.muted,
     // Light theme node colors (pastels)
-    ...LIGHT_NODE_COLORS
+    ...LIGHT_NODE_COLORS,
   },
   dark: {
     bg: '#1a1a1a',
@@ -91,7 +92,7 @@ export const THEME_COLORS: Record<TTheme, ThemeColors> = {
     nodeInk: NODE_TEXT_COLORS.ink,
     nodeMuted: NODE_TEXT_COLORS.muted,
     // Dark theme still uses light node colors for contrast on dark canvas
-    ...LIGHT_NODE_COLORS
+    ...LIGHT_NODE_COLORS,
   },
   neutral: {
     bg: '#f5f5f5',
@@ -111,27 +112,27 @@ export const THEME_COLORS: Record<TTheme, ThemeColors> = {
     queue: '#f8f6f0',
     storage: '#f4f0f8',
     domain: '#f8f0f6',
-    eventbus: '#f0f6f8'
+    eventbus: '#f0f6f8',
   },
   blueprint: {
-    bg: '#0f172a',     // Slate 900 - deep blue canvas
-    panel: '#1e293b',  // Slate 800
-    ink: '#f8fafc',    // Slate 50 - light for panels
-    muted: '#94a3b8',  // Slate 400
+    bg: '#0f172a', // Slate 900 - deep blue canvas
+    panel: '#1e293b', // Slate 800
+    ink: '#f8fafc', // Slate 50 - light for panels
+    muted: '#94a3b8', // Slate 400
     accent: '#38bdf8', // Sky 400
     accentSoft: '#0c4a6e', // Sky 900
     // Node text - always dark (blueprint nodes are light cards on dark canvas)
     nodeInk: NODE_TEXT_COLORS.ink,
     nodeMuted: NODE_TEXT_COLORS.muted,
     // Blueprint theme - light nodes that pop on dark canvas
-    agent: '#e0f2fe',    // Sky 100
-    service: '#fef3c7',  // Amber 100
-    tool: '#d1fae5',     // Emerald 100
-    repo: '#e0e7ff',     // Indigo 100
-    queue: '#fce7f3',    // Pink 100
-    storage: '#ede9fe',  // Violet 100
-    domain: '#f5f3ff',   // Purple 50
-    eventbus: '#ecfeff'  // Cyan 50
+    agent: '#e0f2fe', // Sky 100
+    service: '#fef3c7', // Amber 100
+    tool: '#d1fae5', // Emerald 100
+    repo: '#e0e7ff', // Indigo 100
+    queue: '#fce7f3', // Pink 100
+    storage: '#ede9fe', // Violet 100
+    domain: '#f5f3ff', // Purple 50
+    eventbus: '#ecfeff', // Cyan 50
   },
   pastel: {
     bg: '#fef3f2',
@@ -151,8 +152,8 @@ export const THEME_COLORS: Record<TTheme, ThemeColors> = {
     queue: '#fed7aa',
     storage: '#ddd6fe',
     domain: '#fbcfe8',
-    eventbus: '#bae6fd'
-  }
+    eventbus: '#bae6fd',
+  },
 }
 
 /**
@@ -175,7 +176,7 @@ export function detectDeviceThemePreference(): 'dark' | 'light' {
 /**
  * Get the theme to use based on user preferences and fallbacks
  * Priority: (1) Document theme, (2) localStorage, (3) device preference, (4) default
- * 
+ *
  * @param docTheme - Theme from the document/chart JSON
  * @returns Theme to apply
  */
@@ -205,7 +206,7 @@ export function getEffectiveTheme(docTheme?: TTheme): TTheme {
 /**
  * Apply theme to the document root for CSS variables
  * This updates CSS custom properties that control the entire UI appearance
- * 
+ *
  * @param theme - Theme to apply
  */
 export function applyThemeToDOM(theme: TTheme): void {
@@ -266,7 +267,7 @@ export function getBackgroundConfig(pattern: TBackgroundPattern) {
  * Check if color combination has sufficient contrast
  * This is a simplified heuristic using brightness difference, not a full WCAG compliance check
  * For true WCAG 2.1 compliance, use a library that calculates relative luminance and contrast ratios
- * 
+ *
  * @param foreground - Foreground color (hex)
  * @param background - Background color (hex)
  * @returns true if brightness difference suggests reasonable contrast
