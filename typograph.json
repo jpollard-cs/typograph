@@ -1,28 +1,28 @@
 {
-    "nodeTypes": [
-        {
-            "type": "microservice",
-            "label": "Microservice",
-            "style": {
-                "bgColor": "#e3f2fd",
-                "textColor": "#0d47a1"
-            }
-        },
-        {
-            "type": "database",
-            "label": "Database",
-            "style": {
-                "bgColor": "#fbe9e7",
-                "textColor": "#bf360c"
-            }
-        },
-        {
-            "type": "cache",
-            "label": "Cache",
-            "style": {
-                "bgColor": "#fff3e0",
-                "textColor": "#e65100"
-            }
-        }
-    ]
+  "nodeTypes": [
+    {
+      "type": "microservice",
+      "label": "Microservice",
+      "style": {
+        "bgColor": "#e3f2fd",
+        "textColor": "#0d47a1"
+      }
+    },
+    {
+      "type": "database",
+      "label": "Database",
+      "style": {
+        "bgColor": "#fbe9e7",
+        "textColor": "#bf360c"
+      }
+    },
+    {
+      "type": "cache",
+      "label": "Cache",
+      "style": {
+        "bgColor": "#fff3e0",
+        "textColor": "#e65100"
+      }
+    }
+  ]
 }

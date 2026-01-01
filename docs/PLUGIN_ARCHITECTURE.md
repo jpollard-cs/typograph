@@ -65,14 +65,14 @@ export class MyImportPlugin implements IImportPlugin {
 
   async import(content: string): Promise<TGraphDoc> {
     const data = JSON.parse(content)
-    
+
     return {
       kind: 'orchestrator.graph',
       version: '1.0.0',
       title: 'Imported Document',
       theme: 'light',
       snapshot: data,
-      events: []
+      events: [],
     }
   }
 }
@@ -108,10 +108,10 @@ Export plugins convert diagrams to different formats.
 
 ```typescript
 interface IExportPlugin {
-  format: string              // Format identifier (e.g., 'json', 'html')
-  description: string         // Human-readable description
-  menuLabel: string           // Menu display text (e.g., 'Export JSON', 'Export as Mermaid')
-  extension: string           // File extension (e.g., '.json', '.html')
+  format: string // Format identifier (e.g., 'json', 'html')
+  description: string // Human-readable description
+  menuLabel: string // Menu display text (e.g., 'Export JSON', 'Export as Mermaid')
+  extension: string // File extension (e.g., '.json', '.html')
   export(doc: TGraphDoc, config: TTypographConfig): Promise<string>
 }
 ```
@@ -124,10 +124,10 @@ Import plugins parse external formats into Typograph documents.
 
 ```typescript
 interface IImportPlugin {
-  format: string              // Format identifier
-  description: string         // Human-readable description
-  menuLabel: string           // Menu display text (e.g., 'Import JSON', 'Import Mermaid')
-  extensions: string[]        // Supported file extensions
+  format: string // Format identifier
+  description: string // Human-readable description
+  menuLabel: string // Menu display text (e.g., 'Import JSON', 'Import Mermaid')
+  extensions: string[] // Supported file extensions
   import(content: string): Promise<TGraphDoc>
 }
 ```
@@ -257,6 +257,7 @@ This section provides comprehensive guides for creating your own custom plugins.
 ### Automatic Menu Integration
 
 **New in this version**: Custom plugins automatically appear in the File menu once registered! Simply set the `menuLabel` field in your plugin, and it will be displayed in the appropriate section:
+
 - Export plugins appear in the export section with their `menuLabel`
 - Import plugins appear in the import section with their `menuLabel`
 
@@ -288,11 +289,11 @@ import type { TTypographConfig } from '../../config'
 export class MermaidExportPlugin implements IExportPlugin {
   // Required: Unique format identifier (used for lookups)
   format = 'mermaid'
-  
+
   // Required: Human-readable description
   description = 'Export to Mermaid diagram format'
   menuLabel = 'Export as Mermaid'
-  
+
   // Required: File extension for exported files
   extension = '.mmd'
 
@@ -319,41 +320,41 @@ export class MermaidExportPlugin implements IExportPlugin {
     // Access the current state of the diagram
     const nodes = doc.snapshot.nodes
     const edges = doc.snapshot.edges
-    
+
     // Build the Mermaid diagram
     let mermaid = `graph LR\n`
     mermaid += `  %% ${doc.title}\n\n`
-    
+
     // Export nodes with proper Mermaid syntax
-    nodes.forEach(node => {
+    nodes.forEach((node) => {
       // Sanitize node labels for Mermaid
       const sanitizedLabel = node.label.replace(/"/g, '\\"')
-      
+
       // Different shapes based on node type
       const shape = this.getNodeShape(node.type)
       mermaid += `  ${node.id}${shape.open}"${sanitizedLabel}"${shape.close}\n`
     })
-    
+
     mermaid += '\n'
-    
+
     // Export edges
-    edges.forEach(edge => {
+    edges.forEach((edge) => {
       const label = edge.label ? `|${edge.label}|` : ''
       const style = edge.style?.dashed ? '-.->' : '-->'
       mermaid += `  ${edge.source} ${style}${label} ${edge.target}\n`
     })
-    
+
     return mermaid
   }
-  
+
   // Helper method to map node types to Mermaid shapes
-  private getNodeShape(type: string): { open: string, close: string } {
-    const shapes: Record<string, { open: string, close: string }> = {
-      'service': { open: '[', close: ']' },      // Rectangle
-      'database': { open: '[(', close: ')]' },   // Cylinder
-      'queue': { open: '([', close: '])' },      // Stadium
-      'domain': { open: '{{', close: '}}' },     // Hexagon
-      'tool': { open: '>', close: ']' },         // Asymmetric
+  private getNodeShape(type: string): { open: string; close: string } {
+    const shapes: Record<string, { open: string; close: string }> = {
+      service: { open: '[', close: ']' }, // Rectangle
+      database: { open: '[(', close: ')]' }, // Cylinder
+      queue: { open: '([', close: '])' }, // Stadium
+      domain: { open: '{{', close: '}}' }, // Hexagon
+      tool: { open: '>', close: ']' }, // Asymmetric
     }
     return shapes[type] || { open: '[', close: ']' }
   }
@@ -399,8 +400,8 @@ import { cryptoRandomId } from '../../history'
 export class CsvImportPlugin implements IImportPlugin {
   format = 'csv'
   description = 'Import nodes and edges from CSV format'
-  extensions = ['.csv', '.txt']  // Can support multiple extensions
-  
+  extensions = ['.csv', '.txt'] // Can support multiple extensions
+
   async import(content: string): Promise<TGraphDoc> {
     // Implementation here
   }
@@ -419,29 +420,32 @@ export class CsvImportPlugin implements IImportPlugin {
 
   async import(content: string): Promise<TGraphDoc> {
     const lines = content.trim().split('\n')
-    
+
     if (lines.length === 0) {
       throw new Error('CSV file is empty')
     }
-    
+
     // Parse header
-    const header = lines[0].toLowerCase().split(',').map(h => h.trim())
+    const header = lines[0]
+      .toLowerCase()
+      .split(',')
+      .map((h) => h.trim())
     const expectedHeaders = ['id', 'type', 'label']
-    
-    if (!expectedHeaders.every(h => header.includes(h))) {
+
+    if (!expectedHeaders.every((h) => header.includes(h))) {
       throw new Error(`CSV must have headers: ${expectedHeaders.join(', ')}`)
     }
-    
+
     const nodes = []
     const errors: string[] = []
-    
+
     // Parse data rows
     for (let i = 1; i < lines.length; i++) {
       const line = lines[i].trim()
       if (!line) continue // Skip empty lines
-      
+
       const values = this.parseCSVLine(line)
-      
+
       try {
         const node = this.parseNode(header, values, i)
         nodes.push(node)
@@ -449,11 +453,11 @@ export class CsvImportPlugin implements IImportPlugin {
         errors.push(`Line ${i + 1}: ${(e as Error).message}`)
       }
     }
-    
+
     if (errors.length > 0 && nodes.length === 0) {
       throw new Error(`Import failed:\n${errors.join('\n')}`)
     }
-    
+
     // Create the document
     return {
       kind: 'orchestrator.graph',
@@ -462,24 +466,24 @@ export class CsvImportPlugin implements IImportPlugin {
       theme: 'light',
       snapshot: {
         nodes,
-        edges: []  // Could be enhanced to import edges from a second CSV
+        edges: [], // Could be enhanced to import edges from a second CSV
       },
       events: [],
       configuration: {
-        nodeTypes: this.extractNodeTypes(nodes)
-      }
+        nodeTypes: this.extractNodeTypes(nodes),
+      },
     }
   }
-  
+
   // Helper: Parse a CSV line handling quoted values
   private parseCSVLine(line: string): string[] {
     const values: string[] = []
     let current = ''
     let inQuotes = false
-    
+
     for (let i = 0; i < line.length; i++) {
       const char = line[i]
-      
+
       if (char === '"') {
         inQuotes = !inQuotes
       } else if (char === ',' && !inQuotes) {
@@ -490,17 +494,17 @@ export class CsvImportPlugin implements IImportPlugin {
       }
     }
     values.push(current.trim())
-    
+
     return values
   }
-  
+
   // Helper: Parse a single node from CSV row
   private parseNode(header: string[], values: string[], lineNum: number): any {
     const data: Record<string, string> = {}
     header.forEach((key, idx) => {
       data[key] = values[idx] || ''
     })
-    
+
     if (!data.id) {
       throw new Error('Missing required field: id')
     }
@@ -510,35 +514,35 @@ export class CsvImportPlugin implements IImportPlugin {
     if (!data.label) {
       throw new Error('Missing required field: label')
     }
-    
+
     return {
       id: data.id,
       type: data.type,
       label: data.label,
       position: {
-        x: (lineNum - 1) * 200,  // Spread nodes horizontally
-        y: 0
+        x: (lineNum - 1) * 200, // Spread nodes horizontally
+        y: 0,
       },
       data: {
-        description: data.description || ''
-      }
+        description: data.description || '',
+      },
     }
   }
-  
+
   // Helper: Extract unique node types for configuration
   private extractNodeTypes(nodes: any[]): any[] {
     const typeMap = new Map<string, any>()
-    
-    nodes.forEach(node => {
+
+    nodes.forEach((node) => {
       if (!typeMap.has(node.type)) {
         typeMap.set(node.type, {
           type: node.type,
           label: node.type.charAt(0).toUpperCase() + node.type.slice(1),
-          style: {}
+          style: {},
         })
       }
     })
-    
+
     return Array.from(typeMap.values())
   }
 }
@@ -576,23 +580,23 @@ export class PlantUMLExportPlugin implements IExportPlugin {
   async export(doc: TGraphDoc, config: TTypographConfig): Promise<string> {
     let uml = '@startuml\n'
     uml += `title ${doc.title}\n\n`
-    
+
     // Use config to determine styling
     const appearance = doc.configuration?.appearance
     if (appearance?.background === 'dark') {
       uml += 'skinparam backgroundColor #1e1e1e\n'
       uml += 'skinparam componentStyle rectangle\n\n'
     }
-    
+
     // Group nodes by type
     const nodesByType = this.groupNodesByType(doc.snapshot.nodes)
-    
+
     // Export each type as a package
     for (const [type, nodes] of nodesByType.entries()) {
-      const typeConfig = config.nodeTypes.find(t => t.type === type)
+      const typeConfig = config.nodeTypes.find((t) => t.type === type)
       uml += `package "${typeConfig?.label || type}" {\n`
-      
-      nodes.forEach(node => {
+
+      nodes.forEach((node) => {
         uml += `  [${node.label}] as ${node.id}\n`
         if ((node.data as any).description) {
           uml += `  note right of ${node.id}\n`
@@ -600,24 +604,24 @@ export class PlantUMLExportPlugin implements IExportPlugin {
           uml += `  end note\n`
         }
       })
-      
+
       uml += '}\n\n'
     }
-    
+
     // Export relationships
-    doc.snapshot.edges.forEach(edge => {
+    doc.snapshot.edges.forEach((edge) => {
       const arrow = edge.style?.dashed ? '..' : '--'
       const label = edge.label ? ` : ${edge.label}` : ''
       uml += `${edge.source} ${arrow}> ${edge.target}${label}\n`
     })
-    
+
     uml += '\n@enduml'
     return uml
   }
-  
+
   private groupNodesByType(nodes: any[]): Map<string, any[]> {
     const groups = new Map<string, any[]>()
-    nodes.forEach(node => {
+    nodes.forEach((node) => {
       const existing = groups.get(node.type) || []
       existing.push(node)
       groups.set(node.type, existing)
@@ -663,12 +667,13 @@ const plugin = pluginRegistry.findImportPluginByExtension('.json')
 All HTML exports properly escape user content to prevent XSS attacks:
 
 ```typescript
-const escapeHtml = (str: string) => str
-  .replace(/&/g, '&amp;')
-  .replace(/</g, '&lt;')
-  .replace(/>/g, '&gt;')
-  .replace(/"/g, '&quot;')
-  .replace(/'/g, '&#039;')
+const escapeHtml = (str: string) =>
+  str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;')
 ```
 
 ### Type Safety
@@ -704,19 +709,19 @@ describe('MermaidExportPlugin', () => {
     snapshot: {
       nodes: [
         { id: 'n1', type: 'service', label: 'API Gateway', position: { x: 0, y: 0 }, data: {} },
-        { id: 'n2', type: 'database', label: 'User DB', position: { x: 200, y: 0 }, data: {} }
+        { id: 'n2', type: 'database', label: 'User DB', position: { x: 200, y: 0 }, data: {} },
       ],
       edges: [
-        { id: 'e1', source: 'n1', target: 'n2', label: 'queries', style: { animated: true } }
-      ]
+        { id: 'e1', source: 'n1', target: 'n2', label: 'queries', style: { animated: true } },
+      ],
     },
-    events: []
+    events: [],
   }
 
   it('should export to Mermaid format', async () => {
     const plugin = new MermaidExportPlugin()
     const result = await plugin.export(mockDoc, DEFAULT_CONFIG)
-    
+
     expect(result).toContain('graph LR')
     expect(result).toContain('n1["API Gateway"]')
     expect(result).toContain('n2')
@@ -726,12 +731,12 @@ describe('MermaidExportPlugin', () => {
   it('should handle nodes without edges', async () => {
     const docWithoutEdges = {
       ...mockDoc,
-      snapshot: { ...mockDoc.snapshot, edges: [] }
+      snapshot: { ...mockDoc.snapshot, edges: [] },
     }
-    
+
     const plugin = new MermaidExportPlugin()
     const result = await plugin.export(docWithoutEdges, DEFAULT_CONFIG)
-    
+
     expect(result).toContain('n1')
     expect(result).toContain('n2')
     expect(result).not.toContain('-->')
@@ -760,7 +765,7 @@ svc1,service,API Gateway
 db1,database,User DB`
 
     const doc = await plugin.import(csv)
-    
+
     expect(doc.kind).toBe('orchestrator.graph')
     expect(doc.snapshot.nodes).toHaveLength(2)
     expect(doc.snapshot.nodes[0].id).toBe('svc1')
@@ -799,11 +804,11 @@ async export(doc: TGraphDoc, config: TTypographConfig): Promise<string> {
   if (!doc.snapshot || !doc.snapshot.nodes) {
     throw new Error('Invalid document: missing snapshot or nodes')
   }
-  
+
   if (doc.snapshot.nodes.length === 0) {
     throw new Error('Cannot export empty diagram')
   }
-  
+
   try {
     // Your export logic
     return result
@@ -840,10 +845,10 @@ async export(doc: TGraphDoc, config: TTypographConfig): Promise<string> {
   // Use document configuration
   const theme = doc.theme
   const layout = doc.configuration?.layout?.algorithm
-  
+
   // Use global config for node types
   const nodeTypes = config.nodeTypes
-  
+
   // Apply appropriate styling based on configuration
   const output = this.buildOutput(doc, { theme, layout, nodeTypes })
   return output
@@ -857,13 +862,13 @@ For large diagrams, consider performance:
 ```typescript
 async export(doc: TGraphDoc, config: TTypographConfig): Promise<string> {
   const nodes = doc.snapshot.nodes
-  
+
   // Use array methods efficiently
   const lines = nodes.map(node => this.formatNode(node))
-  
+
   // Join once instead of repeated concatenation
   return lines.join('\n')
-  
+
   // Avoid this:
   // let result = ''
   // nodes.forEach(node => result += this.formatNode(node) + '\n')
@@ -900,14 +905,17 @@ async export(doc: TGraphDoc, config: TTypographConfig): Promise<string> {
 **Problem:** `pluginRegistry.getExportPlugin('myformat')` returns `undefined`
 
 **Solutions:**
+
 1. Ensure plugin is registered before use
 2. Check that the format name matches exactly (case-sensitive)
 3. Verify registration code is being executed
 
 ```typescript
 // Debug: List all registered plugins
-console.log('Registered export formats:', 
-  pluginRegistry.getAllExportPlugins().map(p => p.format))
+console.log(
+  'Registered export formats:',
+  pluginRegistry.getAllExportPlugins().map((p) => p.format)
+)
 ```
 
 ### Import Fails Silently
@@ -915,6 +923,7 @@ console.log('Registered export formats:',
 **Problem:** Import plugin doesn't throw errors but produces invalid documents
 
 **Solutions:**
+
 1. Add validation in your import method
 2. Use Zod schema validation for the returned document
 3. Log intermediate parsing steps
@@ -924,7 +933,7 @@ import { GraphDoc } from '../../graphSchema'
 
 async import(content: string): Promise<TGraphDoc> {
   const doc = this.parseContent(content)
-  
+
   // Validate with Zod
   try {
     return GraphDoc.parse(doc)
@@ -940,6 +949,7 @@ async import(content: string): Promise<TGraphDoc> {
 **Problem:** TypeScript complains about missing properties
 
 **Solutions:**
+
 1. Ensure all interface properties are implemented
 2. Check return types match `Promise<string>` for export or `Promise<TGraphDoc>` for import
 3. Use `satisfies` keyword to catch errors early
@@ -950,7 +960,7 @@ export class MyPlugin implements IExportPlugin {
   format = 'myformat' satisfies string
   description = 'My custom format' satisfies string
   extension = '.myext' satisfies string
-  
+
   async export(doc: TGraphDoc, config: TTypographConfig): Promise<string> {
     return ''
   }
@@ -962,6 +972,7 @@ export class MyPlugin implements IExportPlugin {
 **Problem:** Plugin is undefined when used in UI, but works in tests
 
 **Solutions:**
+
 1. Register plugins in `src/core/plugins/index.ts` to auto-load
 2. Ensure plugin module is imported before use
 3. For dynamic plugins, use async registration
@@ -973,7 +984,7 @@ import { registerCustomPlugins } from './core/plugins/custom'
 async function initApp() {
   // Register custom plugins before app starts
   await registerCustomPlugins()
-  
+
   // Now start your app
   startApp()
 }
@@ -988,13 +999,18 @@ To make your plugin available in the CLI:
 Edit `src/cli/cli.ts`:
 
 ```typescript
-program.command('export <filename>')
-    .description('Export a diagram to various formats')
-    .option('-o, --output <output>', 'Output filename')
-    .option('-f, --format <format>', 'Export format (json, html, snapshot, mermaid, plantuml)', 'html')
-    .action(async (filename, options) => {
-      // ... existing code
-    })
+program
+  .command('export <filename>')
+  .description('Export a diagram to various formats')
+  .option('-o, --output <output>', 'Output filename')
+  .option(
+    '-f, --format <format>',
+    'Export format (json, html, snapshot, mermaid, plantuml)',
+    'html'
+  )
+  .action(async (filename, options) => {
+    // ... existing code
+  })
 ```
 
 ### 2. Test CLI Export
@@ -1012,19 +1028,20 @@ cat output.mmd
 For plugins that need custom options:
 
 ```typescript
-program.command('export <filename>')
-    .option('--mermaid-theme <theme>', 'Mermaid theme (dark, forest, neutral)')
-    .action(async (filename, options) => {
-      const plugin = pluginRegistry.getExportPlugin(options.format)
-      
-      // Pass custom options to plugin if supported
-      if (plugin.format === 'mermaid' && options.mermaidTheme) {
-        // Handle custom option
-      }
-      
-      const output = await plugin.export(doc, config)
-      // ...
-    })
+program
+  .command('export <filename>')
+  .option('--mermaid-theme <theme>', 'Mermaid theme (dark, forest, neutral)')
+  .action(async (filename, options) => {
+    const plugin = pluginRegistry.getExportPlugin(options.format)
+
+    // Pass custom options to plugin if supported
+    if (plugin.format === 'mermaid' && options.mermaidTheme) {
+      // Handle custom option
+    }
+
+    const output = await plugin.export(doc, config)
+    // ...
+  })
 ```
 
 ## Real-World Examples
@@ -1043,30 +1060,30 @@ export class GraphMLExportPlugin implements IExportPlugin {
     let xml = '<?xml version="1.0" encoding="UTF-8"?>\n'
     xml += '<graphml xmlns="http://graphml.graphdrawing.org/xmlns">\n'
     xml += '  <graph id="G" edgedefault="directed">\n'
-    
+
     // Define attributes
     xml += '    <key id="label" for="node" attr.name="label" attr.type="string"/>\n'
     xml += '    <key id="type" for="node" attr.name="type" attr.type="string"/>\n'
-    
+
     // Export nodes
-    doc.snapshot.nodes.forEach(node => {
+    doc.snapshot.nodes.forEach((node) => {
       xml += `    <node id="${this.escapeXml(node.id)}">\n`
       xml += `      <data key="label">${this.escapeXml(node.label)}</data>\n`
       xml += `      <data key="type">${this.escapeXml(node.type)}</data>\n`
       xml += '    </node>\n'
     })
-    
+
     // Export edges
     doc.snapshot.edges.forEach((edge, idx) => {
       xml += `    <edge id="e${idx}" source="${this.escapeXml(edge.source)}" target="${this.escapeXml(edge.target)}"/>\n`
     })
-    
+
     xml += '  </graph>\n'
     xml += '</graphml>'
-    
+
     return xml
   }
-  
+
   private escapeXml(text: string): string {
     return text
       .replace(/&/g, '&amp;')
@@ -1090,13 +1107,13 @@ export class YamlImportPlugin implements IImportPlugin {
     // Note: You'd need to add 'js-yaml' package
     // npm install js-yaml @types/js-yaml
     const yaml = await import('js-yaml')
-    
+
     const data = yaml.load(content) as any
-    
+
     if (!data.nodes || !Array.isArray(data.nodes)) {
       throw new Error('YAML must contain a "nodes" array')
     }
-    
+
     const nodes = data.nodes.map((n: any, idx: number) => ({
       id: n.id || `node_${idx}`,
       type: n.type || 'default',
@@ -1104,25 +1121,25 @@ export class YamlImportPlugin implements IImportPlugin {
       position: n.position || { x: idx * 200, y: 0 },
       data: {
         description: n.description || '',
-        ...n.data
-      }
+        ...n.data,
+      },
     }))
-    
+
     const edges = (data.edges || []).map((e: any, idx: number) => ({
       id: e.id || `edge_${idx}`,
       source: e.source || e.from,
       target: e.target || e.to,
       label: e.label || '',
-      style: e.style || { animated: true }
+      style: e.style || { animated: true },
     }))
-    
+
     return {
       kind: 'orchestrator.graph',
       version: '1.0.0',
       title: data.title || 'Imported from YAML',
       theme: data.theme || 'light',
       snapshot: { nodes, edges },
-      events: []
+      events: [],
     }
   }
 }
@@ -1188,6 +1205,7 @@ pluginRegistry.registerExportPlugin(new CustomJsonExportPlugin())
 ### Q: Can plugins have dependencies on external libraries?
 
 **A:** Yes, but keep in mind:
+
 - Add the dependency to `package.json`
 - Consider the bundle size impact
 - Use dynamic imports for large dependencies
@@ -1208,7 +1226,7 @@ async export(doc: TGraphDoc, config: TTypographConfig): Promise<string> {
 ```typescript
 async export(doc: TGraphDoc, config: TTypographConfig): Promise<string> {
   const events = doc.events || []
-  
+
   // Include event history in export
   return JSON.stringify({
     snapshot: doc.snapshot,
@@ -1224,6 +1242,7 @@ async export(doc: TGraphDoc, config: TTypographConfig): Promise<string> {
 ### Q: Can I create a plugin that exports to binary formats?
 
 **A:** Currently, plugins return strings. For binary formats, you have two options:
+
 1. Return a base64-encoded string
 2. Return a data URL
 
@@ -1232,7 +1251,7 @@ async export(doc: TGraphDoc, config: TTypographConfig): Promise<string> {
   const binaryData = this.createBinaryData(doc)
   // Option 1: Base64
   return Buffer.from(binaryData).toString('base64')
-  
+
   // Option 2: Data URL
   return `data:application/octet-stream;base64,${base64Data}`
 }
@@ -1255,7 +1274,7 @@ async export(doc: TGraphDoc, config: TTypographConfig): Promise<string> {
 // Import
 async import(content: string): Promise<TGraphDoc> {
   const parsed = JSON.parse(content)
-  
+
   if (parsed.version === '1.0') {
     return this.importV1(parsed)
   } else if (parsed.version === '2.0') {
@@ -1269,6 +1288,7 @@ async import(content: string): Promise<TGraphDoc> {
 ### Q: Can plugins modify the document during import?
 
 **A:** Yes, you have full control over the returned `TGraphDoc`. You can:
+
 - Auto-layout nodes
 - Assign default colors
 - Generate IDs
@@ -1277,12 +1297,12 @@ async import(content: string): Promise<TGraphDoc> {
 ```typescript
 async import(content: string): Promise<TGraphDoc> {
   const doc = this.parseContent(content)
-  
+
   // Auto-layout if no positions specified
   if (doc.snapshot.nodes.some(n => !n.position)) {
     doc.snapshot = await this.autoLayout(doc.snapshot)
   }
-  
+
   return doc
 }
 ```
@@ -1292,19 +1312,21 @@ async import(content: string): Promise<TGraphDoc> {
 **A:** Use these techniques:
 
 1. **Add logging:**
+
 ```typescript
 async export(doc: TGraphDoc, config: TTypographConfig): Promise<string> {
   console.log('Exporting document:', doc.title)
   console.log('Node count:', doc.snapshot.nodes.length)
-  
+
   const result = this.process(doc)
   console.log('Export result length:', result.length)
-  
+
   return result
 }
 ```
 
 2. **Use the test file directly:**
+
 ```bash
 npx tsx -e "
 import { pluginRegistry } from './src/core/plugins'
@@ -1314,7 +1336,7 @@ console.log(plugin)
 ```
 
 3. **Write focused unit tests:**
-Test one feature at a time to isolate issues.
+   Test one feature at a time to isolate issues.
 
 ### Q: Can I create a plugin that works with both export and import?
 
@@ -1326,11 +1348,11 @@ export class BidirectionalPlugin implements IExportPlugin, IImportPlugin {
   description = 'My format with import and export'
   extension = '.myext'
   extensions = ['.myext']
-  
+
   async export(doc: TGraphDoc, config: TTypographConfig): Promise<string> {
     // Export logic
   }
-  
+
   async import(content: string): Promise<TGraphDoc> {
     // Import logic
   }
@@ -1375,7 +1397,7 @@ type TGraphNode = {
   id: string
   type: string
   label: string
-  position: { x: number, y: number }
+  position: { x: number; y: number }
   data: {
     description?: string
     notes?: string
@@ -1420,6 +1442,7 @@ type TNodeTypeConfig = {
 ### Plugin Template Repository
 
 For a complete plugin template, see the examples in this guide or refer to the built-in plugins:
+
 - `src/core/plugins/exporters/jsonExporter.ts` - Simple export
 - `src/core/plugins/exporters/htmlExporter.ts` - Complex export with escaping
 - `src/core/plugins/importers/jsonImporter.ts` - Import with migration

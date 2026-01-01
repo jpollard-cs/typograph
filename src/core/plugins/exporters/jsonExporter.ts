@@ -1,6 +1,6 @@
-import type { IExportPlugin } from '../types'
-import type { TGraphDoc } from '../../graphSchema'
 import type { TTypographConfig } from '../../config'
+import type { TGraphDoc } from '../../graphSchema'
+import type { IExportPlugin } from '../types'
 
 /**
  * Export plugin for JSON format (complete document with events)

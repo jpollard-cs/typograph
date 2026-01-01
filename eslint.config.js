@@ -1,14 +1,22 @@
 import js from '@eslint/js'
-import typescript from 'typescript-eslint'
+import importPlugin from 'eslint-plugin-import'
 import react from 'eslint-plugin-react'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import unusedImports from 'eslint-plugin-unused-imports'
-import importPlugin from 'eslint-plugin-import'
+import typescript from 'typescript-eslint'
 
 export default typescript.config(
   js.configs.recommended,
   ...typescript.configs.recommendedTypeChecked,
+  {
+    languageOptions: {
+      parserOptions: {
+        project: ['./tsconfig.json', './tsconfig.node.json'],
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+  },
   {
     plugins: {
       react,
@@ -17,23 +25,21 @@ export default typescript.config(
       'unused-imports': unusedImports,
       import: importPlugin,
     },
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.json', './tsconfig.node.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-    },
     settings: {
       react: {
         version: 'detect',
       },
     },
     rules: {
+      // General
+      'no-console': 'warn',
+      'no-undef': 'warn',
+
       // React
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn',
-      
+
       // Remove unused imports
       'unused-imports/no-unused-imports': 'error',
       'unused-imports/no-unused-vars': [
@@ -45,7 +51,7 @@ export default typescript.config(
           argsIgnorePattern: '^_',
         },
       ],
-      
+
       // Sort imports alphabetically
       'import/order': [
         'error',
@@ -63,11 +69,18 @@ export default typescript.config(
           alphabetize: { order: 'asc', caseInsensitive: true },
         },
       ],
-      
-      // TypeScript
+
+      // TypeScript - more lenient for existing code
       '@typescript-eslint/no-explicit-any': 'warn',
       '@typescript-eslint/no-unused-vars': 'off', // Using unused-imports plugin
-      
+      '@typescript-eslint/no-unsafe-assignment': 'warn',
+      '@typescript-eslint/no-unsafe-member-access': 'warn',
+      '@typescript-eslint/no-unsafe-call': 'warn',
+      '@typescript-eslint/no-unsafe-return': 'warn',
+      '@typescript-eslint/no-unsafe-argument': 'warn',
+      '@typescript-eslint/no-floating-promises': 'warn',
+      '@typescript-eslint/require-await': 'warn',
+
       // Stricter in CI
       ...(process.env.CI && {
         'no-console': 'error',

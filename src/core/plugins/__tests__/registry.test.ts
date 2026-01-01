@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest'
+
 import { PluginRegistry } from '../registry'
-import type { IExportPlugin, IImportPlugin } from '../types'
-import type { TGraphDoc } from '../../graphSchema'
+
 import type { TTypographConfig } from '../../config'
+import type { TGraphDoc } from '../../graphSchema'
+import type { IExportPlugin, IImportPlugin } from '../types'
 
 // Mock plugins for testing
 class MockExportPlugin implements IExportPlugin {
@@ -10,7 +12,7 @@ class MockExportPlugin implements IExportPlugin {
   description = 'Mock export plugin'
   menuLabel = 'Export Mock'
   extension = '.mock'
-  
+
   async export(_doc: TGraphDoc, _config: TTypographConfig): Promise<string> {
     return 'mock export'
   }
@@ -21,7 +23,7 @@ class MockImportPlugin implements IImportPlugin {
   description = 'Mock import plugin'
   menuLabel = 'Import Mock'
   extensions = ['.mock', '.test']
-  
+
   async import(_content: string): Promise<TGraphDoc> {
     return {
       kind: 'orchestrator.graph',
@@ -29,7 +31,7 @@ class MockImportPlugin implements IImportPlugin {
       title: 'Mock Document',
       theme: 'light',
       snapshot: { nodes: [], edges: [] },
-      events: []
+      events: [],
     }
   }
 }
@@ -45,7 +47,7 @@ describe('PluginRegistry', () => {
     it('should register an export plugin', () => {
       const plugin = new MockExportPlugin()
       registry.registerExportPlugin(plugin)
-      
+
       const retrieved = registry.getExportPlugin('mock')
       expect(retrieved).toBe(plugin)
     })
@@ -54,10 +56,10 @@ describe('PluginRegistry', () => {
       const plugin1 = new MockExportPlugin()
       const plugin2 = new MockExportPlugin()
       plugin2.format = 'mock2'
-      
+
       registry.registerExportPlugin(plugin1)
       registry.registerExportPlugin(plugin2)
-      
+
       const all = registry.getAllExportPlugins()
       expect(all).toHaveLength(2)
       expect(all).toContain(plugin1)
@@ -74,7 +76,7 @@ describe('PluginRegistry', () => {
     it('should register an import plugin', () => {
       const plugin = new MockImportPlugin()
       registry.registerImportPlugin(plugin)
-      
+
       const retrieved = registry.getImportPlugin('mock')
       expect(retrieved).toBe(plugin)
     })
@@ -83,10 +85,10 @@ describe('PluginRegistry', () => {
       const plugin1 = new MockImportPlugin()
       const plugin2 = new MockImportPlugin()
       plugin2.format = 'mock2'
-      
+
       registry.registerImportPlugin(plugin1)
       registry.registerImportPlugin(plugin2)
-      
+
       const all = registry.getAllImportPlugins()
       expect(all).toHaveLength(2)
     })
@@ -94,10 +96,10 @@ describe('PluginRegistry', () => {
     it('should find plugin by extension', () => {
       const plugin = new MockImportPlugin()
       registry.registerImportPlugin(plugin)
-      
+
       const foundByFirst = registry.findImportPluginByExtension('.mock')
       expect(foundByFirst).toBe(plugin)
-      
+
       const foundBySecond = registry.findImportPluginByExtension('.test')
       expect(foundBySecond).toBe(plugin)
     })
@@ -105,7 +107,7 @@ describe('PluginRegistry', () => {
     it('should handle case-insensitive extension matching', () => {
       const plugin = new MockImportPlugin()
       registry.registerImportPlugin(plugin)
-      
+
       const found = registry.findImportPluginByExtension('.MOCK')
       expect(found).toBe(plugin)
     })
@@ -113,7 +115,7 @@ describe('PluginRegistry', () => {
     it('should return undefined for unrecognized extension', () => {
       const plugin = new MockImportPlugin()
       registry.registerImportPlugin(plugin)
-      
+
       const found = registry.findImportPluginByExtension('.unknown')
       expect(found).toBeUndefined()
     })

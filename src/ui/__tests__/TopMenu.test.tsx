@@ -1,5 +1,6 @@
-import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+
 import { TopMenu } from '../TopMenu'
 
 describe('TopMenu', () => {
@@ -22,7 +23,7 @@ describe('TopMenu', () => {
     onToggleMinimap: vi.fn(),
     availableTypes: [
       { type: 'agent', label: 'Agent', icon: '🤖' },
-      { type: 'service', label: 'Service', icon: '🧩' }
+      { type: 'service', label: 'Service', icon: '🧩' },
     ],
     theme: 'light' as const,
     onThemeChange: vi.fn(),
@@ -35,7 +36,7 @@ describe('TopMenu', () => {
     layoutDirection: 'RIGHT' as const,
     onLayoutDirectionChange: vi.fn(),
     edgeRouting: 'ORTHOGONAL' as const,
-    onEdgeRoutingChange: vi.fn()
+    onEdgeRoutingChange: vi.fn(),
   }
 
   it('should include all supported layout algorithms', () => {
@@ -50,7 +51,7 @@ describe('TopMenu', () => {
 
     // Check all options in the select
     const options = Array.from(algorithmSelect.querySelectorAll('option'))
-    const optionValues = options.map(opt => opt.getAttribute('value'))
+    const optionValues = options.map((opt) => opt.getAttribute('value'))
 
     // Verify all layouts are available
     expect(optionValues).toContain('layered')
@@ -120,8 +121,20 @@ describe('TopMenu', () => {
 
     it('should render dynamic export plugins when provided', () => {
       const mockExportPlugins = [
-        { format: 'json', menuLabel: 'Export JSON', description: 'JSON format', extension: '.json', export: vi.fn() },
-        { format: 'mermaid', menuLabel: 'Export Mermaid', description: 'Mermaid format', extension: '.mmd', export: vi.fn() }
+        {
+          format: 'json',
+          menuLabel: 'Export JSON',
+          description: 'JSON format',
+          extension: '.json',
+          export: vi.fn(),
+        },
+        {
+          format: 'mermaid',
+          menuLabel: 'Export Mermaid',
+          description: 'Mermaid format',
+          extension: '.mmd',
+          export: vi.fn(),
+        },
       ]
       const onExport = vi.fn()
 
@@ -137,7 +150,13 @@ describe('TopMenu', () => {
 
     it('should render dynamic import plugins when provided', () => {
       const mockImportPlugins = [
-        { format: 'json', menuLabel: 'Import JSON', description: 'JSON format', extensions: ['.json'], import: vi.fn() }
+        {
+          format: 'json',
+          menuLabel: 'Import JSON',
+          description: 'JSON format',
+          extensions: ['.json'],
+          import: vi.fn(),
+        },
       ]
       const onImport = vi.fn()
 
@@ -152,7 +171,13 @@ describe('TopMenu', () => {
 
     it('should call onExport when plugin export button is clicked', () => {
       const mockExportPlugins = [
-        { format: 'json', menuLabel: 'Export JSON', description: 'JSON format', extension: '.json', export: vi.fn() }
+        {
+          format: 'json',
+          menuLabel: 'Export JSON',
+          description: 'JSON format',
+          extension: '.json',
+          export: vi.fn(),
+        },
       ]
       const onExport = vi.fn()
 
@@ -200,7 +225,7 @@ describe('TopMenu', () => {
 
       // Should show minimap toggle with label "Minimap"
       expect(screen.getByText('Minimap')).toBeInTheDocument()
-      
+
       // Should have pill toggle with on state
       const minimapButton = screen.getByText('Minimap').closest('button')
       expect(minimapButton).toHaveClass('active')

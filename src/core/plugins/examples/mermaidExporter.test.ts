@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
+
 import { MermaidExportPlugin } from './mermaidExporter'
 import { DEFAULT_CONFIG } from '../../config'
+
 import type { TGraphDoc } from '../../graphSchema'
 
 /**
@@ -25,13 +27,13 @@ describe('MermaidExportPlugin (Example)', () => {
       theme: 'light',
       snapshot: {
         nodes: [],
-        edges: []
+        edges: [],
       },
-      events: []
+      events: [],
     }
 
     const result = await plugin.export(doc, DEFAULT_CONFIG)
-    
+
     expect(result).toContain('flowchart TD')
     expect(result).toContain('%% Empty Diagram')
   })
@@ -51,28 +53,28 @@ describe('MermaidExportPlugin (Example)', () => {
           { id: 'n5', type: 'tool', label: 'CLI Tool', position: { x: 800, y: 0 }, data: {} },
           { id: 'n6', type: 'repo', label: 'Code Repo', position: { x: 1000, y: 0 }, data: {} },
         ],
-        edges: []
+        edges: [],
       },
-      events: []
+      events: [],
     }
 
     const result = await plugin.export(doc, DEFAULT_CONFIG)
-    
+
     // Check service (rectangle)
     expect(result).toContain('n1["API Service"]')
-    
+
     // Check database (cylinder)
     expect(result).toContain('n2[("User DB")]')
-    
+
     // Check queue (stadium)
     expect(result).toContain('n3(["Message Queue"])')
-    
+
     // Check domain (hexagon)
     expect(result).toContain('n4{{"Auth Domain"}}')
-    
+
     // Check tool (asymmetric)
     expect(result).toContain('n5>"CLI Tool"]')
-    
+
     // Check repo (trapezoid)
     expect(result).toContain('n6[/"Code Repo"/]')
   })
@@ -89,14 +91,14 @@ describe('MermaidExportPlugin (Example)', () => {
           { id: 'n2', type: 'service', label: 'Service B', position: { x: 200, y: 0 }, data: {} },
         ],
         edges: [
-          { id: 'e1', source: 'n1', target: 'n2', label: 'calls', style: { animated: true } }
-        ]
+          { id: 'e1', source: 'n1', target: 'n2', label: 'calls', style: { animated: true } },
+        ],
       },
-      events: []
+      events: [],
     }
 
     const result = await plugin.export(doc, DEFAULT_CONFIG)
-    
+
     expect(result).toContain('n1 -->|"calls"| n2')
   })
 
@@ -111,15 +113,13 @@ describe('MermaidExportPlugin (Example)', () => {
           { id: 'n1', type: 'service', label: 'Service A', position: { x: 0, y: 0 }, data: {} },
           { id: 'n2', type: 'service', label: 'Service B', position: { x: 200, y: 0 }, data: {} },
         ],
-        edges: [
-          { id: 'e1', source: 'n1', target: 'n2', style: { animated: true } }
-        ]
+        edges: [{ id: 'e1', source: 'n1', target: 'n2', style: { animated: true } }],
       },
-      events: []
+      events: [],
     }
 
     const result = await plugin.export(doc, DEFAULT_CONFIG)
-    
+
     expect(result).toContain('n1 --> n2')
   })
 
@@ -135,14 +135,14 @@ describe('MermaidExportPlugin (Example)', () => {
           { id: 'n2', type: 'service', label: 'Service B', position: { x: 200, y: 0 }, data: {} },
         ],
         edges: [
-          { id: 'e1', source: 'n1', target: 'n2', label: 'depends on', style: { dashed: true } }
-        ]
+          { id: 'e1', source: 'n1', target: 'n2', label: 'depends on', style: { dashed: true } },
+        ],
       },
-      events: []
+      events: [],
     }
 
     const result = await plugin.export(doc, DEFAULT_CONFIG)
-    
+
     expect(result).toContain('n1 -.->|"depends on"| n2')
   })
 
@@ -156,13 +156,13 @@ describe('MermaidExportPlugin (Example)', () => {
         nodes: [
           { id: 'n1', type: 'service', label: 'Service "A"', position: { x: 0, y: 0 }, data: {} },
         ],
-        edges: []
+        edges: [],
       },
-      events: []
+      events: [],
     }
 
     const result = await plugin.export(doc, DEFAULT_CONFIG)
-    
+
     expect(result).toContain('n1["Service #quot;A#quot;"]')
   })
 
@@ -176,13 +176,13 @@ describe('MermaidExportPlugin (Example)', () => {
         nodes: [
           { id: 'n1', type: 'service', label: 'Service\nA', position: { x: 0, y: 0 }, data: {} },
         ],
-        edges: []
+        edges: [],
       },
-      events: []
+      events: [],
     }
 
     const result = await plugin.export(doc, DEFAULT_CONFIG)
-    
+
     expect(result).toContain('n1["Service A"]')
     expect(result).not.toContain('\n["')
   })
@@ -202,22 +202,22 @@ describe('MermaidExportPlugin (Example)', () => {
         edges: [
           { id: 'e1', source: 'api', target: 'db', label: 'queries', style: { animated: true } },
           { id: 'e2', source: 'api', target: 'queue', label: 'publishes', style: { dashed: true } },
-        ]
+        ],
       },
-      events: []
+      events: [],
     }
 
     const result = await plugin.export(doc, DEFAULT_CONFIG)
-    
+
     // Check structure
     expect(result).toContain('flowchart TD')
     expect(result).toContain('%% Complete Diagram')
-    
+
     // Check nodes
     expect(result).toContain('api["API Gateway"]')
     expect(result).toContain('db[("Database")]')
     expect(result).toContain('queue(["Queue"])')
-    
+
     // Check edges
     expect(result).toContain('api -->|"queries"| db')
     expect(result).toContain('api -.->|"publishes"| queue')
@@ -231,15 +231,21 @@ describe('MermaidExportPlugin (Example)', () => {
       theme: 'light',
       snapshot: {
         nodes: [
-          { id: 'n1', type: 'unknown_type', label: 'Unknown Node', position: { x: 0, y: 0 }, data: {} },
+          {
+            id: 'n1',
+            type: 'unknown_type',
+            label: 'Unknown Node',
+            position: { x: 0, y: 0 },
+            data: {},
+          },
         ],
-        edges: []
+        edges: [],
       },
-      events: []
+      events: [],
     }
 
     const result = await plugin.export(doc, DEFAULT_CONFIG)
-    
+
     // Should default to rectangle
     expect(result).toContain('n1["Unknown Node"]')
   })

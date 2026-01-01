@@ -1,6 +1,7 @@
-import type { IImportPlugin } from '../types'
-import type { TGraphDoc } from '../../graphSchema'
 import { migrateToDoc } from '../../migrations'
+
+import type { TGraphDoc } from '../../graphSchema'
+import type { IImportPlugin } from '../types'
 
 /**
  * Import plugin for JSON format

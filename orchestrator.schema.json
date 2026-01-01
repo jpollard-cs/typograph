@@ -25,21 +25,11 @@
           "type": "array"
         }
       },
-      "required": [
-        "nodes",
-        "edges"
-      ]
+      "required": ["nodes", "edges"]
     },
     "events": {
       "type": "array"
     }
   },
-  "required": [
-    "kind",
-    "version",
-    "title",
-    "theme",
-    "snapshot",
-    "events"
-  ]
+  "required": ["kind", "version", "title", "theme", "snapshot", "events"]
 }

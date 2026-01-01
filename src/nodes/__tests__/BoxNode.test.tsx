@@ -1,7 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { BoxNode } from '../BoxNode'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+
 import { applyThemeToDOM } from '../../core/themeUtils'
+import { BoxNode } from '../BoxNode'
 
 // Mock @xyflow/react components
 vi.mock('@xyflow/react', () => ({
@@ -10,13 +11,14 @@ vi.mock('@xyflow/react', () => ({
     Top: 'top',
     Right: 'right',
     Bottom: 'bottom',
-    Left: 'left'
+    Left: 'left',
   },
-  NodeToolbar: ({ children, isVisible }: any) => isVisible ? <div data-testid="node-toolbar">{children}</div> : null,
+  NodeToolbar: ({ children, isVisible }: any) =>
+    isVisible ? <div data-testid="node-toolbar">{children}</div> : null,
   useStore: (selector: any) => selector({ nodes: [], edges: [] }),
   useReactFlow: () => ({
-    setNodes: vi.fn()
-  })
+    setNodes: vi.fn(),
+  }),
 }))
 
 describe('BoxNode', () => {
@@ -32,10 +34,10 @@ describe('BoxNode', () => {
     // addNeighbor defaults to undefined in tests unless mocked
     availableTypes: [
       { type: 'agent', label: 'Agent', icon: '🤖' },
-      { type: 'service', label: 'Service', icon: '🧩' }
+      { type: 'service', label: 'Service', icon: '🧩' },
     ],
     onOpenDetails: vi.fn(),
-    mermaidTheme: 'default' as const
+    mermaidTheme: 'default' as const,
   }
 
   it('should apply CSS variable for background styling based on node kind', () => {
@@ -43,11 +45,7 @@ describe('BoxNode', () => {
     applyThemeToDOM('light')
 
     const { container } = render(
-      <BoxNode
-        data={{ ...defaultData, kind: 'agent' }}
-        selected={false}
-        id="test-1"
-      />
+      <BoxNode data={{ ...defaultData, kind: 'agent' }} selected={false} id="test-1" />
     )
 
     // Find the node box element
@@ -63,13 +61,9 @@ describe('BoxNode', () => {
 
     const nodeTypes = ['agent', 'service', 'tool', 'repo', 'queue', 'storage', 'domain', 'eventbus']
 
-    nodeTypes.forEach(kind => {
+    nodeTypes.forEach((kind) => {
       const { container, unmount } = render(
-        <BoxNode
-          data={{ ...defaultData, kind }}
-          selected={false}
-          id={`test-${kind}`}
-        />
+        <BoxNode data={{ ...defaultData, kind }} selected={false} id={`test-${kind}`} />
       )
 
       const nodeBox = container.querySelector(`.node-box.kind-${kind}`)
@@ -115,11 +109,7 @@ describe('BoxNode', () => {
     applyThemeToDOM('dark')
 
     const { container: darkContainer } = render(
-      <BoxNode
-        data={{ ...defaultData, kind: 'service' }}
-        selected={false}
-        id="test-dark"
-      />
+      <BoxNode data={{ ...defaultData, kind: 'service' }} selected={false} id="test-dark" />
     )
 
     const darkNodeBox = darkContainer.querySelector('.node-box.kind-service')
@@ -129,11 +119,7 @@ describe('BoxNode', () => {
     applyThemeToDOM('blueprint')
 
     const { container: blueprintContainer } = render(
-      <BoxNode
-        data={{ ...defaultData, kind: 'service' }}
-        selected={false}
-        id="test-blueprint"
-      />
+      <BoxNode data={{ ...defaultData, kind: 'service' }} selected={false} id="test-blueprint" />
     )
 
     const blueprintNodeBox = blueprintContainer.querySelector('.node-box.kind-service')
@@ -141,24 +127,14 @@ describe('BoxNode', () => {
   })
 
   it('should render node with label and kind badge', () => {
-    render(
-      <BoxNode
-        data={{ ...defaultData }}
-        selected={false}
-        id="test-label"
-      />
-    )
+    render(<BoxNode data={{ ...defaultData }} selected={false} id="test-label" />)
 
     expect(screen.getByText('Test Node')).toBeInTheDocument()
   })
 
   it('should have border styling from CSS when selected', () => {
     const { container } = render(
-      <BoxNode
-        data={{ ...defaultData }}
-        selected={true}
-        id="test-selected"
-      />
+      <BoxNode data={{ ...defaultData }} selected={true} id="test-selected" />
     )
 
     const nodeBox = container.querySelector('.node-box')
@@ -170,10 +146,10 @@ describe('BoxNode', () => {
 
     const { container } = render(
       <BoxNode
-        data={{ 
+        data={{
           ...defaultData,
           linkMode: true,
-          onLinkModeTap
+          onLinkModeTap,
         }}
         selected={false}
         id="test-link-tap"
@@ -186,14 +162,14 @@ describe('BoxNode', () => {
     // Simulate touch start
     const touchStartEvent = new TouchEvent('touchstart', {
       bubbles: true,
-      touches: [{ clientX: 100, clientY: 100 } as Touch]
+      touches: [{ clientX: 100, clientY: 100 } as Touch],
     })
     nodeBox!.dispatchEvent(touchStartEvent)
 
     // Simulate touch end with minimal movement
     const touchEndEvent = new TouchEvent('touchend', {
       bubbles: true,
-      changedTouches: [{ clientX: 102, clientY: 102 } as Touch]
+      changedTouches: [{ clientX: 102, clientY: 102 } as Touch],
     })
     nodeBox!.dispatchEvent(touchEndEvent)
 
@@ -206,10 +182,10 @@ describe('BoxNode', () => {
 
     const { container } = render(
       <BoxNode
-        data={{ 
+        data={{
           ...defaultData,
           linkMode: false,
-          onLinkModeTap
+          onLinkModeTap,
         }}
         selected={false}
         id="test-no-link"
@@ -222,13 +198,13 @@ describe('BoxNode', () => {
     // Simulate touch start and end
     const touchStartEvent = new TouchEvent('touchstart', {
       bubbles: true,
-      touches: [{ clientX: 100, clientY: 100 } as Touch]
+      touches: [{ clientX: 100, clientY: 100 } as Touch],
     })
     nodeBox!.dispatchEvent(touchStartEvent)
 
     const touchEndEvent = new TouchEvent('touchend', {
       bubbles: true,
-      changedTouches: [{ clientX: 102, clientY: 102 } as Touch]
+      changedTouches: [{ clientX: 102, clientY: 102 } as Touch],
     })
     nodeBox!.dispatchEvent(touchEndEvent)
 
@@ -241,10 +217,10 @@ describe('BoxNode', () => {
 
     const { container } = render(
       <BoxNode
-        data={{ 
+        data={{
           ...defaultData,
           linkMode: true,
-          onLinkModeTap
+          onLinkModeTap,
         }}
         selected={false}
         id="test-move-cancel"
@@ -257,14 +233,14 @@ describe('BoxNode', () => {
     // Simulate touch start
     const touchStartEvent = new TouchEvent('touchstart', {
       bubbles: true,
-      touches: [{ clientX: 100, clientY: 100 } as Touch]
+      touches: [{ clientX: 100, clientY: 100 } as Touch],
     })
     nodeBox!.dispatchEvent(touchStartEvent)
 
     // Simulate touch end with large movement (> 10px)
     const touchEndEvent = new TouchEvent('touchend', {
       bubbles: true,
-      changedTouches: [{ clientX: 150, clientY: 150 } as Touch]
+      changedTouches: [{ clientX: 150, clientY: 150 } as Touch],
     })
     nodeBox!.dispatchEvent(touchEndEvent)
 

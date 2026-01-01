@@ -19,17 +19,17 @@ interface Props {
   hidden?: boolean
 }
 
-export function QuickActionsFab({ 
-  nodeTypes, 
-  onAddNode, 
-  onDeleteSelected, 
-  onConnect, 
+export function QuickActionsFab({
+  nodeTypes,
+  onAddNode,
+  onDeleteSelected,
+  onConnect,
   linkMode: externalLinkMode = false,
   onLinkModeChange,
   linkModeSelectionCount = 0,
   selectionCount = 0,
   mobileIntegrated = false,
-  hidden = false
+  hidden = false,
 }: Props) {
   const [isExpanded, setIsExpanded] = useState(false)
   const [showNodeTypes, setShowNodeTypes] = useState(false)
@@ -38,7 +38,7 @@ export function QuickActionsFab({
   const containerRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const mobileSearchRef = useRef<HTMLInputElement>(null)
-  
+
   const linkMode = externalLinkMode
 
   // Reset iOS viewport zoom after search interaction
@@ -50,7 +50,7 @@ export function QuickActionsFab({
     if (mobileSearchRef.current) {
       mobileSearchRef.current.blur()
     }
-    
+
     // Small scroll to trigger iOS zoom reset
     const scrollTop = window.pageYOffset
     window.scrollTo({ top: scrollTop + 1, behavior: 'auto' })
@@ -89,13 +89,16 @@ export function QuickActionsFab({
     setShowNodeTypes(true)
   }, [])
 
-  const handleNodeTypeClick = useCallback((type: string) => {
-    onAddNode(type)
-    setIsExpanded(false)
-    setShowNodeTypes(false)
-    setFilter('')
-    resetViewport()
-  }, [onAddNode, resetViewport])
+  const handleNodeTypeClick = useCallback(
+    (type: string) => {
+      onAddNode(type)
+      setIsExpanded(false)
+      setShowNodeTypes(false)
+      setFilter('')
+      resetViewport()
+    },
+    [onAddNode, resetViewport]
+  )
 
   const handleBack = useCallback(() => {
     if (searchFocused || filter) {
@@ -131,7 +134,7 @@ export function QuickActionsFab({
   // Get quick types (first 4) and filtered other types
   const quickTypes = nodeTypes.slice(0, 4)
   const filteredTypes = filter
-    ? nodeTypes.filter(t => t.label.toLowerCase().includes(filter.toLowerCase()))
+    ? nodeTypes.filter((t) => t.label.toLowerCase().includes(filter.toLowerCase()))
     : nodeTypes
 
   // Don't render if hidden
@@ -147,42 +150,52 @@ export function QuickActionsFab({
           {/* Desktop view */}
           <div className="fab-submenu-desktop">
             {/* Search results when filter active */}
-            {filter && filteredTypes.map((t) => (
-              <button
-                key={t.type}
-                className="fab-search-result-btn"
-                onClick={() => handleNodeTypeClick(t.type)}
-              >
-                <span className="fab-search-result-icon">
-                  {t.icon?.startsWith('fa') ? <i className={t.icon} /> : (t.icon || '📦')}
-                </span>
-                <span className="fab-search-result-label">{t.label}</span>
-              </button>
-            ))}
-            
+            {filter &&
+              filteredTypes.map((t) => (
+                <button
+                  key={t.type}
+                  className="fab-search-result-btn"
+                  onClick={() => handleNodeTypeClick(t.type)}
+                >
+                  <span className="fab-search-result-icon">
+                    {t.icon?.startsWith('fa') ? <i className={t.icon} /> : t.icon || '📦'}
+                  </span>
+                  <span className="fab-search-result-label">{t.label}</span>
+                </button>
+              ))}
+
             {filter && filteredTypes.length === 0 && (
               <div className="fab-search-result-btn disabled">
                 <span className="fab-search-result-label">No matches</span>
               </div>
             )}
-            
+
             {/* Type buttons - hide when search focused */}
-            {!filter && !searchFocused && quickTypes.map((t) => (
-              <button
-                key={t.type}
-                className="fab-type-btn"
-                onClick={() => handleNodeTypeClick(t.type)}
-              >
-                <span className="fab-type-icon">
-                  {t.icon?.startsWith('fa') ? <i className={t.icon} /> : (t.icon || '📦')}
-                </span>
-                <span className="fab-type-label">{t.label}</span>
-              </button>
-            ))}
-            
+            {!filter &&
+              !searchFocused &&
+              quickTypes.map((t) => (
+                <button
+                  key={t.type}
+                  className="fab-type-btn"
+                  onClick={() => handleNodeTypeClick(t.type)}
+                >
+                  <span className="fab-type-icon">
+                    {t.icon?.startsWith('fa') ? <i className={t.icon} /> : t.icon || '📦'}
+                  </span>
+                  <span className="fab-type-label">{t.label}</span>
+                </button>
+              ))}
+
             {/* Search input */}
             <div className="fab-search-pill">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <circle cx="11" cy="11" r="8" />
                 <path d="M21 21l-4.35-4.35" />
               </svg>
@@ -192,30 +205,44 @@ export function QuickActionsFab({
                 type="text"
                 placeholder="Search..."
                 value={filter}
-                onChange={e => setFilter(e.target.value)}
+                onChange={(e) => setFilter(e.target.value)}
                 onFocus={() => setSearchFocused(true)}
                 onBlur={() => !filter && setSearchFocused(false)}
               />
             </div>
-            
+
             {/* Back button */}
             <button className="fab-type-btn secondary" onClick={handleBack}>
               <span className="fab-type-icon">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
                   <path d="M15 18l-6-6 6-6" />
                 </svg>
               </span>
               <span className="fab-type-label">Back</span>
             </button>
           </div>
-          
+
           {/* Mobile view */}
           <div className="fab-submenu-mobile">
             {/* Type buttons row - hide when search focused */}
             {!searchFocused && !filter && (
               <div className="fab-type-row">
                 <button className="fab-circle-btn back" onClick={handleBack} title="Back">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
                     <path d="M15 18l-6-6 6-6" />
                   </svg>
                 </button>
@@ -226,24 +253,38 @@ export function QuickActionsFab({
                     onClick={() => handleNodeTypeClick(t.type)}
                     title={t.label}
                   >
-                    {t.icon?.startsWith('fa') ? <i className={t.icon} /> : (t.icon || '📦')}
+                    {t.icon?.startsWith('fa') ? <i className={t.icon} /> : t.icon || '📦'}
                   </button>
                 ))}
               </div>
             )}
-            
+
             {/* Back button when search active */}
             {(searchFocused || filter) && (
               <button className="fab-circle-btn back" onClick={handleBack} title="Back">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
                   <path d="M15 18l-6-6 6-6" />
                 </svg>
               </button>
             )}
-            
+
             {/* Search input */}
             <div className="fab-search-pill-mobile">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <circle cx="11" cy="11" r="8" />
                 <path d="M21 21l-4.35-4.35" />
               </svg>
@@ -252,12 +293,12 @@ export function QuickActionsFab({
                 className="fab-mobile-search-input"
                 placeholder="Search types..."
                 value={filter}
-                onChange={e => setFilter(e.target.value)}
+                onChange={(e) => setFilter(e.target.value)}
                 onFocus={() => setSearchFocused(true)}
                 onBlur={() => !filter && setSearchFocused(false)}
               />
             </div>
-            
+
             {/* Search results */}
             {filter && (
               <div className="fab-mobile-search-results">
@@ -269,7 +310,7 @@ export function QuickActionsFab({
                       onClick={() => handleNodeTypeClick(t.type)}
                     >
                       <span className="fab-result-icon">
-                        {t.icon?.startsWith('fa') ? <i className={t.icon} /> : (t.icon || '📦')}
+                        {t.icon?.startsWith('fa') ? <i className={t.icon} /> : t.icon || '📦'}
                       </span>
                       <span className="fab-result-label">{t.label}</span>
                     </button>
@@ -294,7 +335,14 @@ export function QuickActionsFab({
               title="Connect 2 selected nodes"
             >
               <span className="fab-action-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
                   <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
                   <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
                 </svg>
@@ -302,7 +350,7 @@ export function QuickActionsFab({
               <span className="fab-action-label">Connect Nodes</span>
             </button>
           )}
-          
+
           {/* Delete action - only show if something is selected */}
           {selectionCount > 0 && onDeleteSelected && !linkMode && (
             <button
@@ -311,7 +359,14 @@ export function QuickActionsFab({
               title={`Delete ${selectionCount} selected`}
             >
               <span className="fab-action-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
                   <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14" />
                   <path d="M10 11v6M14 11v6" />
                 </svg>
@@ -319,7 +374,7 @@ export function QuickActionsFab({
               <span className="fab-action-label">Delete ({selectionCount})</span>
             </button>
           )}
-          
+
           {/* Link Mode toggle - only show when no nodes are selected or when already in link mode */}
           {(selectionCount === 0 || linkMode) && onConnect && (
             <button
@@ -328,7 +383,14 @@ export function QuickActionsFab({
               title={linkMode ? 'Exit Link Mode' : 'Enter Link Mode to connect nodes'}
             >
               <span className="fab-action-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
                   <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
                   <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
                 </svg>
@@ -336,22 +398,32 @@ export function QuickActionsFab({
               <span className="fab-action-label">{linkMode ? '✓ Link Mode' : 'Link Mode'}</span>
             </button>
           )}
-          
+
           {/* New Node action */}
-          <button
-            className="fab-action-item primary"
-            onClick={handleAddNodeClick}
-            title="New Node"
-          >
+          <button className="fab-action-item primary" onClick={handleAddNodeClick} title="New Node">
             <span className="fab-action-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <rect x="3" y="3" width="18" height="18" rx="3" />
                 <path d="M12 8v8m-4-4h8" />
               </svg>
             </span>
             <span className="fab-action-label">New Node</span>
             <span className="fab-action-arrow">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <path d="M9 18l6-6-6-6" />
               </svg>
             </span>
@@ -366,13 +438,13 @@ export function QuickActionsFab({
         title={isExpanded ? 'Close' : 'Quick Actions'}
         aria-label={isExpanded ? 'Close' : 'Quick Actions'}
       >
-        <svg 
-          className="fab-toggle-icon" 
-          width="24" 
-          height="24" 
-          viewBox="0 0 24 24" 
-          fill="none" 
-          stroke="currentColor" 
+        <svg
+          className="fab-toggle-icon"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
           strokeWidth="2.5"
         >
           <path d="M12 5v14M5 12h14" />
@@ -383,15 +455,21 @@ export function QuickActionsFab({
       {linkMode && (
         <div className="fab-link-mode-indicator">
           <div className="link-mode-badge">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
               <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
               <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
             </svg>
             <span className="link-mode-text">
-              {linkModeSelectionCount === 0 
+              {linkModeSelectionCount === 0
                 ? 'Link Mode Active - Click two nodes to connect'
-                : `${linkModeSelectionCount}/2 - Click the target node`
-              }
+                : `${linkModeSelectionCount}/2 - Click the target node`}
             </span>
           </div>
         </div>
@@ -409,7 +487,9 @@ export function QuickActionsFab({
           z-index: 4000;
         }
         
-        ${mobileIntegrated ? `
+        ${
+          mobileIntegrated
+            ? `
           @media (max-width: 768px) {
             .quick-actions-fab-container {
               position: static;
@@ -464,7 +544,9 @@ export function QuickActionsFab({
               background: linear-gradient(135deg, #27272a 0%, #3f3f46 100%);
             }
           }
-        ` : ''}
+        `
+            : ''
+        }
         
         /* Main FAB toggle button */
         .fab-toggle {
@@ -924,7 +1006,9 @@ export function QuickActionsFab({
         }
         
         /* ========== MOBILE STYLES ========== */
-        ${!mobileIntegrated ? `
+        ${
+          !mobileIntegrated
+            ? `
         @media (max-width: 768px) {
           .quick-actions-fab-container {
             bottom: calc(24px + env(safe-area-inset-bottom, 0px));
@@ -1118,7 +1202,9 @@ export function QuickActionsFab({
             height: 32px;
           }
         }
-        ` : ''}
+        `
+            : ''
+        }
       `}</style>
     </div>
   )
