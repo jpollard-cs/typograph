@@ -2,6 +2,8 @@ import { useRef, useState, useCallback, useEffect } from 'react'
 
 export interface UseLongPressOptions {
   onLongPress?: (id: string) => void
+  onTap?: (id: string) => void
+  linkMode?: boolean
   delay?: number
   id: string
 }
@@ -23,11 +25,15 @@ export interface UseLongPressReturn {
  * const { isLongPressing, handleTouchStart, handleTouchEnd, handleTouchMove } = useLongPress({
  *   id: nodeId,
  *   onLongPress: (id) => console.log('Long pressed:', id),
+ *   onTap: (id) => console.log('Tapped:', id),
+ *   linkMode: true,
  *   delay: 500
  * })
  */
 export function useLongPress({
   onLongPress,
+  onTap,
+  linkMode = false,
   delay = 500,
   id,
 }: UseLongPressOptions): UseLongPressReturn {
@@ -70,15 +76,36 @@ export function useLongPress({
     [onLongPress, id, delay]
   )
 
-  const handleTouchEnd = useCallback((e: React.TouchEvent) => {
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current)
-      longPressTimerRef.current = null
-    }
+  const handleTouchEnd = useCallback(
+    (e: React.TouchEvent) => {
+      // Track if timer was active to ensure tap detection only happens for valid touches
+      // (not on buttons/inputs where handleTouchStart early-returns)
+      const hadTimer = !!longPressTimerRef.current
 
-    touchStartRef.current = null
-    setIsLongPressing(false)
-  }, [])
+      if (longPressTimerRef.current) {
+        clearTimeout(longPressTimerRef.current)
+        longPressTimerRef.current = null
+      }
+
+      // Detect tap for link mode
+      if (linkMode && onTap && touchStartRef.current && hadTimer) {
+        const touch = e.changedTouches[0]
+        const deltaX = Math.abs(touch.clientX - touchStartRef.current.x)
+        const deltaY = Math.abs(touch.clientY - touchStartRef.current.y)
+        const deltaTime = Date.now() - touchStartRef.current.time
+
+        // Consider it a tap if: short duration (< 500ms), minimal movement (< 10px)
+        if (deltaTime < 500 && deltaX < 10 && deltaY < 10) {
+          // Trigger tap callback
+          onTap(id)
+        }
+      }
+
+      touchStartRef.current = null
+      setIsLongPressing(false)
+    },
+    [linkMode, onTap, id]
+  )
 
   const handleTouchMove = useCallback(() => {
     // Cancel long-press if user starts dragging
