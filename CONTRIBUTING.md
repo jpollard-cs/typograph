@@ -9,15 +9,16 @@ Thank you for your interest in contributing to Typograph! This guide will help y
    ```bash
    git clone https://github.com/jpollard-cs/typograph.git
    cd typograph
-   npm install
+   corepack enable  # Enables pnpm via Node.js corepack
+   pnpm install
    ```
 
 2. **Husky hooks auto-install:**
-   The `prepare` script runs automatically after `npm install`.
+   The `prepare` script runs automatically after `pnpm install`.
 
 3. **Start development server:**
    ```bash
-   npm run dev
+   pnpm dev
    ```
 
 ## Pre-Commit Hooks
@@ -82,7 +83,7 @@ Socket.dev scanning is **optional for local development** but **required in CI**
 
 3. **Verify it works:**
    ```bash
-   npm run security
+   pnpm run security
    # Should scan and show results
    ```
 
@@ -115,8 +116,8 @@ Socket.dev scanning is **optional for local development** but **required in CI**
 Run anytime:
 
 ```bash
-npm run security         # Quick audit
-npm run security:report  # Detailed HTML report
+pnpm run security         # Quick audit
+pnpm run security:report  # Detailed HTML report
 ```
 
 ## Available Scripts
@@ -124,31 +125,31 @@ npm run security:report  # Detailed HTML report
 ### Development
 
 ```bash
-npm run dev          # Start dev server
-npm run build        # Build for production (runs validation)
-npm run preview      # Preview production build
+pnpm dev          # Start dev server
+pnpm build        # Build for production (runs validation)
+pnpm preview      # Preview production build
 ```
 
 ### Validation
 
 ```bash
-npm run validate     # Run all checks (typecheck, lint, format, test)
-npm run typecheck    # TypeScript type checking
-npm run lint         # ESLint (check only)
-npm run lint:fix     # ESLint (auto-fix)
-npm run format       # Prettier (auto-fix)
-npm run format:check # Prettier (check only)
-npm run test         # Run tests in watch mode
-npm run test:unit    # Run tests once
-npm run test:ci      # Run tests with verbose output
+pnpm validate     # Run all checks (typecheck, lint, format, test)
+pnpm typecheck    # TypeScript type checking
+pnpm lint         # ESLint (check only)
+pnpm lint:fix     # ESLint (auto-fix)
+pnpm format       # Prettier (auto-fix)
+pnpm format:check # Prettier (check only)
+pnpm test         # Run tests in watch mode
+pnpm test:unit    # Run tests once
+pnpm test:ci      # Run tests with verbose output
 ```
 
 ### Security
 
 ```bash
-npm run security         # Quick security audit
-npm run security:ci      # CI security audit (strict)
-npm run security:report  # Detailed HTML report
+pnpm run security         # Quick security audit
+pnpm run security:ci      # CI security audit (strict)
+pnpm run security:report  # Detailed HTML report
 ```
 
 ## Code Style
