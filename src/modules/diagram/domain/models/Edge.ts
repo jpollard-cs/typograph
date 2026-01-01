@@ -1,5 +1,7 @@
 import { Entity } from '../shared/Entity'
 import { EntityId } from '../shared/EntityId' // We might need an EdgeId VO later, using string/generic for now or create one.
+
+import type { JsonObject } from '../../../../core/types/json'
 // Actually, let's stick to string ID for Edge for now or defined EdgeId if strictly following plan.
 // Plan said "Refactor Edge to Entity". Let's treat ID as string wrapper or use generic ID.
 // GraphDocument uses string for edge map keys.
@@ -13,9 +15,8 @@ export interface EdgeStyle {
   type?: 'default' | 'straight' | 'step' | 'smoothstep' | 'bezier'
 }
 
-export interface EdgeData {
-  [key: string]: any
-}
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface EdgeData extends JsonObject {}
 
 export class Edge extends Entity<EntityId> {
   // Using generic EntityId for now
