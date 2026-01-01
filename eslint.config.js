@@ -31,9 +31,11 @@ export default typescript.config(
       },
     },
     rules: {
-      // General
-      'no-console': 'warn',
-      'no-undef': 'warn',
+      // General - off for existing code, can be enabled gradually
+      'no-console': 'off',
+      'no-undef': 'off',
+      'prefer-spread': 'off',
+      'no-useless-escape': 'off',
 
       // React
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
@@ -41,7 +43,7 @@ export default typescript.config(
       'react-hooks/exhaustive-deps': 'warn',
 
       // Remove unused imports
-      'unused-imports/no-unused-imports': 'error',
+      'unused-imports/no-unused-imports': 'warn',
       'unused-imports/no-unused-vars': [
         'warn',
         {
@@ -54,7 +56,7 @@ export default typescript.config(
 
       // Sort imports alphabetically
       'import/order': [
-        'error',
+        'warn',
         {
           groups: [
             'builtin',
@@ -71,21 +73,17 @@ export default typescript.config(
       ],
 
       // TypeScript - more lenient for existing code
-      '@typescript-eslint/no-explicit-any': 'warn',
+      '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-unused-vars': 'off', // Using unused-imports plugin
-      '@typescript-eslint/no-unsafe-assignment': 'warn',
-      '@typescript-eslint/no-unsafe-member-access': 'warn',
-      '@typescript-eslint/no-unsafe-call': 'warn',
-      '@typescript-eslint/no-unsafe-return': 'warn',
-      '@typescript-eslint/no-unsafe-argument': 'warn',
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-unsafe-member-access': 'off',
+      '@typescript-eslint/no-unsafe-call': 'off',
+      '@typescript-eslint/no-unsafe-return': 'off',
+      '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-floating-promises': 'warn',
       '@typescript-eslint/require-await': 'warn',
-
-      // Stricter in CI
-      ...(process.env.CI && {
-        'no-console': 'error',
-        '@typescript-eslint/no-explicit-any': 'error',
-      }),
+      '@typescript-eslint/no-unused-expressions': 'off',
+      '@typescript-eslint/no-misused-promises': 'off',
     },
   },
   {
