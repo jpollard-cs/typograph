@@ -152,6 +152,15 @@ export class GraphDocumentMapper {
             timestamp: dto.ts,
           }
         }
+        if (dto.payload.patch?.data) {
+          return {
+            type: 'NodeDataUpdated',
+            id: dto.id, // Preserve event ID
+            nodeId: dto.payload.id,
+            data: dto.payload.patch.data,
+            timestamp: dto.ts,
+          }
+        }
         return null // Ignore generic updates for now or map to generic?
       case 'transaction':
         // Check if payload has events (new format)
@@ -215,6 +224,15 @@ export class GraphDocumentMapper {
           payload: {
             id: domain.nodeId,
             patch: { label: domain.label },
+          },
+        }
+      case 'NodeDataUpdated':
+        return {
+          ...base,
+          op: 'update_node',
+          payload: {
+            id: domain.nodeId,
+            patch: { data: domain.data },
           },
         }
       case 'EdgeCreated':

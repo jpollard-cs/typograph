@@ -8,6 +8,7 @@ dist
 coverage
 .gemini
 *.log
+package-lock.json
 
 # We use pnpm, not npm
 package-lock.json
