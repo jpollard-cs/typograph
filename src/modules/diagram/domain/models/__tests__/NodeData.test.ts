@@ -37,11 +37,13 @@ describe('NodeData Value Object', () => {
       description: 'desc',
       tags: ['t1'],
       bgColor: '#fff',
+      customField: 'custom',
     }
     const data = NodeData.fromRaw(raw)
     expect(data.description).toBe('desc')
     expect(data.tags).toContain('t1')
-    expect(data.customData.bgColor).toBe('#fff')
+    expect(data.bgColor).toBe('#fff')
+    expect(data.customData.customField).toBe('custom')
   })
 
   it('should map back to DTO correctly', () => {
@@ -54,5 +56,31 @@ describe('NodeData Value Object', () => {
 
     expect(dto.description).toBe('desc')
     expect(dto.color).toBe('red') // Flattened
+  })
+
+  it('should sanitize non-serializable custom data when using fromRaw', () => {
+    const raw = {
+      description: 'desc',
+      customFunc: () => 'test', // Non-serializable function
+      customSymbol: Symbol('test'), // Non-serializable symbol
+      customData: { value: 42 }, // Serializable
+    }
+    const data = NodeData.fromRaw(raw)
+    expect(data.description).toBe('desc')
+    expect(data.customData).toBeDefined()
+    expect(data.customData.customFunc).toBeUndefined() // Function stripped
+    expect(data.customData.customSymbol).toBeUndefined() // Symbol stripped
+    expect(data.customData.customData).toEqual({ value: 42 }) // Valid data preserved
+  })
+
+  it('should handle circular references gracefully when using fromRaw', () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const raw: any = { description: 'desc' }
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+    raw.self = raw // Create circular reference
+
+    const data = NodeData.fromRaw(raw)
+    expect(data.description).toBe('desc')
+    expect(data.customData).toEqual({}) // Circular refs result in empty custom data
   })
 })

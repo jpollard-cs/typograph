@@ -23,6 +23,10 @@ export function sanitizeForJson<T extends JsonValue>(value: unknown): T {
 
 /**
  * Type guard to check if a value is JSON-serializable
+ *
+ * Note: This function performs a shallow check for common non-serializable types.
+ * Objects with toJSON() methods (like Date) are considered serializable since
+ * JSON.stringify() will call toJSON() during serialization.
  */
 export function isJsonValue(value: unknown): value is JsonValue {
   if (value === null) return true
@@ -31,6 +35,8 @@ export function isJsonValue(value: unknown): value is JsonValue {
   if (type === 'function' || type === 'symbol' || type === 'undefined') return false
   if (Array.isArray(value)) return value.every(isJsonValue)
   if (type === 'object') {
+    // Objects with toJSON (like Date) are serializable
+    if (typeof (value as any).toJSON === 'function') return true
     return Object.values(value as object).every(isJsonValue)
   }
   return false

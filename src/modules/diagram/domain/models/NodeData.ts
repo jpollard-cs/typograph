@@ -62,8 +62,30 @@ export class NodeData {
 
     const input = raw as Record<string, unknown>
 
-    // Sanitize to ensure JSON-serializable
-    const safeCustomData = sanitizeForJson<JsonObject>(input)
+    // Extract known fields
+    const knownFields = new Set([
+      'description',
+      'notes',
+      'tags',
+      'bgColor',
+      'textColor',
+      'expanded',
+    ])
+    const customFields: Record<string, unknown> = {}
+    for (const [key, value] of Object.entries(input)) {
+      if (!knownFields.has(key)) {
+        customFields[key] = value
+      }
+    }
+
+    // Sanitize custom data to ensure JSON-serializable
+    let safeCustomData: JsonObject = {}
+    try {
+      safeCustomData = sanitizeForJson<JsonObject>(customFields)
+    } catch {
+      // If sanitization fails (e.g., circular refs), use empty object
+      safeCustomData = {}
+    }
 
     return new NodeData(
       typeof input.description === 'string' ? input.description : undefined,

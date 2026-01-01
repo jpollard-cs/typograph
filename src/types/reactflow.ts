@@ -3,8 +3,13 @@ import type { Node, Edge } from '@xyflow/react'
 
 /**
  * Data shape for BoxNode component
+ *
+ * NOTE: This interface includes runtime-only callback functions that are NOT serialized.
+ * When persisting to storage, only the serializable fields (label, kind, description, etc.)
+ * are saved. Callbacks are injected at runtime during rendering.
  */
 export interface BoxNodeData {
+  // Serializable fields
   label: string
   kind: string
   description?: string
@@ -14,7 +19,7 @@ export interface BoxNodeData {
   customTextColor?: string
   expanded?: boolean
 
-  // Callbacks (not serialized, set at runtime)
+  // Runtime-only callbacks (NOT serialized, set at runtime)
   addNeighbor?: (kind: string, fromId: string, side: 'left' | 'right' | 'top' | 'bottom') => void
   onDeleteNode?: (nodeId: string) => void
   onOpenDetails?: (id: string) => void
@@ -22,7 +27,7 @@ export interface BoxNodeData {
   onLinkModeTap?: (nodeId: string) => void
   onToggleExpand?: (id: string, expanded: boolean) => void
 
-  // UI state (not serialized)
+  // Runtime-only UI state (NOT serialized)
   linkMode?: boolean
   isLinkModeFirstNode?: boolean
   availableTypes?: Array<{ type: string; label: string; icon?: string }>
