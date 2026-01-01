@@ -1,0 +1,47 @@
+version: v1
+# Project ID will be auto-generated on first run
+issueRules:
+  # Block on high/critical severity vulnerabilities
+  - type: highSeverity
+    action: error
+  
+  - type: criticalSeverity
+    action: error
+  
+  # Warn on medium severity
+  - type: mediumSeverity
+    action: warn
+  
+  # Block known malware
+  - type: malware
+    action: error
+  
+  # Block suspicious install scripts (supply chain attack vector)
+  - type: installScripts
+    action: error
+  
+  # Warn on deprecated packages
+  - type: deprecated
+    action: warn
+  
+  # Warn on unmaintained packages
+  - type: unmaintained
+    action: warn
+
+# License compliance
+licenses:
+  # Allow common open source licenses
+  allowed:
+    - MIT
+    - Apache-2.0
+    - BSD-2-Clause
+    - BSD-3-Clause
+    - ISC
+    - CC0-1.0
+    - Unlicense
+  
+  # Block copyleft licenses that could cause issues
+  denied:
+    - GPL-3.0
+    - AGPL-3.0
+    - LGPL-3.0
