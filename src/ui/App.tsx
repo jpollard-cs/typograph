@@ -8,12 +8,18 @@ import {
   useNodesState,
   useReactFlow,
 } from '@xyflow/react'
-import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
+import { useState, useCallback, useEffect, useMemo } from 'react'
 
 import '@xyflow/react/dist/style.css'
 
 // New Domain Imports
 import { EventLogViewer } from './EventLogViewer'
+import { useExportHandlers } from './handlers/useExportHandlers'
+import { useImportHandlers } from './handlers/useImportHandlers'
+import { useLayoutHandlers } from './handlers/useLayoutHandlers'
+import { useLinkModeHandlers } from './handlers/useLinkModeHandlers'
+import { useNodeHandlers } from './handlers/useNodeHandlers'
+import { useThemeHandlers } from './handlers/useThemeHandlers'
 import { useGraphDocument } from './hooks/useGraphDocument'
 import { LandingPage } from './LandingPage'
 import { MobileControlBar } from './MobileControlBar'
@@ -21,20 +27,15 @@ import { NodeDetailsModal } from './NodeDetailsModal'
 import { QuickActionsFab } from './QuickActionsFab'
 import { RightPanel } from './RightPanel'
 import { TopMenu } from './TopMenu'
-import { DEFAULT_CONFIG } from '../core/config'
-import { elkLayout } from '../core/elkLayout'
-import { GraphDoc } from '../core/graphSchema'
-import { cryptoRandomId } from '../core/history'
 import { pluginRegistry } from '../core/plugins'
 import { applyThemeToDOM, getEffectiveTheme, getBackgroundConfig } from '../core/themeUtils'
 import { Edge as DomainEdge } from '../modules/diagram/domain/models/Edge'
-import { GraphDocument } from '../modules/diagram/domain/models/GraphDocument'
 import { Node as DomainNode } from '../modules/diagram/domain/models/Node'
-import { GraphDocumentMapper } from '../modules/diagram/infrastructure/mappers/GraphDocumentMapper'
 import { BoxNode } from '../nodes/BoxNode'
 
+// Handler Hooks
+
 import type { DesktopPanelMode } from './RightPanel'
-import type { TTheme, TMermaidTheme, TBackgroundPattern } from '../core/graphSchema'
 
 const NODE_TYPES = { box: BoxNode }
 
@@ -60,8 +61,7 @@ export default function App() {
 }
 
 function Shell() {
-  const { screenToFlowPosition, fitView, getNodes } = useReactFlow()
-  // const { userService, graphService } = useServices() // Domain hook handles repo now
+  const { fitView } = useReactFlow()
 
   // New Domain Hook
   const {
@@ -96,17 +96,58 @@ function Shell() {
   const [activeNodeDetails, setActiveNodeDetails] = useState<DomainNode | null>(null)
   const [desktopPanelMode, setDesktopPanelMode] = useState<DesktopPanelMode>('quarter')
   const [isTopMenuOpen, setIsTopMenuOpen] = useState(false)
-  const [linkMode, setLinkMode] = useState(false)
-  const [linkModeFirstNode, setLinkModeFirstNode] = useState<string | null>(null)
 
   const [mobilePanelMode, setMobilePanelMode] = useState<'hidden' | 'half' | 'full'>('hidden')
-  const [activeGraphId, setActiveGraphId] = useState<string | null>(null) // Still needed if using userService? Hook handles "current".
 
   const [rfNodes, setRFNodes, onNodesChangeRF] = useNodesState<any>([])
   const [rfEdges, setRFEdges, onEdgesChangeRF] = useEdgesState<any>([])
 
-  // Ref for file input
-  const fileInputRef = useRef<HTMLInputElement>(null)
+  // Handler Hooks
+  const {
+    handleAddNode,
+    handleDeleteSelection,
+    selectionCount,
+    addNeighborWrapper,
+    deleteNodeWrapper,
+  } = useNodeHandlers({
+    doc,
+    domainAddNode,
+    domainRemoveNode,
+    domainRemoveNodes,
+    domainAddEdge,
+    rfNodes,
+  })
+
+  const { handleLayout, handleFitView } = useLayoutHandlers({
+    doc,
+    domainApplyLayout,
+  })
+
+  const { handleExportJSON, handleExportSnapshot, handlePluginExport } = useExportHandlers({
+    doc,
+    rfNodes,
+    rfEdges,
+  })
+
+  const { handleImportJSON, handlePluginImport } = useImportHandlers({
+    domainReplaceDocument,
+  })
+
+  const { handleThemeChange, handleBackgroundChange, handleMermaidThemeChange } = useThemeHandlers({
+    doc,
+    domainUpdateTheme,
+    domainUpdateConfiguration,
+  })
+
+  const {
+    linkMode,
+    linkModeFirstNode,
+    handleStartLinkMode,
+    handleLinkModeTap,
+    handleToggleLinkMode,
+    setLinkMode,
+    setLinkModeFirstNode,
+  } = useLinkModeHandlers({ domainAddEdge })
 
   useEffect(() => {
     localStorage.setItem('diagram-manager.showMinimap', String(showMinimap))
@@ -140,58 +181,6 @@ function Shell() {
     },
     [doc]
   )
-
-  // Wrapper refs to avoid recursive deps (managed by RF nodes)
-  const addNeighborRef = useRef<any>(null)
-  const addNeighborWrapper = useCallback((...args: any[]) => addNeighborRef.current?.(...args), [])
-  const deleteNodeRef = useRef<any>(null)
-  const deleteNodeWrapper = useCallback((nodeId: string) => deleteNodeRef.current?.(nodeId), [])
-
-  // Link Mode Handlers
-  const handleStartLinkMode = useCallback((nodeId: string) => {
-    setLinkMode(true)
-    setLinkModeFirstNode(nodeId)
-  }, [])
-
-  const handleLinkModeTap = useCallback(
-    (nodeId: string) => {
-      if (linkMode && linkModeFirstNode && nodeId !== linkModeFirstNode) {
-        domainAddEdge(linkModeFirstNode, nodeId)
-        setLinkMode(false)
-        setLinkModeFirstNode(null)
-      }
-    },
-    [linkMode, linkModeFirstNode, domainAddEdge]
-  )
-
-  // Assign refs
-  useEffect(() => {
-    if (!doc) return
-
-    addNeighborRef.current = (type: string, sourceId: string, side?: string) => {
-      const source = doc.nodes.find((n) => n.id.toString() === sourceId)
-      if (!source) return
-
-      const OFFSET = 250
-      const newPos = { x: source.position.x + OFFSET, y: source.position.y }
-      const newId = cryptoRandomId()
-
-      domainAddNode({
-        id: newId,
-        type,
-        label: type,
-        position: newPos,
-        data: {},
-      })
-
-      // Connect them
-      domainAddEdge(sourceId, newId)
-    }
-
-    deleteNodeRef.current = (nodeId: string) => {
-      domainRemoveNode(nodeId)
-    }
-  }, [doc, domainAddNode, domainRemoveNode, domainAddEdge])
 
   const toRFNode = useCallback(
     (n: DomainNode) => {
@@ -317,22 +306,13 @@ function Shell() {
     })
   }, [doc, version, toRFNode, toRFEdge, setRFNodes, setRFEdges])
 
-  // --- Actions ---
+  // --- Render ---
 
   const onNodesChange = useCallback(
     (changes: any[]) => {
-      // Handle selection changes locally in RF state?
-      // Handle Move -> Domain
-      // Handle Remove -> Domain
-
       onNodesChangeRF(changes)
 
       changes.forEach((change) => {
-        if (change.type === 'position' && change.dragging === false) {
-          // distinct event?
-          // Actually RF fires 'position' frequently.
-          // We generally sync onDragStop in onNodeDragStop handler instead to avoid spam.
-        }
         if (change.type === 'remove') {
           domainRemoveNode(change.id)
         }
@@ -341,69 +321,12 @@ function Shell() {
     [domainRemoveNode, onNodesChangeRF]
   )
 
-  // Custom handlers replacing 'pushEvent'
-  const handleAddNode = (kind: string) => {
-    const center = screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 })
-    // (Overlap logic omitted for brevity in first pass, can restore)
-    domainAddNode({
-      id: cryptoRandomId(),
-      type: kind,
-      label: kind,
-      position: center,
-      data: {},
-    })
-  }
-
-  const handleDeleteSelection = () => {
-    // Get selected IDs from rfNodes
-    const selected = rfNodes.filter((n: any) => n.selected).map((n: any) => n.id)
-    if (selected.length > 0) domainRemoveNodes(selected)
-  }
-
-  // selectionCount for UI
-  const selectionCount = rfNodes.filter((n: any) => n.selected).length
-
-  // --- Render ---
-
   const handleTitleChange = useCallback((t: string) => {
     /* setDoc(d => ({ ...d, title: t })) */
   }, [])
   const handleEdgeChange = useCallback((id: string, patch: any) => {
     // TODO: domainUpdateEdge(id, patch)
   }, [])
-
-  const handleLayout = useCallback(async () => {
-    if (!doc) return
-    const layoutOptions = doc.configuration?.layout || {
-      algorithm: 'layered',
-      direction: 'DOWN',
-      edgeRouting: 'ORTHOGONAL',
-    }
-
-    // Transform to ELK-ready graph
-    // Note: ELK expects explicit nodes/edges arrays in the first argument
-    const nodes = doc.nodes.map((n) => ({ ...n.toDTO(), width: 180, height: 100 }))
-    const edges = doc.edges.map((e) => ({
-      id: e.id.toString(),
-      source: e.source,
-      target: e.target,
-    }))
-
-    try {
-      const positions = await elkLayout({ nodes, edges }, layoutOptions as any)
-
-      const updates = Object.entries(positions).map(([id, pos]) => ({
-        nodeId: id,
-        x: pos.x,
-        y: pos.y,
-      }))
-
-      domainApplyLayout(updates)
-      setTimeout(() => fitView({ padding: 0.2, duration: 800 }), 100)
-    } catch (err) {
-      console.error('Layout failed:', err)
-    }
-  }, [doc, domainApplyLayout, fitView])
 
   const handleConfigChange = (key: string, value: any) => {
     domainUpdateConfiguration({
@@ -413,95 +336,6 @@ function Shell() {
       },
     })
   }
-
-  // Export/Import Handlers
-  const handleExportJSON = useCallback(() => {
-    if (!doc) return
-    try {
-      const dto = GraphDocumentMapper.toDTO(doc)
-      const json = JSON.stringify(dto, null, 2)
-      download(`diagram-${Date.now()}.json`, json)
-    } catch (err) {
-      console.error('Export failed:', err)
-      alert('Failed to export JSON')
-    }
-  }, [doc])
-
-  const handleExportSnapshot = useCallback(() => {
-    if (!doc) return
-    const html = generateHTMLSnapshot(doc, rfNodes, rfEdges)
-    download(`diagram-snapshot-${Date.now()}.html`, html)
-  }, [doc, rfNodes, rfEdges])
-
-  const handleImportJSON = useCallback(
-    async (file: File) => {
-      const reader = new FileReader()
-      reader.onload = async (e) => {
-        try {
-          const dto = JSON.parse(e.target?.result as string)
-          const validated = GraphDoc.parse(dto)
-          const restored = GraphDocumentMapper.toDomain(validated)
-
-          // Use domain layer to replace document
-          const success = await domainReplaceDocument(restored)
-          if (!success) {
-            alert('Failed to import diagram')
-          }
-        } catch (err) {
-          console.error('Import failed:', err)
-          alert('Failed to import: Invalid JSON format')
-        }
-      }
-      reader.readAsText(file)
-    },
-    [domainReplaceDocument]
-  )
-
-  const handlePluginExport = useCallback(
-    async (format: string) => {
-      if (!doc) return
-      const plugin = pluginRegistry.getExportPlugin(format)
-      if (!plugin) return
-
-      try {
-        const config = doc.configuration || DEFAULT_CONFIG
-        const output = await plugin.export(GraphDocumentMapper.toDTO(doc), config as any)
-        download(`diagram-${Date.now()}${plugin.extension}`, output)
-      } catch (err: any) {
-        console.error(`Export failed for ${format}:`, err)
-        alert(`Export failed: ${err.message}`)
-      }
-    },
-    [doc]
-  )
-
-  const handlePluginImport = useCallback(
-    (format: string, file: File) => {
-      const plugin = pluginRegistry.getImportPlugin(format)
-      if (!plugin) return
-
-      const reader = new FileReader()
-      reader.onload = async (e) => {
-        try {
-          const content = e.target?.result as string
-          const dto = await plugin.import(content)
-          const validated = GraphDoc.parse(dto)
-          const restored = GraphDocumentMapper.toDomain(validated)
-
-          // Use domain layer to replace document
-          const success = await domainReplaceDocument(restored)
-          if (!success) {
-            alert(`Import failed: Could not save diagram`)
-          }
-        } catch (err: any) {
-          console.error(`Import failed for ${format}:`, err)
-          alert(`Import failed: ${err.message}`)
-        }
-      }
-      reader.readAsText(file)
-    },
-    [domainReplaceDocument]
-  )
 
   const handlePurge = useCallback(async () => {
     if (!confirm('This will delete all your diagrams. Are you sure?')) return
@@ -513,47 +347,7 @@ function Shell() {
     }
   }, [domainPurgeAndReset])
 
-  // Theme/Appearance Handlers
-  const handleThemeChange = useCallback(
-    (theme: TTheme) => {
-      if (!doc) return
-      // Update doc.theme directly at root level (matches schema)
-      domainUpdateTheme(theme)
-    },
-    [doc, domainUpdateTheme]
-  )
-
-  const handleBackgroundChange = useCallback(
-    (background: TBackgroundPattern) => {
-      if (!doc) return
-      domainUpdateConfiguration({
-        appearance: {
-          ...doc.configuration?.appearance,
-          background,
-        },
-      })
-    },
-    [doc, domainUpdateConfiguration]
-  )
-
-  const handleMermaidThemeChange = useCallback(
-    (mermaidTheme: TMermaidTheme) => {
-      if (!doc) return
-      domainUpdateConfiguration({
-        appearance: {
-          ...doc.configuration?.appearance,
-          mermaidTheme,
-        },
-      })
-    },
-    [doc, domainUpdateConfiguration]
-  )
-
   if (!doc || isLoading) return <div className="loading">Loading Diagram...</div>
-
-  // We need to reconstruct 'current' node list?
-  // rfNodes is the source of truth for RENDER, but doc is source of TRUTH for data.
-  // The useEffect syncs them.
 
   return (
     <div className="app">
@@ -575,7 +369,7 @@ function Shell() {
           onFit={() => fitView({ padding: 0.2 })}
           onAddNode={handleAddNode}
           onDelete={handleDeleteSelection}
-          onConnect={() => setLinkMode((prev) => !prev)}
+          onConnect={handleToggleLinkMode}
           onUndo={domainUndo}
           onRedo={domainRedo}
           onPurge={handlePurge}
@@ -655,7 +449,7 @@ function Shell() {
           nodeTypes={doc.configuration?.nodeTypes || []}
           onAddNode={handleAddNode}
           onDeleteSelected={handleDeleteSelection}
-          onConnect={() => setLinkMode((prev) => !prev)}
+          onConnect={handleToggleLinkMode}
           linkMode={linkMode}
           onLinkModeChange={setLinkMode}
           linkModeSelectionCount={linkModeFirstNode ? 1 : 0}
@@ -702,7 +496,7 @@ function Shell() {
         panelMode={mobilePanelMode}
         onPanelModeChange={setMobilePanelMode}
         linkMode={linkMode}
-        onConnect={() => setLinkMode((prev) => !prev)}
+        onConnect={handleToggleLinkMode}
       />
 
       <RightPanel
@@ -730,77 +524,4 @@ function Shell() {
       )}
     </div>
   )
-}
-
-function download(name: string, text: string) {
-  const a = document.createElement('a')
-  const blob = new Blob([text], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  a.href = url
-  a.download = name
-  a.click()
-  // Clean up the blob URL to prevent memory leaks
-  setTimeout(() => URL.revokeObjectURL(url), 100)
-}
-
-function generateHTMLSnapshot(doc: GraphDocument, nodes: any[], edges: any[]): string {
-  // Generate a standalone HTML file with embedded diagram
-  // Escape HTML to prevent XSS
-  const escapeHtml = (str: string) =>
-    str
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;')
-
-  const jsonData = JSON.stringify(GraphDocumentMapper.toDTO(doc), null, 2)
-
-  return `<!DOCTYPE html>
-<html>
-<head>
-  <title>${escapeHtml(doc.title)} - Diagram Snapshot</title>
-  <meta charset="utf-8">
-  <style>
-    body {
-      font-family: system-ui, -apple-system, sans-serif;
-      max-width: 1200px;
-      margin: 40px auto;
-      padding: 20px;
-      background: #f5f5f5;
-    }
-    h1 {
-      color: #333;
-      border-bottom: 2px solid #007bff;
-      padding-bottom: 10px;
-    }
-    .metadata {
-      background: white;
-      padding: 15px;
-      border-radius: 8px;
-      margin: 20px 0;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    }
-    pre {
-      background: #1e1e1e;
-      color: #d4d4d4;
-      padding: 20px;
-      border-radius: 8px;
-      overflow-x: auto;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    }
-  </style>
-</head>
-<body>
-  <h1>${escapeHtml(doc.title)}</h1>
-  <div class="metadata">
-    <p><strong>Nodes:</strong> ${nodes.length}</p>
-    <p><strong>Edges:</strong> ${edges.length}</p>
-    <p><strong>Theme:</strong> ${escapeHtml(doc.theme)}</p>
-    <p><strong>Exported:</strong> ${escapeHtml(new Date().toLocaleString())}</p>
-  </div>
-  <h2>Diagram Data (JSON)</h2>
-  <pre>${escapeHtml(jsonData)}</pre>
-</body>
-</html>`
 }
