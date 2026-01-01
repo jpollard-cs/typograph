@@ -31,11 +31,11 @@ export default typescript.config(
       },
     },
     rules: {
-      // General - off for existing code, can be enabled gradually
-      'no-console': 'off',
-      'no-undef': 'off',
-      'prefer-spread': 'off',
-      'no-useless-escape': 'off',
+      // General - Allow console in CLI and tests, warn elsewhere
+      'no-console': ['warn', { allow: ['error', 'warn', 'info'] }],
+      'no-undef': 'off', // TypeScript handles this better
+      'prefer-spread': 'warn',
+      'no-useless-escape': 'warn',
 
       // React
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
@@ -72,18 +72,33 @@ export default typescript.config(
         },
       ],
 
-      // TypeScript - more lenient for existing code
-      '@typescript-eslint/no-explicit-any': 'off',
+      // TypeScript - warn about any, but allow in specific cases
+      '@typescript-eslint/no-explicit-any': 'warn',
       '@typescript-eslint/no-unused-vars': 'off', // Using unused-imports plugin
-      '@typescript-eslint/no-unsafe-assignment': 'off',
-      '@typescript-eslint/no-unsafe-member-access': 'off',
-      '@typescript-eslint/no-unsafe-call': 'off',
-      '@typescript-eslint/no-unsafe-return': 'off',
-      '@typescript-eslint/no-unsafe-argument': 'off',
+      '@typescript-eslint/no-unsafe-assignment': 'off', // Too noisy with external libraries
+      '@typescript-eslint/no-unsafe-member-access': 'off', // Too noisy with external libraries
+      '@typescript-eslint/no-unsafe-call': 'off', // Too noisy with external libraries
+      '@typescript-eslint/no-unsafe-return': 'off', // Too noisy with external libraries
+      '@typescript-eslint/no-unsafe-argument': 'off', // Too noisy with external libraries
       '@typescript-eslint/no-floating-promises': 'warn',
       '@typescript-eslint/require-await': 'warn',
       '@typescript-eslint/no-unused-expressions': 'off',
       '@typescript-eslint/no-misused-promises': 'off',
+    },
+  },
+  {
+    // CLI tools can use console freely
+    files: ['src/cli/**/*.ts'],
+    rules: {
+      'no-console': 'off',
+    },
+  },
+  {
+    // Tests can use any and console freely
+    files: ['**/__tests__/**/*', '**/*.test.ts', '**/*.test.tsx'],
+    rules: {
+      'no-console': 'off',
+      '@typescript-eslint/no-explicit-any': 'off',
     },
   },
   {
