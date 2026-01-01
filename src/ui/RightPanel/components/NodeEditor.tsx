@@ -1,5 +1,5 @@
-import { ColorPicker } from './ColorPicker'
 import { DescriptionEditor } from './DescriptionEditor'
+import { ColorPicker } from '../../components'
 
 import type { TGraphDoc, TGraphNode } from '../../../core/graphSchema'
 
