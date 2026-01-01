@@ -16,26 +16,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Socket Security
+        uses: SocketDev/socket-security-ci-action@v1
         with:
-          node-version: '20'
-          cache: 'npm'
-      
-      - name: Install dependencies
-        run: npm ci
-      
-      - name: Socket.dev Security Scan
-        env:
-          SOCKET_SECURITY_API_KEY: ${{ secrets.SOCKET_SECURITY_API_KEY }}
-        run: |
-          if [ -z "$SOCKET_SECURITY_API_KEY" ]; then
-            echo "⚠️  SOCKET_SECURITY_API_KEY not set in GitHub Secrets"
-            echo "   Add it at: Settings → Secrets → Actions → New repository secret"
-            echo "   Get key at: https://socket.dev"
-            exit 1
-          fi
-          npm run security:ci
+          api-key: ${{ secrets.SOCKET_SECURITY_API_KEY }}
 
   typecheck:
     name: Type Check

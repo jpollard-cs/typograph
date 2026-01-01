@@ -85,6 +85,7 @@ Socket.dev scanning is **optional for local development** but **required in CI**
 - ⚠️  No security scanning
 
 **CI/Pull Requests:**
+- 🔒 Scanned automatically via Socket.dev GitHub Action
 - ❌ Will fail if `SOCKET_SECURITY_API_KEY` not set in GitHub Secrets
 - 🛡️  Blocks PRs with vulnerabilities
 - ✅ Required for merge
