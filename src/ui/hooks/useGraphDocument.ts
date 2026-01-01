@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 
-import { getDefaultDocWithLayout } from '../../core/graphSchema'
+import { getDefaultDocWithLayout, TTheme } from '../../core/graphSchema'
 import { LoadGraphUseCase } from '../../modules/diagram/application/useCases/LoadGraph/LoadGraphUseCase'
 import { SaveDiagramUseCase } from '../../modules/diagram/application/useCases/SaveDiagram/SaveDiagramUseCase'
 import { Edge } from '../../modules/diagram/domain/models/Edge'
@@ -244,12 +244,12 @@ export function useGraphDocument() {
   )
 
   const updateTheme = useCallback(
-    (theme: any) => {
+    (theme: TTheme) => {
       if (!doc) return
       doc.theme = theme
       forceUpdate()
     },
-    [doc]
+    [doc, forceUpdate]
   )
 
   const applyLayout = useCallback(
