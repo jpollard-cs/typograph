@@ -1,0 +1,445 @@
+/* ========== NODE TOOLBAR STYLES ========== */
+
+/* Ensure React Flow toolbar stays above node content */
+.react-flow__node-toolbar {
+  z-index: 1000 !important;
+}
+
+/* Primary toolbar - transparent background with circular buttons */
+.node-toolbar-primary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  background: transparent;
+}
+
+/* Circular buttons that expand on hover (desktop only) */
+.toolbar-circle-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: none;
+  background: #18181b;
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+  cursor: pointer;
+  font-size: 16px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+  white-space: nowrap;
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.25),
+    0 2px 4px rgba(0, 0, 0, 0.15);
+}
+
+.toolbar-circle-btn .circle-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.toolbar-circle-btn .circle-label {
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 500;
+  padding-right: 0;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Desktop hover effect - expand to pill with label */
+@media (hover: hover) {
+  .toolbar-circle-btn:hover {
+    width: auto;
+    border-radius: 21px;
+    background: #27272a;
+    transform: translateY(-3px);
+    box-shadow:
+      0 8px 20px rgba(0, 0, 0, 0.3),
+      0 4px 8px rgba(0, 0, 0, 0.2);
+  }
+
+  .toolbar-circle-btn:hover .circle-icon {
+    width: 34px;
+    min-width: 34px;
+    padding-left: 4px;
+  }
+
+  .toolbar-circle-btn:hover .circle-label {
+    max-width: 100px;
+    opacity: 1;
+    padding-right: 14px;
+  }
+}
+
+.toolbar-circle-btn:active {
+  transform: scale(0.95);
+}
+
+/* Add button - default dark */
+.toolbar-circle-btn.add {
+  background: #18181b;
+}
+
+/* Link button - blue accent for link mode */
+.toolbar-circle-btn.link {
+  background: #2563eb;
+}
+.toolbar-circle-btn.link:hover {
+  background: #3b82f6;
+}
+
+/* Delete button - red tint */
+.toolbar-circle-btn.delete {
+  background: #dc2626;
+}
+.toolbar-circle-btn.delete:hover {
+  background: #ef4444;
+}
+
+/* Type buttons in submenu - start circular, expand on hover */
+.toolbar-circle-btn.type-btn {
+  width: 38px;
+  height: 38px;
+}
+.toolbar-circle-btn.type-btn .circle-icon {
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+}
+
+/* Type button hover expansion - must override base size */
+@media (hover: hover) {
+  .toolbar-circle-btn.type-btn:hover {
+    width: auto;
+    border-radius: 19px;
+    background: #27272a;
+    transform: translateY(-3px);
+    box-shadow:
+      0 8px 20px rgba(0, 0, 0, 0.3),
+      0 4px 8px rgba(0, 0, 0, 0.2);
+  }
+
+  .toolbar-circle-btn.type-btn:hover .circle-icon {
+    width: 30px;
+    min-width: 30px;
+    padding-left: 6px;
+  }
+
+  .toolbar-circle-btn.type-btn:hover .circle-label {
+    max-width: 100px;
+    opacity: 1;
+    padding-right: 12px;
+  }
+}
+
+/* More button */
+.toolbar-circle-btn.more-btn {
+  background: #3f3f46;
+}
+
+@media (hover: hover) {
+  .toolbar-circle-btn.more-btn:hover {
+    width: auto;
+    border-radius: 19px;
+    background: #52525b;
+    transform: translateY(-3px);
+    box-shadow:
+      0 8px 20px rgba(0, 0, 0, 0.3),
+      0 4px 8px rgba(0, 0, 0, 0.2);
+  }
+
+  .toolbar-circle-btn.more-btn:hover .circle-icon {
+    width: 30px;
+    min-width: 30px;
+    padding-left: 6px;
+  }
+
+  .toolbar-circle-btn.more-btn:hover .circle-label {
+    max-width: 60px;
+    opacity: 1;
+    padding-right: 12px;
+  }
+}
+
+/* ========== SUBMENU STYLES ========== */
+/* Simple vertical layout with search always visible */
+
+.toolbar-submenu-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  background: transparent;
+  animation: submenuFadeIn 0.2s ease-out;
+}
+
+.toolbar-submenu-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Secondary button (back) - same style as primary but gray */
+.toolbar-circle-btn.secondary {
+  background: #3f3f46;
+}
+
+@media (hover: hover) {
+  .toolbar-circle-btn.secondary:hover {
+    width: auto;
+    border-radius: 19px;
+    background: #52525b;
+    transform: translateY(-3px);
+    box-shadow:
+      0 8px 20px rgba(0, 0, 0, 0.3),
+      0 4px 8px rgba(0, 0, 0, 0.2);
+  }
+
+  .toolbar-circle-btn.secondary:hover .circle-icon {
+    width: 30px;
+    min-width: 30px;
+    padding-left: 6px;
+  }
+
+  .toolbar-circle-btn.secondary:hover .circle-label {
+    max-width: 60px;
+    opacity: 1;
+    padding-right: 12px;
+  }
+}
+
+@keyframes submenuFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Search always visible at bottom */
+.toolbar-search-always-visible {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: relative;
+}
+
+/* Search pill - inline search */
+.toolbar-search-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #18181b;
+  color: white;
+  border: none;
+  border-radius: 21px;
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.25),
+    0 2px 4px rgba(0, 0, 0, 0.15);
+  transition: all 0.2s ease;
+  min-width: 0;
+}
+
+.toolbar-search-pill svg {
+  opacity: 0.5;
+  flex-shrink: 0;
+}
+
+.toolbar-search-inline {
+  background: transparent;
+  border: none;
+  color: white;
+  font-size: 14px;
+  font-weight: 500;
+  outline: none;
+  width: 100%;
+  min-width: 0;
+}
+
+.toolbar-search-inline::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+/* Search results dropdown */
+.toolbar-search-results {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: 8px;
+  background: #18181b;
+  border-radius: 14px;
+  padding: 8px;
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.3),
+    0 4px 8px rgba(0, 0, 0, 0.2);
+  max-height: 200px;
+  overflow-y: auto;
+  z-index: 100;
+  animation: resultsSlideIn 0.2s ease-out;
+}
+
+@keyframes resultsSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.toolbar-result-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: transparent;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  width: 100%;
+  text-align: left;
+  transition: background 0.15s ease;
+}
+
+.toolbar-result-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.result-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  font-size: 16px;
+}
+
+.result-label {
+  flex: 1;
+  opacity: 0.9;
+}
+
+.toolbar-no-results {
+  padding: 12px;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 13px;
+}
+
+/* ========== MOBILE STYLES ========== */
+@media (max-width: 768px) {
+  /* Submenu container on mobile */
+  .toolbar-submenu-container {
+    max-width: calc(100vw - 64px);
+  }
+
+  .toolbar-submenu-row {
+    flex-wrap: nowrap;
+  }
+
+  /* Keep circular buttons circular on mobile - no expansion */
+  .toolbar-submenu-container .toolbar-circle-btn {
+    width: 38px !important;
+    height: 38px !important;
+    border-radius: 50% !important;
+    flex-shrink: 0;
+  }
+
+  .toolbar-submenu-container .toolbar-circle-btn .circle-icon {
+    width: 38px !important;
+    min-width: 38px !important;
+    height: 38px !important;
+    font-size: 18px; /* Font Awesome icons */
+  }
+
+  /* Hide labels on mobile - only show icons */
+  .toolbar-submenu-container .toolbar-circle-btn .circle-label {
+    display: none !important;
+  }
+
+  .toolbar-search-pill {
+    padding: 8px 10px;
+    min-width: 140px;
+  }
+
+  .toolbar-search-inline {
+    width: 100%;
+    font-size: 13px;
+  }
+
+  .toolbar-search-results {
+    min-width: 180px;
+  }
+
+  /* Increase SVG icon sizes for better mobile touch experience */
+  /* Primary toolbar buttons (Add, Delete) - SVG icons */
+  .node-toolbar-primary .toolbar-circle-btn svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  /* Primary toolbar buttons - Font Awesome icons (Link button) */
+  .node-toolbar-primary .toolbar-circle-btn i.fa-solid,
+  .node-toolbar-primary .toolbar-circle-btn i.fa-regular,
+  .node-toolbar-primary .toolbar-circle-btn i[class*='fa-'] {
+    font-size: 22px !important;
+    line-height: 1;
+  }
+
+  /* Link button specific - ensure icon is centered and properly sized */
+  .node-toolbar-primary .toolbar-circle-btn.link .circle-icon {
+    font-size: 24px;
+  }
+
+  .node-toolbar-primary .toolbar-circle-btn.link .circle-icon i {
+    font-size: 24px !important;
+    width: auto;
+    height: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Submenu buttons (Back, Type buttons) - SVG */
+  .toolbar-submenu-container .toolbar-circle-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* Submenu buttons - Font Awesome icons */
+  .toolbar-submenu-container .toolbar-circle-btn i.fa-solid,
+  .toolbar-submenu-container .toolbar-circle-btn i.fa-regular,
+  .toolbar-submenu-container .toolbar-circle-btn i[class*='fa-'] {
+    font-size: 18px !important;
+  }
+
+  /* Search icon */
+  .toolbar-search-pill svg {
+    width: 16px;
+    height: 16px;
+  }
+}

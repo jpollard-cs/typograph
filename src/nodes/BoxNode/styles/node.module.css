@@ -1,0 +1,119 @@
+/* ========== OTHER NODE STYLES ========== */
+.expand-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: inherit;
+  opacity: 0.5;
+  padding: 4px;
+  margin-left: auto;
+  transition: transform 0.2s;
+}
+.expand-btn:hover {
+  opacity: 1;
+}
+.expand-btn.open {
+  transform: rotate(180deg);
+}
+
+.node-body {
+  padding: 10px 14px;
+  border-top: 1px solid rgba(0, 0, 0, 0.05);
+  font-size: 12px;
+  line-height: 1.5;
+  color: inherit;
+  opacity: 0.95;
+}
+
+.desc-preview {
+  max-height: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  margin-bottom: 8px;
+  white-space: pre-wrap;
+}
+
+/* When mermaid is present, allow more space */
+.desc-preview:has(.mermaid-node-preview) {
+  max-height: 200px;
+  -webkit-line-clamp: unset;
+}
+
+.desc-preview p {
+  margin: 0 0 8px 0;
+}
+.desc-preview p:last-child {
+  margin-bottom: 0;
+}
+
+.desc-preview code {
+  background: rgba(0, 0, 0, 0.06);
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 11px;
+}
+
+.desc-preview pre {
+  background: rgba(0, 0, 0, 0.04);
+  padding: 8px;
+  border-radius: 6px;
+  overflow-x: auto;
+  font-size: 11px;
+  margin: 8px 0;
+}
+
+.open-details-btn {
+  width: 100%;
+  padding: 10px 14px;
+  background: linear-gradient(135deg, #18181b 0%, #27272a 100%);
+  border: none;
+  border-radius: 10px;
+  color: white;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: all 0.2s ease;
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+.open-details-btn:hover {
+  background: linear-gradient(135deg, #27272a 0%, #3f3f46 100%);
+  transform: translateY(-1px);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+.open-details-btn:active {
+  transform: scale(0.98);
+}
+.open-details-btn svg {
+  opacity: 0.9;
+}
+.mermaid-loading {
+  padding: 8px;
+  color: var(--node-muted, #5f6368);
+  font-style: italic;
+  font-size: 11px;
+}
+.mermaid-node-preview {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: var(--bg, #fafafa);
+  padding: 12px;
+  border-radius: 8px;
+  min-height: 60px;
+  margin: 8px 0;
+}
+.mermaid-node-preview svg {
+  max-width: 100%;
+  height: auto;
+}
