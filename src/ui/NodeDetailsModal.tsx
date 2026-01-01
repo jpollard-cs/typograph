@@ -5,19 +5,32 @@ import remarkGfm from 'remark-gfm'
 
 import { MermaidDiagram } from './MermaidDiagram'
 
+import type { TMermaidTheme } from '../core/graphSchema'
+
 type Props = {
   content: string
   title: string
   onClose: () => void
+  mermaidTheme?: TMermaidTheme
+  mermaidThemeVariables?: Record<string, string>
 }
 
-const MARKDOWN_COMPONENTS = {
+const createMarkdownComponents = (
+  mermaidTheme: TMermaidTheme = 'default',
+  mermaidThemeVariables?: Record<string, string>
+) => ({
   code({ node, inline, className, children, ...props }: any) {
     const match = /language-(\w+)/.exec(className || '')
     const isMermaid = match && match[1] === 'mermaid'
 
     if (!inline && isMermaid) {
-      return <MermaidDiagram code={String(children).replace(/\n$/, '')} />
+      return (
+        <MermaidDiagram
+          code={String(children).replace(/\n$/, '')}
+          theme={mermaidTheme}
+          themeVariables={mermaidThemeVariables}
+        />
+      )
     }
 
     return (
@@ -26,9 +39,15 @@ const MARKDOWN_COMPONENTS = {
       </code>
     )
   },
-}
+})
 
-export function NodeDetailsModal({ content, title, onClose }: Props) {
+export function NodeDetailsModal({
+  content,
+  title,
+  onClose,
+  mermaidTheme = 'default',
+  mermaidThemeVariables,
+}: Props) {
   const [isMaximized, setIsMaximized] = useState(false)
 
   // Close on Escape key
@@ -64,7 +83,10 @@ export function NodeDetailsModal({ content, title, onClose }: Props) {
           </div>
         </div>
         <div className="modal-body markdown-body">
-          <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
+            components={createMarkdownComponents(mermaidTheme, mermaidThemeVariables)}
+          >
             {content}
           </ReactMarkdown>
         </div>
