@@ -238,7 +238,7 @@ describe('GraphDocumentMapper', () => {
     it('should preserve event IDs during round-trip conversion', () => {
       const originalEvent = EventFactory.nodeDataUpdated('node-1', { expanded: true })
       const dto = GraphDocumentMapper['mapEventToDTO'](originalEvent)
-      const restored = GraphDocumentMapper['mapEventToDomain'](dto as any)
+      const restored = GraphDocumentMapper['mapEventToDomain'](dto)
 
       expect(restored?.id).toBe(originalEvent.id)
       expect(restored?.type).toBe('NodeDataUpdated')
