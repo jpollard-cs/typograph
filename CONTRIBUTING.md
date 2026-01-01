@@ -20,12 +20,11 @@
 Every commit runs:
 
 1. 🔒 **Security scan** (Socket.dev)
-2. 📝 **Auto-fix linting** (ESLint)
-3. 🎨 **Auto-format code** (Prettier)
-4. 🔎 **Type check** (TypeScript)
-5. 🧪 **Run tests** (Vitest)
+2. 🎨 **Auto-format code** (Prettier)
 
 **If any check fails, the commit is blocked.**
+
+Note: Linting is not run in pre-commit hooks to avoid blocking commits on existing codebase issues. However, linting is enforced in CI, and you can run `npm run lint:fix` to auto-fix linting issues before committing.
 
 ### Bypassing Hooks (Emergency Only)
 
@@ -70,10 +69,9 @@ npm run security:report  # Generate detailed security report
 
 ### Auto-Fixed on Commit
 
-- ✅ Unused imports removed
-- ✅ Imports sorted alphabetically
 - ✅ Code formatted with Prettier
-- ✅ ESLint issues fixed (where possible)
+
+Note: Run `npm run lint:fix` manually to auto-fix linting issues like unused imports and import ordering.
 
 ### Import Order
 
