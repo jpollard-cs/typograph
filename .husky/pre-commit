@@ -1,5 +1,4 @@
 #!/bin/sh
-. "$(dirname "$0")/_/husky.sh"
 
 # Socket.dev security scan (optional locally, required in CI)
 if [ -n "$SOCKET_SECURITY_API_KEY" ]; then
@@ -22,7 +21,7 @@ npm run typecheck || {
 }
 
 echo "🧪 Running tests..."
-npm run test || {
+npm run test -- --run || {
   echo "❌ Tests failed. Please fix failing tests."
   exit 1
 }
