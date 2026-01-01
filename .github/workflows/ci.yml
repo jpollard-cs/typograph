@@ -30,10 +30,8 @@ jobs:
       - name: Cache node_modules
         uses: actions/cache/save@v4
         with:
-          path: |
-            node_modules
-            package-lock.json
-          key: node-modules-${{ runner.os }}-${{ hashFiles('package.json') }}
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('package.json') }}-${{ hashFiles('package-lock.json') }}
 
   security:
     name: Security Scan
@@ -48,13 +46,14 @@ jobs:
         with:
           node-version: '22'
       
+      - name: Remove macOS lockfile
+        run: rm -f package-lock.json
+      
       - name: Restore node_modules
         uses: actions/cache/restore@v4
         with:
-          path: |
-            node_modules
-            package-lock.json
-          key: node-modules-${{ runner.os }}-${{ hashFiles('package.json') }}
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('package.json') }}-
       
       - uses: actions/setup-python@v5
         with:
@@ -93,13 +92,14 @@ jobs:
         with:
           node-version: '22'
       
+      - name: Remove macOS lockfile
+        run: rm -f package-lock.json
+      
       - name: Restore node_modules
         uses: actions/cache/restore@v4
         with:
-          path: |
-            node_modules
-            package-lock.json
-          key: node-modules-${{ runner.os }}-${{ hashFiles('package.json') }}
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('package.json') }}-
       
       - run: npm run typecheck
 
@@ -114,13 +114,14 @@ jobs:
         with:
           node-version: '22'
       
+      - name: Remove macOS lockfile
+        run: rm -f package-lock.json
+      
       - name: Restore node_modules
         uses: actions/cache/restore@v4
         with:
-          path: |
-            node_modules
-            package-lock.json
-          key: node-modules-${{ runner.os }}-${{ hashFiles('package.json') }}
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('package.json') }}-
       
       - run: npm run lint:check
 
@@ -135,13 +136,14 @@ jobs:
         with:
           node-version: '22'
       
+      - name: Remove macOS lockfile
+        run: rm -f package-lock.json
+      
       - name: Restore node_modules
         uses: actions/cache/restore@v4
         with:
-          path: |
-            node_modules
-            package-lock.json
-          key: node-modules-${{ runner.os }}-${{ hashFiles('package.json') }}
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('package.json') }}-
       
       - run: npm run format:check
 
@@ -156,13 +158,14 @@ jobs:
         with:
           node-version: '22'
       
+      - name: Remove macOS lockfile
+        run: rm -f package-lock.json
+      
       - name: Restore node_modules
         uses: actions/cache/restore@v4
         with:
-          path: |
-            node_modules
-            package-lock.json
-          key: node-modules-${{ runner.os }}-${{ hashFiles('package.json') }}
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('package.json') }}-
       
       - run: npm run test:ci
 
@@ -177,13 +180,14 @@ jobs:
         with:
           node-version: '22'
       
+      - name: Remove macOS lockfile
+        run: rm -f package-lock.json
+      
       - name: Restore node_modules
         uses: actions/cache/restore@v4
         with:
-          path: |
-            node_modules
-            package-lock.json
-          key: node-modules-${{ runner.os }}-${{ hashFiles('package.json') }}
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('package.json') }}-
       
       - run: npm run build:skip-validation
       
