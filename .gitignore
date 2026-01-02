@@ -16,6 +16,3 @@ package-lock.json
 
 # Socket.dev
 .socket/
-
-# Auto-generated export template
-src/core/plugins/exporters/exportTemplate.ts

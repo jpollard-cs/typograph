@@ -6,8 +6,9 @@
  */
 
 import { writeFileSync } from 'fs'
-import { HtmlExportPlugin } from '../src/core/plugins/exporters/htmlExporter.js'
+
 import { DEFAULT_CONFIG } from '../src/core/config.js'
+import { HtmlExportPlugin } from '../src/core/plugins/exporters/htmlExporter.js'
 
 const testDoc = {
   kind: 'orchestrator.graph',

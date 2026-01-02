@@ -82,6 +82,18 @@ export default typescript.config(
     ...typescript.configs.disableTypeChecked,
   },
   {
-    ignores: ['dist', 'node_modules', '.git', 'coverage', 'build'],
+    files: ['scripts/**/*.js'],
+    ...typescript.configs.disableTypeChecked,
+    languageOptions: {
+      globals: {
+        process: 'readonly',
+        console: 'readonly',
+        __dirname: 'readonly',
+        __filename: 'readonly',
+      },
+    },
+  },
+  {
+    ignores: ['dist', 'dist-export-template', 'node_modules', '.git', 'coverage', 'build'],
   }
 )
