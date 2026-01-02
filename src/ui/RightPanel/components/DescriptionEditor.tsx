@@ -3,6 +3,7 @@ import { useState } from 'react'
 import Editor from 'react-simple-code-editor'
 
 import 'prismjs/components/prism-markdown'
+import 'prismjs/themes/prism-tomorrow.css'
 
 import { MermaidDiagram } from '../../MermaidDiagram'
 
