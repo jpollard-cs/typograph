@@ -13,6 +13,65 @@ import { NodeId, EdgeId } from '../../modules/diagram/domain/shared/EntityId'
 import { Container } from '../../modules/diagram/infrastructure/container'
 import { GraphDocumentMapper } from '../../modules/diagram/infrastructure/mappers/GraphDocumentMapper'
 
+/**
+ * Check if we're running in embedded/exported mode
+ * This happens when the app is loaded from a standalone HTML export
+ */
+function isEmbeddedMode(): boolean {
+  // Check both window property and global constant
+  return (
+    (typeof window !== 'undefined' &&
+      window.__EMBEDDED_DIAGRAM__ !== undefined &&
+      window.__EMBEDDED_DIAGRAM__ !== null) ||
+    (typeof __EMBEDDED_DIAGRAM__ !== 'undefined' && __EMBEDDED_DIAGRAM__ !== null)
+  )
+}
+
+/**
+ * Get embedded diagram data if available
+ */
+function getEmbeddedDiagram() {
+  if (typeof window !== 'undefined' && window.__EMBEDDED_DIAGRAM__) {
+    return window.__EMBEDDED_DIAGRAM__
+  }
+  if (typeof __EMBEDDED_DIAGRAM__ !== 'undefined' && __EMBEDDED_DIAGRAM__ !== null) {
+    return __EMBEDDED_DIAGRAM__
+  }
+  return null
+}
+
+/**
+ * Seed localStorage with embedded diagram data on first load
+ * This allows users to edit the diagram after opening the standalone HTML
+ */
+function seedLocalStorageFromEmbedded(): boolean {
+  const STORAGE_KEY = 'diagram-manager.doc'
+
+  if (!isEmbeddedMode()) {
+    return false
+  }
+
+  // Only seed if localStorage is empty
+  const existingData = localStorage.getItem(STORAGE_KEY)
+  if (existingData) {
+    return false
+  }
+
+  const embeddedDoc = getEmbeddedDiagram()
+  if (!embeddedDoc) {
+    return false
+  }
+
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(embeddedDoc))
+    console.info('Seeded localStorage from embedded diagram data')
+    return true
+  } catch (error) {
+    console.error('Failed to seed localStorage from embedded data:', error)
+    return false
+  }
+}
+
 // Helper to format DomainError for display
 function formatDomainError(error: DomainError): string {
   switch (error.type) {
@@ -87,6 +146,10 @@ export function useGraphDocument() {
 
   const loadGraph = useCallback(async () => {
     setIsLoading(true)
+
+    // Seed localStorage from embedded data if in embedded mode
+    seedLocalStorageFromEmbedded()
+
     const result = await loadUseCase.current.execute({ graphId: 'current' })
 
     if (result.isSuccess()) {
@@ -102,7 +165,7 @@ export function useGraphDocument() {
   }, []) // Empty dependency array since we only use refs and setState functions
 
   useEffect(() => {
-    loadGraph()
+    void loadGraph()
   }, [loadGraph])
 
   const forceUpdate = () => setVersion((v) => v + 1)

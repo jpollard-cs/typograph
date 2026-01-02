@@ -8,13 +8,13 @@ import type { GraphDocument } from '../../modules/diagram/domain/models/GraphDoc
 
 export interface UseExportHandlersOptions {
   doc: GraphDocument | null
-  rfNodes: any[]
-  rfEdges: any[]
+  rfNodes?: unknown[]
+  rfEdges?: unknown[]
 }
 
 export interface UseExportHandlersReturn {
   handleExportJSON: () => void
-  handleExportSnapshot: () => void
+  handleExportSnapshot: () => Promise<void>
   handlePluginExport: (format: string) => Promise<void>
 }
 
@@ -28,74 +28,30 @@ function download(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 100)
 }
 
-function generateHTMLSnapshot(doc: GraphDocument, nodes: any[], edges: any[]): string {
-  const escapeHtml = (str: string) =>
-    str
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;')
-
-  const jsonData = JSON.stringify(GraphDocumentMapper.toDTO(doc), null, 2)
-
-  return `<!DOCTYPE html>
-<html>
-<head>
-  <title>${escapeHtml(doc.title)} - Diagram Snapshot</title>
-  <meta charset="utf-8">
-  <style>
-    body {
-      font-family: system-ui, -apple-system, sans-serif;
-      max-width: 1200px;
-      margin: 40px auto;
-      padding: 20px;
-      background: #f5f5f5;
-    }
-    h1 {
-      color: #333;
-      border-bottom: 2px solid #007bff;
-      padding-bottom: 10px;
-    }
-    .metadata {
-      background: white;
-      padding: 15px;
-      border-radius: 8px;
-      margin: 20px 0;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    }
-    pre {
-      background: #1e1e1e;
-      color: #d4d4d4;
-      padding: 20px;
-      border-radius: 8px;
-      overflow-x: auto;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    }
-  </style>
-</head>
-<body>
-  <h1>${escapeHtml(doc.title)}</h1>
-  <div class="metadata">
-    <p><strong>Nodes:</strong> ${nodes.length}</p>
-    <p><strong>Edges:</strong> ${edges.length}</p>
-    <p><strong>Theme:</strong> ${escapeHtml(doc.theme)}</p>
-    <p><strong>Exported:</strong> ${escapeHtml(new Date().toLocaleString())}</p>
-  </div>
-  <h2>Diagram Data (JSON)</h2>
-  <pre>${escapeHtml(jsonData)}</pre>
-</body>
-</html>`
-}
-
 /**
  * Custom hook for export handlers (JSON, HTML, plugins)
  */
-export function useExportHandlers({
-  doc,
-  rfNodes,
-  rfEdges,
-}: UseExportHandlersOptions): UseExportHandlersReturn {
+export function useExportHandlers({ doc }: UseExportHandlersOptions): UseExportHandlersReturn {
+  const handlePluginExport = useCallback(
+    async (format: string) => {
+      if (!doc) return
+      const plugin = pluginRegistry.getExportPlugin(format)
+      if (!plugin) return
+
+      try {
+        const config = doc.configuration || DEFAULT_CONFIG
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+        const output = await plugin.export(GraphDocumentMapper.toDTO(doc), config as any)
+        download(`diagram-${Date.now()}${plugin.extension}`, output)
+      } catch (err: any) {
+        console.error(`Export failed for ${format}:`, err)
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+        alert(`Export failed: ${err.message}`)
+      }
+    },
+    [doc]
+  )
+
   const handleExportJSON = useCallback(() => {
     if (!doc) return
     try {
@@ -108,29 +64,11 @@ export function useExportHandlers({
     }
   }, [doc])
 
-  const handleExportSnapshot = useCallback(() => {
+  const handleExportSnapshot = useCallback(async () => {
     if (!doc) return
-    const html = generateHTMLSnapshot(doc, rfNodes, rfEdges)
-    download(`diagram-snapshot-${Date.now()}.html`, html)
-  }, [doc, rfNodes, rfEdges])
-
-  const handlePluginExport = useCallback(
-    async (format: string) => {
-      if (!doc) return
-      const plugin = pluginRegistry.getExportPlugin(format)
-      if (!plugin) return
-
-      try {
-        const config = doc.configuration || DEFAULT_CONFIG
-        const output = await plugin.export(GraphDocumentMapper.toDTO(doc), config as any)
-        download(`diagram-${Date.now()}${plugin.extension}`, output)
-      } catch (err: any) {
-        console.error(`Export failed for ${format}:`, err)
-        alert(`Export failed: ${err.message}`)
-      }
-    },
-    [doc]
-  )
+    // Use the HTML plugin for snapshot export
+    await handlePluginExport('html')
+  }, [doc, handlePluginExport])
 
   return {
     handleExportJSON,

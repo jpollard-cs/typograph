@@ -100,6 +100,18 @@ describe('HtmlExportPlugin', () => {
     expect(result).toContain('Service A')
   })
 
+  it('should replace __EMBEDDED_DIAGRAM__ placeholder with actual data', async () => {
+    const plugin = new HtmlExportPlugin()
+    const result = await plugin.export(mockDoc, DEFAULT_CONFIG)
+
+    // Should NOT contain the placeholder anymore
+    expect(result).not.toMatch(/__EMBEDDED_DIAGRAM__\s*:\s*null/)
+
+    // Should contain the actual serialized document
+    const serializedDoc = JSON.stringify(mockDoc)
+    expect(result).toContain(serializedDoc)
+  })
+
   it('should have correct metadata', () => {
     const plugin = new HtmlExportPlugin()
     expect(plugin.format).toBe('html')
