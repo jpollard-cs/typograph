@@ -88,6 +88,52 @@ export function DescriptionEditor({ value, onChange, doc }: DescriptionEditorPro
           />
         </div>
       )}
+      <style>{`
+        /* PrismJS syntax highlighting for markdown in code editor */
+        .code-editor .token.title.important,
+        .code-editor .token.title {
+          color: #c792ea;
+          font-weight: bold;
+        }
+        .code-editor .token.bold {
+          color: #f07178;
+          font-weight: bold;
+        }
+        .code-editor .token.italic {
+          color: #c3e88d;
+          font-style: italic;
+        }
+        .code-editor .token.url,
+        .code-editor .token.link {
+          color: #89ddff;
+          text-decoration: underline;
+        }
+        .code-editor .token.code-snippet {
+          color: #f78c6c;
+          background: rgba(0, 0, 0, 0.05);
+          padding: 2px 4px;
+          border-radius: 3px;
+        }
+        .code-editor .token.keyword {
+          color: #c792ea;
+        }
+        .code-editor .token.string {
+          color: #c3e88d;
+        }
+        .code-editor .token.code {
+          color: #f78c6c;
+        }
+        .code-editor .token.punctuation {
+          color: #89ddff;
+        }
+        .code-editor .token.list.punctuation {
+          color: #f07178;
+          font-weight: bold;
+        }
+        .code-editor .token.blockquote.punctuation {
+          color: #697098;
+        }
+      `}</style>
     </div>
   )
 }
