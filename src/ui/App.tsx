@@ -29,6 +29,7 @@ import { RightPanel } from './RightPanel'
 import { TopMenu } from './TopMenu'
 import { pluginRegistry } from '../core/plugins'
 import { applyThemeToDOM, getEffectiveTheme, getBackgroundConfig } from '../core/themeUtils'
+import { SmartEdge } from '../edges/SmartEdge'
 import { Edge as DomainEdge } from '../modules/diagram/domain/models/Edge'
 import { Node as DomainNode } from '../modules/diagram/domain/models/Node'
 import { BoxNode } from '../nodes/BoxNode'
@@ -39,6 +40,7 @@ import type { DesktopPanelMode } from './RightPanel'
 import type { AppNode, AppEdge } from '../types/reactflow'
 
 const NODE_TYPES = { box: BoxNode }
+const EDGE_TYPES = { smart: SmartEdge }
 
 export default function App() {
   const hasSavedDoc = !!localStorage.getItem('diagram-manager.doc')
@@ -71,6 +73,8 @@ function Shell() {
     nodes: domainNodes,
     addNode: domainAddNode,
     addEdge: domainAddEdge,
+    removeEdge: domainRemoveEdge,
+    updateEdge: domainUpdateEdge,
     moveNode: domainMoveNode,
     removeNode: domainRemoveNode,
     removeNodes: domainRemoveNodes,
@@ -241,14 +245,22 @@ function Shell() {
       source: e.source,
       target: e.target,
       label: e.label ?? '',
+      type: 'smart' as const,
       animated: e.style?.animated ?? true,
       style: {
         strokeDasharray: e.style?.dashed ? '6 4' : undefined,
         stroke: e.style?.color || 'var(--accent)',
         strokeWidth: e.style?.width,
       },
+      data: {
+        onDelete: domainRemoveEdge,
+        onLabelChange: (id: string, label: string) => domainUpdateEdge(id, { label }),
+        onStyleChange: (id: string, style: Record<string, unknown>) =>
+          domainUpdateEdge(id, { style: style as any }),
+        pathType: e.style?.type || 'default',
+      },
     }),
-    []
+    [domainRemoveEdge, domainUpdateEdge]
   )
 
   // Sync Domain -> RF
@@ -325,9 +337,12 @@ function Shell() {
   const handleTitleChange = useCallback((t: string) => {
     /* setDoc(d => ({ ...d, title: t })) */
   }, [])
-  const handleEdgeChange = useCallback((id: string, patch: any) => {
-    // TODO: domainUpdateEdge(id, patch)
-  }, [])
+  const handleEdgeChange = useCallback(
+    (id: string, patch: any) => {
+      domainUpdateEdge(id, patch)
+    },
+    [domainUpdateEdge]
+  )
 
   const handleConfigChange = (key: string, value: any) => {
     domainUpdateConfiguration({
@@ -430,7 +445,8 @@ function Shell() {
               }
             }}
             nodeTypes={NODE_TYPES}
-            defaultEdgeOptions={{ animated: true }}
+            edgeTypes={EDGE_TYPES}
+            defaultEdgeOptions={{ animated: true, type: 'smart' }}
             fitView
             fitViewOptions={{ padding: 0.2 }}
             proOptions={{ hideAttribution: true }}

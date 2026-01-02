@@ -297,6 +297,34 @@ export function useGraphDocument() {
     [doc]
   )
 
+  const removeEdge = useCallback(
+    (edgeId: string) => {
+      if (!doc) return
+      const result = doc.removeEdge({ toString: () => edgeId })
+      if (result.isSuccess()) {
+        forceUpdate()
+      }
+    },
+    [doc]
+  )
+
+  const updateEdge = useCallback(
+    (
+      edgeId: string,
+      patch: {
+        label?: string
+        style?: { dashed?: boolean; animated?: boolean; color?: string; width?: number }
+      }
+    ) => {
+      if (!doc) return
+      const result = doc.updateEdge(edgeId, patch)
+      if (result.isSuccess()) {
+        forceUpdate()
+      }
+    },
+    [doc]
+  )
+
   const updateConfiguration = useCallback(
     (config: any) => {
       if (!doc) return
@@ -378,6 +406,8 @@ export function useGraphDocument() {
     edges: doc ? doc.edges : [],
     addNode,
     addEdge,
+    removeEdge,
+    updateEdge,
     moveNode,
     removeNode,
     removeNodes,

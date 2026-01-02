@@ -45,6 +45,8 @@ export class EventHandlerRegistry {
     this.register('NodeRemoved', (doc, e) => this.handleNodeRemoved(doc, e as any))
     this.register('EdgeCreated', (doc, e) => this.handleEdgeCreated(doc, e as any))
     this.register('EdgeRemoved', (doc, e) => this.handleEdgeRemoved(doc, e as any))
+    this.register('EdgeLabelUpdated', (doc, e) => this.handleEdgeLabelUpdated(doc, e as any))
+    this.register('EdgeStyleUpdated', (doc, e) => this.handleEdgeStyleUpdated(doc, e as any))
     this.register('TransactionCommitted', (doc, e) => this.handleTransaction(doc, e as any))
   }
 
@@ -137,6 +139,22 @@ export class EventHandlerRegistry {
     event: import('./GraphDomainEvent').EdgeRemovedEvent
   ): Result<void, DomainError> {
     doc._applyEdgeRemoved(event.edgeId)
+    return Result.ok()
+  }
+
+  private handleEdgeLabelUpdated(
+    doc: GraphDocument,
+    event: import('./GraphDomainEvent').EdgeLabelUpdatedEvent
+  ): Result<void, DomainError> {
+    doc._applyEdgeLabelUpdated(event.edgeId, event.label)
+    return Result.ok()
+  }
+
+  private handleEdgeStyleUpdated(
+    doc: GraphDocument,
+    event: import('./GraphDomainEvent').EdgeStyleUpdatedEvent
+  ): Result<void, DomainError> {
+    doc._applyEdgeStyleUpdated(event.edgeId, event.style)
     return Result.ok()
   }
 

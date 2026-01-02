@@ -294,6 +294,36 @@ export class GraphDocument {
     return Result.ok()
   }
 
+  updateEdge(
+    id: string,
+    patch: { label?: string; style?: import('./Edge').EdgeStyle }
+  ): Result<void, DomainError> {
+    const edge = this._edges.get(id)
+    if (!edge) return Result.fail(DomainErrors.edgeNotFound(id))
+
+    const events: GraphDomainEvent[] = []
+
+    if (patch.label !== undefined && patch.label !== edge.label) {
+      events.push(EventFactory.edgeLabelUpdated(id, patch.label))
+    }
+
+    if (patch.style !== undefined) {
+      events.push(EventFactory.edgeStyleUpdated(id, patch.style))
+    }
+
+    if (events.length === 0) return Result.ok() // No changes
+
+    if (events.length === 1) {
+      const event = events[0]
+      const result = this.registry.apply(this, event)
+      if (result.isFailure()) return result
+      this.recordEvent(event)
+      return Result.ok()
+    }
+
+    return this.commitTransaction(events)
+  }
+
   commitTransaction(events: GraphDomainEvent[]): Result<void, DomainError> {
     if (events.length === 0) return Result.ok()
 
@@ -393,6 +423,16 @@ export class GraphDocument {
   /** @internal */
   _applyEdgeRemoved(edgeId: string): void {
     this._edges.delete(edgeId)
+  }
+
+  /** @internal */
+  _applyEdgeLabelUpdated(edgeId: string, label: string): void {
+    this._edges.get(edgeId)?.updateLabel(label)
+  }
+
+  /** @internal */
+  _applyEdgeStyleUpdated(edgeId: string, style: import('./Edge').EdgeStyle): void {
+    this._edges.get(edgeId)?.updateStyle(style)
   }
 
   // --- Accessors ---

@@ -57,6 +57,28 @@ export interface EdgeRemovedEvent {
   timestamp: number
 }
 
+export interface EdgeLabelUpdatedEvent {
+  type: 'EdgeLabelUpdated'
+  id: string // Event ID for persistence stability
+  edgeId: string
+  label: string
+  timestamp: number
+}
+
+export interface EdgeStyleUpdatedEvent {
+  type: 'EdgeStyleUpdated'
+  id: string // Event ID for persistence stability
+  edgeId: string
+  style: {
+    dashed?: boolean
+    animated?: boolean
+    color?: string
+    width?: number
+    type?: 'default' | 'straight' | 'step' | 'smoothstep' | 'bezier'
+  }
+  timestamp: number
+}
+
 export interface TransactionEvent {
   type: 'TransactionCommitted'
   id: string // Event ID for persistence stability
@@ -72,4 +94,6 @@ export type GraphDomainEvent =
   | NodeRemovedEvent
   | EdgeCreatedEvent
   | EdgeRemovedEvent
+  | EdgeLabelUpdatedEvent
+  | EdgeStyleUpdatedEvent
   | TransactionEvent

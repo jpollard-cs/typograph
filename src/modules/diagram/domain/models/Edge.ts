@@ -20,15 +20,20 @@ export interface EdgeData extends JsonObject {}
 
 export class Edge extends Entity<EntityId> {
   // Using generic EntityId for now
+  private _label?: string
+  private _style?: EdgeStyle
+
   constructor(
     id: EntityId,
     public readonly source: string,
     public readonly target: string,
-    public readonly label?: string,
-    public readonly style?: EdgeStyle,
+    label?: string,
+    style?: EdgeStyle,
     public readonly data?: EdgeData
   ) {
     super(id)
+    this._label = label
+    this._style = style
   }
 
   // Simplistic implementation for now, mirroring previous interface but as class
@@ -41,13 +46,29 @@ export class Edge extends Entity<EntityId> {
     return this.target
   }
 
+  get label(): string | undefined {
+    return this._label
+  }
+
+  get style(): EdgeStyle | undefined {
+    return this._style
+  }
+
+  public updateLabel(label: string): void {
+    this._label = label
+  }
+
+  public updateStyle(style: EdgeStyle): void {
+    this._style = { ...this._style, ...style }
+  }
+
   public clone(): Edge {
     return new Edge(
       this.id,
       this.source,
       this.target,
-      this.label,
-      this.style, // Shallow copy of style object? Ideally deep clone if mutable.
+      this._label,
+      this._style ? { ...this._style } : undefined,
       this.data
     )
   }
