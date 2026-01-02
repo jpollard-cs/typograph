@@ -1,3 +1,5 @@
+import { useCallback } from 'react'
+
 import { DescriptionEditor } from './DescriptionEditor'
 import { ColorPicker } from '../../components'
 
@@ -26,7 +28,55 @@ export function NodeEditor({ node, onChange, doc }: NodeEditorProps) {
   const bg = node.data.bgColor || typeDef?.style?.bgColor || '#ffffff'
   const tc = node.data.textColor || typeDef?.style?.textColor || '#111111'
 
-  const resetToTypeDefaults = () => {
+  const handleTypeChange = useCallback(
+    (e: React.ChangeEvent<HTMLSelectElement>) => {
+      const newType = e.target.value
+      onChange(node.id, {
+        type: newType as any,
+        data: {
+          ...node.data,
+          kind: newType,
+          // Reset overrides to inherit from new type
+          bgColor: undefined,
+          textColor: undefined,
+        },
+      })
+    },
+    [node.id, node.data, onChange]
+  )
+
+  const handleLabelChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      onChange(node.id, {
+        label: e.target.value,
+        data: { ...node.data, label: e.target.value },
+      })
+    },
+    [node.id, node.data, onChange]
+  )
+
+  const handleDescriptionChange = useCallback(
+    (val: string) => {
+      onChange(node.id, { data: { ...node.data, description: val } })
+    },
+    [node.id, node.data, onChange]
+  )
+
+  const handleBgColorChange = useCallback(
+    (val: string) => {
+      onChange(node.id, { data: { ...node.data, bgColor: val } })
+    },
+    [node.id, node.data, onChange]
+  )
+
+  const handleTextColorChange = useCallback(
+    (val: string) => {
+      onChange(node.id, { data: { ...node.data, textColor: val } })
+    },
+    [node.id, node.data, onChange]
+  )
+
+  const resetToTypeDefaults = useCallback(() => {
     onChange(node.id, {
       data: {
         ...node.data,
@@ -34,7 +84,7 @@ export function NodeEditor({ node, onChange, doc }: NodeEditorProps) {
         textColor: undefined,
       },
     })
-  }
+  }, [node.id, node.data, onChange])
 
   return (
     <div className="editor">
@@ -45,23 +95,7 @@ export function NodeEditor({ node, onChange, doc }: NodeEditorProps) {
 
       <div className="form-group">
         <label>Type</label>
-        <select
-          className="input-field"
-          value={node.data.kind}
-          onChange={(e) => {
-            const newType = e.target.value
-            onChange(node.id, {
-              type: newType as any,
-              data: {
-                ...node.data,
-                kind: newType,
-                // Reset overrides to inherit from new type
-                bgColor: undefined,
-                textColor: undefined,
-              },
-            })
-          }}
-        >
+        <select className="input-field" value={node.data.kind} onChange={handleTypeChange}>
           {allTypes.map((t) => (
             <option key={t.type} value={t.type}>
               {t.label}
@@ -72,21 +106,12 @@ export function NodeEditor({ node, onChange, doc }: NodeEditorProps) {
 
       <div className="form-group">
         <label>Label</label>
-        <input
-          className="input-field"
-          value={node.data.label}
-          onChange={(e) =>
-            onChange(node.id, {
-              label: e.target.value,
-              data: { ...node.data, label: e.target.value },
-            })
-          }
-        />
+        <input className="input-field" value={node.data.label} onChange={handleLabelChange} />
       </div>
 
       <DescriptionEditor
         value={node.data.description ?? ''}
-        onChange={(val) => onChange(node.id, { data: { ...node.data, description: val } })}
+        onChange={handleDescriptionChange}
         doc={doc}
       />
 
@@ -94,14 +119,14 @@ export function NodeEditor({ node, onChange, doc }: NodeEditorProps) {
         <ColorPicker
           label="Background"
           value={bg}
-          onChange={(val) => onChange(node.id, { data: { ...node.data, bgColor: val } })}
+          onChange={handleBgColorChange}
           showCustomIndicator={hasCustomBg}
           customIndicatorTitle="Custom color (overrides type)"
         />
         <ColorPicker
           label="Text Color"
           value={tc}
-          onChange={(val) => onChange(node.id, { data: { ...node.data, textColor: val } })}
+          onChange={handleTextColorChange}
           showCustomIndicator={hasCustomText}
           customIndicatorTitle="Custom color (overrides type)"
         />
