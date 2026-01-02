@@ -49,6 +49,7 @@ export function DescriptionEditor({ value, onChange, doc }: DescriptionEditorPro
           value={value}
           onValueChange={onChange}
           highlight={(code) => highlight(code, languages.markdown, 'markdown')}
+          preClassName="language-markdown"
           padding={10}
           className="code-editor"
           textareaClassName="code-editor-textarea"
