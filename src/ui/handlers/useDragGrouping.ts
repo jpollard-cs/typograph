@@ -204,10 +204,10 @@ export function useDragGrouping({
               // Expansion Zone: Inner Buffer OR Outer Tolerance
               // We allow expansion if we are pushing the edge, even if slightly outside (lag adjustment)
               isInExpansionZone =
-                cursorFlowPos.x >= parentX &&
-                cursorFlowPos.x <= parentX + parentWidth + 100 && // Outer tolerance 100px
-                cursorFlowPos.y >= parentY &&
-                cursorFlowPos.y <= parentY + parentHeight + 100
+                cursorFlowPos.x >= parentX - 100 && // Left tolerance 100px
+                cursorFlowPos.x <= parentX + parentWidth + 100 && // Right tolerance 100px
+                cursorFlowPos.y >= parentY - 100 && // Top tolerance 100px
+                cursorFlowPos.y <= parentY + parentHeight + 100 // Bottom tolerance 100px
 
               if (isInExpansionZone) {
                 // Buffer Zone Logic: Allow expansion for a limited time (Fatigue)

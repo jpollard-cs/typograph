@@ -45,7 +45,9 @@ test.describe('Nested Group Resize & Styling', () => {
     await enterGroupMode(page)
     await nodes.nth(0).click({ force: true })
     await nodes.nth(1).click({ force: true })
-    await page.locator('.group-mode-action-btn.confirm').click()
+    const confirmBtn = page.locator('.group-mode-action-btn.confirm')
+    await expect(confirmBtn).toBeVisible()
+    await confirmBtn.click()
 
     // Dismiss banner
     const bClose = page.locator('.post-group-close')
@@ -132,7 +134,9 @@ test.describe('Nested Group Resize & Styling', () => {
     const nodes = page.locator('.react-flow__node:not(.react-flow__node-group)')
     await enterGroupMode(page)
     await nodes.nth(0).click({ force: true })
-    await page.locator('.group-mode-action-btn.confirm').click()
+    const confirmBtn = page.locator('.group-mode-action-btn.confirm')
+    await expect(confirmBtn).toBeVisible()
+    await confirmBtn.click()
 
     // Dismiss banner
     const bc = page.locator('.post-group-close')

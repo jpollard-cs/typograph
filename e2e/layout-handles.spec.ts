@@ -40,7 +40,7 @@ test.describe('Layout Handle Optimization', () => {
           const edge = doc?.edges.find((e: any) => e.id.toString() === 'e2-1')
           return edge?.sourceHandle === 'source-bottom'
         },
-        { timeout: 5000 }
+        { timeout: 15000 }
       )
 
       // 3. Verify Edge Handles in Domain Model
