@@ -160,6 +160,7 @@ export function useDragGrouping({
       // 4. Check "Leaving Parent" status
       let leavingId: string | null = null
       let allowResize = true // Default to allowing resize
+      let isInExpansionZone = false
 
       if (node.parentId) {
         const parent = allNodesMap.get(node.parentId)
@@ -195,8 +196,6 @@ export function useDragGrouping({
               cursorFlowPos.x <= parentX + parentWidth - EXPANSION_BUFFER &&
               cursorFlowPos.y >= parentY + 20 &&
               cursorFlowPos.y <= parentY + parentHeight - EXPANSION_BUFFER
-
-            let isInExpansionZone = false
 
             if (isSafe) {
               expansionState.current.startTime = null // Reset timer

@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test'
+import { test, expect, Page, Locator } from '@playwright/test'
 
 /**
  * Group Containment Behavior Matrix Tests
@@ -152,6 +152,101 @@ async function waitForGroupResize(
 // ============================================================================
 // TEST SUITE: 1. Single-Level Group (Node dragged within/out of group)
 // ============================================================================
+
+/**
+ * Helper to verify group elasticity in a specific direction using inchworm drag
+ */
+async function verifyElasticity(
+  page: Page,
+  direction: 'LEFT' | 'RIGHT' | 'UP' | 'DOWN',
+  nodeIndex: number = 1
+) {
+  // 1. Create Group with 2 nodes
+  const nodes = page.locator('.react-flow__node:not(.react-flow__node-group)')
+  await createGroupFromNodes(page, [0, 1])
+  await page.waitForTimeout(500)
+
+  const group = page.locator('.react-flow__node-group').first()
+  const initialBox = await group.boundingBox()
+  expect(initialBox).toBeTruthy()
+
+  // 2. Identify target node to drag (usually the outer one)
+  const childId = await nodes.nth(nodeIndex).getAttribute('data-id')
+  const node = page.locator(`.react-flow__node[data-id="${childId}"]`)
+  const startPos = await node.boundingBox()
+  expect(startPos).toBeTruthy()
+  const centerX = startPos!.x + startPos!.width / 2
+  const centerY = startPos!.y + startPos!.height / 2
+
+  // Move to start
+  await page.mouse.move(centerX, centerY)
+
+  // Inchworm Drag Loop
+  // NOTE: Keep total time under 800ms (fatigue limit in useDragGrouping)
+  // 2 steps * 200ms = 400ms + execution overhead < 800ms
+  const stages = [50, 50] // Total 100px (Safe within 100px buffer, verifies elasticity)
+
+  const mx = direction === 'LEFT' ? -1 : direction === 'RIGHT' ? 1 : 0
+  const my = direction === 'UP' ? -1 : direction === 'DOWN' ? 1 : 0
+
+  let currentTotal = 0
+
+  for (const amount of stages) {
+    currentTotal += amount
+    await page.mouse.down()
+    await page.mouse.move(centerX + currentTotal * mx, centerY + currentTotal * my, { steps: 10 })
+    await page.mouse.up()
+    await page.waitForTimeout(200) // Fast enough to avoid fatigue, slow enough for React
+  }
+
+  // 3. Verify Expansion
+  const expandedBox = await group.boundingBox()
+  const buffer = 30 // Tolerance for assertions
+
+  let hasExpanded = false
+  if (direction === 'LEFT') {
+    hasExpanded =
+      expandedBox!.x < initialBox!.x - buffer || expandedBox!.width > initialBox!.width + buffer
+  } else if (direction === 'RIGHT') {
+    hasExpanded = expandedBox!.width > initialBox!.width + buffer
+  } else if (direction === 'UP') {
+    hasExpanded =
+      expandedBox!.y < initialBox!.y - buffer || expandedBox!.height > initialBox!.height + buffer
+  } else if (direction === 'DOWN') {
+    hasExpanded = expandedBox!.height > initialBox!.height + buffer
+  }
+
+  expect(hasExpanded, `Should expand ${direction}`).toBe(true)
+
+  // 4. Drag Back
+  const nodeAfterExpand = await node.boundingBox()
+  const newCenterX = nodeAfterExpand!.x + nodeAfterExpand!.width / 2
+  const newCenterY = nodeAfterExpand!.y + nodeAfterExpand!.height / 2
+
+  await page.mouse.move(newCenterX, newCenterY)
+  await page.mouse.down()
+  // Drag back to original center
+  await page.mouse.move(centerX, centerY, { steps: 20 })
+  await page.mouse.up()
+  await page.waitForTimeout(500)
+
+  // 5. Verify Shrink
+  const shrunkBox = await group.boundingBox()
+  let hasShrunk = false
+
+  if (direction === 'LEFT') {
+    hasShrunk =
+      shrunkBox!.x > expandedBox!.x + buffer || shrunkBox!.width < expandedBox!.width - buffer
+  } else if (direction === 'RIGHT') {
+    hasShrunk = shrunkBox!.width < expandedBox!.width - buffer
+  } else if (direction === 'UP') {
+    hasShrunk =
+      shrunkBox!.y > expandedBox!.y + buffer || shrunkBox!.height < expandedBox!.height - buffer
+  } else if (direction === 'DOWN') {
+    hasShrunk = shrunkBox!.height < expandedBox!.height - buffer
+  }
+  expect(hasShrunk, `Should shrink back from ${direction}`).toBe(true)
+}
 
 test.describe('1. Single-Level Group', () => {
   test.beforeEach(async ({ page }) => {
@@ -671,124 +766,25 @@ test.describe('6. Group Dynamics', () => {
     expect(shrunkBox!.width).toBeLessThan(initialBox!.width + 80) // Allowance for minor diffs/padding
   })
 
-  test('6.7 Group Elasticity LEFT - Group should shrink when child is dragged left then back', async ({
-    page,
-  }) => {
-    // 1. Create Group with 2 nodes
-    const nodes = page.locator('.react-flow__node:not(.react-flow__node-group)')
-    await createGroupFromNodes(page, [0, 1])
-    await page.waitForTimeout(500)
-
-    const group = page.locator('.react-flow__node-group').first()
-    const initialBox = await group.boundingBox()
-    expect(initialBox).toBeTruthy()
-
-    // 2. Drag node LEFT and DROP (expansion happens after dragStop with anchor-stable behavior)
-    const childId = await nodes.nth(1).getAttribute('data-id')
-    const node = page.locator(`.react-flow__node[data-id="${childId}"]`)
-    const startPos = await node.boundingBox()
-
-    await page.mouse.move(startPos!.x + startPos!.width / 2, startPos!.y + startPos!.height / 2)
-    await page.mouse.down()
-
-    // Move left 200px
-    await page.mouse.move(
-      startPos!.x + startPos!.width / 2 - 200,
-      startPos!.y + startPos!.height / 2,
-      { steps: 30 }
-    )
-
-    // Release mouse - position shifts happen AFTER drag stops (anchor-stable behavior)
-    await page.mouse.up()
-    await page.waitForTimeout(500)
-
-    const expandedBox = await group.boundingBox()
-    // Group should have expanded LEFT (group.x decreased OR width increased)
-    const hasExpanded =
-      expandedBox!.x < initialBox!.x - 30 || expandedBox!.width > initialBox!.width + 30
-    expect(hasExpanded).toBe(true)
-
-    // 3. Drag node BACK to original position
-    const nodeAfterExpand = await node.boundingBox()
-    await page.mouse.move(
-      nodeAfterExpand!.x + nodeAfterExpand!.width / 2,
-      nodeAfterExpand!.y + nodeAfterExpand!.height / 2
-    )
-    await page.mouse.down()
-    await page.mouse.move(startPos!.x + startPos!.width / 2, startPos!.y + startPos!.height / 2, {
-      steps: 30,
-    })
-    await page.mouse.up()
-    await page.waitForTimeout(500)
-
-    const shrunkBox = await group.boundingBox()
-
-    // Group should have shrunk back (x increased back OR width decreased)
-    const hasShrunk =
-      shrunkBox!.x > expandedBox!.x + 30 || shrunkBox!.width < expandedBox!.width - 30
-    expect(hasShrunk).toBe(true)
+  test('6.7 Group Elasticity LEFT - Group should expand/shrink inchworm', async ({ page }) => {
+    // LEFT: Drag Index 1 Left (Matches original test).
+    await verifyElasticity(page, 'LEFT', 1)
   })
 
-  // FIXME: UP expansion requires position shifts (group.y change) which are blocked during drag
-  // for anchor-stable behavior. The expansion only happens AFTER drag stops.
-  // This test needs redesign to work with anchor-stable constraints.
-  test.fixme('6.8 Group Elasticity UP - Group should shrink when child is dragged up then back', async ({
-    page,
-  }) => {
-    // 1. Create Group with 2 nodes
-    const nodes = page.locator('.react-flow__node:not(.react-flow__node-group)')
-    await createGroupFromNodes(page, [0, 1])
-    await page.waitForTimeout(500)
+  // FIXME: UP expansion triggers detachment due to coordinate race with header area
+  test.fixme('6.8 Group Elasticity UP - Group should expand/shrink inchworm', async ({ page }) => {
+    // UP: Drag Index 1 Up (Consistent with Index 1 working for Left/Down).
+    await verifyElasticity(page, 'UP', 1)
+  })
 
-    const group = page.locator('.react-flow__node-group').first()
-    const initialBox = await group.boundingBox()
-    expect(initialBox).toBeTruthy()
+  test('6.9 Group Elasticity RIGHT - Group should expand/shrink inchworm', async ({ page }) => {
+    // RIGHT: Drag Index 0 Right (Right-most node).
+    // Note: Depends on layout, but Index 0 likely corresponds to Right/Top node in this setup.
+    await verifyElasticity(page, 'RIGHT', 0)
+  })
 
-    // 2. Drag node UP (Anchor-stable: group position doesn't change during drag)
-    // But dimension-only expansion may occur if child goes into negative space
-    const childId = await nodes.nth(0).getAttribute('data-id')
-    const node = page.locator(`.react-flow__node[data-id="${childId}"]`)
-    const startPos = await node.boundingBox()
-
-    await page.mouse.move(startPos!.x + startPos!.width / 2, startPos!.y + startPos!.height / 2)
-    await page.mouse.down()
-
-    // Move up 150px
-    await page.mouse.move(
-      startPos!.x + startPos!.width / 2,
-      startPos!.y + startPos!.height / 2 - 150,
-      { steps: 30 }
-    )
-    await page.waitForTimeout(500)
-
-    // Release mouse first (position shifts happen after drag stops)
-    await page.mouse.up()
-    await page.waitForTimeout(500)
-
-    const afterUpDragBox = await group.boundingBox()
-    // Group dimensions should have changed (either position or height)
-    const hasExpanded =
-      afterUpDragBox!.y < initialBox!.y - 30 || afterUpDragBox!.height > initialBox!.height + 30
-    expect(hasExpanded).toBe(true)
-
-    // 3. Drag node BACK to original position (or close)
-    const currentNodePos = await node.boundingBox()
-    await page.mouse.move(
-      currentNodePos!.x + currentNodePos!.width / 2,
-      currentNodePos!.y + currentNodePos!.height / 2
-    )
-    await page.mouse.down()
-    await page.mouse.move(startPos!.x + startPos!.width / 2, startPos!.y + startPos!.height / 2, {
-      steps: 30,
-    })
-    await page.mouse.up()
-    await page.waitForTimeout(500)
-
-    const shrunkBox = await group.boundingBox()
-
-    // Group should have shrunk back (y increased back OR height decreased)
-    const hasShrunk =
-      shrunkBox!.y > afterUpDragBox!.y + 30 || shrunkBox!.height < afterUpDragBox!.height - 30
-    expect(hasShrunk).toBe(true)
+  test('6.10 Group Elasticity DOWN - Group should expand/shrink inchworm', async ({ page }) => {
+    // DOWN: Drag Index 1 Down.
+    await verifyElasticity(page, 'DOWN', 1)
   })
 })
