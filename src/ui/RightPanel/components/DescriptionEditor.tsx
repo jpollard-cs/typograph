@@ -3,6 +3,8 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import Editor from 'react-simple-code-editor'
 
 import 'prismjs/components/prism-markdown'
+import 'prismjs/components/prism-mermaid' // Enable Mermaid syntax highlighting
+import 'prismjs/themes/prism.css'
 
 import { MermaidDiagram } from '../../MermaidDiagram'
 
@@ -21,7 +23,7 @@ export function DescriptionEditor({ value, onChange, doc }: DescriptionEditorPro
   // Use local state to prevent cursor jumping - only sync from props when not editing
   const [localValue, setLocalValue] = useState(value)
   const [isEditing, setIsEditing] = useState(false)
-  const cursorOffsetRef = useRef(0)
+  const [cursorOffset, setCursorOffset] = useState(0)
   const timeoutRef = useRef<NodeJS.Timeout | null>(null)
 
   // Sync from props only when not actively editing
@@ -78,7 +80,7 @@ export function DescriptionEditor({ value, onChange, doc }: DescriptionEditorPro
     return firstMatch ? firstMatch[1] : ''
   }
 
-  const activeMermaidCode = findActiveMermaidBlock(localValue, cursorOffsetRef.current)
+  const activeMermaidCode = findActiveMermaidBlock(localValue, cursorOffset)
 
   return (
     <div className="form-group description-group">
@@ -88,19 +90,19 @@ export function DescriptionEditor({ value, onChange, doc }: DescriptionEditorPro
           value={localValue}
           onValueChange={handleChange}
           highlight={(code) => highlight(code, languages.markdown, 'markdown')}
+          preClassName="language-markdown"
           padding={10}
           className="code-editor"
           textareaClassName="code-editor-textarea"
-          preClassName="language-markdown" // Add Prism class for syntax highlighting
           onKeyUp={(e) => {
-            // Update cursor position ref (use onKeyUp to avoid interfering with typing)
+            // Update cursor position state
             const target = e.target as HTMLTextAreaElement
-            cursorOffsetRef.current = target.selectionStart
+            setCursorOffset(target.selectionStart)
           }}
           onClick={(e) => {
-            // Update cursor position ref on click
+            // Update cursor position state on click
             const target = e.target as HTMLTextAreaElement
-            cursorOffsetRef.current = target.selectionStart
+            setCursorOffset(target.selectionStart)
           }}
           style={{
             fontFamily: '"Fira Code", "Fira Mono", monospace',
