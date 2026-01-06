@@ -1,0 +1,188 @@
+import { render, screen, fireEvent } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+
+import { DescriptionEditor, DEBOUNCE_DELAY } from '../DescriptionEditor'
+
+import type { TGraphDoc } from '../../../../core/graphSchema'
+
+// Mock dependencies
+vi.mock('prismjs', () => ({
+  highlight: (code: string) => code,
+  languages: { markdown: {} },
+}))
+
+vi.mock('prismjs/components/prism-markdown', () => ({}))
+vi.mock('prismjs/components/prism-mermaid', () => ({}))
+vi.mock('prismjs/themes/prism.css', () => ({}))
+
+// Mock MermaidDiagram to verify props
+const MockMermaidDiagram = vi.fn(({ code }) => <div data-testid="mermaid-preview">{code}</div>)
+// Fix path: relative to __tests__/ is ../../../MermaidDiagram
+vi.mock('../../../MermaidDiagram', () => ({
+  MermaidDiagram: (props: any) => MockMermaidDiagram(props),
+}))
+
+// Mock Editor to expose underlying interactions
+vi.mock('react-simple-code-editor', () => ({
+  default: ({ value, onValueChange, onKeyUp, onClick, textareaClassName }: any) => (
+    <textarea
+      data-testid="code-editor"
+      className={textareaClassName}
+      value={value}
+      onChange={(e) => onValueChange(e.target.value)}
+      onKeyUp={onKeyUp}
+      onClick={onClick}
+    />
+  ),
+}))
+
+const mockDoc: TGraphDoc = {
+  kind: 'orchestrator.graph',
+  title: 'Test Doc',
+  theme: 'light',
+  version: '1.0.0',
+  snapshot: {
+    nodes: [],
+    edges: [],
+  },
+  events: [],
+  configuration: {
+    appearance: {
+      mermaidTheme: 'default',
+    },
+  },
+}
+
+describe('DescriptionEditor', () => {
+  it('updates mermaid preview when cursor moves between blocks', () => {
+    const markdownContent = `
+# Header
+
+\`\`\`mermaid
+graph TD
+  A --> B
+\`\`\`
+
+Text between
+
+\`\`\`mermaid
+sequenceDiagram
+  Alice->>Bob: Hello
+\`\`\`
+`
+
+    render(<DescriptionEditor value={markdownContent} onChange={() => {}} doc={mockDoc} />)
+
+    const textarea = screen.getByTestId('code-editor')
+
+    if (!(textarea instanceof HTMLTextAreaElement)) {
+      throw new Error('Element is not a textarea')
+    }
+
+    // 1. Simulate cursor in the first block
+    const index1 = markdownContent.indexOf('graph TD')
+    textarea.setSelectionRange(index1, index1)
+    fireEvent.click(textarea)
+
+    expect(MockMermaidDiagram).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        code: expect.stringContaining('graph TD'),
+      })
+    )
+
+    // 2. Simulate cursor in the second block
+    const index2 = markdownContent.indexOf('sequenceDiagram')
+    textarea.setSelectionRange(index2, index2)
+    fireEvent.click(textarea)
+
+    expect(MockMermaidDiagram).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        code: expect.stringContaining('sequenceDiagram'),
+      })
+    )
+  })
+
+  it('defaults to first block if cursor is outside any block', () => {
+    const markdownContent = `
+\`\`\`mermaid
+graph TD
+  A --> B
+\`\`\`
+
+Text outside
+`
+    render(<DescriptionEditor value={markdownContent} onChange={() => {}} doc={mockDoc} />)
+
+    const textarea = screen.getByTestId('code-editor')
+
+    if (!(textarea instanceof HTMLTextAreaElement)) {
+      throw new Error('Element is not a textarea')
+    }
+
+    // Cursor at the very end
+    textarea.setSelectionRange(markdownContent.length, markdownContent.length)
+    fireEvent.click(textarea)
+
+    // Should still show the first one as fallback
+    expect(MockMermaidDiagram).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        code: expect.stringContaining('graph TD'),
+      })
+    )
+  })
+
+  it('debounces onChange calls to the parent component', async () => {
+    vi.useFakeTimers()
+    const onChange = vi.fn()
+    const markdownContent = 'Initial'
+
+    render(<DescriptionEditor value={markdownContent} onChange={onChange} doc={mockDoc} />)
+    const textarea = screen.getByTestId('code-editor')
+
+    fireEvent.change(textarea, { target: { value: 'Updated' } })
+
+    // Should update local value immediately (visible in textarea)
+    expect(textarea).toHaveValue('Updated')
+
+    // But parent onChange should be debounced
+    expect(onChange).not.toHaveBeenCalled()
+
+    // Fast-forward time
+    vi.advanceTimersByTime(DEBOUNCE_DELAY)
+
+    expect(onChange).toHaveBeenCalledWith('Updated')
+    vi.useRealTimers()
+  })
+
+  it('updates its internal value from props only when not actively editing', () => {
+    vi.useFakeTimers()
+    const onChange = vi.fn()
+    const { rerender } = render(
+      <DescriptionEditor value="Initial" onChange={onChange} doc={mockDoc} />
+    )
+    const textarea = screen.getByTestId('code-editor')
+
+    // 1. External update when NOT editing -> should update
+    rerender(<DescriptionEditor value="External Update" onChange={onChange} doc={mockDoc} />)
+    expect(textarea).toHaveValue('External Update')
+
+    // 2. Start editing (sets isEditing = true)
+    fireEvent.change(textarea, { target: { value: 'User Typing' } })
+    expect(textarea).toHaveValue('User Typing') // Local update matches
+
+    // 3. External update WHILE editing -> should be ignored locally
+    rerender(<DescriptionEditor value="External Conflict" onChange={onChange} doc={mockDoc} />)
+    expect(textarea).toHaveValue('User Typing') // Should NOT be 'External Conflict'
+
+    // 4. Finish editing (wait for debounce)
+    vi.advanceTimersByTime(DEBOUNCE_DELAY)
+    // isEditing should now be false (onChange called)
+    expect(onChange).toHaveBeenCalledWith('User Typing')
+
+    // 5. External update AFTER editing -> should update again
+    rerender(<DescriptionEditor value="New External" onChange={onChange} doc={mockDoc} />)
+    expect(textarea).toHaveValue('New External')
+
+    vi.useRealTimers()
+  })
+})

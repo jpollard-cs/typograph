@@ -16,6 +16,9 @@ export interface DescriptionEditorProps {
   doc: TGraphDoc
 }
 
+// Export constant for testing
+export const DEBOUNCE_DELAY = 300
+
 /**
  * Markdown editor with live Mermaid diagram preview
  */
@@ -48,7 +51,7 @@ export function DescriptionEditor({ value, onChange, doc }: DescriptionEditorPro
       timeoutRef.current = setTimeout(() => {
         onChange(newValue)
         setIsEditing(false)
-      }, 300)
+      }, DEBOUNCE_DELAY)
     },
     [onChange]
   )
