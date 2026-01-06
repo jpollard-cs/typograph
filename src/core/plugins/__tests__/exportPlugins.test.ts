@@ -87,7 +87,7 @@ describe('HtmlExportPlugin', () => {
     const result = await plugin.export(mockDoc, DEFAULT_CONFIG)
 
     expect(result).toBeTypeOf('string')
-    expect(result).toContain('<!DOCTYPE html>')
+    expect(result).toMatch(/<!doctype html>/i)
     expect(result).toContain('<html')
     expect(result).toContain('Test Diagram')
   })

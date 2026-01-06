@@ -1,0 +1,109 @@
+import { test, expect, Page } from '@playwright/test'
+
+test.describe('Nested Group Interaction', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/')
+    await page.waitForSelector('.react-flow__renderer', { timeout: 10000 })
+    await page.waitForSelector('.react-flow__node', { timeout: 5000 })
+  })
+
+  async function enterGroupMode(page: Page) {
+    // Dismiss post-group banner if visible
+    const closeBanner = page.locator('.post-group-close')
+    if (await closeBanner.isVisible()) {
+      await closeBanner.click()
+    }
+
+    const fabToggle = page.locator('.fab-toggle')
+    const actionsList = page.locator('.fab-actions-list')
+
+    const isExpanded = (await fabToggle.getAttribute('aria-label')) === 'Close'
+    if (!isExpanded) {
+      await fabToggle.click()
+      await expect(actionsList).toBeVisible({ timeout: 5000 })
+    }
+
+    // Look for ANY group related button (Group Mode or Group Selection)
+    const groupBtn = page.locator('.fab-action-item').filter({ hasText: /group/i })
+    await groupBtn.first().click()
+
+    await page.waitForSelector('.fab-group-mode-indicator, .group-mode-badge', { timeout: 5000 })
+  }
+
+  test('should allow dragging a nested group', async ({ page }) => {
+    // Use existing demo nodes instead of trying to create via dblclick
+    const nodes = page.locator('.react-flow__node:not(.react-flow__node-group)')
+    const nodeCount = await nodes.count()
+
+    if (nodeCount < 4) {
+      test.skip()
+      return
+    }
+
+    // 1. Create Parent Group with 4 nodes
+    await enterGroupMode(page)
+    await nodes.nth(0).click({ force: true })
+    await nodes.nth(1).click({ force: true })
+    await nodes.nth(2).click({ force: true })
+    await nodes.nth(3).click({ force: true })
+
+    const createButton = page.locator('.group-mode-action-btn.confirm')
+    await expect(createButton).toBeVisible({ timeout: 5000 })
+    await createButton.click()
+
+    // Dismiss banner
+    const bannerClose = page.locator('.post-group-close')
+    if (await bannerClose.isVisible()) await bannerClose.click()
+
+    await page.waitForTimeout(500)
+
+    const groups = page.locator('.react-flow__node-group')
+    expect(await groups.count()).toBe(1)
+
+    const parentGroup = groups.first()
+
+    // 2. Create nested Child Group with 2 of the nodes
+    await enterGroupMode(page)
+
+    // Get nodes now inside the parent group
+    const innerNodes = page.locator('.react-flow__node:not(.react-flow__node-group)')
+    await innerNodes.nth(0).click({ force: true })
+    await innerNodes.nth(1).click({ force: true })
+
+    await expect(createButton).toBeVisible({ timeout: 5000 })
+    await createButton.click()
+
+    if (await bannerClose.isVisible()) await bannerClose.click()
+
+    await page.waitForTimeout(500)
+
+    // Should now have 2 groups (parent + nested child)
+    const groupCount = await groups.count()
+    expect(groupCount).toBe(2)
+
+    const childGroup = groups.last()
+    await expect(childGroup).toBeVisible()
+
+    // 3. Drag Child Group within Parent
+    const childHeader = childGroup.locator('.group-drag-handle')
+    const childBoxBefore = await childGroup.boundingBox()
+    if (!childBoxBefore) throw new Error('Child group not found')
+
+    await childHeader.hover()
+    await page.mouse.down()
+    await page.mouse.move(childBoxBefore.x + 50, childBoxBefore.y + 30, { steps: 10 })
+    await page.mouse.up()
+
+    await page.waitForTimeout(500)
+
+    const childBoxAfter = await childGroup.boundingBox()
+    if (!childBoxAfter) throw new Error('Child group not found after move')
+
+    // Expect position to have changed
+    // Allow for small tolerance in case of snapping
+    const moved =
+      Math.abs(childBoxAfter.x - childBoxBefore.x) > 5 ||
+      Math.abs(childBoxAfter.y - childBoxBefore.y) > 5
+    expect(moved).toBe(true)
+  })
+})

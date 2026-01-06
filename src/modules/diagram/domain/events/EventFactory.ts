@@ -7,6 +7,8 @@ import {
   NodeRemovedEvent,
   EdgeCreatedEvent,
   EdgeRemovedEvent,
+  EdgeLabelUpdatedEvent,
+  EdgeStyleUpdatedEvent,
   TransactionEvent,
 } from './GraphDomainEvent'
 import { Edge } from '../models/Edge'
@@ -82,6 +84,29 @@ export class EventFactory {
       type: 'EdgeRemoved',
       id: generateId('evt_'),
       edgeId,
+      timestamp: Date.now(),
+    }
+  }
+
+  static edgeLabelUpdated(edgeId: string, label: string): EdgeLabelUpdatedEvent {
+    return {
+      type: 'EdgeLabelUpdated',
+      id: generateId('evt_'),
+      edgeId,
+      label,
+      timestamp: Date.now(),
+    }
+  }
+
+  static edgeStyleUpdated(
+    edgeId: string,
+    style: EdgeStyleUpdatedEvent['style']
+  ): EdgeStyleUpdatedEvent {
+    return {
+      type: 'EdgeStyleUpdated',
+      id: generateId('evt_'),
+      edgeId,
+      style,
       timestamp: Date.now(),
     }
   }

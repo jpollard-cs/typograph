@@ -1,8 +1,9 @@
 import { highlight, languages } from 'prismjs'
-import { useState } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import Editor from 'react-simple-code-editor'
 
 import 'prismjs/components/prism-markdown'
+import 'prismjs/components/prism-mermaid' // Enable Mermaid syntax highlighting
 import 'prismjs/themes/prism.css'
 
 import { MermaidDiagram } from '../../MermaidDiagram'
@@ -15,11 +16,54 @@ export interface DescriptionEditorProps {
   doc: TGraphDoc
 }
 
+// Export constant for testing
+export const DEBOUNCE_DELAY = 300
+
 /**
  * Markdown editor with live Mermaid diagram preview
  */
 export function DescriptionEditor({ value, onChange, doc }: DescriptionEditorProps) {
+  // Use local state to prevent cursor jumping - only sync from props when not editing
+  const [localValue, setLocalValue] = useState(value)
+  const [isEditing, setIsEditing] = useState(false)
   const [cursorOffset, setCursorOffset] = useState(0)
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null)
+
+  // Sync from props only when not actively editing
+  useEffect(() => {
+    if (!isEditing) {
+      setLocalValue(value)
+    }
+  }, [value, isEditing])
+
+  // Debounced onChange to parent
+  const handleChange = useCallback(
+    (newValue: string) => {
+      setLocalValue(newValue)
+      setIsEditing(true)
+
+      // Clear existing timeout
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current)
+      }
+
+      // Debounce the onChange call
+      timeoutRef.current = setTimeout(() => {
+        onChange(newValue)
+        setIsEditing(false)
+      }, DEBOUNCE_DELAY)
+    },
+    [onChange]
+  )
+
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current)
+      }
+    }
+  }, [])
 
   // Find the mermaid block that contains the cursor
   const findActiveMermaidBlock = (text: string, cursor: number) => {
@@ -39,27 +83,27 @@ export function DescriptionEditor({ value, onChange, doc }: DescriptionEditorPro
     return firstMatch ? firstMatch[1] : ''
   }
 
-  const activeMermaidCode = findActiveMermaidBlock(value, cursorOffset)
+  const activeMermaidCode = findActiveMermaidBlock(localValue, cursorOffset)
 
   return (
     <div className="form-group description-group">
       <label>Description</label>
       <div className="editor-wrapper">
         <Editor
-          value={value}
-          onValueChange={onChange}
+          value={localValue}
+          onValueChange={handleChange}
           highlight={(code) => highlight(code, languages.markdown, 'markdown')}
           preClassName="language-markdown"
           padding={10}
           className="code-editor"
           textareaClassName="code-editor-textarea"
-          onKeyDown={(e) => {
-            // Capture cursor position on key events
+          onKeyUp={(e) => {
+            // Update cursor position state
             const target = e.target as HTMLTextAreaElement
             setCursorOffset(target.selectionStart)
           }}
           onClick={(e) => {
-            // Capture cursor position on click
+            // Update cursor position state on click
             const target = e.target as HTMLTextAreaElement
             setCursorOffset(target.selectionStart)
           }}

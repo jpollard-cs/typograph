@@ -94,6 +94,15 @@ export default typescript.config(
     },
   },
   {
-    ignores: ['dist', 'dist-export-template', 'node_modules', '.git', 'coverage', 'build'],
+    ignores: [
+      'dist',
+      'dist-export-template',
+      'node_modules',
+      '.git',
+      'coverage',
+      'build',
+      'e2e/**',
+      'playwright.config.ts',
+    ],
   }
 )

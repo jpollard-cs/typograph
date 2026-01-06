@@ -15,7 +15,31 @@ export function migrateToDoc(raw: any): TGraphDoc {
           nodeTypes: DEFAULT_DOC.configuration?.nodeTypes,
         }
       }
-      return parsed
+      // Migrate old arrowDirection values to new terminology
+      const migrationMap: Record<string, string> = {
+        forward: 'to-target',
+        backward: 'to-source',
+        bidirectional: 'both',
+      }
+      const migratedEdges = parsed.snapshot.edges.map((edge) => {
+        if (edge.style?.arrowDirection && migrationMap[edge.style.arrowDirection]) {
+          return {
+            ...edge,
+            style: {
+              ...edge.style,
+              arrowDirection: migrationMap[edge.style.arrowDirection] as any,
+            },
+          }
+        }
+        return edge
+      })
+      return {
+        ...parsed,
+        snapshot: {
+          ...parsed.snapshot,
+          edges: migratedEdges,
+        },
+      }
     } catch (e) {
       console.warn('Schema validation failed, attempting partial recovery', e)
     }
@@ -32,12 +56,37 @@ export function migrateToDoc(raw: any): TGraphDoc {
 
   // 3. Handle "V0" format (implicit version)
   if (raw.snapshot && Array.isArray(raw.snapshot.nodes) && Array.isArray(raw.snapshot.edges)) {
+    // Migrate old arrowDirection values to new terminology
+    const migratedEdges = raw.snapshot.edges.map((edge: any) => {
+      if (edge.style?.arrowDirection) {
+        const oldValue = edge.style.arrowDirection
+        const migrationMap: Record<string, string> = {
+          forward: 'to-target',
+          backward: 'to-source',
+          bidirectional: 'both',
+        }
+        if (migrationMap[oldValue]) {
+          return {
+            ...edge,
+            style: {
+              ...edge.style,
+              arrowDirection: migrationMap[oldValue],
+            },
+          }
+        }
+      }
+      return edge
+    })
+
     return {
       kind: 'orchestrator.graph',
       version: raw.version || '1.0.0',
       title: raw.title || 'Orchestrator Diagram',
       theme: raw.theme || 'neutral',
-      snapshot: raw.snapshot,
+      snapshot: {
+        ...raw.snapshot,
+        edges: migratedEdges,
+      },
       events: Array.isArray(raw.events) ? raw.events : [],
       configuration: {
         ...raw.configuration,

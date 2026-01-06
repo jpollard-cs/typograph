@@ -34,6 +34,7 @@ type Props = {
     mermaidThemeVariables?: Record<string, string>
     expanded?: boolean
     onToggleExpand?: (id: string, expanded: boolean) => void
+    isGroupSelected?: boolean
   }
   selected?: boolean
   id: string
@@ -187,7 +188,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
 
   return (
     <div
-      className={`node-box kind-${data.kind} ${expanded ? 'expanded' : ''} ${isLongPressing ? 'long-pressing' : ''} ${data.isLinkModeFirstNode ? 'link-mode-first-node' : ''}`}
+      className={`node-box kind-${data.kind} ${expanded ? 'expanded' : ''} ${isLongPressing ? 'long-pressing' : ''} ${data.isLinkModeFirstNode ? 'link-mode-first-node' : ''} ${selected || data.isGroupSelected ? nodeStyles['group-selected'] : ''}`}
       style={style}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
@@ -410,8 +411,29 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
         </div>
       )}
 
+      {/* Handles */}
+      {/* Default Handles (No ID) - kept first for backward compatibility */}
       <Handle type="source" position={Position.Right} />
       <Handle type="target" position={Position.Left} />
+
+      {/* Extended Handles (With IDs) for 4-sided connectivity */}
+      {/* TOP */}
+      <Handle type="source" position={Position.Top} id="source-top" style={{ left: '60%' }} />
+      <Handle type="target" position={Position.Top} id="target-top" style={{ left: '40%' }} />
+
+      {/* RIGHT */}
+      {/* Additional Target on Right */}
+      <Handle type="target" position={Position.Right} id="target-right" style={{ top: '30%' }} />
+      <Handle type="source" position={Position.Right} id="source-right" style={{ top: '70%' }} />
+
+      {/* BOTTOM */}
+      <Handle type="source" position={Position.Bottom} id="source-bottom" style={{ left: '60%' }} />
+      <Handle type="target" position={Position.Bottom} id="target-bottom" style={{ left: '40%' }} />
+
+      {/* LEFT */}
+      {/* Additional Source on Left */}
+      <Handle type="source" position={Position.Left} id="source-left" style={{ top: '70%' }} />
+      <Handle type="target" position={Position.Left} id="target-left" style={{ top: '30%' }} />
     </div>
   )
 })

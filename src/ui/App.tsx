@@ -3,6 +3,7 @@ import {
   Background,
   Controls,
   MiniMap,
+  MarkerType,
   ReactFlowProvider,
   useEdgesState,
   useNodesState,
@@ -14,13 +15,16 @@ import '@xyflow/react/dist/style.css'
 
 // New Domain Imports
 import { EventLogViewer } from './EventLogViewer'
+import { useDragGrouping } from './handlers/useDragGrouping'
 import { useExportHandlers } from './handlers/useExportHandlers'
+import { useGroupModeHandlers } from './handlers/useGroupModeHandlers'
 import { useImportHandlers } from './handlers/useImportHandlers'
 import { useLayoutHandlers } from './handlers/useLayoutHandlers'
 import { useLinkModeHandlers } from './handlers/useLinkModeHandlers'
 import { useNodeHandlers } from './handlers/useNodeHandlers'
 import { useThemeHandlers } from './handlers/useThemeHandlers'
 import { useGraphDocument } from './hooks/useGraphDocument'
+import { useGroupAutoResize } from './hooks/useGroupAutoResize'
 import { LandingPage } from './LandingPage'
 import { MobileControlBar } from './MobileControlBar'
 import { NodeDetailsModal } from './NodeDetailsModal'
@@ -29,16 +33,19 @@ import { RightPanel } from './RightPanel'
 import { TopMenu } from './TopMenu'
 import { pluginRegistry } from '../core/plugins'
 import { applyThemeToDOM, getEffectiveTheme, getBackgroundConfig } from '../core/themeUtils'
+import { SmartEdge } from '../edges/SmartEdge'
 import { Edge as DomainEdge } from '../modules/diagram/domain/models/Edge'
 import { Node as DomainNode } from '../modules/diagram/domain/models/Node'
 import { BoxNode } from '../nodes/BoxNode'
+import { GroupNode } from '../nodes/GroupNode'
 
 // Handler Hooks
 
 import type { DesktopPanelMode } from './RightPanel'
 import type { AppNode, AppEdge } from '../types/reactflow'
 
-const NODE_TYPES = { box: BoxNode }
+const NODE_TYPES = { box: BoxNode, group: GroupNode }
+const EDGE_TYPES = { smart: SmartEdge }
 
 export default function App() {
   const hasSavedDoc = !!localStorage.getItem('diagram-manager.doc')
@@ -71,6 +78,8 @@ function Shell() {
     nodes: domainNodes,
     addNode: domainAddNode,
     addEdge: domainAddEdge,
+    removeEdge: domainRemoveEdge,
+    updateEdge: domainUpdateEdge,
     moveNode: domainMoveNode,
     removeNode: domainRemoveNode,
     removeNodes: domainRemoveNodes,
@@ -122,6 +131,7 @@ function Shell() {
   const { handleLayout, handleFitView } = useLayoutHandlers({
     doc,
     domainApplyLayout,
+    domainUpdateNode,
   })
 
   const { handleExportJSON, handleExportSnapshot, handlePluginExport } = useExportHandlers({
@@ -149,6 +159,122 @@ function Shell() {
     setLinkMode,
     setLinkModeFirstNode,
   } = useLinkModeHandlers({ domainAddEdge })
+
+  // Group mode handlers - for creating subgraphs via node selection
+  const {
+    groupMode,
+    groupModeNodes,
+    handleToggleGroupMode,
+    handleGroupModeTap,
+    handleConfirmGroup,
+    handleCancelGroupMode,
+  } = useGroupModeHandlers({
+    domainAddNode,
+    domainUpdateNode,
+    getRFNodes: () => rfNodes,
+    onGroupCreated: () => {
+      // Check if auto-layout is enabled
+      const autoLayout = doc?.configuration?.layout?.autoLayoutOnGroup
+
+      if (autoLayout) {
+        // Apply layout immediately
+        handleLayout()
+      } else {
+        // Show banner
+        setShowPostGroupBanner(true)
+        // Auto-hide after 5 seconds to not be annoying
+        setTimeout(() => setShowPostGroupBanner(false), 8000)
+      }
+    },
+  })
+
+  // Auto-Resize Hook - handles resize during drag events
+  const {
+    resizeGroup,
+    onNodeDrag: onAutoResizeDrag,
+    onNodeDragStop: onAutoResizeDragStop,
+  } = useGroupAutoResize({
+    domainUpdateNode,
+    getRFNodes: () => rfNodes,
+    nodes: rfNodes,
+  })
+
+  // Drag-to-Group Hooks
+  const {
+    dragTargetGroupId,
+    dragLeavingGroupId,
+    onNodeDragStart,
+    onNodeDrag: onDragGroupingDrag,
+    onNodeDragStop: onDragGroupingStop,
+  } = useDragGrouping({
+    domainUpdateNode,
+    getRFNodes: () => rfNodes,
+    resizeGroup, // Pass resizeGroup to trigger resize after reparenting
+  })
+
+  // Combined onNodeDrag handler
+  const combinedOnNodeDrag = useCallback(
+    (event: React.MouseEvent, node: any, nodes: any[]) => {
+      const allowResize = onDragGroupingDrag(event, node, nodes)
+      // Only auto-resize if explicitly permitted (true)
+      // undefined = skip (node uninitialized), false = detaching
+      if (allowResize === true) {
+        onAutoResizeDrag(event, node, nodes)
+      }
+    },
+    [onDragGroupingDrag, onAutoResizeDrag]
+  )
+
+  const combinedOnNodeDragStop = useCallback(
+    (event: React.MouseEvent, node: any, nodes: any[]) => {
+      const wasReparented = onDragGroupingStop(event, node, nodes)
+
+      // If not reparented/detached, we must save the new position manually
+      // strictly for the node that was dragged.
+      if (!wasReparented) {
+        domainUpdateNode(node.id, { position: node.position })
+      }
+
+      if (!wasReparented && onAutoResizeDragStop) {
+        onAutoResizeDragStop(event, node, nodes)
+      }
+    },
+    [onDragGroupingStop, onAutoResizeDragStop, domainUpdateNode]
+  )
+
+  const [showPostGroupBanner, setShowPostGroupBanner] = useState(false)
+
+  // Keyboard shortcuts for undo/redo
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Skip if user is typing in an input/textarea
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        (e.target as HTMLElement)?.isContentEditable
+      ) {
+        return
+      }
+
+      // Undo: Ctrl/Cmd + Z
+      if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
+        e.preventDefault()
+        domainUndo()
+      }
+      // Redo: Ctrl/Cmd + Shift + Z or Ctrl/Cmd + Y
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) {
+        e.preventDefault()
+        domainRedo()
+      }
+      // Escape to cancel group mode
+      if (e.key === 'Escape' && groupMode) {
+        handleCancelGroupMode()
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [domainUndo, domainRedo, groupMode, handleCancelGroupMode])
 
   useEffect(() => {
     localStorage.setItem('diagram-manager.showMinimap', String(showMinimap))
@@ -186,10 +312,78 @@ function Shell() {
   const toRFNode = useCallback(
     (n: DomainNode): AppNode => {
       const typeDef = doc?.configuration?.nodeTypes?.find((t) => t.type === n.type)
+
+      // Determine node type: use 'group' for nodes with a 'group' type or if they have children
+      const hasChildren = doc?.nodes.some((node) => node.parentId === n.id.toString())
+      const nodeType = n.type === 'group' || hasChildren ? 'group' : 'box'
+
+      // For group nodes, get dimensions from data if available
+      // NodeData.toDTO() reliably includes width/height (extracted from customData)
+      const isGroupNode = nodeType === 'group'
+
+      // Use toDTO() to get the full data object with customData merged
+      const dataDTO =
+        typeof n.data?.toDTO === 'function'
+          ? n.data.toDTO()
+          : (n.data as unknown as Record<string, unknown>)
+      let groupWidth = (dataDTO?.width as number) || undefined
+      let groupHeight = (dataDTO?.height as number) || undefined
+
+      if (isGroupNode && (!groupWidth || !groupHeight)) {
+        // Fallback size to prevent tiny nodes if data is missing
+        groupWidth = groupWidth || 300
+        groupHeight = groupHeight || 200
+      }
+
+      // Calculate nesting depth for z-index
+      // CRITICAL: Group nodes must render BELOW their children
+      // Otherwise the group background covers children and makes them unclickable
+      let nestingDepth = 0
+      let parentId = n.parentId
+      while (parentId && doc) {
+        nestingDepth++
+        const parent = doc.nodes.find((node) => node.id.toString() === parentId)
+        parentId = parent?.parentId
+      }
+
+      // Z-index strategy:
+      // - Groups at depth D get z-index = D * 1000
+      // - Non-group children at depth D get z-index = D * 1000 + 500
+      // Increased gap to prevent overlap issues
+      const zIndex = isGroupNode ? nestingDepth * 1000 : nestingDepth * 1000 + 500
+
+      if (isGroupNode) {
+        // console.log(`[App] Node ${n.label || n.id} (Group) depth=${nestingDepth}`)
+      }
+
+      // Clear orphaned parentId if parent doesn't exist
+      // This prevents ReactFlow \"Parent node not found\" errors
+      let effectiveParentId = n.parentId
+      if (effectiveParentId && doc) {
+        const parentExists = doc.nodes.some((node) => node.id.toString() === effectiveParentId)
+        if (!parentExists) {
+          effectiveParentId = undefined
+        }
+      }
+
       return {
         id: n.id.toString(),
-        type: 'box' as const,
+        type: nodeType,
         position: { x: n.position.x, y: n.position.y },
+        zIndex, // Ensure proper layering of nested groups
+        parentId: effectiveParentId, // ReactFlow uses parentId for subgraphs
+        draggable: true, // Enable dragging
+        dragHandle: isGroupNode ? '.group-drag-handle' : undefined, // Restrict group dragging to header
+        // extent: n.parentId ? ('parent' as const) : undefined, // Removed to allow dragging out to detach
+        // Set explicit dimensions for group nodes
+        ...(isGroupNode && groupWidth ? { width: groupWidth } : {}),
+        ...(isGroupNode && groupHeight ? { height: groupHeight } : {}),
+        style: isGroupNode
+          ? {
+              width: groupWidth || 300,
+              height: groupHeight || 200,
+            }
+          : undefined,
         data: {
           label: n.label,
           kind: n.type,
@@ -198,7 +392,12 @@ function Shell() {
           textColor: n.data.textColor ?? typeDef?.style?.textColor,
           customBgColor: n.data.bgColor,
           customTextColor: n.data.textColor,
+          borderColor: (dataDTO?.borderColor as string) || undefined,
+          contentBgColor: (dataDTO?.contentBgColor as string) || undefined,
+          // Dimensions for group nodes
+          height: groupHeight,
           // Interactions
+
           onOpenDetails,
           selectionCount: 0, // Simplified for now
           availableTypes: doc?.configuration?.nodeTypes || [],
@@ -211,12 +410,15 @@ function Shell() {
           onLinkModeTap: handleLinkModeTap,
           linkMode: linkMode,
           isLinkModeFirstNode: linkMode && linkModeFirstNode === n.id.toString(),
-          onToggleExpand: (id: string, expanded: boolean) => {
-            // Will trigger a domain update, which will cycle back via useEffect
-            // preserving the expanded state in the domain model
-            domainUpdateNode(id, { data: { expanded } })
+          onResize: (width: number, height: number) => {
+            domainUpdateNode(n.id.toString(), { data: { width, height } })
           },
-          expanded: n.data.expanded,
+          // Phase 2: Group Mode Visual Feedback
+          isGroupSelected: groupMode && groupModeNodes.has(n.id.toString()),
+          // Drag-to-Group Feedback
+          isDragTarget: dragTargetGroupId === n.id.toString(),
+          isDragLeaving: dragLeavingGroupId === n.id.toString(),
+          nestingDepth,
         },
         selected: false, // Managed by RF internal state? No, controlled.
       }
@@ -232,23 +434,63 @@ function Shell() {
       linkMode,
       linkModeFirstNode,
       domainUpdateNode,
+      groupMode,
+      groupModeNodes,
+      dragTargetGroupId,
+      dragLeavingGroupId,
     ]
   )
 
   const toRFEdge = useCallback(
-    (e: DomainEdge) => ({
-      id: e.id.toString(),
-      source: e.source,
-      target: e.target,
-      label: e.label ?? '',
-      animated: e.style?.animated ?? true,
-      style: {
-        strokeDasharray: e.style?.dashed ? '6 4' : undefined,
-        stroke: e.style?.color || 'var(--accent)',
-        strokeWidth: e.style?.width,
-      },
-    }),
-    []
+    (e: DomainEdge) => {
+      const arrowDirection = e.style?.arrowDirection || 'to-target'
+      const edgeColor = e.style?.color || 'var(--accent)'
+
+      // Only set default markerEnd if direction is to-target (default)
+      // SmartEdge will handle other directions
+      // Determine markers based on direction
+      const markerType = {
+        type: MarkerType.ArrowClosed,
+        color: edgeColor,
+      }
+
+      let markerEnd = undefined
+      let markerStart = undefined
+
+      if (arrowDirection === 'to-target' || arrowDirection === 'both') {
+        markerEnd = markerType
+      }
+      if (arrowDirection === 'to-source' || arrowDirection === 'both') {
+        markerStart = markerType
+      }
+
+      return {
+        id: e.id.toString(),
+        source: e.source,
+        target: e.target,
+        sourceHandle: e.sourceHandle,
+        targetHandle: e.targetHandle,
+        label: e.label ?? '',
+        type: 'smart' as const,
+        animated: e.style?.animated ?? true,
+        markerEnd,
+        markerStart,
+        style: {
+          strokeDasharray: e.style?.dashed ? '6 4' : undefined,
+          stroke: e.style?.color || 'var(--accent)',
+          strokeWidth: e.style?.width,
+        },
+        data: {
+          onDelete: domainRemoveEdge,
+          onLabelChange: (id: string, label: string) => domainUpdateEdge(id, { label }),
+          onStyleChange: (id: string, style: Record<string, unknown>) =>
+            domainUpdateEdge(id, { style: style as any }),
+          pathType: e.style?.type || 'default',
+          arrowDirection,
+        },
+      }
+    },
+    [domainRemoveEdge, domainUpdateEdge]
   )
 
   // Sync Domain -> RF
@@ -267,26 +509,99 @@ function Shell() {
             width: n.width,
             height: n.height,
             measured: n.measured,
+            style: n.style,
+            parentId: n.parentId,
           },
         ])
       )
 
-      return doc.nodes.map((n) => {
+      // Sort nodes to ensure parents are always before children
+      // This fixes "Parent node not found" errors in React Flow
+      const sortedDomainNodes = [...doc.nodes]
+      const nodeMap = new Map(sortedDomainNodes.map((n) => [n.id.toString(), n]))
+      const visited = new Set<string>()
+      const result: typeof doc.nodes = []
+
+      const visit = (n: (typeof doc.nodes)[0]) => {
+        if (visited.has(n.id.toString())) return
+
+        // If this node has a parent, ensure parent is visited first
+        if (n.parentId) {
+          const parent = nodeMap.get(n.parentId)
+          if (parent) {
+            visit(parent)
+          } else {
+            // Orphaned node: parent doesn't exist
+            // We'll clear the parentId in toRFNode to avoid ReactFlow errors
+            console.warn(
+              `[App] Orphaned node ${n.id.toString()} has parentId=${n.parentId} but parent not found.`
+            )
+          }
+        }
+
+        visited.add(n.id.toString())
+        result.push(n)
+      }
+
+      sortedDomainNodes.forEach((n) => visit(n))
+
+      return result.map((n) => {
         const fresh = toRFNode(n)
         const ui = uiStateMap.get(fresh.id)
 
         if (ui) {
           // Preserve UI state if matching node exists
+
+          // CRITICAL: If parentId changed, the coordinate system changed (World <-> Local).
+          // We MUST NOT use the old UI position (ui.position) in the new context.
+          const parentChanged = ui.parentId !== fresh.parentId
+
+          if (parentChanged) {
+            // console.log(`[App] Parent Change Detected for ${fresh.id}: ${ui.parentId} -> ${fresh.parentId}`)
+          }
+
+          // Polyfill measured for new nodes (or reparented ones) if we have dimensions
+          const syntheticMeasured =
+            fresh.width && fresh.height ? { width: fresh.width, height: fresh.height } : undefined
+
           return {
             ...fresh,
             selected: ui.selected,
-            dragging: ui.dragging,
-            // If dragging, trust UI position over domain position to prevent snapping back
-            position: ui.dragging ? ui.position : fresh.position,
-            // Preserve measured dimensions to prevent layout jitter/flicker
-            width: ui.width,
-            height: ui.height,
-            measured: ui.measured,
+            // If parent changed, we force dragging to false to snap to the new correct context
+            dragging: parentChanged ? false : ui.dragging,
+            // If dragging and parent didn't change, trust UI position to prevent snapping back.
+            // If parent changed, ALWAYS use fresh position (converted by domain logic).
+            position: !parentChanged && ui.dragging ? ui.position : fresh.position,
+
+            // Dimensions Logic:
+            // 1. Groups: Always use fresh (domain) dimensions
+            // 2. Reparenting: Use OLD measured dimensions as explicit fallback (smooth transition)
+            // 3. Normal: Use UI dimensions to avoid flicker
+            width:
+              fresh.type === 'group'
+                ? fresh.width
+                : parentChanged
+                  ? (ui.measured?.width ?? ui.width)
+                  : ui.width,
+            height:
+              fresh.type === 'group'
+                ? fresh.height
+                : parentChanged
+                  ? (ui.measured?.height ?? ui.height)
+                  : ui.height,
+
+            // Measured Logic (Prevents Error #015):
+            // 1. Groups: Start with fresh.measured, fallback to synthetic (if new), finally ui.measured
+            // 2. Normal: Use ui.measured, fallback to synthetic
+            // This ensures we ALWAYS provide a 'measured' object if we know the size, even for new nodes.
+            measured:
+              fresh.type === 'group'
+                ? fresh.measured || ui.measured || syntheticMeasured
+                : ui.measured || syntheticMeasured,
+
+            // For groups, ALWAYS use fresh style (contains width/height from domain)
+            // For other nodes, preserve UI style to avoid flicker
+            style: fresh.type === 'group' ? fresh.style : ui.style || fresh.style,
           }
         }
         return fresh
@@ -318,16 +633,22 @@ function Shell() {
           domainRemoveNode(change.id)
         }
       })
+
+      // Delegate auto-resizing to the hook (handles dimensions/position changes)
+      // processNodeChanges(changes) // Moved to GroupNode component
     },
-    [domainRemoveNode, onNodesChangeRF]
+    [domainRemoveNode, onNodesChangeRF, doc, rfNodes, domainUpdateNode]
   )
 
   const handleTitleChange = useCallback((t: string) => {
     /* setDoc(d => ({ ...d, title: t })) */
   }, [])
-  const handleEdgeChange = useCallback((id: string, patch: any) => {
-    // TODO: domainUpdateEdge(id, patch)
-  }, [])
+  const handleEdgeChange = useCallback(
+    (id: string, patch: any) => {
+      domainUpdateEdge(id, patch)
+    },
+    [domainUpdateEdge]
+  )
 
   const handleConfigChange = (key: string, value: any) => {
     domainUpdateConfiguration({
@@ -371,6 +692,7 @@ function Shell() {
           onAddNode={handleAddNode}
           onDelete={handleDeleteSelection}
           onConnect={handleToggleLinkMode}
+          onGroup={handleToggleGroupMode}
           onUndo={domainUndo}
           onRedo={domainRedo}
           onPurge={handlePurge}
@@ -403,6 +725,8 @@ function Shell() {
           onNodeSpacingChange={(s) => handleConfigChange('nodeSpacing', s)}
           layerSpacing={doc.configuration?.layout?.layerSpacing || 100}
           onLayerSpacingChange={(s) => handleConfigChange('layerSpacing', s)}
+          autoLayoutOnGroup={doc.configuration?.layout?.autoLayoutOnGroup || false}
+          onAutoLayoutOnGroupChange={(e) => handleConfigChange('autoLayoutOnGroup', e)}
         />
 
         <div className="canvas-container">
@@ -411,9 +735,9 @@ function Shell() {
             edges={rfEdges}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChangeRF}
-            onNodeDragStop={(_, node) => {
-              domainMoveNode(node.id, node.position.x, node.position.y)
-            }}
+            onNodeDragStart={onNodeDragStart}
+            onNodeDrag={combinedOnNodeDrag}
+            onNodeDragStop={combinedOnNodeDragStop}
             onNodeClick={(_, node) => {
               if (linkMode) {
                 if (!linkModeFirstNode) {
@@ -425,12 +749,24 @@ function Shell() {
                   setLinkMode(false)
                   setLinkModeFirstNode(null)
                 }
+              } else if (groupMode) {
+                // Group mode: toggle node in selection
+                handleGroupModeTap(node.id)
               } else {
                 // Normal selection handled by RF
               }
             }}
             nodeTypes={NODE_TYPES}
-            defaultEdgeOptions={{ animated: true }}
+            edgeTypes={EDGE_TYPES}
+            defaultEdgeOptions={{
+              animated: true,
+              type: 'smart',
+              markerEnd: {
+                type: MarkerType.ArrowClosed,
+              },
+            }}
+            minZoom={0.1}
+            maxZoom={4}
             fitView
             fitViewOptions={{ padding: 0.2 }}
             proOptions={{ hideAttribution: true }}
@@ -456,6 +792,10 @@ function Shell() {
           linkModeSelectionCount={linkModeFirstNode ? 1 : 0}
           selectionCount={selectionCount}
           hidden={isTopMenuOpen}
+          groupMode={groupMode}
+          onGroupModeChange={handleToggleGroupMode}
+          groupModeSelectionCount={groupModeNodes.size}
+          onConfirmGroup={handleConfirmGroup}
         />
       </div>
 
@@ -488,6 +828,63 @@ function Shell() {
         </div>
       )}
 
+      {/* Post-Group Creation Banner */}
+      {showPostGroupBanner && (
+        <div className="post-group-banner">
+          <div className="post-group-content">
+            <span className="post-group-icon">✅</span>
+            <span className="post-group-text">Group created</span>
+            <button
+              className="post-group-action"
+              onClick={() => {
+                handleLayout()
+                setShowPostGroupBanner(false)
+              }}
+            >
+              Apply Layout
+            </button>
+            <button className="post-group-close" onClick={() => setShowPostGroupBanner(false)}>
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile group mode banner - shows on mobile when desktop FAB is hidden */}
+      {groupMode && (
+        <div className="mobile-group-mode-banner">
+          <div
+            className="mobile-group-mode-badge"
+            onClick={handleCancelGroupMode}
+            title="Tap to exit group mode"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <rect x="3" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="3" width="7" height="7" rx="1" />
+              <rect x="3" y="14" width="7" height="7" rx="1" />
+              <rect x="14" y="14" width="7" height="7" rx="1" />
+            </svg>
+            <span className="mobile-group-mode-text">
+              {groupModeNodes.size < 2
+                ? `Group Mode - Select ${2 - groupModeNodes.size} more`
+                : `${groupModeNodes.size} selected`}
+            </span>
+          </div>
+          {groupModeNodes.size >= 2 && (
+            <button className="mobile-group-confirm-btn" onClick={handleConfirmGroup}>
+              ✓ Create Group
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Mobile-only unified control bar */}
       <MobileControlBar
         nodeTypes={doc.configuration?.nodeTypes || []}
@@ -498,10 +895,14 @@ function Shell() {
         onPanelModeChange={setMobilePanelMode}
         linkMode={linkMode}
         onConnect={handleToggleLinkMode}
+        groupMode={groupMode}
+        onGroup={handleToggleGroupMode}
       />
 
       <RightPanel
         doc={doc as any} // Temporary cast until strict typing match
+        domainDoc={doc}
+        version={version}
         onTitleChange={handleTitleChange}
         nodes={rfNodes}
         edges={rfEdges}

@@ -1,5 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
 
+import { MenuToggle } from './components/MenuToggle'
+import { SettingSelect } from './components/SettingSelect'
+
 import type { TLayoutAlgorithm, TLayoutDirection, TEdgeRouting } from '../core/graphSchema'
 
 // Algorithm metadata - which settings apply to each algorithm
@@ -108,6 +111,8 @@ interface Props {
   onEdgeRoutingChange: (routing: TEdgeRouting) => void
   onNodeSpacingChange?: (spacing: number) => void
   onLayerSpacingChange?: (spacing: number) => void
+  onAutoLayoutOnGroupChange?: (enabled: boolean) => void
+  autoLayoutOnGroup?: boolean
   onApplyLayout: () => void
   compact?: boolean // For mobile view
 }
@@ -124,6 +129,8 @@ export function LayoutSettings({
   onEdgeRoutingChange,
   onNodeSpacingChange,
   onLayerSpacingChange,
+  onAutoLayoutOnGroupChange,
+  autoLayoutOnGroup = false,
   onApplyLayout,
   compact = false,
 }: Props) {
@@ -189,57 +196,50 @@ export function LayoutSettings({
   return (
     <div className={`layout-settings ${compact ? 'compact' : ''}`}>
       {/* Algorithm Selection */}
-      <div className="setting-group">
-        <label className="setting-label">Algorithm</label>
-        <select
-          className={`setting-select ${isOverLimit ? 'over-limit' : ''}`}
-          value={algorithm}
-          onChange={(e) => handleAlgorithmChange(e.target.value as TLayoutAlgorithm)}
-        >
-          {Object.entries(ALGORITHM_INFO).map(([key, algoInfo]) => (
-            <option key={key} value={key}>
-              {algoInfo.label}
-              {algoInfo.maxNodes ? ` (≤${algoInfo.maxNodes} nodes)` : ''}
-            </option>
-          ))}
-        </select>
-        {!compact && <p className="setting-description">{info.description}</p>}
-        {nodeWarning && (
-          <p className={`setting-warning ${isOverLimit ? 'error' : 'info'}`}>{nodeWarning}</p>
-        )}
-      </div>
+      <SettingSelect
+        label="Algorithm"
+        value={algorithm}
+        onChange={(e) => handleAlgorithmChange(e.target.value as TLayoutAlgorithm)}
+        className={isOverLimit ? 'over-limit' : ''}
+      >
+        {Object.entries(ALGORITHM_INFO).map(([key, algoInfo]) => (
+          <option key={key} value={key}>
+            {algoInfo.label}
+            {algoInfo.maxNodes ? ` (≤${algoInfo.maxNodes} nodes)` : ''}
+          </option>
+        ))}
+      </SettingSelect>
+
+      {!compact && <p className="setting-description">{info.description}</p>}
+      {nodeWarning && (
+        <p className={`setting-warning ${isOverLimit ? 'error' : 'info'}`}>{nodeWarning}</p>
+      )}
 
       {/* Direction - only for hierarchical algorithms */}
       {info.supportsDirection && (
-        <div className="setting-group">
-          <label className="setting-label">Direction</label>
-          <select
-            className="setting-select"
-            value={direction}
-            onChange={(e) => onDirectionChange(e.target.value as TLayoutDirection)}
-          >
-            <option value="RIGHT">Left → Right</option>
-            <option value="DOWN">Top → Bottom</option>
-            <option value="LEFT">Right → Left</option>
-            <option value="UP">Bottom → Top</option>
-          </select>
-        </div>
+        <SettingSelect
+          label="Direction"
+          value={direction}
+          onChange={(e) => onDirectionChange(e.target.value as TLayoutDirection)}
+        >
+          <option value="RIGHT">Left → Right</option>
+          <option value="DOWN">Top → Bottom</option>
+          <option value="LEFT">Right → Left</option>
+          <option value="UP">Bottom → Top</option>
+        </SettingSelect>
       )}
 
       {/* Edge Routing - only for hierarchical algorithms */}
       {info.supportsEdgeRouting && (
-        <div className="setting-group">
-          <label className="setting-label">Edge Routing</label>
-          <select
-            className="setting-select"
-            value={edgeRouting}
-            onChange={(e) => onEdgeRoutingChange(e.target.value as TEdgeRouting)}
-          >
-            <option value="ORTHOGONAL">Orthogonal (Right angles)</option>
-            <option value="POLYLINE">Polyline (Straight)</option>
-            <option value="SPLINES">Splines (Curves)</option>
-          </select>
-        </div>
+        <SettingSelect
+          label="Edge Routing"
+          value={edgeRouting}
+          onChange={(e) => onEdgeRoutingChange(e.target.value as TEdgeRouting)}
+        >
+          <option value="ORTHOGONAL">Orthogonal (Right angles)</option>
+          <option value="POLYLINE">Polyline (Straight)</option>
+          <option value="SPLINES">Splines (Curves)</option>
+        </SettingSelect>
       )}
 
       {/* Advanced Settings Toggle */}
@@ -280,6 +280,16 @@ export function LayoutSettings({
       )}
 
       {/* Apply Button */}
+      <div className="setting-group">
+        <MenuToggle
+          id="toggle-auto-layout"
+          label="Auto-apply layout after grouping"
+          value={autoLayoutOnGroup}
+          onChange={(val) => onAutoLayoutOnGroupChange?.(val)}
+          variant="prominent"
+        />
+      </div>
+
       <button
         className={`apply-layout-btn ${isOverLimit ? 'disabled' : ''}`}
         onClick={onApplyLayout}
@@ -302,6 +312,7 @@ export function LayoutSettings({
           padding: 4px 0;
         }
         
+        /* Utility styles that might still be used by sliders/buttons not yet refactored */
         .setting-group {
           display: flex;
           flex-direction: column;
@@ -314,37 +325,12 @@ export function LayoutSettings({
           color: #374151;
           letter-spacing: -0.1px;
         }
-        
+
         .setting-description {
           font-size: 12px;
           color: #6b7280;
           margin: 0;
           line-height: 1.5;
-        }
-        
-        .setting-select {
-          padding: 10px 14px;
-          border: 1px solid #e5e7eb;
-          border-radius: 10px;
-          background: white;
-          color: #374151;
-          font-size: 14px;
-          font-weight: 500;
-          cursor: pointer;
-          box-shadow: 0 1px 2px rgba(0,0,0,0.04);
-          transition: all 0.15s ease;
-          -webkit-appearance: none;
-          appearance: none;
-          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-          background-repeat: no-repeat;
-          background-position: right 12px center;
-          padding-right: 36px;
-        }
-        
-        .setting-select:focus {
-          outline: none;
-          border-color: #16a34a;
-          box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
         }
         
         .setting-slider {
@@ -417,11 +403,6 @@ export function LayoutSettings({
           transform: none;
         }
         
-        .setting-select.over-limit {
-          border-color: #f59e0b;
-          background: linear-gradient(to bottom, #fffbeb, #fef3c7);
-        }
-        
         .setting-warning {
           font-size: 12px;
           margin: 4px 0 0 0;
@@ -456,14 +437,7 @@ export function LayoutSettings({
             text-transform: uppercase;
             letter-spacing: 0.5px;
           }
-          
-          .setting-select {
-            font-size: 16px;
-            padding: 14px 16px;
-            border-radius: 12px;
-            padding-right: 40px;
-          }
-          
+           
           .apply-layout-btn {
             padding: 16px;
             font-size: 16px;

@@ -7,3 +7,6 @@ pnpm-lock.yaml
 package-lock.json
 *.min.js
 *.min.css
+
+# Embedded export template (too large for Prettier)
+src/core/plugins/exporters/exportTemplate.ts

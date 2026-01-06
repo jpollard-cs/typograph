@@ -3,40 +3,124 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 import { useGraphDocument } from '../useGraphDocument'
 
-// Mock modules to avoid real I/O and dependencies
+// Use vi.hoisted to define mocks that can be referenced in vi.mock
+const { MockYjsGraphRepository } = vi.hoisted(() => {
+  // Create a mock class for YjsGraphRepository
+  class MockYjsGraphRepository {
+    private nodes = new Map()
+    private edges = new Map()
+
+    async initialize(_documentId: string) {
+      return Promise.resolve()
+    }
+
+    getSnapshot() {
+      return { nodes: this.nodes, edges: this.edges }
+    }
+
+    getMetadata() {
+      return { title: 'Test', theme: 'light', id: 'test-id', version: 1 }
+    }
+
+    hasNode(id: string) {
+      return this.nodes.has(id)
+    }
+
+    hasEdge(id: string) {
+      return this.edges.has(id)
+    }
+
+    getNode(id: string) {
+      return this.nodes.get(id)
+    }
+
+    getEdge(id: string) {
+      return this.edges.get(id)
+    }
+
+    saveNode(node: { id: string }) {
+      this.nodes.set(node.id, node)
+    }
+
+    saveEdge(edge: { id: string }) {
+      this.edges.set(edge.id, edge)
+    }
+
+    removeNode(id: string) {
+      this.nodes.delete(id)
+    }
+
+    removeEdge(id: string) {
+      this.edges.delete(id)
+    }
+
+    updateMetadata() {}
+
+    batch(fn: () => void) {
+      fn()
+    }
+
+    onChange() {
+      return () => {}
+    }
+
+    getUndoRedoManager() {
+      return {
+        canUndo: () => false,
+        canRedo: () => false,
+        undo: () => {},
+        redo: () => {},
+        clear: () => {},
+      }
+    }
+
+    dispose() {}
+  }
+
+  return { MockYjsGraphRepository }
+})
+
+// Mock the YjsGraphRepository module
+vi.mock('../../../modules/diagram/infrastructure/yjs', () => ({
+  YjsGraphRepository: MockYjsGraphRepository,
+}))
+
+// Mock the Container
 vi.mock('../../../modules/diagram/infrastructure/container', () => ({
   Container: {
     getInstance: () => ({
       getGraphRepository: () => ({
-        save: vi.fn().mockResolvedValue({ isSuccess: () => true }),
-        findById: vi.fn().mockResolvedValue({ isSuccess: () => false }),
+        save: () => Promise.resolve({ isSuccess: () => true }),
+        findById: () => Promise.resolve({ isSuccess: () => false }),
       }),
+      getDiagramService: () => null,
+      setDiagramService: () => {},
     }),
   },
 }))
 
-vi.mock('../../../core/graphSchema', () => ({
-  getDefaultDocWithLayout: vi.fn().mockResolvedValue({
-    id: 'default',
-    title: 'Default Document',
-    nodes: [],
-    edges: [],
-    configuration: {},
-  }),
-}))
-
-vi.mock('../../../modules/diagram/infrastructure/mappers/GraphDocumentMapper', () => ({
-  GraphDocumentMapper: {
-    toDomain: (dto: any) => ({
-      ...dto,
-      nodes: [],
-      edges: [],
-      addNode: vi.fn(),
-      removeNode: vi.fn(),
-      moveNode: vi.fn(),
-    }),
-  },
-}))
+// Mock getDefaultDocWithLayout
+vi.mock('../../../core/graphSchema', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../../core/graphSchema')>()
+  return {
+    ...original,
+    getDefaultDocWithLayout: () =>
+      Promise.resolve({
+        kind: 'orchestrator.graph',
+        version: '1.0.0',
+        title: 'Default Document',
+        theme: 'light',
+        snapshot: {
+          nodes: [
+            { id: 'node-1', type: 'box', label: 'Test Node', position: { x: 0, y: 0 }, data: {} },
+          ],
+          edges: [],
+        },
+        events: [],
+        configuration: {},
+      }),
+  }
+})
 
 describe('useGraphDocument hook', () => {
   beforeEach(() => {

@@ -1,9 +1,12 @@
 import { useState, useEffect, useCallback } from 'react'
 import * as React from 'react'
 
+import { CycleDetectionPanel } from '../CycleDetectionPanel'
+import { GraphConstraintsPanel } from '../GraphConstraintsPanel'
 import { TypeManager } from '../TypeManager'
 import { EdgeEditor } from './components/EdgeEditor'
 import { NodeEditor } from './components/NodeEditor'
+import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
 
 import type { TGraphDoc, TGraphNode, TGraphEdge } from '../../core/graphSchema'
 
@@ -12,6 +15,8 @@ export type DesktopPanelMode = 'hidden' | 'quarter' | 'half' | 'full'
 
 type Props = {
   doc: TGraphDoc
+  domainDoc?: GraphDocument | null // Domain model for cycle detection reactivity
+  version?: number // Version counter to trigger re-renders
   onTitleChange: (title: string) => void
   nodes: any[]
   edges: any[]
@@ -31,6 +36,8 @@ type Props = {
 
 export function RightPanel({
   doc,
+  domainDoc,
+  version = 0,
   onTitleChange,
   nodes,
   edges,
@@ -177,7 +184,13 @@ export function RightPanel({
           <h3 className="panel-title">Properties</h3>
 
           {!selectedNode && !selectedEdge && (
-            <div className="empty-state">Select a node or edge to edit its properties.</div>
+            <>
+              <div className="empty-state">Select a node or edge to edit its properties.</div>
+              <div className="panel-divider" />
+              <CycleDetectionPanel doc={domainDoc || null} version={version} />
+              <div className="panel-divider" />
+              <GraphConstraintsPanel />
+            </>
           )}
 
           {selectedNode && (
@@ -199,7 +212,7 @@ export function RightPanel({
 
   return (
     <div
-      className={`right ${currentDesktopMode === 'hidden' && !isMobile ? 'desktop-hidden' : ''} ${currentDesktopMode === 'full' && !isMobile ? 'desktop-full' : ''} ${isMobile ? `mobile-mode-${currentMode}` : ''}`}
+      className={`app-right-panel ${currentDesktopMode === 'hidden' && !isMobile ? 'desktop-hidden' : ''} ${currentDesktopMode === 'full' && !isMobile ? 'desktop-full' : ''} ${isMobile ? `mobile-mode-${currentMode}` : ''}`}
       style={{
         width: isMobile ? undefined : currentDesktopMode === 'hidden' ? 0 : desktopWidth,
         minWidth: isMobile ? undefined : currentDesktopMode === 'hidden' ? 0 : undefined,
@@ -361,7 +374,13 @@ export function RightPanel({
             <h3 className="panel-title">Properties</h3>
 
             {!selectedNode && !selectedEdge && (
-              <div className="empty-state">Select a node or edge to edit its properties.</div>
+              <>
+                <div className="empty-state">Select a node or edge to edit its properties.</div>
+                <div className="panel-divider" />
+                <CycleDetectionPanel doc={domainDoc || null} version={version} />
+                <div className="panel-divider" />
+                <GraphConstraintsPanel />
+              </>
             )}
 
             {selectedNode && (
@@ -374,7 +393,11 @@ export function RightPanel({
             )}
 
             {selectedEdge && (
-              <EdgeEditor key={selectedEdge.id} edge={selectedEdge} onChange={onEdgeChange} />
+              <>
+                <EdgeEditor key={selectedEdge.id} edge={selectedEdge} onChange={onEdgeChange} />
+                <div className="panel-divider" />
+                <CycleDetectionPanel doc={domainDoc || null} version={version} />
+              </>
             )}
           </div>
         </div>
@@ -419,14 +442,24 @@ export function RightPanel({
                     font-weight: 500;
                 }
                 
-                .right.desktop-hidden {
+                .right-panel {
+                    flex: 1;
+                    display: flex;
+                    flex-direction: column;
+                    overflow-y: auto;
+                    height: 100%;
+                    /* Ensure content isn't hidden by the FAB at the bottom */
+                    padding-bottom: 120px;
+                }
+                
+                .app-right-panel.desktop-hidden {
                     width: 0 !important;
                     min-width: 0 !important;
                     border-left: none;
                     overflow: visible !important;
                 }
                 
-                .right.desktop-full {
+                .app-right-panel.desktop-full {
                     position: fixed;
                     top: 48px;
                     right: 0;
@@ -533,7 +566,7 @@ export function RightPanel({
                     }
                     
                     /* Mobile panel modes */
-                    .right.mobile-mode-hidden {
+                    .app-right-panel.mobile-mode-hidden {
                         height: 0 !important;
                         min-height: 0 !important;
                         max-height: 0 !important;
@@ -542,11 +575,11 @@ export function RightPanel({
                         pointer-events: none; /* Don't intercept clicks when hidden */
                     }
                     
-                    .right.mobile-mode-hidden .mobile-panel-fab-container {
+                    .app-right-panel.mobile-mode-hidden .mobile-panel-fab-container {
                         pointer-events: auto; /* But allow clicks on the controls */
                     }
                     
-                    .right.mobile-mode-half {
+                    .app-right-panel.mobile-mode-half {
                         height: 50vh !important;
                         min-height: 200px;
                         max-height: 50vh;
@@ -555,7 +588,7 @@ export function RightPanel({
                         flex-direction: column;
                     }
                     
-                    .right.mobile-mode-full {
+                    .app-right-panel.mobile-mode-full {
                         height: calc(100vh - 48px) !important;
                         min-height: calc(100vh - 48px);
                         max-height: calc(100vh - 48px);
@@ -565,8 +598,8 @@ export function RightPanel({
                     }
                     
                     /* Ensure panel content scrolls properly */
-                    .right.mobile-mode-half .right-panel,
-                    .right.mobile-mode-full .right-panel {
+                    .app-right-panel.mobile-mode-half .right-panel,
+                    .app-right-panel.mobile-mode-full .right-panel {
                         flex: 1;
                         overflow-y: auto !important;
                         -webkit-overflow-scrolling: touch; /* Smooth scrolling on iOS */

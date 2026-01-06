@@ -41,7 +41,7 @@ export interface BoxNodeData {
 /**
  * Typed React Flow node for Typograph
  */
-export type AppNode = Node<BoxNodeData, 'box'>
+export type AppNode = Node<BoxNodeData, 'box' | 'group'>
 
 /**
  * Edge data shape

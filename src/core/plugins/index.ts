@@ -12,7 +12,7 @@ export { JsonImportPlugin } from './importers/jsonImporter'
 export { MermaidExportPlugin } from './examples/mermaidExporter'
 
 // Setup default plugins
-import { HtmlExportPlugin } from './exporters/htmlExporter'
+// import { HtmlExportPlugin } from './exporters/htmlExporter'
 import { JsonExportPlugin } from './exporters/jsonExporter'
 import { SnapshotExportPlugin } from './exporters/snapshotExporter'
 import { JsonImportPlugin } from './importers/jsonImporter'
@@ -25,7 +25,7 @@ export function registerBuiltinPlugins(): void {
   // Export plugins
   pluginRegistry.registerExportPlugin(new JsonExportPlugin())
   pluginRegistry.registerExportPlugin(new SnapshotExportPlugin())
-  pluginRegistry.registerExportPlugin(new HtmlExportPlugin())
+  // pluginRegistry.registerExportPlugin(new HtmlExportPlugin())
 
   // Import plugins
   pluginRegistry.registerImportPlugin(new JsonImportPlugin())

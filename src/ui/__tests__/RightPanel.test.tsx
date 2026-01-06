@@ -1,12 +1,13 @@
 import { render, screen, fireEvent } from '@testing-library/react'
+import { ReactFlowProvider } from '@xyflow/react'
 import { describe, it, expect } from 'vitest'
 
 import { DEFAULT_DOC } from '../../core/graphSchema'
 import { RightPanel } from '../RightPanel'
 
-describe('RightPanel', () => {
-  it('renders without crashing', () => {
-    render(
+const renderRightPanel = (props = {}) => {
+  return render(
+    <ReactFlowProvider>
       <RightPanel
         doc={DEFAULT_DOC}
         onTitleChange={() => {}}
@@ -16,41 +17,26 @@ describe('RightPanel', () => {
         onEdgeChange={() => {}}
         onAddType={() => {}}
         onDeleteType={() => {}}
+        {...props}
       />
-    )
+    </ReactFlowProvider>
+  )
+}
+
+describe('RightPanel', () => {
+  it('renders without crashing', () => {
+    renderRightPanel()
     expect(screen.getByText('Document')).toBeInTheDocument()
     expect(screen.getByPlaceholderText('Untitled Diagram')).toBeInTheDocument()
   })
 
   it('shows empty state when no selection', () => {
-    render(
-      <RightPanel
-        doc={DEFAULT_DOC}
-        onTitleChange={() => {}}
-        nodes={[]}
-        edges={[]}
-        onNodeChange={() => {}}
-        onEdgeChange={() => {}}
-        onAddType={() => {}}
-        onDeleteType={() => {}}
-      />
-    )
+    renderRightPanel()
     expect(screen.getByText(/Select a node or edge/i)).toBeInTheDocument()
   })
 
   it('opens Type Manager when button is clicked', () => {
-    render(
-      <RightPanel
-        doc={DEFAULT_DOC}
-        onTitleChange={() => {}}
-        nodes={[]}
-        edges={[]}
-        onNodeChange={() => {}}
-        onEdgeChange={() => {}}
-        onAddType={() => {}}
-        onDeleteType={() => {}}
-      />
-    )
+    renderRightPanel()
 
     fireEvent.click(screen.getByRole('button', { name: 'Manage Node Types' }))
     expect(screen.getByRole('heading', { name: 'Manage Node Types' })).toBeInTheDocument()

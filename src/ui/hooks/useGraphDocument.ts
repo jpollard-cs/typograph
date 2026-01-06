@@ -1,24 +1,20 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 
 import { getDefaultDocWithLayout, TTheme } from '../../core/graphSchema'
-import { LoadGraphUseCase } from '../../modules/diagram/application/useCases/LoadGraph/LoadGraphUseCase'
-import { SaveDiagramUseCase } from '../../modules/diagram/application/useCases/SaveDiagram/SaveDiagramUseCase'
-import { Edge } from '../../modules/diagram/domain/models/Edge'
+import { CollaborativeDiagramService } from '../../modules/diagram/application/services/CollaborativeDiagramService'
 import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
-import { Node } from '../../modules/diagram/domain/models/Node'
-import { NodeData } from '../../modules/diagram/domain/models/NodeData'
-import { Position } from '../../modules/diagram/domain/models/Position'
 import { DomainError } from '../../modules/diagram/domain/shared/DomainError'
-import { NodeId, EdgeId } from '../../modules/diagram/domain/shared/EntityId'
+import { formatDomainError } from '../../modules/diagram/domain/shared/formatDomainError'
+import { Result } from '../../modules/diagram/domain/shared/Result'
 import { Container } from '../../modules/diagram/infrastructure/container'
 import { GraphDocumentMapper } from '../../modules/diagram/infrastructure/mappers/GraphDocumentMapper'
+import { YjsGraphRepository } from '../../modules/diagram/infrastructure/yjs'
 
 /**
  * Check if we're running in embedded/exported mode
  * This happens when the app is loaded from a standalone HTML export
  */
 function isEmbeddedMode(): boolean {
-  // Check both window property and global constant
   return (
     (typeof window !== 'undefined' &&
       window.__EMBEDDED_DIAGRAM__ !== undefined &&
@@ -41,343 +37,409 @@ function getEmbeddedDiagram() {
 }
 
 /**
- * Seed localStorage with embedded diagram data on first load
- * This allows users to edit the diagram after opening the standalone HTML
+ * Check if we're running in a test environment
  */
-function seedLocalStorageFromEmbedded(): boolean {
-  const STORAGE_KEY = 'diagram-manager.doc'
-
-  if (!isEmbeddedMode()) {
-    return false
-  }
-
-  // Only seed if localStorage is empty
-  const existingData = localStorage.getItem(STORAGE_KEY)
-  if (existingData) {
-    return false
-  }
-
-  const embeddedDoc = getEmbeddedDiagram()
-  if (!embeddedDoc) {
-    return false
-  }
-
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(embeddedDoc))
-    console.info('Seeded localStorage from embedded diagram data')
-    return true
-  } catch (error) {
-    console.error('Failed to seed localStorage from embedded data:', error)
-    return false
-  }
-}
-
-// Helper to format DomainError for display
-function formatDomainError(error: DomainError): string {
-  switch (error.type) {
-    case 'validation/empty-field':
-      return `${error.field} is required`
-    case 'validation/too-long':
-      return `${error.field} is too long (max: ${error.maxLength})`
-    case 'validation/too-short':
-      return `${error.field} is too short (min: ${error.minLength})`
-    case 'validation/invalid-format':
-      return `${error.field} has invalid format`
-    case 'validation/out-of-range':
-      return `${error.field} is out of range (${error.min}-${error.max})`
-    case 'validation/invalid-color':
-      return `Invalid color: ${error.value}`
-    case 'validation/custom':
-      return error.message
-    case 'not-found/node':
-      return `Node not found: ${error.nodeId}`
-    case 'not-found/edge':
-      return `Edge not found: ${error.edgeId}`
-    case 'not-found/graph':
-      return `Graph not found: ${error.graphId}`
-    case 'not-found/user':
-      return `User not found: ${error.userId}`
-    case 'conflict/node-already-exists':
-      return `Node already exists: ${error.nodeId}`
-    case 'conflict/edge-already-exists':
-      return `Edge already exists: ${error.edgeId}`
-    case 'conflict/duplicate-label':
-      return `Duplicate label: ${error.label}`
-    case 'invariant/cannot-delete-connected-node':
-      return `Cannot delete node with ${error.edgeCount} connections`
-    case 'invariant/invalid-state-transition':
-      return `Invalid state transition from ${error.from} to ${error.to}`
-    case 'invariant/graph-must-have-title':
-      return 'Graph must have a title'
-    case 'invariant/cannot-undo':
-      return `Cannot undo: ${error.reason}`
-    case 'invariant/empty-diagram':
-      return 'Cannot save an empty diagram'
-    case 'invariant/internal-error':
-      return error.message
-    case 'persistence/save-failed':
-      return `Failed to save: ${error.reason}`
-    case 'persistence/load-failed':
-      return `Failed to load: ${error.reason}`
-    case 'persistence/corrupted-data':
-      return `Data is corrupted: ${error.details}`
-    case 'persistence/deserialization-failed':
-      return `Invalid data format: ${error.details}`
-    case 'authorization/user-not-owner':
-      return 'You do not have permission to perform this action'
-    case 'authorization/permission-denied':
-      return `Permission denied for ${error.action} on ${error.resource}`
-    default:
-      // This should never happen as all error types are covered above
-      return 'An unexpected error occurred. Please try again.'
-  }
+function isTestEnvironment(): boolean {
+  return (
+    typeof process !== 'undefined' &&
+    (process.env.NODE_ENV === 'test' || process.env.VITEST !== undefined)
+  )
 }
 
 export function useGraphDocument() {
-  const [doc, setDoc] = useState<GraphDocument | null>(null)
+  const [service, setService] = useState<CollaborativeDiagramService | null>(null)
   const [version, setVersion] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
 
   const container = useRef(Container.getInstance())
-  const saveUseCase = useRef(new SaveDiagramUseCase(container.current.getGraphRepository()))
-  const loadUseCase = useRef(new LoadGraphUseCase(container.current.getGraphRepository()))
+  const serviceRef = useRef<CollaborativeDiagramService | null>(null)
+  const isInitializedRef = useRef(false)
 
-  const loadGraph = useCallback(async () => {
-    setIsLoading(true)
-
-    // Seed localStorage from embedded data if in embedded mode
-    seedLocalStorageFromEmbedded()
-
-    const result = await loadUseCase.current.execute({ graphId: 'current' })
-
-    if (result.isSuccess()) {
-      setDoc(result.getValue())
-    } else {
-      // If load fails (e.g. 404), create default with demo nodes and layout
-      const defaultDTO = await getDefaultDocWithLayout()
-      const defaultDoc = GraphDocumentMapper.toDomain(defaultDTO)
-      setDoc(defaultDoc)
-    }
-    setIsLoading(false)
-    setVersion((v) => v + 1)
-  }, []) // Empty dependency array since we only use refs and setState functions
-
-  useEffect(() => {
-    void loadGraph()
-  }, [loadGraph])
-
-  const forceUpdate = () => setVersion((v) => v + 1)
-
-  const addNode = useCallback(
-    (nodeProps: any) => {
-      if (!doc) return
-
-      const posRes = Position.create(nodeProps.position.x, nodeProps.position.y)
-      const nodeRes = Node.create({
-        ...nodeProps,
-        position: posRes.isSuccess() ? posRes.getValue() : Position.create(0, 0).getValue(),
-        data: NodeData.fromRaw(nodeProps.data),
-      })
-
-      if (nodeRes.isSuccess()) {
-        doc.addNode(nodeRes.getValue())
-        forceUpdate()
-      }
-    },
-    [doc]
-  )
-
-  const moveNode = useCallback(
-    (id: string, x: number, y: number) => {
-      if (!doc) return
-
-      const nodeIdRes = NodeId.fromString(id)
-      if (nodeIdRes.isSuccess()) {
-        doc.moveNode(nodeIdRes.getValue(), { x, y })
-        forceUpdate()
-      }
-    },
-    [doc]
-  )
-
-  const removeNode = useCallback(
-    (id: string) => {
-      if (!doc) return
-      const nodeIdRes = NodeId.fromString(id)
-      if (nodeIdRes.isSuccess()) {
-        doc.removeNode(nodeIdRes.getValue())
-        forceUpdate()
-      }
-    },
-    [doc]
-  )
-
-  const removeNodes = useCallback(
-    (ids: string[]) => {
-      if (!doc) return
-      doc.removeNodes(ids)
-      forceUpdate()
-    },
-    [doc]
-  )
-
-  const updateNode = useCallback(
-    (id: string, patch: any) => {
-      if (!doc) return
-      doc.updateNode(id, patch)
-      forceUpdate()
-    },
-    [doc]
-  )
-
-  const save = useCallback(async () => {
-    if (!doc) return false
-    setIsSaving(true)
-    setError(null)
-
-    const result = await saveUseCase.current.execute({ document: doc })
-
-    setIsSaving(false)
-
+  // Helper to handle Result and set error state
+  const handleResult = useCallback(<T>(result: Result<T, DomainError>): boolean => {
     if (result.isFailure()) {
       setError(formatDomainError(result.getError()))
       return false
     }
+    setError(null)
     return true
-  }, [doc])
+  }, [])
 
-  const undo = useCallback(() => {
-    if (!doc) return
-    const result = doc.undo()
-    if (result.isSuccess()) {
-      forceUpdate()
-    }
-  }, [doc])
+  useEffect(() => {
+    // Prevent double initialization in React 18 StrictMode
+    if (isInitializedRef.current) return
+    isInitializedRef.current = true
 
-  const redo = useCallback(() => {
-    if (!doc) return
-    const result = doc.redo()
-    if (result.isSuccess()) {
-      forceUpdate()
+    let isMounted = true
+    let currentService: CollaborativeDiagramService | null = null
+    let currentRepo: YjsGraphRepository | null = null
+
+    const loadGraph = async () => {
+      try {
+        setIsLoading(true)
+
+        // Create Yjs repository
+        // In test environments, we still use IndexedDB via fake-indexeddb
+        const repo = new YjsGraphRepository(!isTestEnvironment())
+        currentRepo = repo
+
+        // Generate unique ID for tests to avoid state pollution between tests
+        const docId = isTestEnvironment()
+          ? `typograph-test-${Date.now()}-${Math.random().toString(36).slice(2)}`
+          : 'typograph-main'
+
+        await repo.initialize(docId)
+
+        // Check if unmounted during async operation
+        if (!isMounted) {
+          repo.dispose()
+          return
+        }
+
+        // Check if repository has existing data
+        const snapshot = repo.getSnapshot()
+        const hasExistingData = snapshot.nodes.size > 0
+
+        let doc: GraphDocument
+
+        if (hasExistingData) {
+          // Load configuration from metadata or fallback to default
+          let configuration = repo.getMetadata().configuration as any
+          if (!configuration || !configuration.nodeTypes) {
+            const defaultDoc = await getDefaultDocWithLayout()
+            configuration = defaultDoc.configuration
+          }
+
+          // Create document and sync from repository
+          const createResult = GraphDocument.create({
+            title: repo.getMetadata().title || 'Untitled',
+            configuration,
+          })
+          doc = createResult.getValue()
+        } else if (isEmbeddedMode()) {
+          // Load from embedded data
+          const embeddedDoc = getEmbeddedDiagram()
+          if (embeddedDoc) {
+            doc = GraphDocumentMapper.toDomain(embeddedDoc)
+          } else {
+            // Fallback to default
+            const defaultDTO = await getDefaultDocWithLayout()
+            doc = GraphDocumentMapper.toDomain(defaultDTO)
+          }
+        } else {
+          // Create default document with demo nodes
+          const defaultDTO = await getDefaultDocWithLayout()
+          doc = GraphDocumentMapper.toDomain(defaultDTO)
+        }
+
+        // Check if unmounted during async operation
+        if (!isMounted) {
+          repo.dispose()
+          return
+        }
+
+        // Create collaborative service (handles repository connection internally)
+        const newService = new CollaborativeDiagramService(doc)
+        currentService = newService
+        await newService.connect(repo, { migrateExistingState: !hasExistingData })
+
+        // Check if unmounted during async operation
+        if (!isMounted) {
+          newService.dispose()
+          repo.dispose()
+          return
+        }
+
+        // Register in container
+        container.current.setDiagramService(newService)
+        serviceRef.current = newService
+        setService(newService)
+
+        // Subscribe to service changes
+        newService.subscribe(() => {
+          if (isMounted) {
+            setVersion((v) => v + 1)
+          }
+        })
+
+        setIsLoading(false)
+      } catch (err) {
+        console.error('Failed to load graph:', err)
+        if (isMounted) {
+          setError(err instanceof Error ? err.message : 'Failed to load graph')
+          setIsLoading(false)
+        }
+      }
     }
-  }, [doc])
+
+    void loadGraph()
+
+    // Cleanup on unmount
+    return () => {
+      isMounted = false
+      isInitializedRef.current = false
+      currentService?.dispose()
+      currentRepo?.dispose()
+    }
+  }, []) // Empty deps - only run once on mount
+
+  // Expose service for E2E coverage and debugging
+  useEffect(() => {
+    if (service && typeof window !== 'undefined') {
+      ;(window as any).graphService = service
+    }
+  }, [service])
+
+  // Get domain document for backward compatibility
+  const doc = service?.getDomainDocument() ?? null
+
+  const addNode = useCallback(
+    (nodeProps: {
+      id?: string
+      position: { x: number; y: number }
+      data: unknown
+      type?: string
+      label?: string
+    }): boolean => {
+      if (!service) return false
+      const result = service.addNode(nodeProps)
+      return handleResult(result)
+    },
+    [service, handleResult]
+  )
+
+  const moveNode = useCallback(
+    (id: string, x: number, y: number): boolean => {
+      if (!service) return false
+      const result = service.moveNode(id, x, y)
+      return handleResult(result)
+    },
+    [service, handleResult]
+  )
+
+  const removeNode = useCallback(
+    (id: string): boolean => {
+      if (!service) return false
+      const result = service.removeNode(id)
+      return handleResult(result)
+    },
+    [service, handleResult]
+  )
+
+  const removeNodes = useCallback(
+    (ids: string[]): boolean => {
+      if (!service) return false
+      const result = service.removeNodes(ids)
+      return handleResult(result)
+    },
+    [service, handleResult]
+  )
+
+  const updateNode = useCallback(
+    (
+      id: string,
+      patch: {
+        label?: string
+        data?: unknown
+        position?: { x: number; y: number }
+        parentId?: string | null
+      }
+    ): boolean => {
+      if (!service) return false
+      const result = service.updateNode(id, patch)
+      return handleResult(result)
+    },
+    [service, handleResult]
+  )
+
+  const save = useCallback(async () => {
+    // With CRDT/IndexedDB, data is auto-persisted
+    // This is kept for UI feedback (e.g., showing "saved" indicator)
+    setIsSaving(true)
+    await new Promise((resolve) => setTimeout(resolve, 100)) // Brief delay for UX
+    setIsSaving(false)
+    return true
+  }, [])
+
+  const undo = useCallback((): boolean => {
+    return service?.undo() ?? false
+  }, [service])
+
+  const redo = useCallback((): boolean => {
+    return service?.redo() ?? false
+  }, [service])
 
   const jumpTo = useCallback(
-    (index: number) => {
-      if (!doc) return
-      const result = doc.jumpTo(index)
-      if (result.isSuccess()) {
-        forceUpdate()
-      }
+    (index: number): boolean => {
+      return service?.jumpTo(index) ?? false
     },
-    [doc]
+    [service]
   )
 
   const addEdge = useCallback(
-    (source: string, target: string) => {
-      if (!doc) return
-
-      const edgeIdRes = EdgeId.create() // Use EdgeId.create() directly? Wait, checked imports. EdgeId is exported.
-
-      const sourceRes = NodeId.fromString(source)
-      const targetRes = NodeId.fromString(target)
-
-      if (sourceRes.isSuccess() && targetRes.isSuccess()) {
-        const edge = new Edge(
-          edgeIdRes, // Variable name in view_file was edgeId. I should stick to that naming or change it?
-          source,
-          target
-        )
-        doc.addEdge(edge)
-        forceUpdate()
-      }
+    (source: string, target: string): boolean => {
+      if (!service) return false
+      const result = service.addEdge(source, target)
+      return handleResult(result)
     },
-    [doc]
+    [service, handleResult]
+  )
+
+  const removeEdge = useCallback(
+    (edgeId: string): boolean => {
+      if (!service) return false
+      const result = service.removeEdge(edgeId)
+      return handleResult(result)
+    },
+    [service, handleResult]
+  )
+
+  const updateEdge = useCallback(
+    (
+      edgeId: string,
+      patch: {
+        label?: string
+        style?: {
+          dashed?: boolean
+          animated?: boolean
+          color?: string
+          width?: number
+          type?: 'default' | 'straight' | 'step' | 'smoothstep' | 'bezier'
+          arrowDirection?: 'to-target' | 'to-source' | 'both' | 'none'
+        }
+        sourceHandle?: string
+        targetHandle?: string
+      }
+    ): boolean => {
+      if (!service) return false
+      const result = service.updateEdge(edgeId, patch)
+      return handleResult(result)
+    },
+    [service, handleResult]
   )
 
   const updateConfiguration = useCallback(
-    (config: any) => {
-      if (!doc) return
-      doc.updateConfiguration(config)
-      forceUpdate()
+    (config: unknown): boolean => {
+      if (!service) return false
+      const result = service.updateConfiguration(config)
+      return handleResult(result)
     },
-    [doc]
+    [service, handleResult]
   )
 
   const updateTheme = useCallback(
     (theme: TTheme) => {
-      if (!doc) return
-      doc.theme = theme
-      forceUpdate()
+      service?.updateTheme(theme)
     },
-    [doc, forceUpdate]
+    [service]
   )
 
   const applyLayout = useCallback(
-    (positions: { nodeId: string; x: number; y: number }[]) => {
-      if (!doc) return
-      doc.applyLayout(positions)
-      forceUpdate()
+    (
+      positions: { nodeId: string; x: number; y: number }[],
+      edgeUpdates?: Record<string, { sourceHandle: string; targetHandle: string }>
+    ): boolean => {
+      if (!service) return false
+
+      const result = service.applyLayout(positions, edgeUpdates)
+      return handleResult(result)
     },
-    [doc]
+    [service, handleResult]
   )
 
-  const replaceDocument = useCallback(async (newDoc: GraphDocument) => {
+  const replaceDocument = useCallback(
+    async (newDoc: GraphDocument): Promise<boolean> => {
+      if (!service) return false
+
+      setIsSaving(true)
+      setError(null)
+
+      // Get existing repository from current service
+      const repo = service.getRepository()
+      if (!repo) {
+        setError('No repository connected')
+        setIsSaving(false)
+        return false
+      }
+
+      // Create new service with the new document
+      const newService = new CollaborativeDiagramService(newDoc)
+      await newService.connect(repo, { migrateExistingState: true })
+
+      container.current.setDiagramService(newService)
+      setService(newService)
+
+      newService.subscribe(() => {
+        setVersion((v) => v + 1)
+      })
+
+      setIsSaving(false)
+      return true
+    },
+    [service]
+  )
+
+  const purgeAndReset = useCallback(async (): Promise<boolean> => {
     setIsSaving(true)
     setError(null)
 
-    const saveResult = await saveUseCase.current.execute({ document: newDoc })
+    try {
+      // Dispose old service and repo
+      service?.dispose()
 
-    if (saveResult.isFailure()) {
-      setError(formatDomainError(saveResult.getError()))
+      // Delete the IndexedDB database to truly clear all data
+      const dbName = 'typograph-main'
+      await new Promise<void>((resolve, reject) => {
+        const deleteRequest = indexedDB.deleteDatabase(dbName)
+        deleteRequest.onsuccess = () => resolve()
+        deleteRequest.onerror = () => reject(new Error(String(deleteRequest.error)))
+        deleteRequest.onblocked = () => {
+          console.warn('IndexedDB delete blocked - database in use')
+          resolve() // Continue anyway
+        }
+      })
+
+      // Create fresh repo with the SAME ID (now the DB is cleared)
+      const repo = new YjsGraphRepository(true)
+      await repo.initialize(dbName)
+
+      // Create a fresh default document
+      const defaultDTO = await getDefaultDocWithLayout()
+      const defaultDoc = GraphDocumentMapper.toDomain(defaultDTO)
+
+      const newService = new CollaborativeDiagramService(defaultDoc)
+      await newService.connect(repo, { migrateExistingState: true })
+
+      container.current.setDiagramService(newService)
+      serviceRef.current = newService
+      setService(newService)
+
+      newService.subscribe(() => {
+        setVersion((v) => v + 1)
+      })
+
+      setIsSaving(false)
+      return true
+    } catch (err) {
+      console.error('Failed to purge and reset:', err)
+      setError(err instanceof Error ? err.message : 'Failed to reset')
       setIsSaving(false)
       return false
     }
-
-    // Reload from repository to ensure consistency
-    const loadResult = await loadUseCase.current.execute({ graphId: 'current' })
-
-    if (loadResult.isSuccess()) {
-      setDoc(loadResult.getValue())
-      setVersion((v) => v + 1)
-    } else {
-      setError(formatDomainError(loadResult.getError()))
-    }
-
-    setIsSaving(false)
-    return saveResult.isSuccess() && loadResult.isSuccess()
-  }, [])
-
-  const purgeAndReset = useCallback(async () => {
-    setIsSaving(true)
-    setError(null)
-
-    const deleteResult = await container.current.getGraphRepository().delete('current')
-
-    if (deleteResult.isFailure()) {
-      setError(formatDomainError(deleteResult.getError()))
-      setIsSaving(false)
-      return false
-    }
-
-    // Create a fresh default document
-    const defaultDTO = await getDefaultDocWithLayout()
-    const defaultDoc = GraphDocumentMapper.toDomain(defaultDTO)
-    setDoc(defaultDoc)
-    setVersion((v) => v + 1)
-    setIsSaving(false)
-    return true
-  }, [])
+  }, [service])
 
   return {
     doc,
+    service,
     version,
     nodes: doc ? doc.nodes : [],
     edges: doc ? doc.edges : [],
     addNode,
     addEdge,
+    removeEdge,
+    updateEdge,
     moveNode,
     removeNode,
     removeNodes,

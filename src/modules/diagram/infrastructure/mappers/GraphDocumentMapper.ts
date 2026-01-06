@@ -12,6 +12,73 @@ import { Node } from '../../domain/models/Node'
 import { EdgeId } from '../../domain/shared/EntityId'
 
 export class GraphDocumentMapper {
+  /**
+   * Convert a node DTO to domain Node
+   */
+  static nodeToDomain(dto: TGraphNode): Node | null {
+    const result = Node.restore({
+      id: dto.id,
+      type: dto.type,
+      label: dto.label,
+      position: dto.position,
+      data: dto.data,
+      parentId: dto.parentId,
+    })
+    return result.isSuccess() ? result.getValue() : null
+  }
+
+  /**
+   * Convert a domain Node to DTO
+   */
+  static nodeToDTO(node: Node): TGraphNode {
+    return {
+      id: node.id.toString(),
+      type: node.type as any,
+      label: node.label,
+      position: node.position.toDTO(),
+      parentId: node.parentId,
+      data: node.data.toDTO(),
+    }
+  }
+
+  /**
+   * Convert an edge DTO to domain Edge
+   */
+  static edgeToDomain(dto: TGraphEdge): Edge | null {
+    const edgeIdResult = EdgeId.fromString(dto.id)
+    if (edgeIdResult.isFailure()) return null
+    return new Edge(
+      edgeIdResult.getValue(),
+      dto.source,
+      dto.target,
+      dto.label,
+      dto.style,
+      dto.data,
+      dto.sourceHandle,
+      dto.targetHandle
+    )
+  }
+
+  /**
+   * Convert a domain Edge to DTO
+   */
+  static edgeToDTO(edge: Edge): TGraphEdge {
+    return {
+      id: edge.id.toString(),
+      source: edge.source,
+      target: edge.target,
+      label: edge.label,
+      style: edge.style,
+      data: edge.data,
+      sourceHandle: edge.sourceHandle,
+      targetHandle: edge.targetHandle,
+    }
+  }
+
+  // ===========================================================================
+  // Full Document Mappers
+  // ===========================================================================
+
   static toDomain(dto: TGraphDoc): GraphDocument {
     // Handle Nodes
     const nodes = dto.snapshot.nodes
@@ -22,6 +89,7 @@ export class GraphDocumentMapper {
           label: n.label,
           position: n.position,
           data: n.data,
+          parentId: n.parentId,
         })
         return result.isSuccess() ? result.getValue() : null
       })
@@ -66,6 +134,7 @@ export class GraphDocumentMapper {
       type: n.type as any,
       label: n.label,
       position: n.position.toDTO(),
+      parentId: n.parentId,
       data: n.data.toDTO(),
     }))
 
@@ -140,6 +209,14 @@ export class GraphDocumentMapper {
           type: 'EdgeRemoved',
           id: dto.id, // Preserve event ID
           edgeId: dto.payload.id,
+          timestamp: dto.ts,
+        }
+      case 'update_edge':
+        return {
+          type: 'EdgeStyleUpdated',
+          id: dto.id,
+          edgeId: dto.payload.id,
+          style: dto.payload.style || {},
           timestamp: dto.ts,
         }
       case 'update_node':
@@ -235,6 +312,15 @@ export class GraphDocumentMapper {
             patch: { data: domain.data },
           },
         }
+      case 'NodeParentUpdated':
+        return {
+          ...base,
+          op: 'update_node',
+          payload: {
+            id: domain.nodeId,
+            patch: { parentId: domain.parentId },
+          },
+        }
       case 'EdgeCreated':
         return {
           ...base,
@@ -252,6 +338,15 @@ export class GraphDocumentMapper {
           ...base,
           op: 'remove_edge',
           payload: { id: domain.edgeId },
+        }
+      case 'EdgeStyleUpdated':
+        return {
+          ...base,
+          op: 'update_edge',
+          payload: {
+            id: domain.edgeId,
+            style: domain.style,
+          },
         }
       case 'TransactionCommitted':
         return {

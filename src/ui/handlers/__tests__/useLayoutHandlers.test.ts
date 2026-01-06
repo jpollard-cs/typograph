@@ -9,8 +9,11 @@ import type { GraphDocument } from '../../../modules/diagram/domain/models/Graph
 // Mock elkLayout
 vi.mock('../../../core/elkLayout', () => ({
   elkLayout: vi.fn().mockResolvedValue({
-    '1': { x: 0, y: 0 },
-    '2': { x: 200, y: 0 },
+    positions: {
+      '1': { x: 0, y: 0 },
+      '2': { x: 200, y: 0 },
+    },
+    edgeHandles: {},
   }),
 }))
 
@@ -60,6 +63,7 @@ describe('useLayoutHandlers', () => {
         useLayoutHandlers({
           doc: mockDoc as GraphDocument,
           domainApplyLayout: mockApplyLayout,
+          domainUpdateNode: vi.fn(),
         }),
       { wrapper: ReactFlowProvider }
     )
@@ -72,7 +76,8 @@ describe('useLayoutHandlers', () => {
       expect.arrayContaining([
         expect.objectContaining({ nodeId: '1' }),
         expect.objectContaining({ nodeId: '2' }),
-      ])
+      ]),
+      expect.any(Object) // edgeHandles parameter
     )
   })
 
@@ -82,6 +87,7 @@ describe('useLayoutHandlers', () => {
         useLayoutHandlers({
           doc: mockDoc as GraphDocument,
           domainApplyLayout: mockApplyLayout,
+          domainUpdateNode: vi.fn(),
         }),
       { wrapper: ReactFlowProvider }
     )

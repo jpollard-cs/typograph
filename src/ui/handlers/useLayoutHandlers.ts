@@ -7,7 +7,11 @@ import type { GraphDocument } from '../../modules/diagram/domain/models/GraphDoc
 
 export interface UseLayoutHandlersOptions {
   doc: GraphDocument | null
-  domainApplyLayout: (updates: any[]) => void
+  domainApplyLayout: (
+    updates: any[],
+    edgeUpdates?: Record<string, { sourceHandle: string; targetHandle: string }>
+  ) => void
+  domainUpdateNode: (id: string, patch: any) => void
 }
 
 export interface UseLayoutHandlersReturn {
@@ -21,6 +25,7 @@ export interface UseLayoutHandlersReturn {
 export function useLayoutHandlers({
   doc,
   domainApplyLayout,
+  domainUpdateNode,
 }: UseLayoutHandlersOptions): UseLayoutHandlersReturn {
   const { fitView } = useReactFlow()
 
@@ -32,7 +37,15 @@ export function useLayoutHandlers({
       edgeRouting: 'ORTHOGONAL',
     }
 
-    const nodes = doc.nodes.map((n) => ({ ...n.toDTO(), width: 180, height: 100 }))
+    const nodes = doc.nodes.map((n) => {
+      const dto = n.toDTO()
+      // Use DTO width/height if available (group nodes), else standard defaults
+      return {
+        ...dto,
+        width: dto.width || 180,
+        height: dto.height || 100,
+      }
+    })
     const edges = doc.edges.map((e) => ({
       id: e.id.toString(),
       source: e.source,
@@ -40,7 +53,7 @@ export function useLayoutHandlers({
     }))
 
     try {
-      const positions = await elkLayout({ nodes, edges }, layoutOptions as any)
+      const { positions, edgeHandles } = await elkLayout({ nodes, edges }, layoutOptions as any)
 
       const updates = Object.entries(positions).map(([id, pos]) => ({
         nodeId: id,
@@ -48,12 +61,28 @@ export function useLayoutHandlers({
         y: pos.y,
       }))
 
-      domainApplyLayout(updates)
+      domainApplyLayout(updates, edgeHandles)
+
+      // Apply width/height updates for groups
+      // ELK calculates the bounding box for groups, so we must update the domain model
+      // to match the layout's expectation, otherwise visual desync occurs.
+      Object.entries(positions).forEach(([id, pos]) => {
+        if (pos.width && pos.height) {
+          // Check if it's a group node in the doc
+          const node = doc.nodes.find((n) => n.id.toString() === id)
+          if (node && node.type === 'group') {
+            domainUpdateNode(id, {
+              data: { width: pos.width, height: pos.height },
+            })
+          }
+        }
+      })
+
       setTimeout(() => fitView({ padding: 0.2, duration: 800 }), 100)
     } catch (err) {
       console.error('Layout failed:', err)
     }
-  }, [doc, domainApplyLayout, fitView])
+  }, [doc, domainApplyLayout, domainUpdateNode, fitView])
 
   const handleFitView = useCallback(() => {
     fitView({ padding: 0.2 })

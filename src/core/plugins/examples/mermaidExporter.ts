@@ -36,11 +36,49 @@ export class MermaidExportPlugin implements IExportPlugin {
       mermaid += `  %% ${this.sanitizeComment(doc.title)}\n\n`
     }
 
-    // Export nodes with appropriate shapes based on type
+    // Organize nodes by parentId
+    const nodesByParent = new Map<string | undefined, TGraphNode[]>()
+    // Initialize with undefined key for root nodes
+    nodesByParent.set(undefined, [])
+
     nodes.forEach((node) => {
-      const nodeDeclaration = this.formatNode(node)
-      mermaid += `  ${nodeDeclaration}\n`
+      const parentId = node.parentId || undefined
+      if (!nodesByParent.has(parentId)) {
+        nodesByParent.set(parentId, [])
+      }
+      nodesByParent.get(parentId)!.push(node)
     })
+
+    // Recursive function to render nodes
+    const renderNodes = (parentId: string | undefined, indentLevel: number): string => {
+      let output = ''
+      const indent = '  '.repeat(indentLevel)
+      const currentLevelNodes = nodesByParent.get(parentId) || []
+
+      currentLevelNodes.forEach((node) => {
+        // Check if this node acts as a group (has children)
+        const nodeChildren = nodesByParent.get(node.id)
+        const isGroup = nodeChildren && nodeChildren.length > 0
+
+        if (isGroup) {
+          // Render as subgraph
+          output += `${indent}subgraph ${node.id} ["${this.sanitizeLabel(node.label)}"]\n`
+          // Optional: styling for subgraphs could go here if Mermaid supported it nicely inline
+          // Recursively render children
+          output += renderNodes(node.id, indentLevel + 1)
+          output += `${indent}end\n`
+        } else {
+          // Render as standard node
+          const nodeDeclaration = this.formatNode(node)
+          output += `${indent}${nodeDeclaration}\n`
+        }
+      })
+
+      return output
+    }
+
+    // Start rendering from root (undefined parent)
+    mermaid += renderNodes(undefined, 1)
 
     if (nodes.length > 0 && edges.length > 0) {
       mermaid += '\n'
@@ -70,7 +108,44 @@ export class MermaidExportPlugin implements IExportPlugin {
    */
   private formatEdge(edge: TGraphEdge): string {
     const isDashed = edge.style?.dashed ?? false
-    const arrow = isDashed ? '-.->' : '-->'
+    // Default to 'to-target' if not specified
+    const direction = edge.style?.arrowDirection ?? 'to-target'
+
+    let arrow = ''
+
+    if (isDashed) {
+      switch (direction) {
+        case 'to-source':
+          arrow = '<-.-'
+          break
+        case 'both':
+          arrow = '<-.->'
+          break
+        case 'none':
+          arrow = '-.-'
+          break
+        case 'to-target':
+        default:
+          arrow = '-.->'
+          break
+      }
+    } else {
+      switch (direction) {
+        case 'to-source':
+          arrow = '<--'
+          break
+        case 'both':
+          arrow = '<-->'
+          break
+        case 'none':
+          arrow = '---'
+          break
+        case 'to-target':
+        default:
+          arrow = '-->'
+          break
+      }
+    }
 
     if (edge.label) {
       const sanitizedLabel = this.sanitizeLabel(edge.label)

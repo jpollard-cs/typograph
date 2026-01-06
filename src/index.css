@@ -49,3 +49,100 @@
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
+
+/* Post-Group Creation Banner */
+.post-group-banner {
+  position: fixed;
+  top: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2000;
+  display: flex;
+  animation: slideInDown 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.post-group-content {
+  background: white;
+  border-radius: 12px;
+  padding: 8px 12px 8px 16px;
+  box-shadow:
+    0 4px 12px -2px rgba(0, 0, 0, 0.12),
+    0 2px 4px -1px rgba(0, 0, 0, 0.08),
+    0 0 0 1px rgba(0, 0, 0, 0.05);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.post-group-icon {
+  font-size: 16px;
+}
+
+.post-group-text {
+  font-size: 14px;
+  font-weight: 500;
+  color: #1f2937;
+}
+
+.post-group-action {
+  background: #2563eb;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.post-group-action:hover {
+  background: #1d4ed8;
+  transform: translateY(-0.5px);
+}
+
+.post-group-action:active {
+  transform: translateY(0);
+}
+
+.post-group-close {
+  background: none;
+  border: none;
+  color: #9ca3af;
+  font-size: 14px;
+  padding: 4px;
+  margin-left: -4px;
+  cursor: pointer;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+}
+
+.post-group-close:hover {
+  background: #f3f4f6;
+  color: #4b5563;
+}
+
+@keyframes slideInDown {
+  from {
+    transform: translate(-50%, -20px);
+    opacity: 0;
+  }
+
+  to {
+    transform: translate(-50%, 0);
+    opacity: 1;
+  }
+}
+
+/* React Flow Node Wrapper Overrides */
+.react-flow__node-group.selected {
+  outline: none;
+  /* Apply the Green Glow on the parent wrapper (fully outside) */
+  box-shadow: 0 0 0 6px rgba(0, 255, 136, 0.6) !important;
+  border-radius: 4px;
+  z-index: 10 !important;
+}

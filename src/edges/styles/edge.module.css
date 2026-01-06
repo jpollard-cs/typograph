@@ -1,0 +1,216 @@
+/* ========== EDGE TOOLBAR STYLES ========== */
+/* Matches the node toolbar styling pattern */
+
+/* Edge toolbar container - positioned at edge label */
+.edge-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  background: transparent;
+  pointer-events: all;
+  animation: toolbarFadeIn 0.15s ease-out;
+  z-index: 1002; /* Above edge label container */
+}
+
+@keyframes toolbarFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Circular buttons matching node toolbar */
+.toolbar-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: #18181b;
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+  white-space: nowrap;
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.25),
+    0 2px 4px rgba(0, 0, 0, 0.15);
+}
+
+.toolbar-btn .btn-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.toolbar-btn .btn-label {
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 500;
+  padding-right: 0;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Desktop hover effect - expand to pill with label */
+@media (hover: hover) {
+  .toolbar-btn:hover {
+    width: auto;
+    border-radius: 18px;
+    background: #27272a;
+    transform: translateY(-2px);
+    box-shadow:
+      0 8px 20px rgba(0, 0, 0, 0.3),
+      0 4px 8px rgba(0, 0, 0, 0.2);
+  }
+
+  .toolbar-btn:hover .btn-icon {
+    width: 28px;
+    min-width: 28px;
+    padding-left: 4px;
+  }
+
+  .toolbar-btn:hover .btn-label {
+    max-width: 80px;
+    opacity: 1;
+    padding-right: 12px;
+  }
+}
+
+.toolbar-btn:active {
+  transform: scale(0.95);
+}
+
+/* Edit/rename button */
+.toolbar-btn.edit {
+  background: #3f3f46;
+}
+
+@media (hover: hover) {
+  .toolbar-btn.edit:hover {
+    background: #52525b;
+  }
+}
+
+/* Delete button - red tint */
+.toolbar-btn.delete {
+  background: #dc2626;
+}
+
+@media (hover: hover) {
+  .toolbar-btn.delete:hover {
+    background: #ef4444;
+  }
+}
+
+/* ========== EDGE LABEL STYLES ========== */
+
+.edge-label-container {
+  position: absolute;
+  pointer-events: all;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  z-index: 1001; /* Above node toolbars (1000) but below modals */
+}
+
+/* Toolbar above label */
+.edge-label-container.toolbar-above {
+  flex-direction: column-reverse;
+}
+
+.edge-label {
+  background: var(--bg-surface, #fff);
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  font-size: 12px;
+  color: var(--text-secondary, #666);
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.edge-label:hover {
+  border-color: var(--border-color, #ddd);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  background: var(--bg-surface-hover, #f8f8f8);
+}
+
+.edge-label.selected {
+  border-color: var(--accent, #3b82f6);
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+}
+
+.edge-label-empty {
+  opacity: 0.5;
+  font-style: italic;
+}
+
+/* Inline edit input */
+.edge-label-input {
+  background: var(--bg-surface, #fff);
+  border: 1px solid var(--accent, #3b82f6);
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+  outline: none;
+  min-width: 80px;
+  color: var(--text-primary, #333);
+}
+
+.edge-label-input:focus {
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+}
+
+/* ========== MOBILE STYLES ========== */
+@media (max-width: 768px) {
+  .toolbar-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .toolbar-btn .btn-icon {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+  }
+
+  /* Keep buttons circular on mobile - no expansion */
+  .toolbar-btn:hover {
+    width: 40px !important;
+    border-radius: 50% !important;
+  }
+
+  .toolbar-btn:hover .btn-icon {
+    width: 40px !important;
+    min-width: 40px !important;
+    padding-left: 0 !important;
+  }
+
+  .toolbar-btn:hover .btn-label {
+    display: none !important;
+  }
+
+  .toolbar-btn svg {
+    width: 18px;
+    height: 18px;
+  }
+}

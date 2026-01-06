@@ -23,6 +23,8 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md,css}\"",
     "test:ci": "vitest run --reporter=verbose",
     "test:unit": "vitest run --reporter=verbose",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
     "prepare": "husky"
   },
   "dependencies": {
@@ -42,10 +44,13 @@
     "react-simple-code-editor": "^0.14.1",
     "remark-gfm": "^4.0.1",
     "tailwind-merge": "^3.4.0",
+    "y-indexeddb": "^9.0.12",
+    "yjs": "^13.6.28",
     "zod": "^4.1.8"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.2",
+    "@playwright/test": "^1.57.0",
     "@socketsecurity/cli": "^1.1.51",
     "@tailwindcss/vite": "^4.1.18",
     "@testing-library/jest-dom": "^6.9.1",
@@ -64,6 +69,7 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.26",
     "eslint-plugin-unused-imports": "^4.3.0",
+    "fake-indexeddb": "^6.2.5",
     "happy-dom": "^20.0.11",
     "husky": "^9.1.7",
     "jsdom": "^27.0.1",

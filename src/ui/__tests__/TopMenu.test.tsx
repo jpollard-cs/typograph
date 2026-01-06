@@ -226,9 +226,9 @@ describe('TopMenu', () => {
       // Should show minimap toggle with label "Minimap"
       expect(screen.getByText('Minimap')).toBeInTheDocument()
 
-      // Should have pill toggle with on state
-      const minimapButton = screen.getByText('Minimap').closest('button')
-      expect(minimapButton).toHaveClass('active')
+      // Should have toggle with on state (MenuToggle uses label, not button)
+      const minimapLabel = screen.getByText('Minimap').closest('label')
+      expect(minimapLabel).toHaveClass('active')
     })
 
     it('should toggle minimap state when clicked', () => {
@@ -241,11 +241,11 @@ describe('TopMenu', () => {
       // Should show minimap toggle with label "Minimap"
       expect(screen.getByText('Minimap')).toBeInTheDocument()
 
-      // Click the toggle
-      const minimapButton = screen.getByText('Minimap').closest('button')
-      expect(minimapButton).toBeInTheDocument()
-      expect(minimapButton).not.toHaveClass('active')
-      fireEvent.click(minimapButton!)
+      // Click the toggle (MenuToggle uses label, not button)
+      const minimapLabel = screen.getByText('Minimap').closest('label')
+      expect(minimapLabel).toBeInTheDocument()
+      expect(minimapLabel).not.toHaveClass('active')
+      fireEvent.click(minimapLabel!)
 
       // Should call onToggleMinimap
       expect(onToggleMinimap).toHaveBeenCalled()
@@ -257,16 +257,16 @@ describe('TopMenu', () => {
       // Open View menu
       fireEvent.mouseEnter(screen.getByText('View'))
 
-      // When ON, should have active class
-      const minimapButton = screen.getByText('Minimap').closest('button')
-      expect(minimapButton).toHaveClass('active')
+      // When ON, should have active class (MenuToggle uses label, not button)
+      const minimapLabel = screen.getByText('Minimap').closest('label')
+      expect(minimapLabel).toHaveClass('active')
 
       // Rerender with showMinimap=false
       rerender(<TopMenu {...defaultProps} showMinimap={false} />)
 
       // When OFF, should not have active class
-      const minimapButtonOff = screen.getByText('Minimap').closest('button')
-      expect(minimapButtonOff).not.toHaveClass('active')
+      const minimapLabelOff = screen.getByText('Minimap').closest('label')
+      expect(minimapLabelOff).not.toHaveClass('active')
     })
   })
 })
