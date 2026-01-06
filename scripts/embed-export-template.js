@@ -12,7 +12,7 @@ import { fileURLToPath } from 'url'
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
 
-const templatePath = join(__dirname, '../dist-export-template/index.html')
+const templatePath = join(__dirname, '../dist-export-template/export-template.html')
 const outputPath = join(__dirname, '../src/core/plugins/exporters/exportTemplate.ts')
 
 try {

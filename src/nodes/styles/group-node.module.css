@@ -1,0 +1,105 @@
+/**
+ * GroupNode Styles - Container for subgraphs
+ * Note: React Flow positions child nodes using absolute positioning
+ * relative to this container. The header is positioned at the top.
+ */
+
+/* Labeled Group Implementation */
+
+.group-node {
+  background: var(--node-bg, rgba(255, 255, 255, 0.5));
+  border: 1px solid var(--node-border, #cbd5e0);
+  border-radius: 4px;
+  /* Fill the parent React Flow wrapper completely */
+  width: 100%;
+  height: 100%;
+  min-width: 200px;
+  min-height: 150px;
+  padding: 0;
+  position: relative;
+  box-sizing: border-box;
+  transition: all 0.2s ease;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Selection handled by Global CSS on .react-flow__node-group.selected */
+
+/* Drag Target Highlighting (Restored) */
+.group-node.drag-target {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.3);
+  background-color: rgba(59, 130, 246, 0.1);
+}
+
+.group-node.drag-leaving {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.3);
+  background-color: rgba(239, 68, 68, 0.1);
+}
+
+.header {
+  height: 40px;
+  min-height: 40px;
+  background: var(--node-header-bg, #f1f5f9);
+  border-bottom: 1px solid var(--node-border, #cbd5e0);
+  border-radius: 4px 4px 0 0;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  color: var(--node-text, #1e293b);
+  /* Default text color, can be overridden by inline style */
+  /* CRITICAL: Grab cursor indicates drag target */
+  cursor: grab;
+}
+
+.header:active {
+  cursor: grabbing;
+}
+
+.label {
+  font-weight: 600;
+  font-size: 14px;
+  color: inherit;
+  /* Inherit from header to respect custom text color */
+  margin-right: 8px;
+  user-select: none;
+}
+
+.description {
+  font-size: 11px;
+  color: inherit;
+  /* Inherit from header to respect custom text color */
+  opacity: 0.7;
+  /* Slightly dimmer than label */
+  margin-left: auto;
+  user-select: none;
+  /* Truncation logic */
+  max-width: 120px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.content {
+  flex: 1;
+  position: relative;
+  /* Allow clicking through to canvas if empty, but capture if needed? */
+  /* Actually, we want to allow selecting children easily. */
+  /* If children are rendered 'on top', this background is behind them. */
+}
+
+/* Theme Overrides */
+.dark .group-node {
+  background: rgba(30, 41, 59, 0.5);
+  border-color: #475569;
+}
+
+.dark .header {
+  background: #334155;
+  border-bottom-color: #475569;
+}
+
+.dark .label {
+  color: #f1f5f9;
+}

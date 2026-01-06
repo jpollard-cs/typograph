@@ -45,29 +45,33 @@ export function NodeEditor({ node, onChange, doc }: NodeEditorProps) {
 
       <div className="form-group">
         <label>Type</label>
-        <select
-          className="input-field"
-          value={node.data.kind}
-          onChange={(e) => {
-            const newType = e.target.value
-            onChange(node.id, {
-              type: newType as any,
-              data: {
-                ...node.data,
-                kind: newType,
-                // Reset overrides to inherit from new type
-                bgColor: undefined,
-                textColor: undefined,
-              },
-            })
-          }}
-        >
-          {allTypes.map((t) => (
-            <option key={t.type} value={t.type}>
-              {t.label}
-            </option>
-          ))}
-        </select>
+        {node.type === 'group' ? (
+          <div className="readonly-field">Group</div>
+        ) : (
+          <select
+            className="input-field"
+            value={node.data.kind}
+            onChange={(e) => {
+              const newType = e.target.value
+              onChange(node.id, {
+                type: newType as any,
+                data: {
+                  ...node.data,
+                  kind: newType,
+                  // Reset overrides to inherit from new type
+                  bgColor: undefined,
+                  textColor: undefined,
+                },
+              })
+            }}
+          >
+            {allTypes.map((t) => (
+              <option key={t.type} value={t.type}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       <div className="form-group">
@@ -106,6 +110,26 @@ export function NodeEditor({ node, onChange, doc }: NodeEditorProps) {
           customIndicatorTitle="Custom color (overrides type)"
         />
       </div>
+      {node.type === 'group' && (
+        <>
+          <div className="row color-row" style={{ marginTop: '8px' }}>
+            <ColorPicker
+              label="Border"
+              value={node.data.borderColor || bg}
+              onChange={(val) => onChange(node.id, { data: { ...node.data, borderColor: val } })}
+              showCustomIndicator={!!node.data.borderColor}
+              customIndicatorTitle="Custom border color"
+            />
+            <ColorPicker
+              label="Content BG"
+              value={node.data.contentBgColor || 'transparent'}
+              onChange={(val) => onChange(node.id, { data: { ...node.data, contentBgColor: val } })}
+              showCustomIndicator={!!node.data.contentBgColor}
+              customIndicatorTitle="Content area background"
+            />
+          </div>
+        </>
+      )}
       {hasCustomColors && (
         <button
           className="btn-reset-colors"
@@ -116,6 +140,14 @@ export function NodeEditor({ node, onChange, doc }: NodeEditorProps) {
         </button>
       )}
       <style>{`
+        .readonly-field {
+          padding: 8px 12px;
+          background: var(--bg, #f5f5f5);
+          border: 1px solid var(--border, #ddd);
+          border-radius: 4px;
+          color: var(--text, #333);
+          font-size: 14px;
+        }
         .custom-indicator {
           margin-left: 4px;
           font-size: 10px;

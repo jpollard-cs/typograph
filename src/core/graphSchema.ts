@@ -49,6 +49,8 @@ export const GraphNode = z.object({
   type: NodeTypeEnum,
   label: z.string(),
   position: z.object({ x: z.number(), y: z.number() }),
+  /** Parent node ID for subgraphs/grouping (optional) */
+  parentId: z.string().optional(),
   data: z
     .object({
       description: z.string().optional(),
@@ -62,21 +64,54 @@ export const GraphNode = z.object({
         .optional(),
       bgColor: z.string().optional(),
       textColor: z.string().optional(),
+      borderColor: z.string().optional(),
       /** HINT: Node shape variant - overrides default for this node */
       shape: NodeShapeEnum.optional(),
       /** HINT: Whether the node is visually expanded to show details */
       expanded: z.boolean().optional(),
+      /** Group node width in pixels (used for subflow containers) */
+      width: z.number().optional(),
+      /** Group node height in pixels (used for subflow containers) */
+      height: z.number().optional(),
+      /** Helper to restore size when expanding */
+      preCollapseWidth: z.number().optional(),
+      /** Helper to restore size when expanding */
+      preCollapseHeight: z.number().optional(),
+      /**
+       * Centroid (center of mass) of child nodes, used for elastic shrink-back.
+       * Calculated after drag operations complete. Only meaningful for group nodes.
+       */
+      childCentroid: z
+        .object({
+          x: z.number(),
+          y: z.number(),
+        })
+        .optional(),
     })
+    .passthrough() // Allow additional custom fields
     .default({}),
 })
 
 /**
  * Graph edge connecting two nodes with optional styling
  */
+/**
+ * HINT: Arrow direction for edge markers
+ * - 'to-target': Arrow points to target node (source → target, default)
+ * - 'to-source': Arrow points to source node (target → source, reversed)
+ * - 'both': Arrows on both ends (bidirectional)
+ * - 'none': No arrows
+ */
+export const EdgeArrowDirectionEnum = z.enum(['to-target', 'to-source', 'both', 'none']).optional()
+
 export const GraphEdge = z.object({
   id: z.string(),
   source: z.string(),
   target: z.string(),
+  /** HINT: Source handle ID for connecting to specific side (e.g. 'source-top') */
+  sourceHandle: z.string().optional(),
+  /** HINT: Target handle ID for connecting to specific side (e.g. 'target-bottom') */
+  targetHandle: z.string().optional(),
   label: z.string().optional(),
   style: z
     .object({
@@ -86,6 +121,8 @@ export const GraphEdge = z.object({
       width: z.number().optional(),
       /** HINT: Edge type - controls how the connection is drawn */
       type: EdgeTypeEnum.optional(),
+      /** HINT: Arrow direction - controls arrow markers on edges */
+      arrowDirection: EdgeArrowDirectionEnum,
     })
     .optional(),
   data: z.record(z.string(), z.any()).optional(),
@@ -234,6 +271,19 @@ export const GraphDoc = z.object({
           nodeSpacing: z.number().optional(),
           /** HINT: Spacing between layers in pixels */
           layerSpacing: z.number().optional(),
+          /** HINT: Automatically apply layout after creating a group */
+          autoLayoutOnGroup: z.boolean().optional(),
+        })
+        .optional(),
+      /** HINT: Graph structure constraints */
+      constraints: z
+        .object({
+          /** HINT: If false, prevents edges that would create cycles (enforces DAG) */
+          allowCycles: z.boolean().optional().default(true),
+          /** HINT: If true, requires all nodes in one strongly connected component */
+          requireStronglyConnected: z.boolean().optional().default(false),
+          /** HINT: Maximum nesting depth for subgraphs */
+          maxNestingDepth: z.number().optional().default(5),
         })
         .optional(),
     })
@@ -270,6 +320,7 @@ export const DEFAULT_DOC: TGraphDoc = {
         label: 'AI Orchestrator',
         position: { x: 0, y: 0 },
         data: {
+          expanded: false,
           description:
             'Central orchestrator that coordinates all services and manages workflow.\n\n```mermaid\nflowchart LR\n    A[Request] --> B[Route]\n    B --> C[Execute]\n    C --> D[Response]\n```',
         },
@@ -281,6 +332,7 @@ export const DEFAULT_DOC: TGraphDoc = {
         label: 'Code Analysis',
         position: { x: 0, y: 0 },
         data: {
+          expanded: false,
           description:
             'Analyzes code structure and quality.\n\n```mermaid\nflowchart TB\n    Parse --> AST\n    AST --> Analyze\n    Analyze --> Report\n```',
         },
@@ -292,6 +344,7 @@ export const DEFAULT_DOC: TGraphDoc = {
         label: 'GitHub API',
         position: { x: 0, y: 0 },
         data: {
+          expanded: false,
           description:
             'Interface to GitHub repositories and metadata.\n\n```mermaid\nsequenceDiagram\n    Client->>API: Request\n    API->>GitHub: Fetch\n    GitHub-->>API: Data\n    API-->>Client: Response\n```',
         },
@@ -400,10 +453,19 @@ export const DEFAULT_DOC: TGraphDoc = {
 
 // Apply auto-layout to default doc on initialization
 export async function getDefaultDocWithLayout(): Promise<TGraphDoc> {
-  const positions = await elkLayout(DEFAULT_DOC.snapshot, DEFAULT_DOC.configuration?.layout)
+  const { positions, edgeHandles } = await elkLayout(
+    DEFAULT_DOC.snapshot,
+    DEFAULT_DOC.configuration?.layout
+  )
   const layoutedNodes = DEFAULT_DOC.snapshot.nodes.map((node) => ({
     ...node,
     position: positions[node.id] || node.position,
+  }))
+
+  const layoutedEdges = DEFAULT_DOC.snapshot.edges.map((edge) => ({
+    ...edge,
+    sourceHandle: edgeHandles[edge.id]?.sourceHandle,
+    targetHandle: edgeHandles[edge.id]?.targetHandle,
   }))
 
   return {
@@ -411,6 +473,7 @@ export async function getDefaultDocWithLayout(): Promise<TGraphDoc> {
     snapshot: {
       ...DEFAULT_DOC.snapshot,
       nodes: layoutedNodes,
+      edges: layoutedEdges,
     },
   }
 }

@@ -22,6 +22,11 @@ export default defineConfig({
     outDir: 'dist-export-template',
     emptyOutDir: true,
     target: 'esnext',
+    rollupOptions: {
+      input: {
+        main: resolve(__dirname, 'export-template.html'),
+      },
+    },
   },
   define: {
     // Placeholder that will be replaced with actual diagram data

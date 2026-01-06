@@ -104,7 +104,7 @@ describe('App Integration', () => {
     })
   })
 
-  it('shows unsaved changes indicator', async () => {
+  it('can add node and export to JSON', async () => {
     render(<App />)
     await waitForLoad()
 
@@ -112,12 +112,14 @@ describe('App Integration', () => {
     fireEvent.mouseEnter(screen.getByText('Insert'))
     fireEvent.click(await screen.findByText('Service'))
 
-    // Open File menu to check export button
+    // Open File menu - export should be available
     fireEvent.mouseEnter(screen.getByText('File'))
 
+    // With CRDT auto-persistence, there's no "unsaved" indicator
+    // Just verify export is available after making changes
     await waitFor(() => {
       const exportBtn = screen.getByText(/Export JSON/)
-      expect(exportBtn).toHaveTextContent('Export JSON (1*)')
+      expect(exportBtn).toBeInTheDocument()
     })
   })
 })

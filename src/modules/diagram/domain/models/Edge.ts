@@ -13,6 +13,7 @@ export interface EdgeStyle {
   color?: string
   width?: number
   type?: 'default' | 'straight' | 'step' | 'smoothstep' | 'bezier'
+  arrowDirection?: 'to-target' | 'to-source' | 'both' | 'none'
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
@@ -29,7 +30,9 @@ export class Edge extends Entity<EntityId> {
     public readonly target: string,
     label?: string,
     style?: EdgeStyle,
-    public readonly data?: EdgeData
+    public readonly data?: EdgeData,
+    public readonly sourceHandle?: string,
+    public readonly targetHandle?: string
   ) {
     super(id)
     this._label = label
@@ -69,7 +72,9 @@ export class Edge extends Entity<EntityId> {
       this.target,
       this._label,
       this._style ? { ...this._style } : undefined,
-      this.data
+      this.data,
+      this.sourceHandle,
+      this.targetHandle
     )
   }
 }

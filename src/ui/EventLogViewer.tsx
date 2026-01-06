@@ -30,9 +30,7 @@ export function EventLogViewer({ events, onClose, onRestore, currentIndex }: Pro
                   <span className="index">#{i + 1}</span>
                   <span className="type">{e.type}</span>
                   <span className="time">{new Date(e.timestamp).toLocaleTimeString()}</span>
-                  <button className="restore-btn" onClick={() => onRestore(i + 1)}>
-                    Jump Here
-                  </button>
+                  {/* Jump Here removed for collaborative mode consistency */}
                 </div>
                 <div className="payload">
                   {JSON.stringify(
@@ -130,15 +128,7 @@ export function EventLogViewer({ events, onClose, onRestore, currentIndex }: Pro
           font-size: 11px;
         }
         .restore-btn {
-          padding: 2px 6px;
-          font-size: 11px;
-          border: 1px solid #ddd;
-          background: #fff;
-          border-radius: 3px;
-          cursor: pointer;
-        }
-        .restore-btn:hover {
-          background: #f0f0f0;
+          display: none;
         }
         .payload {
           font-family: monospace;

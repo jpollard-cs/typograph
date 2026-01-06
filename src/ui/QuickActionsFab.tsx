@@ -17,6 +17,11 @@ interface Props {
   selectionCount?: number
   mobileIntegrated?: boolean
   hidden?: boolean
+  // Group mode props
+  groupMode?: boolean
+  onGroupModeChange?: (enabled: boolean) => void
+  groupModeSelectionCount?: number
+  onConfirmGroup?: () => void
 }
 
 export function QuickActionsFab({
@@ -30,6 +35,10 @@ export function QuickActionsFab({
   selectionCount = 0,
   mobileIntegrated = false,
   hidden = false,
+  groupMode: externalGroupMode = false,
+  onGroupModeChange,
+  groupModeSelectionCount = 0,
+  onConfirmGroup,
 }: Props) {
   const [isExpanded, setIsExpanded] = useState(false)
   const [showNodeTypes, setShowNodeTypes] = useState(false)
@@ -40,6 +49,21 @@ export function QuickActionsFab({
   const mobileSearchRef = useRef<HTMLInputElement>(null)
 
   const linkMode = externalLinkMode
+  const groupMode = externalGroupMode
+
+  const handleToggleGroupMode = useCallback(() => {
+    if (onGroupModeChange) {
+      onGroupModeChange(!groupMode)
+    }
+    setIsExpanded(false)
+  }, [groupMode, onGroupModeChange])
+
+  const handleConfirmGroupAction = useCallback(() => {
+    if (onConfirmGroup) {
+      onConfirmGroup()
+      setIsExpanded(false)
+    }
+  }, [onConfirmGroup])
 
   // Reset iOS viewport zoom after search interaction
   const resetViewport = useCallback(() => {
@@ -376,7 +400,7 @@ export function QuickActionsFab({
           )}
 
           {/* Link Mode toggle - only show when no nodes are selected or when already in link mode */}
-          {(selectionCount === 0 || linkMode) && onConnect && (
+          {(selectionCount === 0 || linkMode) && onConnect && !groupMode && (
             <button
               className={`fab-action-item ${linkMode ? 'active' : 'secondary'}`}
               onClick={handleConnect}
@@ -396,6 +420,81 @@ export function QuickActionsFab({
                 </svg>
               </span>
               <span className="fab-action-label">{linkMode ? '✓ Link Mode' : 'Link Mode'}</span>
+            </button>
+          )}
+
+          {/* Group Selection - Show if objects are selected (new) */}
+          {selectionCount > 0 && onGroupModeChange && !groupMode && !linkMode && (
+            <button
+              className="fab-action-item secondary"
+              onClick={handleToggleGroupMode}
+              title="Group Selected Nodes"
+            >
+              <span className="fab-action-icon">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <rect x="3" y="3" width="7" height="7" rx="1" />
+                  <rect x="14" y="3" width="7" height="7" rx="1" />
+                  <rect x="3" y="14" width="7" height="7" rx="1" />
+                  <rect x="14" y="14" width="7" height="7" rx="1" />
+                </svg>
+              </span>
+              <span className="fab-action-label">Group Selection</span>
+            </button>
+          )}
+
+          {/* Group Mode toggle - for creating subgraphs */}
+          {(selectionCount === 0 || groupMode) && onGroupModeChange && !linkMode && (
+            <button
+              className={`fab-action-item ${groupMode ? 'active group-mode' : 'secondary'}`}
+              onClick={handleToggleGroupMode}
+              title={groupMode ? 'Exit Group Mode' : 'Enter Group Mode to create a subgraph'}
+            >
+              <span className="fab-action-icon">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <rect x="3" y="3" width="7" height="7" rx="1" />
+                  <rect x="14" y="3" width="7" height="7" rx="1" />
+                  <rect x="3" y="14" width="7" height="7" rx="1" />
+                  <rect x="14" y="14" width="7" height="7" rx="1" />
+                </svg>
+              </span>
+              <span className="fab-action-label">{groupMode ? '✓ Group Mode' : 'Group Mode'}</span>
+            </button>
+          )}
+
+          {/* Confirm Group - only show when group mode is active with enough selections */}
+          {groupMode && groupModeSelectionCount >= 2 && onConfirmGroup && (
+            <button
+              className="fab-action-item primary"
+              onClick={handleConfirmGroupAction}
+              title="Create group from selected nodes"
+            >
+              <span className="fab-action-icon">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>
+              </span>
+              <span className="fab-action-label">Create Group ({groupModeSelectionCount})</span>
             </button>
           )}
 
@@ -433,7 +532,7 @@ export function QuickActionsFab({
 
       {/* Main toggle button */}
       <button
-        className={`fab-toggle ${isExpanded ? 'expanded' : ''} ${linkMode ? 'link-mode-active' : ''}`}
+        className={`fab-toggle ${isExpanded ? 'expanded' : ''} ${linkMode ? 'link-mode-active' : ''} ${groupMode ? 'group-mode-active' : ''}`}
         onClick={handleToggle}
         title={isExpanded ? 'Close' : 'Quick Actions'}
         aria-label={isExpanded ? 'Close' : 'Quick Actions'}
@@ -475,16 +574,92 @@ export function QuickActionsFab({
         </div>
       )}
 
+      {/* Group mode indicator - shown when group mode is active */}
+      {groupMode && (
+        <div className="fab-group-mode-indicator">
+          <div className="group-mode-badge">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <rect x="3" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="3" width="7" height="7" rx="1" />
+              <rect x="3" y="14" width="7" height="7" rx="1" />
+              <rect x="14" y="14" width="7" height="7" rx="1" />
+            </svg>
+            <span className="group-mode-text">
+              {groupModeSelectionCount < 2
+                ? `Select ${2 - groupModeSelectionCount} more node${2 - groupModeSelectionCount === 1 ? '' : 's'}`
+                : `${groupModeSelectionCount} nodes selected`}
+            </span>
+          </div>
+          <div className="group-mode-actions">
+            {groupModeSelectionCount >= 2 && onConfirmGroup && (
+              <button
+                className="group-mode-action-btn confirm"
+                onClick={handleConfirmGroupAction}
+                title="Create group from selected nodes"
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                >
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>
+                Create Group
+              </button>
+            )}
+            <button
+              className="group-mode-action-btn cancel"
+              onClick={handleToggleGroupMode}
+              title="Exit group mode"
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+              >
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
       <style>{`
         .quick-actions-fab-container {
           position: fixed;
-          bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+          bottom: 24px;
           right: 24px;
+          z-index: 1500;
           display: flex;
           flex-direction: column;
           align-items: flex-end;
           gap: 12px;
-          z-index: 4000;
+        }
+        
+        .quick-actions-fab-container > * {
+          pointer-events: auto;
+        }
+        
+        /* Mobile override for non-integrated FAB */
+        @media (max-width: 768px) {
+          .quick-actions-fab-container {
+            bottom: 80px;
+            right: 16px;
+          }
         }
         
         ${
@@ -595,27 +770,60 @@ export function QuickActionsFab({
         /* Link mode active state */
         .fab-toggle.link-mode-active {
           background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-          box-shadow: 
+          box-shadow:
             0 4px 16px rgba(59, 130, 246, 0.4),
             0 2px 4px rgba(0,0,0,0.1),
             inset 0 1px 0 rgba(255,255,255,0.2);
         }
-        
+
         .fab-toggle.link-mode-active:hover {
           background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
-          box-shadow: 
+          box-shadow:
             0 8px 24px rgba(59, 130, 246, 0.5),
             0 4px 8px rgba(0,0,0,0.15),
             inset 0 1px 0 rgba(255,255,255,0.25);
         }
         
+        /* Group mode active state */
+        .fab-toggle.group-mode-active {
+          background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+          box-shadow:
+            0 4px 16px rgba(139, 92, 246, 0.4),
+            0 2px 4px rgba(0,0,0,0.1),
+            inset 0 1px 0 rgba(255,255,255,0.2);
+        }
+
+        .fab-toggle.group-mode-active:hover {
+          background: linear-gradient(135deg, #a78bfa 0%, #8b5cf6 100%);
+          box-shadow:
+            0 8px 24px rgba(139, 92, 246, 0.5),
+            0 4px 8px rgba(0,0,0,0.15),
+            inset 0 1px 0 rgba(255,255,255,0.25);
+        }
+        
+        .fab-action-item.group-mode {
+          background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+          box-shadow:
+            0 4px 16px rgba(139, 92, 246, 0.4),
+            0 2px 4px rgba(0,0,0,0.1),
+            inset 0 1px 0 rgba(255,255,255,0.2);
+        }
+
+        .fab-action-item.group-mode:hover {
+          background: linear-gradient(135deg, #a78bfa 0%, #8b5cf6 100%);
+          box-shadow:
+            0 6px 20px rgba(139, 92, 246, 0.5),
+            0 3px 6px rgba(0,0,0,0.15),
+            inset 0 1px 0 rgba(255,255,255,0.25);
+        }
+
         /* Link mode indicator */
         .fab-link-mode-indicator {
           position: fixed;
-          top: 24px;
+          top: 64px;
           left: 50%;
           transform: translateX(-50%);
-          z-index: 5000;
+          z-index: 5001;
           animation: fabFadeIn 0.3s ease-out;
         }
         
@@ -655,6 +863,102 @@ export function QuickActionsFab({
           letter-spacing: 0.02em;
         }
         
+        /* Group mode indicator */
+        .fab-group-mode-indicator {
+          position: fixed;
+          top: 64px;
+          left: 50%;
+          transform: translateX(-50%);
+          z-index: 5001;
+          animation: fabFadeIn 0.3s ease-out;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+        }
+        
+        .group-mode-badge {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          padding: 12px 20px;
+          background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+          color: white;
+          border-radius: 24px;
+          box-shadow: 
+            0 8px 24px rgba(139, 92, 246, 0.4),
+            0 4px 8px rgba(0,0,0,0.2),
+            inset 0 1px 0 rgba(255,255,255,0.2);
+          font-size: 14px;
+          font-weight: 600;
+          animation: groupModePulse 2s ease-in-out infinite;
+        }
+        
+        @keyframes groupModePulse {
+          0%, 100% {
+            box-shadow: 
+              0 8px 24px rgba(139, 92, 246, 0.4),
+              0 4px 8px rgba(0,0,0,0.2),
+              inset 0 1px 0 rgba(255,255,255,0.2);
+          }
+          50% {
+            box-shadow: 
+              0 12px 32px rgba(139, 92, 246, 0.6),
+              0 6px 12px rgba(0,0,0,0.25),
+              inset 0 1px 0 rgba(255,255,255,0.3);
+          }
+        }
+        
+        .group-mode-text {
+          letter-spacing: 0.02em;
+        }
+        
+        .group-mode-actions {
+          display: flex;
+          justify-content: center;
+          width: 100%;
+          gap: 8px;
+          margin-top: 10px;
+        }
+        
+        .group-mode-action-btn {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          padding: 10px 16px;
+          border: none;
+          border-radius: 20px;
+          font-size: 13px;
+          font-weight: 600;
+          cursor: pointer;
+          transition: all 0.2s;
+        }
+        
+        .group-mode-action-btn.confirm {
+          background: linear-gradient(135deg, #00ff88 0%, #00cc6a 100%);
+          color: #0a2015;
+          box-shadow: 0 4px 12px rgba(0, 255, 136, 0.4);
+        }
+        
+        .group-mode-action-btn.confirm:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 6px 16px rgba(0, 255, 136, 0.5);
+        }
+        
+        .group-mode-action-btn.cancel {
+          background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%);
+          color: white;
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+        
+        .group-mode-action-btn.cancel:hover {
+          background: linear-gradient(135deg, #4b5563 0%, #374151 100%);
+          box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+        }
+        
+        .group-mode-action-btn:active {
+          transform: scale(0.96);
+        }
+
         /* Actions list - Level 1 */
         .fab-actions-list {
           display: flex;

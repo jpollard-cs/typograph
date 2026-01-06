@@ -249,4 +249,143 @@ describe('MermaidExportPlugin (Example)', () => {
     // Should default to rectangle
     expect(result).toContain('n1["Unknown Node"]')
   })
+
+  it('should export groups using subgraphs', async () => {
+    const doc: TGraphDoc = {
+      kind: 'orchestrator.graph',
+      version: '1.0.0',
+      title: 'Group Test',
+      theme: 'light',
+      snapshot: {
+        nodes: [
+          { id: 'g1', type: 'group', label: 'My Group', position: { x: 0, y: 0 }, data: {} },
+          {
+            id: 'n1',
+            type: 'service',
+            label: 'Child Service',
+            parentId: 'g1',
+            position: { x: 0, y: 0 },
+            data: {},
+          },
+        ],
+        edges: [],
+      },
+      events: [],
+    }
+
+    const result = await plugin.export(doc, DEFAULT_CONFIG)
+
+    expect(result).toContain('subgraph g1 ["My Group"]')
+    expect(result).toContain('n1["Child Service"]')
+    expect(result).toContain('end')
+  })
+
+  it('should export nested groups recursively', async () => {
+    const doc: TGraphDoc = {
+      kind: 'orchestrator.graph',
+      version: '1.0.0',
+      title: 'Nested Group Test',
+      theme: 'light',
+      snapshot: {
+        nodes: [
+          { id: 'g1', type: 'group', label: 'Parent Group', position: { x: 0, y: 0 }, data: {} },
+          {
+            id: 'g2',
+            type: 'group',
+            label: 'Child Group',
+            parentId: 'g1',
+            position: { x: 0, y: 0 },
+            data: {},
+          },
+          {
+            id: 'n1',
+            type: 'service',
+            label: 'Deep Node',
+            parentId: 'g2',
+            position: { x: 0, y: 0 },
+            data: {},
+          },
+        ],
+        edges: [],
+      },
+      events: [],
+    }
+
+    const result = await plugin.export(doc, DEFAULT_CONFIG)
+
+    // Verify nesting structure indirectly through string containment
+    // Note: Vitest doesn't easily verify exact order without strict equality
+    expect(result).toContain('subgraph g1 ["Parent Group"]')
+    expect(result).toContain('subgraph g2 ["Child Group"]')
+    expect(result).toContain('n1["Deep Node"]')
+    expect(result.match(/end/g)).toHaveLength(2) // Two subgraphs closed
+  })
+
+  it('should export edges with different directions', async () => {
+    const doc: TGraphDoc = {
+      kind: 'orchestrator.graph',
+      version: '1.0.0',
+      title: 'Edge Direction Test',
+      theme: 'light',
+      snapshot: {
+        nodes: [
+          { id: 'n1', type: 'service', label: 'A', position: { x: 0, y: 0 }, data: {} },
+          { id: 'n2', type: 'service', label: 'B', position: { x: 100, y: 0 }, data: {} },
+        ],
+        edges: [
+          { id: 'e1', source: 'n1', target: 'n2', style: { arrowDirection: 'to-target' } },
+          { id: 'e2', source: 'n1', target: 'n2', style: { arrowDirection: 'to-source' } },
+          { id: 'e3', source: 'n1', target: 'n2', style: { arrowDirection: 'both' } },
+          { id: 'e4', source: 'n1', target: 'n2', style: { arrowDirection: 'none' } },
+        ],
+      },
+      events: [],
+    }
+
+    const result = await plugin.export(doc, DEFAULT_CONFIG)
+
+    expect(result).toContain('n1 --> n2') // to-target
+    expect(result).toContain('n1 <-- n2') // to-source
+    expect(result).toContain('n1 <--> n2') // both
+    expect(result).toContain('n1 --- n2') // none
+  })
+
+  it('should export dashed edges with different directions', async () => {
+    const doc: TGraphDoc = {
+      kind: 'orchestrator.graph',
+      version: '1.0.0',
+      title: 'Dashed Edge Direction Test',
+      theme: 'light',
+      snapshot: {
+        nodes: [
+          { id: 'n1', type: 'service', label: 'A', position: { x: 0, y: 0 }, data: {} },
+          { id: 'n2', type: 'service', label: 'B', position: { x: 100, y: 0 }, data: {} },
+        ],
+        edges: [
+          {
+            id: 'e1',
+            source: 'n1',
+            target: 'n2',
+            style: { dashed: true, arrowDirection: 'to-target' },
+          },
+          {
+            id: 'e2',
+            source: 'n1',
+            target: 'n2',
+            style: { dashed: true, arrowDirection: 'to-source' },
+          },
+          { id: 'e3', source: 'n1', target: 'n2', style: { dashed: true, arrowDirection: 'both' } },
+          { id: 'e4', source: 'n1', target: 'n2', style: { dashed: true, arrowDirection: 'none' } },
+        ],
+      },
+      events: [],
+    }
+
+    const result = await plugin.export(doc, DEFAULT_CONFIG)
+
+    expect(result).toContain('n1 -.-> n2') // to-target
+    expect(result).toContain('n1 <-.- n2') // to-source
+    expect(result).toContain('n1 <-.-> n2') // both
+    expect(result).toContain('n1 -.- n2') // none
+  })
 })

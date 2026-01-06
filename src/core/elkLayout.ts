@@ -79,7 +79,10 @@ function withTimeout<T>(promise: Promise<T>, ms: number, errorMsg: string): Prom
 export async function elkLayout(
   state: TGraphState,
   options: LayoutOptions = {}
-): Promise<Record<string, { x: number; y: number }>> {
+): Promise<{
+  positions: Record<string, { x: number; y: number; width?: number; height?: number }>
+  edgeHandles: Record<string, { sourceHandle: string; targetHandle: string }>
+}> {
   const {
     algorithm = 'layered',
     direction = 'RIGHT',
@@ -90,7 +93,7 @@ export async function elkLayout(
 
   // For empty graphs, return empty positions
   if (state.nodes.length === 0) {
-    return {}
+    return { positions: {}, edgeHandles: {} }
   }
 
   // Check if this algorithm is safe for the number of nodes
@@ -115,12 +118,30 @@ export async function elkLayout(
     }
   }
 
-  const elkNodes: ElkNode[] = state.nodes.map((n) => {
+  // Build a map of parent -> children for hierarchical layout
+  const childrenByParent = new Map<string | undefined, typeof state.nodes>()
+  for (const n of state.nodes) {
+    const parentId = n.parentId || undefined
+    if (!childrenByParent.has(parentId)) {
+      childrenByParent.set(parentId, [])
+    }
+    childrenByParent.get(parentId)!.push(n)
+  }
+
+  // Recursive function to build ELK node tree
+  const buildElkNode = (n: (typeof state.nodes)[0]): ElkNode => {
     const size = estimateNodeSize(n)
+    const children = childrenByParent.get(n.id) || []
+    const isGroup = n.type === 'group' || children.length > 0
+
+    // Properties are in data object in GraphNode schema
+    const nodeWidth = n.data?.width
+    const nodeHeight = n.data?.height
+
     const node: ElkNode = {
       id: n.id,
-      width: size.width,
-      height: size.height,
+      width: isGroup ? Math.max(nodeWidth || size.width, 300) : nodeWidth || size.width,
+      height: isGroup ? Math.max(nodeHeight || size.height, 200) : nodeHeight || size.height,
     }
 
     // Only apply port constraints for hierarchical algorithms where direction matters
@@ -133,8 +154,30 @@ export async function elkLayout(
       }
     }
 
+    // If this node has children, recursively add them
+    if (children.length > 0) {
+      node.children = children.map(buildElkNode)
+      // Groups need padding for header and border
+      // Increased padding for better visual separation
+      node.layoutOptions = {
+        ...node.layoutOptions,
+        'elk.padding': '[top=60,left=24,bottom=24,right=24]',
+        // Use INCLUDE_CHILDREN to layout children within parent
+        'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
+        // Ensure direction is propagated to children layouts
+        'elk.direction': direction || 'RIGHT',
+        // Explicit spacing for nodes inside groups
+        'elk.spacing.nodeNode': '60',
+        'elk.spacing.nodeNodeBetweenLayers': '80',
+      }
+    }
+
     return node
-  })
+  }
+
+  // Build top-level nodes (nodes without a parent)
+  const topLevelNodes = childrenByParent.get(undefined) || []
+  const elkNodes: ElkNode[] = topLevelNodes.map(buildElkNode)
 
   const nodeIds = new Set(state.nodes.map((n) => n.id))
   const validEdges = state.edges.filter((e) => nodeIds.has(e.source) && nodeIds.has(e.target))
@@ -191,12 +234,147 @@ export async function elkLayout(
       `Layout algorithm "${algorithm}" timed out after ${LAYOUT_TIMEOUT_MS / 1000}s. Try a different algorithm.`
     )
 
-    // map id -> position
-    const pos: Record<string, { x: number; y: number }> = {}
-    g.children?.forEach((c) => {
-      pos[c.id] = { x: c.x ?? 0, y: c.y ?? 0 }
-    })
-    return pos
+    // Recursively extract positions from the ELK result
+    // For nested nodes, ELK gives positions relative to their parent
+    const pos: Record<string, { x: number; y: number; width?: number; height?: number }> = {}
+
+    // Also build a map of absolute node bounds for edge handle calculation
+    const absoluteBounds = new Map<
+      string,
+      { x: number; y: number; width: number; height: number }
+    >()
+
+    const extractPositions = (elkNode: ElkNode, parentX = 0, parentY = 0) => {
+      // Current node position relative to parent
+      const relativeX = elkNode.x ?? 0
+      const relativeY = elkNode.y ?? 0
+
+      // Absolute position for this node
+      const absX = parentX + relativeX
+      const absY = parentY + relativeY
+
+      // Store React Flow position (relative)
+      // Capturing width/height as ELK may have resized groups
+      pos[elkNode.id] = {
+        x: relativeX,
+        y: relativeY,
+        width: elkNode.width,
+        height: elkNode.height,
+      }
+
+      // Store absolute bounds for handle calculation
+      absoluteBounds.set(elkNode.id, {
+        x: absX,
+        y: absY,
+        width: elkNode.width ?? 0,
+        height: elkNode.height ?? 0,
+      })
+
+      // Recursively extract child positions
+      if (elkNode.children) {
+        for (const child of elkNode.children) {
+          extractPositions(child, absX, absY)
+        }
+      }
+    }
+
+    // Extract positions from top-level nodes
+    g.children?.forEach((c) => extractPositions(c, 0, 0))
+
+    // Calculate optimal handles for edges based on routing
+    const edgeHandles: Record<string, { sourceHandle: string; targetHandle: string }> = {}
+
+    // Helper to determine side based on angle from center
+    const getSide = (
+      nodeId: string,
+      point: { x: number; y: number },
+      type: 'source' | 'target'
+    ) => {
+      const bounds = absoluteBounds.get(nodeId)
+      if (!bounds) return type === 'source' ? 'source-right' : 'target-left' // Fallback
+
+      const cx = bounds.x + bounds.width / 2
+      const cy = bounds.y + bounds.height / 2
+
+      // Vector from center to point
+      const dx = point.x - cx
+      const dy = point.y - cy
+
+      // Angle in degrees (-180 to 180)
+      const angle = Math.atan2(dy, dx) * (180 / Math.PI)
+
+      // Determine side based on 45-degree quadrants
+      // Right: -45 to 45
+      // Bottom: 45 to 135
+      // Left: 135 to 180 OR -180 to -135
+      // Top: -135 to -45
+
+      let side = 'right'
+      if (angle > 45 && angle <= 135) side = 'bottom'
+      else if (angle > 135 || angle <= -135) side = 'left'
+      else if (angle > -135 && angle <= -45) side = 'top'
+
+      return `${type}-${side}`
+    }
+
+    if (g.edges) {
+      for (const e of g.edges) {
+        // Sections contain routing points
+        const sections = e.sections
+        if (sections && sections.length > 0) {
+          const edge = e
+          const section = sections[0]
+
+          const sourceNodeAbsolute = absoluteBounds.get(edge.sources[0])
+          const targetNodeAbsolute = absoluteBounds.get(edge.targets[0])
+
+          if (sourceNodeAbsolute && targetNodeAbsolute) {
+            const startPoint = section.startPoint
+            const endPoint = section.endPoint
+
+            // Helper to determine side based on angle from center
+            const getSideForPoint = (
+              px: number,
+              py: number,
+              bounds: { x: number; y: number; width: number; height: number },
+              type: 'source' | 'target'
+            ) => {
+              const cx = bounds.x + bounds.width / 2
+              const cy = bounds.y + bounds.height / 2
+
+              const dx = px - cx
+              const dy = py - cy
+
+              const angle = Math.atan2(dy, dx) * (180 / Math.PI)
+
+              let side = 'right'
+              if (angle > 45 && angle <= 135) side = 'bottom'
+              else if (angle > 135 || angle <= -135) side = 'left'
+              else if (angle > -135 && angle <= -45) side = 'top'
+
+              return `${type}-${side}`
+            }
+
+            const sourceSide = getSideForPoint(
+              startPoint.x,
+              startPoint.y,
+              sourceNodeAbsolute,
+              'source'
+            )
+            const targetSide = getSideForPoint(endPoint.x, endPoint.y, targetNodeAbsolute, 'target')
+
+            edgeHandles[edge.id] = {
+              sourceHandle: sourceSide,
+              targetHandle: targetSide,
+            }
+          } else {
+            console.warn(`[ELK] Missing bounds for edge ${edge.id} source/target`)
+          }
+        }
+      }
+    }
+
+    return { positions: pos, edgeHandles }
   } catch (error) {
     console.error('Layout failed:', error)
     throw error

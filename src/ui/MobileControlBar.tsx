@@ -18,6 +18,8 @@ interface Props {
   onPanelModeChange?: (mode: PanelMode) => void
   linkMode?: boolean
   onConnect?: () => void
+  groupMode?: boolean
+  onGroup?: () => void
 }
 
 export function MobileControlBar({
@@ -29,6 +31,8 @@ export function MobileControlBar({
   onPanelModeChange,
   linkMode = false,
   onConnect,
+  groupMode = false,
+  onGroup,
 }: Props) {
   const { fitView } = useReactFlow()
   const [activeMenu, setActiveMenu] = useState<'panel' | 'actions' | null>(null)
@@ -182,6 +186,26 @@ export function MobileControlBar({
                 >
                   <i className="fa-solid fa-link" />
                   <span className="menu-label">{linkMode ? '✓ Link Mode' : 'Link Mode'}</span>
+                </button>
+              )}
+
+              {onGroup && (
+                <button
+                  className={`mobile-menu-btn ${groupMode ? 'active' : ''}`}
+                  onClick={() => {
+                    onGroup()
+                    setActiveMenu(null)
+                  }}
+                  title={groupMode ? 'Exit Group Mode' : 'Group Selection'}
+                >
+                  <i className="fa-regular fa-object-group" />
+                  <span className="menu-label">
+                    {groupMode
+                      ? '✓ Group Mode'
+                      : selectionCount >= 2
+                        ? 'Group Selection'
+                        : 'Group Mode'}
+                  </span>
                 </button>
               )}
 

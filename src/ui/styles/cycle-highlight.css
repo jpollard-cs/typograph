@@ -1,0 +1,67 @@
+/**
+ * Cycle highlighting styles
+ * Applied when edges are part of detected cycles
+ */
+
+/* Cycle highlight for edges */
+.react-flow__edge.cycle-edge path {
+  stroke: var(--cycle-color, #f59e0b) !important;
+  stroke-width: 3px !important;
+  animation: cycle-pulse 2s ease-in-out infinite;
+}
+
+.react-flow__edge.cycle-edge .react-flow__edge-path {
+  stroke: var(--cycle-color, #f59e0b);
+  stroke-width: 3px;
+}
+
+/* Cycle highlight for nodes */
+.react-flow__node.cycle-node {
+  box-shadow: 0 0 0 3px var(--cycle-color, #f59e0b);
+  animation: cycle-glow 2s ease-in-out infinite;
+}
+
+/* Pulse animation for cycle edges */
+@keyframes cycle-pulse {
+  0%,
+  100% {
+    stroke-opacity: 1;
+  }
+  50% {
+    stroke-opacity: 0.6;
+  }
+}
+
+/* Glow animation for cycle nodes */
+@keyframes cycle-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px var(--cycle-color, #f59e0b);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.4);
+  }
+}
+
+/* Dark theme adjustments */
+.dark .react-flow__edge.cycle-edge path {
+  stroke: var(--cycle-color-dark, #fbbf24);
+}
+
+.dark .react-flow__node.cycle-node {
+  box-shadow: 0 0 0 3px var(--cycle-color-dark, #fbbf24);
+}
+
+@keyframes cycle-glow-dark {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px var(--cycle-color-dark, #fbbf24);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(251, 191, 36, 0.4);
+  }
+}
+
+.dark .react-flow__node.cycle-node {
+  animation: cycle-glow-dark 2s ease-in-out infinite;
+}

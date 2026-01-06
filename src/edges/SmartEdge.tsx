@@ -4,9 +4,17 @@ import {
   getBezierPath,
   getSmoothStepPath,
   getStraightPath,
+  MarkerType,
   useStore,
   type EdgeProps,
 } from '@xyflow/react'
+// Helper to generate marker ID matching React Flow's internal format
+// Format: {rfId}__color={color}&type={markerType}
+function getMarkerUrl(marker: { type: MarkerType; color?: string }, rfId?: string): string {
+  const prefix = rfId ? `${rfId}__` : ''
+  const color = marker.color || '#000'
+  return `url('#${prefix}color=${color}&type=${marker.type}')`
+}
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 
 import styles from './styles/edge.module.css'
@@ -23,6 +31,7 @@ interface SmartEdgeData {
   onLabelChange?: (id: string, label: string) => void
   onStyleChange?: (id: string, style: Record<string, unknown>) => void
   pathType?: 'default' | 'straight' | 'step' | 'smoothstep' | 'bezier'
+  arrowDirection?: 'to-target' | 'to-source' | 'both' | 'none'
 }
 
 export function SmartEdge({
@@ -40,6 +49,7 @@ export function SmartEdge({
   data,
   source,
   target,
+  ...rest
 }: EdgeProps) {
   const edgeData = data as SmartEdgeData | undefined
 
@@ -190,9 +200,45 @@ export function SmartEdge({
 
   const showToolbar = (isHovered || selected) && !isEditing
 
+  // Determine arrow markers based on arrowDirection style
+  const arrowDirection = edgeData?.arrowDirection || 'to-target'
+
+  // Resolve CSS variable to actual color for marker ID
+  const edgeColor = useMemo(() => {
+    const strokeColor = (style.stroke as string) || 'var(--accent)'
+
+    // If it's a CSS variable, resolve it
+    if (strokeColor.startsWith('var(')) {
+      const varName = strokeColor.match(/var\(([^)]+)\)/)?.[1]
+      if (varName) {
+        const computedColor = getComputedStyle(document.documentElement)
+          .getPropertyValue(varName)
+          .trim()
+        return computedColor || '#3b82f6' // Fallback blue
+      }
+    }
+    return strokeColor
+  }, [style.stroke])
+
+  // Get the React Flow instance ID for marker URL generation
+  const rfId = useStore((store) => store.rfId)
+
+  const markerConfig = useMemo(() => {
+    // Use markers passed from parent (App.tsx) which handles the logic
+    return {
+      markerEnd: markerEnd,
+      markerStart: (rest as any).markerStart,
+    }
+  }, [markerEnd, (rest as any).markerStart])
+
   return (
     <>
-      <BaseEdge path={edgePath} markerEnd={markerEnd} style={style} />
+      <BaseEdge
+        path={edgePath}
+        markerEnd={markerConfig.markerEnd}
+        markerStart={markerConfig.markerStart}
+        style={style}
+      />
       <EdgeLabelRenderer>
         <div
           className={`${styles['edge-label-container']} ${toolbarPosition === 'above' ? styles['toolbar-above'] : ''}`}

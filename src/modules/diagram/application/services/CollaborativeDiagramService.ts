@@ -1,0 +1,827 @@
+/**
+ * Collaborative Diagram Service
+ *
+ * Extends DiagramService with real-time collaboration support via IGraphStateRepository.
+ * This service coordinates between the domain (GraphDocument) and persistence layer (repository),
+ * keeping the domain model pure and free of infrastructure concerns.
+ *
+ * Key responsibilities:
+ * - Coordinate domain operations with repository persistence
+ * - Handle real-time sync from repository changes (remote updates, undo/redo)
+ * - Provide undo/redo via repository's UndoManager
+ * - Emit domain events for plugins/audit
+ */
+
+import { GraphNode, GraphEdge } from '../../../../core/graphSchema'
+import { EventFactory } from '../../domain/events/EventFactory'
+import { Edge } from '../../domain/models/Edge'
+import { GraphDocument } from '../../domain/models/GraphDocument'
+import { Node } from '../../domain/models/Node'
+import { NodeData } from '../../domain/models/NodeData'
+import { Position } from '../../domain/models/Position'
+import { DomainError, DomainErrors } from '../../domain/shared/DomainError'
+import { NodeId, EdgeId } from '../../domain/shared/EntityId'
+import { Result } from '../../domain/shared/Result'
+import { GraphDocumentMapper } from '../../infrastructure/mappers/GraphDocumentMapper'
+
+import type { TGraphDoc, TGraphNode, TGraphEdge, TTheme } from '../../../../core/graphSchema'
+import type {
+  IGraphStateRepository,
+  RepositoryChange,
+} from '../../domain/repositories/IGraphStateRepository'
+
+type Subscriber = () => void
+type DomainEventListener = (event: { type: string; payload: unknown }) => void
+
+export interface CollaborativeDiagramServiceOptions {
+  /** If true, push existing document state to repository on connect */
+  migrateExistingState?: boolean
+}
+
+/**
+ * Service that coordinates between GraphDocument (domain) and IGraphStateRepository (persistence).
+ * Replaces the Active Record pattern (doc.attachRepository) with proper separation of concerns.
+ */
+export class CollaborativeDiagramService {
+  private document: GraphDocument
+  private repository: IGraphStateRepository | null = null
+  private repositoryUnsubscribe: (() => void) | null = null
+
+  private subscribers: Set<Subscriber> = new Set()
+  private domainEventListeners: Set<DomainEventListener> = new Set()
+  private version = 0
+
+  constructor(document: GraphDocument) {
+    this.document = document
+  }
+
+  // ===========================================================================
+  // Repository Connection (Application Layer responsibility)
+  // ===========================================================================
+
+  /**
+   * Connect to a state repository for real-time persistence.
+   * This is an application-layer concern, not domain.
+   */
+  async connect(
+    repository: IGraphStateRepository,
+    options?: CollaborativeDiagramServiceOptions
+  ): Promise<void> {
+    // Disconnect any existing repository
+    this.disconnect()
+
+    this.repository = repository
+
+    // Subscribe to repository changes (remote updates, undo/redo)
+    this.repositoryUnsubscribe = repository.onChange((change) => {
+      this.handleRepositoryChange(change)
+    })
+
+    if (options?.migrateExistingState) {
+      // Push existing document state to repository
+      this.pushStateToRepository()
+      // Clear undo stack after migration
+      repository.getUndoRedoManager().clear()
+    } else {
+      // Sync from repository state
+      this.syncFromRepository()
+    }
+  }
+
+  /**
+   * Disconnect from repository
+   */
+  disconnect(): void {
+    if (this.repositoryUnsubscribe) {
+      this.repositoryUnsubscribe()
+      this.repositoryUnsubscribe = null
+    }
+    this.repository = null
+  }
+
+  /**
+   * Check if connected to a repository
+   */
+  get isConnected(): boolean {
+    return this.repository !== null
+  }
+
+  /**
+   * Get the underlying repository (for advanced use cases)
+   */
+  getRepository(): IGraphStateRepository | null {
+    return this.repository
+  }
+
+  // ===========================================================================
+  // Subscription
+  // ===========================================================================
+
+  subscribe(callback: Subscriber): () => void {
+    this.subscribers.add(callback)
+    return () => this.subscribers.delete(callback)
+  }
+
+  onDomainEvent(listener: DomainEventListener): () => void {
+    this.domainEventListeners.add(listener)
+    return () => this.domainEventListeners.delete(listener)
+  }
+
+  getVersion(): number {
+    return this.version
+  }
+
+  private notify(): void {
+    this.version++
+    this.subscribers.forEach((cb) => cb())
+  }
+
+  private emitDomainEvent(type: string, payload: unknown): void {
+    const event = { type, payload }
+    this.domainEventListeners.forEach((listener) => {
+      try {
+        listener(event)
+      } catch (e) {
+        console.error('Domain event listener error:', e)
+      }
+    })
+  }
+
+  // ===========================================================================
+  // Read Operations
+  // ===========================================================================
+
+  getDocument(): TGraphDoc {
+    return GraphDocumentMapper.toDTO(this.document)
+  }
+
+  getDomainDocument(): GraphDocument {
+    return this.document
+  }
+
+  getTitle(): string {
+    return this.document.title
+  }
+
+  getTheme(): TTheme {
+    return this.document.theme
+  }
+
+  getNodes(): TGraphNode[] {
+    return this.document.nodes.map((node) => ({
+      id: node.id.toString(),
+      type: node.type,
+      label: node.label,
+      position: node.position.toDTO(),
+      data: node.data.toDTO(),
+      parentId: node.parentId,
+    }))
+  }
+
+  getEdges(): TGraphEdge[] {
+    return this.document.edges.map((edge) => ({
+      id: edge.id.toString(),
+      source: edge.source,
+      target: edge.target,
+      label: edge.label,
+      style: edge.style,
+    }))
+  }
+
+  // ===========================================================================
+  // Write Operations (coordinated with repository)
+  // ===========================================================================
+
+  setDocument(doc: GraphDocument): void {
+    this.document = doc
+    if (this.repository) {
+      this.pushStateToRepository()
+    }
+    this.notify()
+  }
+
+  updateTitle(title: string): void {
+    this.document.title = title
+    if (this.repository) {
+      this.repository.updateMetadata({ title })
+    }
+    this.emitDomainEvent('TITLE_UPDATED', { title })
+    this.notify()
+  }
+
+  updateTheme(theme: TTheme): void {
+    this.document.theme = theme
+    if (this.repository) {
+      this.repository.updateMetadata({ theme })
+    }
+    this.emitDomainEvent('THEME_UPDATED', { theme })
+    this.notify()
+  }
+
+  addNode(nodeProps: {
+    id?: string
+    position: { x: number; y: number }
+    data: unknown
+    type?: string
+    label?: string
+  }): Result<void, DomainError> {
+    const posRes = Position.create(nodeProps.position.x, nodeProps.position.y)
+    if (posRes.isFailure()) {
+      return Result.fail(posRes.getError())
+    }
+
+    const nodeRes = Node.create({
+      id: nodeProps.id,
+      type: nodeProps.type || 'box',
+      label: nodeProps.label || '',
+      position: posRes.getValue(),
+      data: NodeData.fromRaw(nodeProps.data),
+    })
+
+    if (nodeRes.isFailure()) {
+      return Result.fail(DomainErrors.internalError(nodeRes.getError()))
+    }
+
+    const node = nodeRes.getValue()
+    const nodeId = node.id.toString()
+
+    // Check for duplicates
+    if (this.repository) {
+      if (this.repository.hasNode(nodeId)) {
+        return Result.fail(DomainErrors.nodeAlreadyExists(nodeId))
+      }
+    } else if (this.document._nodes.has(nodeId)) {
+      return Result.fail(DomainErrors.nodeAlreadyExists(nodeId))
+    }
+
+    // Persist to repository if connected
+    if (this.repository) {
+      const dto = GraphDocumentMapper.nodeToDTO(node)
+      // Validate structure before persisting
+      const validated = GraphNode.safeParse(dto)
+      if (!validated.success) {
+        return Result.fail(DomainErrors.internalError(validated.error.message))
+      }
+      this.repository.saveNode(validated.data)
+    }
+
+    // Apply to domain (for legacy event sourcing if no repository)
+    if (!this.repository) {
+      const result = this.document.addNode(node)
+      if (result.isFailure()) return result
+    }
+
+    // Emit domain event for plugins
+    const event = EventFactory.nodeCreated(node)
+    this.emitDomainEvent('NODE_CREATED', { node: GraphDocumentMapper.nodeToDTO(node) })
+
+    // Record in local document history for UI visibility
+    // We construct the domain event for the log even though persistence is handled by repo
+    this.document.recordEvent(event)
+    if (this.repository) {
+      this.repository.saveEvent(event)
+    }
+
+    this.notify()
+    return Result.ok()
+  }
+
+  removeNode(nodeId: string): Result<void, DomainError> {
+    return this.removeNodes([nodeId])
+  }
+
+  removeNodes(nodeIds: string[]): Result<void, DomainError> {
+    if (this.repository) {
+      const snapshot = this.repository.getSnapshot()
+
+      this.repository.batch(() => {
+        // Remove edges connected to these nodes first
+        for (const [edgeId, edge] of snapshot.edges) {
+          if (nodeIds.includes(edge.source) || nodeIds.includes(edge.target)) {
+            this.repository!.removeEdge(edgeId)
+            this.emitDomainEvent('EDGE_REMOVED', { edgeId })
+          }
+        }
+        // Remove nodes
+        for (const id of nodeIds) {
+          if (snapshot.nodes.has(id)) {
+            this.repository!.removeNode(id)
+            this.emitDomainEvent('NODE_REMOVED', { nodeId: id })
+          }
+        }
+      })
+
+      this.notify()
+
+      // Record events for log visibility
+      // Re-calculate impacted edges for logging purposes using current state (snapshot might be safer but local state is close enough for log)
+      const edgesToRemove = new Set<string>()
+      // Note: In a real implementation we would track exactly what was removed based on snapshot
+      // Here we approximate for the log
+      for (const id of nodeIds) {
+        const event = EventFactory.nodeRemoved(id)
+        this.document.recordEvent(event)
+        this.repository.saveEvent(event)
+      }
+
+      return Result.ok()
+    }
+
+    // Legacy mode - delegate to domain
+    const result = this.document.removeNodes(nodeIds)
+    if (result.isSuccess()) {
+      nodeIds.forEach((id) => this.emitDomainEvent('NODE_REMOVED', { nodeId: id }))
+      this.notify()
+    }
+    return result
+  }
+
+  updateNode(
+    nodeId: string,
+    patch: {
+      label?: string
+      data?: unknown
+      position?: { x: number; y: number }
+      parentId?: string | null
+    }
+  ): Result<void, DomainError> {
+    if (this.repository) {
+      const existingDTO = this.repository.getNode(nodeId)
+      if (!existingDTO) {
+        return Result.fail(DomainErrors.nodeNotFound(nodeId))
+      }
+
+      const updatedDTO: TGraphNode = {
+        ...existingDTO,
+        label: patch.label ?? existingDTO.label,
+        data: patch.data ? { ...existingDTO.data, ...(patch.data as object) } : existingDTO.data,
+        position: patch.position ?? existingDTO.position,
+        parentId: patch.parentId === null ? undefined : (patch.parentId ?? existingDTO.parentId),
+      }
+
+      const result = GraphNode.safeParse(updatedDTO)
+      if (!result.success) {
+        return Result.fail(DomainErrors.internalError(result.error.message))
+      }
+
+      this.repository.saveNode(result.data)
+
+      if (patch.label !== undefined) {
+        const event = EventFactory.nodeLabelUpdated(nodeId, patch.label)
+        this.emitDomainEvent('NODE_LABEL_UPDATED', { nodeId, label: patch.label })
+        this.document.recordEvent(event)
+      }
+      if (patch.data) {
+        const event = EventFactory.nodeDataUpdated(nodeId, patch.data)
+        this.emitDomainEvent('NODE_DATA_UPDATED', { nodeId, data: patch.data })
+        this.document.recordEvent(event)
+      }
+      if (patch.position) {
+        const event = EventFactory.nodeMoved(
+          nodeId,
+          Position.create(patch.position.x, patch.position.y).getValue()
+        )
+        this.emitDomainEvent('NODE_MOVED', { nodeId, position: patch.position })
+        this.document.recordEvent(event)
+        this.repository.saveEvent(event)
+      }
+      if (patch.parentId !== undefined) {
+        this.emitDomainEvent('NODE_PARENT_UPDATED', { nodeId, parentId: patch.parentId })
+      }
+
+      this.notify()
+      return Result.ok()
+    }
+
+    // Legacy mode - only supports label and data
+    const result = this.document.updateNode(nodeId, { label: patch.label, data: patch.data })
+    if (result.isSuccess()) {
+      this.notify()
+    }
+    return result
+  }
+
+  moveNode(nodeId: string, x: number, y: number): Result<void, DomainError> {
+    if (this.repository) {
+      const existingDTO = this.repository.getNode(nodeId)
+      if (!existingDTO) {
+        return Result.fail(DomainErrors.nodeNotFound(nodeId))
+      }
+
+      this.repository.saveNode({
+        ...existingDTO,
+        position: { x, y },
+      })
+
+      this.emitDomainEvent('NODE_MOVED', { nodeId, position: { x, y } })
+
+      const event = EventFactory.nodeMoved(nodeId, Position.create(x, y).getValue())
+      this.document.recordEvent(event)
+      this.repository.saveEvent(event)
+
+      this.notify()
+      return Result.ok()
+    }
+
+    // Legacy mode
+    const nodeIdRes = NodeId.fromString(nodeId)
+    if (nodeIdRes.isFailure()) {
+      return Result.fail(nodeIdRes.getError())
+    }
+
+    const result = this.document.moveNode(nodeIdRes.getValue(), { x, y })
+    if (result.isSuccess()) {
+      this.notify()
+    }
+    return result
+  }
+
+  addEdge(source: string, target: string, id?: string): Result<void, DomainError> {
+    const edgeId = id ? EdgeId.fromString(id).getValue() : EdgeId.create()
+
+    // Validate source/target exist
+    if (this.repository) {
+      if (this.repository.hasEdge(edgeId.toString())) {
+        return Result.fail(DomainErrors.edgeAlreadyExists(edgeId.toString()))
+      }
+      if (!this.repository.hasNode(source)) {
+        return Result.fail(DomainErrors.nodeNotFound(source))
+      }
+      if (!this.repository.hasNode(target)) {
+        return Result.fail(DomainErrors.nodeNotFound(target))
+      }
+
+      const dto: TGraphEdge = {
+        id: edgeId.toString(),
+        source,
+        target,
+      }
+
+      const result = GraphEdge.safeParse(dto)
+      if (!result.success) {
+        return Result.fail(DomainErrors.internalError(result.error.message))
+      }
+
+      this.repository.saveEdge(result.data)
+
+      const event = EventFactory.edgeCreated(
+        new Edge(edgeId, source, target) // Reconstruct transient edge object for event
+      )
+      this.emitDomainEvent('EDGE_CREATED', { edge: dto })
+      this.document.recordEvent(event)
+      this.repository.saveEvent(event)
+
+      this.notify()
+      return Result.ok()
+    }
+
+    // Legacy mode
+    const edge = new Edge(edgeId, source, target)
+    const result = this.document.addEdge(edge)
+    if (result.isSuccess()) {
+      this.notify()
+    }
+    return result
+  }
+
+  removeEdge(edgeId: string): Result<void, DomainError> {
+    if (this.repository) {
+      if (!this.repository.hasEdge(edgeId)) {
+        return Result.fail(DomainErrors.edgeNotFound(edgeId))
+      }
+
+      this.repository.removeEdge(edgeId)
+      this.emitDomainEvent('EDGE_REMOVED', { edgeId })
+      const event = EventFactory.edgeRemoved(edgeId)
+      this.document.recordEvent(event)
+      this.repository.saveEvent(event)
+
+      this.notify()
+      return Result.ok()
+    }
+
+    // Legacy mode
+    const result = this.document.removeEdge({ toString: () => edgeId })
+    if (result.isSuccess()) {
+      this.notify()
+    }
+    return result
+  }
+
+  updateEdge(
+    edgeId: string,
+    patch: {
+      label?: string
+      style?: import('../../domain/models/Edge').EdgeStyle
+      sourceHandle?: string
+      targetHandle?: string
+    }
+  ): Result<void, DomainError> {
+    if (this.repository) {
+      const existingDTO = this.repository.getEdge(edgeId)
+      if (!existingDTO) {
+        return Result.fail(DomainErrors.edgeNotFound(edgeId))
+      }
+
+      const updatedDTO: TGraphEdge = {
+        ...existingDTO,
+        label: patch.label ?? existingDTO.label,
+        style: patch.style ? { ...existingDTO.style, ...patch.style } : existingDTO.style,
+        sourceHandle: patch.sourceHandle ?? existingDTO.sourceHandle,
+        targetHandle: patch.targetHandle ?? existingDTO.targetHandle,
+      }
+
+      const result = GraphEdge.safeParse(updatedDTO)
+      if (!result.success) {
+        return Result.fail(DomainErrors.internalError(result.error.message))
+      }
+
+      this.repository.saveEdge(result.data)
+
+      if (patch.label !== undefined) {
+        const event = EventFactory.edgeLabelUpdated(edgeId, patch.label)
+        this.emitDomainEvent('EDGE_LABEL_UPDATED', { edgeId, label: patch.label })
+        this.document.recordEvent(event)
+      }
+      if (patch.style) {
+        const event = EventFactory.edgeStyleUpdated(edgeId, patch.style)
+        this.emitDomainEvent('EDGE_STYLE_UPDATED', { edgeId, style: patch.style })
+        this.document.recordEvent(event)
+        this.repository.saveEvent(event)
+      }
+      if (patch.sourceHandle !== undefined || patch.targetHandle !== undefined) {
+        // TODO: Create specific event or recycle existing?
+        // For now, implicit update.
+      }
+      // Sync domain state so cycle detection etc. sees the updated edge
+      this.syncFromRepository()
+
+      this.notify()
+      return Result.ok()
+    }
+
+    // Legacy mode
+    const result = this.document.updateEdge(edgeId, patch)
+    if (result.isSuccess()) {
+      this.notify()
+    }
+    return result
+  }
+
+  applyLayout(
+    positions: { nodeId: string; x: number; y: number }[],
+    edgeUpdates?: Record<string, { sourceHandle: string; targetHandle: string }>
+  ): Result<void, DomainError> {
+    if (this.repository) {
+      this.repository.batch(() => {
+        for (const pos of positions) {
+          const existingDTO = this.repository!.getNode(pos.nodeId)
+          if (existingDTO) {
+            this.repository!.saveNode({
+              ...existingDTO,
+              position: { x: pos.x, y: pos.y },
+            })
+          }
+        }
+
+        if (edgeUpdates) {
+          Object.entries(edgeUpdates).forEach(([edgeId, handles]) => {
+            const existingDTO = this.repository!.getEdge(edgeId)
+            if (existingDTO) {
+              this.repository!.saveEdge({
+                ...existingDTO,
+                sourceHandle: handles.sourceHandle,
+                targetHandle: handles.targetHandle,
+              })
+            }
+          })
+        }
+      })
+
+      this.notify()
+
+      // Record events for log visibility
+      for (const pos of positions) {
+        const event = EventFactory.nodeMoved(pos.nodeId, Position.create(pos.x, pos.y).getValue())
+        this.document.recordEvent(event)
+        this.repository.saveEvent(event)
+      }
+
+      return Result.ok()
+    }
+
+    // Legacy mode
+    const result = this.document.applyLayout(positions)
+    if (result.isSuccess()) {
+      this.notify()
+    }
+    return result
+  }
+
+  updateConfiguration(config: unknown): Result<void, DomainError> {
+    const result = this.document.updateConfiguration(
+      config as import('../../domain/models/GraphDocument').GraphConfiguration
+    )
+    if (this.repository) {
+      this.repository.updateMetadata({
+        configuration: config as Record<string, unknown>,
+      })
+    }
+    if (result.isSuccess()) {
+      this.notify()
+    }
+    return result
+  }
+
+  // ===========================================================================
+  // Undo/Redo
+  // ===========================================================================
+
+  canUndo(): boolean {
+    if (this.repository) {
+      return this.repository.getUndoRedoManager().canUndo()
+    }
+    return this.document.canUndo()
+  }
+
+  canRedo(): boolean {
+    if (this.repository) {
+      return this.repository.getUndoRedoManager().canRedo()
+    }
+    return this.document.canRedo()
+  }
+
+  undo(): boolean {
+    if (this.repository) {
+      this.repository.getUndoRedoManager().undo()
+      // State will sync via onChange callback
+      return true
+    }
+
+    const result = this.document.undo()
+    if (result.isSuccess()) {
+      this.notify()
+      return true
+    }
+    return false
+  }
+
+  redo(): boolean {
+    if (this.repository) {
+      this.repository.getUndoRedoManager().redo()
+      // State will sync via onChange callback
+      return true
+    }
+
+    const result = this.document.redo()
+    if (result.isSuccess()) {
+      this.notify()
+      return true
+    }
+    return false
+  }
+
+  jumpTo(index: number): boolean {
+    if (this.repository) {
+      // jumpTo not supported with repository - use undo/redo
+      return false
+    }
+
+    const result = this.document.jumpTo(index)
+    if (result.isSuccess()) {
+      this.notify()
+      return true
+    }
+    return false
+  }
+
+  getHistory() {
+    return {
+      events: this.document.events,
+      currentIndex: this.document.events.length,
+      canUndo: this.canUndo(),
+      canRedo: this.canRedo(),
+    }
+  }
+
+  // ===========================================================================
+  // Graph Analysis (delegate to domain)
+  // ===========================================================================
+
+  isAcyclic(): boolean {
+    return this.document.isAcyclic
+  }
+
+  getCycles(): string[][] {
+    return this.document.cycles
+  }
+
+  getStronglyConnectedComponents(): string[][] {
+    return this.document.stronglyConnectedComponents
+  }
+
+  getConstraints() {
+    return this.document.constraints
+  }
+
+  wouldCreateCycle(sourceId: string, targetId: string): boolean {
+    return this.document.wouldCreateCycle(sourceId, targetId)
+  }
+
+  // ===========================================================================
+  // Private Helpers
+  // ===========================================================================
+
+  private pushStateToRepository(): void {
+    if (!this.repository) return
+
+    this.repository.batch(() => {
+      // Push nodes
+      for (const node of this.document.nodes) {
+        const dto = GraphDocumentMapper.nodeToDTO(node)
+        this.repository!.saveNode(dto)
+      }
+      // Push edges
+      for (const edge of this.document.edges) {
+        const dto = GraphDocumentMapper.edgeToDTO(edge)
+        this.repository!.saveEdge(dto)
+      }
+      // Push metadata
+      this.repository!.updateMetadata({
+        title: this.document.title,
+        theme: this.document.theme,
+        configuration: this.document.configuration as Record<string, unknown>,
+      })
+    })
+  }
+
+  private syncFromRepository(): void {
+    if (!this.repository) return
+
+    const snapshot = this.repository.getSnapshot()
+    const metadata = this.repository.getMetadata()
+
+    // Clear and rebuild domain state using mapper
+    this.document._nodes.clear()
+    this.document._edges.clear()
+
+    for (const [id, dto] of snapshot.nodes) {
+      const node = GraphDocumentMapper.nodeToDomain(dto)
+      if (node) {
+        this.document._nodes.set(id, node)
+      }
+    }
+
+    for (const [id, dto] of snapshot.edges) {
+      const edge = GraphDocumentMapper.edgeToDomain(dto)
+      if (edge) {
+        this.document._edges.set(id, edge)
+      }
+    }
+
+    this.document.title = metadata.title
+    this.document.theme = metadata.theme as TTheme
+    const config =
+      metadata.configuration as import('../../domain/models/GraphDocument').GraphConfiguration
+    if (config && config.nodeTypes && config.nodeTypes.length > 0) {
+      this.document.configuration = config
+    }
+
+    if (snapshot.events) {
+      this.document.replaceEvents(snapshot.events)
+    }
+
+    // Invalidate cycle cache since edges were rebuilt
+    this.document.invalidateCycleCache()
+  }
+
+  private handleRepositoryChange(change: RepositoryChange): void {
+    // Sync state from repository
+    this.syncFromRepository()
+
+    // Notify subscribers
+    this.notify()
+
+    // Emit appropriate domain events based on change origin
+    if (change.origin === 'remote') {
+      this.emitDomainEvent('REMOTE_CHANGE', {
+        affectedNodeIds: change.affectedNodeIds,
+        affectedEdgeIds: change.affectedEdgeIds,
+      })
+    } else if (change.origin === 'undo') {
+      this.emitDomainEvent('UNDO_APPLIED', {})
+    } else if (change.origin === 'redo') {
+      this.emitDomainEvent('REDO_APPLIED', {})
+    }
+  }
+
+  // ===========================================================================
+  // Cleanup
+  // ===========================================================================
+
+  dispose(): void {
+    this.disconnect()
+    this.subscribers.clear()
+    this.domainEventListeners.clear()
+  }
+}

@@ -45,6 +45,7 @@ export type InvariantViolationError =
   | { type: 'invariant/cannot-undo'; reason: string }
   | { type: 'invariant/empty-diagram' }
   | { type: 'invariant/internal-error'; message: string }
+  | { type: 'invariant/unsupported-operation'; operation: string }
 
 /**
  * Authorization errors
@@ -166,5 +167,10 @@ export const DomainErrors = {
   internalError: (message: string): DomainError => ({
     type: 'invariant/internal-error',
     message,
+  }),
+
+  unsupportedOperation: (operation: string): DomainError => ({
+    type: 'invariant/unsupported-operation',
+    operation,
   }),
 }

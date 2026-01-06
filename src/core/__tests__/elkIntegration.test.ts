@@ -23,16 +23,17 @@ describe('elkLayout Integration', () => {
     const result = await elkLayout(mockState, { algorithm: 'layered' })
 
     expect(result).toBeDefined()
-    expect(Object.keys(result)).toHaveLength(3)
-    expect(result['1'].x).toEqual(expect.any(Number))
-    expect(result['1'].y).toEqual(expect.any(Number))
+    expect(result.positions).toBeDefined()
+    expect(Object.keys(result.positions)).toHaveLength(3)
+    expect(result.positions['1'].x).toEqual(expect.any(Number))
+    expect(result.positions['1'].y).toEqual(expect.any(Number))
   })
 
   it('should successfully layout using force algorithm with real ELK', async () => {
     const result = await elkLayout(mockState, { algorithm: 'force' })
 
     expect(result).toBeDefined()
-    expect(Object.keys(result)).toHaveLength(3)
+    expect(Object.keys(result.positions)).toHaveLength(3)
   })
 
   // This test checks if Radial freezes or throws with real ELK
@@ -131,7 +132,7 @@ describe('elkLayout Integration', () => {
     // Small graph under the limit should work
     const result = await elkLayout(mockState, { algorithm: 'radial' })
     expect(result).toBeDefined()
-    expect(Object.keys(result)).toHaveLength(3)
+    expect(Object.keys(result.positions)).toHaveLength(3)
   })
 
   it('should allow layered algorithm with any number of nodes', async () => {
@@ -155,6 +156,6 @@ describe('elkLayout Integration', () => {
 
     const result = await elkLayout(largeState, { algorithm: 'layered' })
     expect(result).toBeDefined()
-    expect(Object.keys(result)).toHaveLength(100)
+    expect(Object.keys(result.positions)).toHaveLength(100)
   })
 })

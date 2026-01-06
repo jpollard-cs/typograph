@@ -18,6 +18,10 @@ export interface NodeDTO {
   label: string
   position: { x: number; y: number }
   data: JsonObject
+  parentId?: string
+  // Group node dimensions
+  width?: number
+  height?: number
 }
 
 /**
@@ -33,7 +37,8 @@ export class Node extends Entity<NodeId> {
     private _type: string,
     private _label: string,
     private _position: Position,
-    private _data: NodeData
+    private _data: NodeData,
+    private _parentId?: string
   ) {
     super(id)
   }
@@ -44,6 +49,7 @@ export class Node extends Entity<NodeId> {
     label: string
     position: Position
     data?: NodeData
+    parentId?: string
   }): Result<Node> {
     if (props.label.trim().length === 0) {
       return Result.fail('Node label cannot be empty')
@@ -56,7 +62,8 @@ export class Node extends Entity<NodeId> {
       props.type,
       props.label,
       props.position,
-      props.data || NodeData.empty()
+      props.data || NodeData.empty(),
+      props.parentId
     )
 
     // Record creation event
@@ -72,6 +79,7 @@ export class Node extends Entity<NodeId> {
     label: string
     position: { x: number; y: number }
     data?: any
+    parentId?: string
   }): Result<Node, DomainError> {
     const idResult = NodeId.fromString(props.id)
     if (idResult.isFailure()) return Result.fail(idResult.getError())
@@ -85,7 +93,14 @@ export class Node extends Entity<NodeId> {
     const data = NodeData.fromRaw(props.data)
 
     return Result.ok(
-      new Node(idResult.getValue(), props.type, props.label, posResult.getValue(), data)
+      new Node(
+        idResult.getValue(),
+        props.type,
+        props.label,
+        posResult.getValue(),
+        data,
+        props.parentId
+      )
     )
   }
 
@@ -111,6 +126,10 @@ export class Node extends Entity<NodeId> {
     return Result.ok()
   }
 
+  public updateParentId(parentId: string | undefined): void {
+    this._parentId = parentId
+  }
+
   // --- Queries ---
 
   get type(): string {
@@ -126,6 +145,14 @@ export class Node extends Entity<NodeId> {
     return this._data
   }
 
+  get parentId(): string | undefined {
+    return this._parentId
+  }
+
+  public setParent(parentId: string | undefined): void {
+    this._parentId = parentId
+  }
+
   get domainEvents(): ReadonlyArray<GraphEvent> {
     return this.eventEmitter.events
   }
@@ -136,12 +163,17 @@ export class Node extends Entity<NodeId> {
 
   // Compat helper for DTO/Mappers
   public toDTO(): NodeDTO {
+    const dataDTO = this.data.toDTO()
     return {
       id: this.id.toString(),
       type: this.type,
       label: this.label,
       position: this.position.toDTO(),
-      data: this.data.toDTO(),
+      data: dataDTO,
+      parentId: this._parentId,
+      // Include dimensions from data for layout calculations
+      width: (dataDTO as any).width,
+      height: (dataDTO as any).height,
     }
   }
 

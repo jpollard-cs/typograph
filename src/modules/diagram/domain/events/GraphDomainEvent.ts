@@ -35,6 +35,14 @@ export interface NodeDataUpdatedEvent {
   data: any // Partial<NodeDataDTO>
   timestamp: number
 }
+export interface NodeParentUpdatedEvent {
+  type: 'NodeParentUpdated'
+  id: string // Event ID for persistence stability
+  nodeId: string
+  parentId: string | undefined
+  timestamp: number
+}
+
 export interface NodeRemovedEvent {
   type: 'NodeRemoved'
   id: string // Event ID for persistence stability
@@ -91,6 +99,7 @@ export type GraphDomainEvent =
   | NodeMovedEvent
   | NodeLabelUpdatedEvent
   | NodeDataUpdatedEvent
+  | NodeParentUpdatedEvent
   | NodeRemovedEvent
   | EdgeCreatedEvent
   | EdgeRemovedEvent

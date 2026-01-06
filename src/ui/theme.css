@@ -72,7 +72,7 @@ body {
 }
 
 /* Right Panel & Editor Styles */
-.right {
+.app-right-panel {
   background: var(--panel);
   box-shadow: var(--shadow);
   display: flex;
@@ -572,6 +572,7 @@ select.input-field {
       0 8px 24px rgba(59, 130, 246, 0.4),
       var(--shadow);
   }
+
   50% {
     box-shadow:
       0 0 0 4px rgba(59, 130, 246, 0.8),
@@ -582,13 +583,17 @@ select.input-field {
 
 /* Mobile link mode banner */
 .mobile-link-mode-banner {
-  display: none; /* Hidden on desktop */
+  display: none;
+  /* Hidden on desktop */
   position: fixed;
-  top: 64px; /* Below TopMenu (48px) + spacing */
+  top: 64px;
+  /* Below TopMenu (48px) + spacing */
   left: 50%;
   transform: translateX(-50%);
-  z-index: 5000; /* Above canvas, below modals */
-  pointer-events: none; /* Don't block clicks */
+  z-index: 5000;
+  /* Above canvas, below modals */
+  pointer-events: none;
+  /* Don't block clicks */
 }
 
 .mobile-link-mode-badge {
@@ -604,7 +609,8 @@ select.input-field {
     0 2px 6px rgba(0, 0, 0, 0.2);
   font-size: 13px;
   font-weight: 600;
-  pointer-events: auto; /* Badge itself can be clicked */
+  pointer-events: auto;
+  /* Badge itself can be clicked */
   animation: linkModePulse 2s ease-in-out infinite;
   cursor: pointer;
 }
@@ -620,6 +626,7 @@ select.input-field {
       0 4px 16px rgba(59, 130, 246, 0.4),
       0 2px 6px rgba(0, 0, 0, 0.2);
   }
+
   50% {
     box-shadow:
       0 6px 20px rgba(59, 130, 246, 0.6),
@@ -674,7 +681,8 @@ textarea {
   display: flex;
   justify-content: center;
   align-items: center;
-  z-index: 10000; /* Must be above MobileBottomSheet (9999) */
+  z-index: 10000;
+  /* Must be above MobileBottomSheet (9999) */
   backdrop-filter: blur(2px);
 }
 
@@ -944,7 +952,7 @@ textarea {
   }
 
   /* Base mobile panel styles - controlled by JS via mobile-mode-* classes */
-  .right {
+  .app-right-panel {
     width: 100% !important;
     border-top: 1px solid var(--muted, #e5e7eb);
     border-left: none;
@@ -1000,7 +1008,8 @@ textarea {
   .input-field,
   .textarea-field {
     min-height: var(--touch-target-min);
-    font-size: 16px; /* Prevent iOS zoom */
+    font-size: 16px;
+    /* Prevent iOS zoom */
   }
 
   .btn-secondary {
@@ -1010,7 +1019,8 @@ textarea {
 
   .right-panel {
     padding: 12px;
-    padding-bottom: 80px; /* Room for mobile controls */
+    padding-bottom: 80px;
+    /* Room for mobile controls */
   }
 
   .modal-body {
@@ -1138,4 +1148,90 @@ textarea {
 
     /* No padding needed for canvas-container - mobile controls are position: fixed */
   }
+}
+
+/* Mobile Group Mode Banner */
+.mobile-group-mode-banner {
+  position: fixed;
+  top: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.mobile-group-mode-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+  color: white;
+  border-radius: 20px;
+  box-shadow:
+    0 4px 16px rgba(139, 92, 246, 0.4),
+    0 2px 6px rgba(0, 0, 0, 0.2);
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+
+.mobile-group-mode-badge:active {
+  transform: scale(0.96);
+}
+
+.mobile-group-confirm-btn {
+  pointer-events: auto;
+  background: white;
+  color: #7c3aed;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-weight: 600;
+  font-size: 13px;
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.15),
+    0 2px 4px rgba(0, 0, 0, 0.1);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.mobile-group-confirm-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+}
+
+.mobile-group-confirm-btn:active {
+  transform: translateY(0);
+}
+
+/* Hide mobile banners on desktop */
+@media (min-width: 768px) {
+  .mobile-group-mode-banner,
+  .mobile-link-mode-banner {
+    display: none !important;
+  }
+}
+
+/* React Flow Group Node - Ensure proper sizing */
+.react-flow__node-group {
+  /* Ensure the wrapper responds to width/height in style prop */
+  display: flex !important;
+}
+
+.react-flow__node-group > div {
+  /* Make the inner GroupNode div fill the wrapper */
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 100%;
+  min-height: 100%;
 }
