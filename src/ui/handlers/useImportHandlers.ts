@@ -4,8 +4,10 @@ import { GraphDoc } from '../../core/graphSchema'
 import { pluginRegistry } from '../../core/plugins'
 import { GraphDocumentMapper } from '../../modules/diagram/infrastructure/mappers/GraphDocumentMapper'
 
+import type { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
+
 export interface UseImportHandlersOptions {
-  domainReplaceDocument: (doc: any) => Promise<boolean>
+  domainReplaceDocument: (doc: GraphDocument) => Promise<boolean>
 }
 
 export interface UseImportHandlersReturn {
@@ -20,24 +22,31 @@ export function useImportHandlers({
   domainReplaceDocument,
 }: UseImportHandlersOptions): UseImportHandlersReturn {
   const handleImportJSON = useCallback(
-    async (file: File) => {
-      const reader = new FileReader()
-      reader.onload = async (e) => {
-        try {
-          const dto = JSON.parse(e.target?.result as string)
-          const validated = GraphDoc.parse(dto)
-          const restored = GraphDocumentMapper.toDomain(validated)
+    (file: File) => {
+      return new Promise<void>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = async (e) => {
+          try {
+            const dto = JSON.parse(e.target?.result as string) as unknown
+            const validated = GraphDoc.parse(dto)
+            const restored = GraphDocumentMapper.toDomain(validated)
 
-          const success = await domainReplaceDocument(restored)
-          if (!success) {
-            alert('Failed to import diagram')
+            const success = await domainReplaceDocument(restored)
+            if (!success) {
+              alert('Failed to import diagram')
+            }
+            resolve()
+          } catch (err) {
+            console.error('Import failed:', err)
+            alert('Failed to import: Invalid JSON format')
+            resolve() // Resolve even on error to finish the action
           }
-        } catch (err) {
-          console.error('Import failed:', err)
-          alert('Failed to import: Invalid JSON format')
         }
-      }
-      reader.readAsText(file)
+        reader.onerror = () => {
+          reject(new Error('File reading failed'))
+        }
+        reader.readAsText(file)
+      })
     },
     [domainReplaceDocument]
   )
@@ -59,9 +68,10 @@ export function useImportHandlers({
           if (!success) {
             alert(`Import failed: Could not save diagram`)
           }
-        } catch (err: any) {
+        } catch (err: unknown) {
           console.error(`Import failed for ${format}:`, err)
-          alert(`Import failed: ${err.message}`)
+          const message = err instanceof Error ? err.message : 'Unknown error'
+          alert(`Import failed: ${message}`)
         }
       }
       reader.readAsText(file)

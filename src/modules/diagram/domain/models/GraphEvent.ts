@@ -12,16 +12,20 @@ export type EventOp =
   | 'set_theme'
   | 'bulk_update_positions'
 
-export class GraphEvent {
+export class GraphEvent<TPayload = unknown> {
   constructor(
     public readonly id: string,
     public readonly ts: number,
     public readonly op: EventOp,
-    public readonly payload: any,
+    public readonly payload: TPayload,
     public readonly actor: string = 'user'
   ) {}
 
-  static create(op: EventOp, payload: any, actor: string = 'user'): GraphEvent {
+  static create<TPayload>(
+    op: EventOp,
+    payload: TPayload,
+    actor: string = 'user'
+  ): GraphEvent<TPayload> {
     return new GraphEvent(generateId('evt_'), Date.now(), op, payload, actor)
   }
 }

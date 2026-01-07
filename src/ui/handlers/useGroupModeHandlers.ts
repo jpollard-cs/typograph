@@ -1,13 +1,15 @@
+import { Node } from '@xyflow/react'
 import { useState, useCallback, useRef } from 'react'
 
 import { calculateGroupBoundsAbsolute } from '../../core/calculateGroupBounds'
+import { TGraphNode } from '../../core/graphSchema'
 import { cryptoRandomId } from '../../core/history'
 
 export interface UseGroupModeHandlersOptions {
-  domainAddNode: (node: any) => void
-  domainUpdateNode: (id: string, patch: any) => void
-  getRFNodes: () => any[] // Function to get current RF nodes
-  onGroupCreated?: () => void // Optional callback when a group is created
+  domainAddNode: (node: TGraphNode) => void
+  domainUpdateNode: (id: string, patch: Partial<TGraphNode>) => void
+  getRFNodes: () => Node[]
+  onGroupCreated?: () => void
 }
 
 export interface UseGroupModeHandlersReturn {
@@ -59,14 +61,14 @@ export function useGroupModeHandlers({
 
     const rfNodes = getRFNodesRef.current()
     // Initial filter: Get all selected nodes (including groups)
-    const candidates = rfNodes.filter((n: any) => groupModeNodes.has(n.id))
+    const candidates = rfNodes.filter((n: Node) => groupModeNodes.has(n.id))
 
     // Helper map for hierarchy check
-    const rfNodesMap = new Map(rfNodes.map((n: any) => [n.id, n]))
+    const rfNodesMap = new Map(rfNodes.map((n: Node) => [n.id, n]))
 
     // Filter out nodes if their parent (or any ancestor) is also selected
     // This allows grouping a Group + Sibling Node, but prevents flattening children of that Group
-    const selectedNodes = candidates.filter((node: any) => {
+    const selectedNodes = candidates.filter((node: Node) => {
       let current = node
       while (current.parentId) {
         if (groupModeNodes.has(current.parentId)) {
@@ -79,8 +81,9 @@ export function useGroupModeHandlers({
           )
           return false
         }
-        current = rfNodesMap.get(current.parentId)
-        if (!current) break
+        const parent = rfNodesMap.get(current.parentId)
+        if (!parent) break
+        current = parent
       }
       return true
     })
@@ -88,7 +91,7 @@ export function useGroupModeHandlers({
     if (selectedNodes.length < 2) return
 
     // Helper to get absolute position (accounts for parent hierarchy)
-    const getAbsolutePosition = (node: any) => {
+    const getAbsolutePosition = (node: Node) => {
       let x = node.position?.x || 0
       let y = node.position?.y || 0
       let current = node
@@ -110,7 +113,7 @@ export function useGroupModeHandlers({
     const HEADER_HEIGHT = 40
 
     // Convert selected nodes to absolute coordinates for bounds calculation
-    const nodesWithAbsolutePos = selectedNodes.map((node: any) => {
+    const nodesWithAbsolutePos = selectedNodes.map((node: Node) => {
       const absPos = getAbsolutePosition(node)
       const width = node.measured?.width || node.width || 100
       const height = node.measured?.height || node.height || 60
@@ -154,7 +157,7 @@ export function useGroupModeHandlers({
     // Check for common parent (to support nested grouping)
     // If all selected nodes share the same parent, the new group should also be inside that parent
     const firstParentId = selectedNodes[0]?.parentId
-    const allHaveSameParent = selectedNodes.every((n: any) => n.parentId === firstParentId)
+    const allHaveSameParent = selectedNodes.every((n: Node) => n.parentId === firstParentId)
     const commonParentId = allHaveSameParent ? firstParentId : undefined
 
     let groupX = minX - PADDING
@@ -197,7 +200,7 @@ export function useGroupModeHandlers({
 
       // Update selected nodes to be children of the group
       // Their positions need to be relative to the group
-      selectedNodes.forEach((node: any) => {
+      selectedNodes.forEach((node: Node) => {
         const absPos = getAbsolutePosition(node)
         const relativeX = absPos.x - (minX - PADDING)
         // Fix: Relative Y is simply absPos.y - originY. OriginY is (minY - PADDING - HEADER_HEIGHT).

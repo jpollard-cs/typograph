@@ -6,7 +6,7 @@ import type { GraphDocument } from '../../modules/diagram/domain/models/GraphDoc
 export interface UseThemeHandlersOptions {
   doc: GraphDocument | null
   domainUpdateTheme: (theme: TTheme) => void
-  domainUpdateConfiguration: (config: any) => void
+  domainUpdateConfiguration: (config: GraphDocument['configuration']) => void
 }
 
 export interface UseThemeHandlersReturn {

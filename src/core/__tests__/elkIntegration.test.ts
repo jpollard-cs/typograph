@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 
 import { elkLayout } from '../elkLayout'
 
-import type { TGraphState } from '../graphSchema'
+import type { TGraphState, TGraphNode, TGraphEdge } from '../graphSchema'
 
 // This test file does NOT mock elkjs, so it tests the real integration
 describe('elkLayout Integration', () => {
@@ -82,8 +82,8 @@ describe('elkLayout Integration', () => {
   // Test that slow algorithms have node limits to prevent browser freeze
   it('should reject radial algorithm with too many nodes', async () => {
     // Generate a graph with more nodes than the radial limit (20)
-    const nodes: any[] = []
-    const edges: any[] = []
+    const nodes: TGraphNode[] = []
+    const edges: TGraphEdge[] = []
     for (let i = 0; i < 25; i++) {
       nodes.push({
         id: `n${i}`,
@@ -97,7 +97,7 @@ describe('elkLayout Integration', () => {
       }
     }
 
-    const largeState: TGraphState = { nodes: nodes as any, edges: edges as any }
+    const largeState: TGraphState = { nodes, edges }
 
     await expect(elkLayout(largeState, { algorithm: 'radial' })).rejects.toThrow(
       /limited to 20 nodes/
@@ -106,8 +106,8 @@ describe('elkLayout Integration', () => {
 
   it('should reject stress algorithm with too many nodes', async () => {
     // Generate a graph with more nodes than the stress limit (30)
-    const nodes: any[] = []
-    const edges: any[] = []
+    const nodes: TGraphNode[] = []
+    const edges: TGraphEdge[] = []
     for (let i = 0; i < 35; i++) {
       nodes.push({
         id: `n${i}`,
@@ -121,7 +121,7 @@ describe('elkLayout Integration', () => {
       }
     }
 
-    const largeState: TGraphState = { nodes: nodes as any, edges: edges as any }
+    const largeState: TGraphState = { nodes, edges }
 
     await expect(elkLayout(largeState, { algorithm: 'stress' })).rejects.toThrow(
       /limited to 30 nodes/
@@ -137,8 +137,8 @@ describe('elkLayout Integration', () => {
 
   it('should allow layered algorithm with any number of nodes', async () => {
     // Layered has no limit
-    const nodes: any[] = []
-    const edges: any[] = []
+    const nodes: TGraphNode[] = []
+    const edges: TGraphEdge[] = []
     for (let i = 0; i < 100; i++) {
       nodes.push({
         id: `n${i}`,
@@ -152,7 +152,7 @@ describe('elkLayout Integration', () => {
       }
     }
 
-    const largeState: TGraphState = { nodes: nodes as any, edges: edges as any }
+    const largeState: TGraphState = { nodes, edges }
 
     const result = await elkLayout(largeState, { algorithm: 'layered' })
     expect(result).toBeDefined()

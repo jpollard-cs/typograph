@@ -128,11 +128,11 @@ Settings are loaded in this priority order:
 
 ### Custom Node Types
 
-Define new node types in the **Manage Node Types** panel:
+Node types are **fully schema-driven** — icons, colors, and styling come from `configuration.nodeTypes` in your JSON document:
 
-- Set custom colors and icons
-- Add Font Awesome icons or emoji
-- Types are saved in the document configuration
+- Define new node types in the **Manage Node Types** panel
+- Set custom colors and icons (Font Awesome or emoji)
+- All types are saved in the document and portable across instances
 
 ### Plugin System
 

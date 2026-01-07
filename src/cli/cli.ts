@@ -7,6 +7,8 @@ import { Command } from 'commander'
 import { loadConfig } from '../core/config'
 import { pluginRegistry } from '../core/plugins'
 
+import type { TGraphDoc } from '../core/graphSchema'
+
 const program = new Command()
 
 program.name('typograph').description('CLI for Typograph architectural diagrams').version('0.1.0')
@@ -38,7 +40,7 @@ program
 program
   .command('new <filename>')
   .description('Create a new diagram file')
-  .action(async (filename) => {
+  .action(async (filename: string) => {
     const target = path.resolve(process.cwd(), filename)
     if (!target.endsWith('.json')) {
       console.error('Filename must end with .json')
@@ -66,12 +68,17 @@ program
   .description('Export a diagram to various formats')
   .option('-o, --output <output>', 'Output filename')
   .option('-f, --format <format>', 'Export format (json, html, snapshot)', 'html')
-  .action(async (filename, options) => {
+  .action(async (filename: string, options: { output?: string; format: string }) => {
     try {
       const content = await fs.readFile(filename, 'utf-8')
-      const doc = JSON.parse(content)
+      const doc: unknown = JSON.parse(content)
       // Validate basic structure
-      if (doc.kind !== 'orchestrator.graph') {
+      if (
+        !doc ||
+        typeof doc !== 'object' ||
+        !('kind' in doc) ||
+        doc.kind !== 'orchestrator.graph'
+      ) {
         console.error('Invalid diagram file')
         return
       }
@@ -93,12 +100,13 @@ program
       }
 
       const output = options.output || filename.replace('.json', exportPlugin.extension)
-      const exported = await exportPlugin.export(doc, config)
+      const exported = await exportPlugin.export(doc as TGraphDoc, config)
 
       await fs.writeFile(output, exported)
       console.log(`Exported to ${output}`)
     } catch (e) {
-      console.error('Export failed:', e)
+      const message = e instanceof Error ? e.message : 'Unknown error'
+      console.error('Export failed:', message)
     }
   })
 

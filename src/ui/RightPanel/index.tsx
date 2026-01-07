@@ -8,7 +8,8 @@ import { EdgeEditor } from './components/EdgeEditor'
 import { NodeEditor } from './components/NodeEditor'
 import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
 
-import type { TGraphDoc, TGraphNode, TGraphEdge } from '../../core/graphSchema'
+import type { TGraphDoc, TNodeTypeConfig, TGraphNode, TGraphEdge } from '../../core/graphSchema'
+import type { AppNode, AppEdge } from '../../types/reactflow'
 
 export type PanelMode = 'hidden' | 'half' | 'full'
 export type DesktopPanelMode = 'hidden' | 'quarter' | 'half' | 'full'
@@ -18,11 +19,11 @@ type Props = {
   domainDoc?: GraphDocument | null // Domain model for cycle detection reactivity
   version?: number // Version counter to trigger re-renders
   onTitleChange: (title: string) => void
-  nodes: any[]
-  edges: any[]
+  nodes: AppNode[]
+  edges: AppEdge[]
   onNodeChange: (id: string, patch: Partial<TGraphNode>) => void
   onEdgeChange: (id: string, patch: Partial<TGraphEdge>) => void
-  onAddType: (t: any) => void
+  onAddType: (t: TNodeTypeConfig) => void
   onDeleteType: (typeId: string) => void
   // Mobile panel mode control (optional for backwards compatibility)
   panelMode?: PanelMode
@@ -203,6 +204,7 @@ export function RightPanel({
           )}
 
           {selectedEdge && (
+            // @ts-expect-error - AppEdge label might be ReactNode but we know it's string in our domain
             <EdgeEditor key={selectedEdge.id} edge={selectedEdge} onChange={onEdgeChange} />
           )}
         </div>
@@ -394,6 +396,7 @@ export function RightPanel({
 
             {selectedEdge && (
               <>
+                {/* @ts-expect-error - AppEdge label might be ReactNode but we know it's string in our domain */}
                 <EdgeEditor key={selectedEdge.id} edge={selectedEdge} onChange={onEdgeChange} />
                 <div className="panel-divider" />
                 <CycleDetectionPanel doc={domainDoc || null} version={version} />

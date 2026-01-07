@@ -56,7 +56,9 @@ describe('GraphDocument Transactions', () => {
     const dto = GraphDocumentMapper.toDTO(doc)
     expect(dto.events.length).toBe(1)
     expect(dto.events[0].op).toBe('transaction')
-    expect(dto.events[0].payload.events).toHaveLength(1)
+    // Type assertion for transaction payload
+    const transactionPayload = dto.events[0].payload as { events: unknown[] }
+    expect(transactionPayload.events).toHaveLength(1)
 
     // From DTO
     const restored = GraphDocumentMapper.toDomain(dto)

@@ -1,0 +1,1177 @@
+import { useState, useRef, useEffect, useCallback } from 'react'
+
+import { LayoutSettings } from '../LayoutSettings'
+
+import type {
+  TTheme,
+  TBackgroundPattern,
+  TLayoutAlgorithm,
+  TLayoutDirection,
+  TEdgeRouting,
+  TMermaidTheme,
+} from '../../core/graphSchema'
+import type { IExportPlugin, IImportPlugin } from '../../core/plugins/types'
+
+type Props = {
+  onLayout: () => void
+  onFit: () => void
+  onAddNode: (kind: string) => void
+  onDelete: () => void
+  onConnect: () => void
+  onGroup: () => void
+  onUndo: () => void
+  onRedo: () => void
+  onPurge: () => void
+  onExportJSON: () => void
+  onExportSnapshot: () => void
+  onImportJSON: (file: File) => void
+  onShowHistory: () => void
+  unsavedCount: number
+  selectionCount: number
+  showMinimap: boolean
+  onToggleMinimap: () => void
+  availableTypes: Array<{ type: string; label: string; icon?: string }>
+
+  // Plugin support
+  exportPlugins?: IExportPlugin[]
+  importPlugins?: IImportPlugin[]
+  onExport?: (format: string) => void
+  onImport?: (format: string, file: File) => void
+
+  // Theme and appearance
+  theme: TTheme
+  onThemeChange: (theme: TTheme) => void
+  background: TBackgroundPattern
+  onBackgroundChange: (bg: TBackgroundPattern) => void
+  mermaidTheme: TMermaidTheme
+  onMermaidThemeChange: (theme: TMermaidTheme) => void
+
+  // Layout settings
+  layoutAlgorithm: TLayoutAlgorithm
+  onLayoutAlgorithmChange: (algo: TLayoutAlgorithm) => void
+  layoutDirection: TLayoutDirection
+  onLayoutDirectionChange: (dir: TLayoutDirection) => void
+  edgeRouting: TEdgeRouting
+  onEdgeRoutingChange: (routing: TEdgeRouting) => void
+  nodeSpacing?: number
+  onNodeSpacingChange?: (spacing: number) => void
+  layerSpacing?: number
+  onLayerSpacingChange?: (spacing: number) => void
+  nodeCount?: number
+}
+
+export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) => void }) {
+  const [activeMenu, setActiveMenu] = useState<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const importFileInputRefs = useRef<Record<string, HTMLInputElement | null>>({})
+  const menuRef = useRef<HTMLDivElement>(null)
+  const [isMobile, setIsMobile] = useState(false)
+
+  // Detect mobile
+  useEffect(() => {
+    const checkMobile = () => setIsMobile(window.innerWidth < 768)
+    checkMobile()
+    window.addEventListener('resize', checkMobile)
+    return () => window.removeEventListener('resize', checkMobile)
+  }, [])
+
+  // Notify parent when menu state changes
+  // Note: Parent should memoize onMenuStateChange with useCallback to avoid unnecessary re-renders
+  useEffect(() => {
+    props.onMenuStateChange?.(activeMenu !== null)
+  }, [activeMenu, props.onMenuStateChange])
+
+  // Mobile: toggle on click, Desktop: hover behavior
+  const handleMenuClick = useCallback(
+    (menu: string) => {
+      if (isMobile) {
+        setActiveMenu((prev) => (prev === menu ? null : menu))
+      }
+    },
+    [isMobile]
+  )
+
+  const handleMouseEnter = (menu: string) => {
+    if (!isMobile) setActiveMenu(menu)
+  }
+  const handleMouseLeave = () => {
+    if (!isMobile) setActiveMenu(null)
+  }
+
+  // Close menu on outside click (mobile)
+  useEffect(() => {
+    if (!isMobile || !activeMenu) return
+
+    const handleOutsideClick = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as HTMLElement
+      // If clicking outside the menu bar
+      if (menuRef.current && !menuRef.current.contains(target)) {
+        setActiveMenu(null)
+      }
+    }
+
+    // Use bubble phase to avoid conflicts with other event handlers
+    // (capture phase was causing issues with menu overlay and dropdown interactions)
+    document.addEventListener('touchstart', handleOutsideClick, false)
+    document.addEventListener('mousedown', handleOutsideClick, false)
+
+    return () => {
+      document.removeEventListener('touchstart', handleOutsideClick, false)
+      document.removeEventListener('mousedown', handleOutsideClick, false)
+    }
+  }, [isMobile, activeMenu])
+
+  // Close menu handler for buttons
+  const closeMenu = useCallback(() => {
+    setActiveMenu(null)
+  }, [])
+
+  // Handle menu item click - close after action on mobile
+  const handleMenuItemClick = useCallback(
+    (action: () => void) => {
+      action()
+      if (isMobile) {
+        setActiveMenu(null)
+      }
+    },
+    [isMobile]
+  )
+
+  const [filter, setFilter] = useState('')
+
+  useEffect(() => {
+    if (activeMenu !== 'insert') {
+      setFilter('')
+    }
+  }, [activeMenu])
+
+  // Handler for import file changes
+  const handleImportFileChange = useCallback(
+    (format: string) => {
+      return (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (e.target.files?.[0]) {
+          props.onImport?.(format, e.target.files[0])
+          e.target.value = '' // Reset input
+        }
+      }
+    },
+    [props]
+  )
+
+  const quickTypes = props.availableTypes.slice(0, 5)
+  const otherTypes = props.availableTypes.filter(
+    (t) =>
+      t.label.toLowerCase().includes(filter.toLowerCase()) &&
+      (!filter ? !quickTypes.includes(t) : true)
+  )
+
+  return (
+    <div className="top-menu" ref={menuRef}>
+      {/* Mobile overlay for tap-outside dismiss */}
+      {isMobile && activeMenu && <div className="menu-overlay" onClick={closeMenu} />}
+
+      <div className="menu-bar">
+        <div
+          className="menu-group"
+          onMouseEnter={() => handleMouseEnter('file')}
+          onMouseLeave={handleMouseLeave}
+        >
+          <button
+            className={`menu-btn ${activeMenu === 'file' ? 'active' : ''}`}
+            onClick={() => handleMenuClick('file')}
+          >
+            File
+          </button>
+          {activeMenu === 'file' && (
+            <div className="dropdown">
+              {isMobile && (
+                <div className="dropdown-header">
+                  <span>File</span>
+                  <button className="dropdown-close" onClick={closeMenu}>
+                    ✕
+                  </button>
+                </div>
+              )}
+
+              {/* Dynamic Export Plugins */}
+              {props.exportPlugins && props.exportPlugins.length > 0 ? (
+                props.exportPlugins.map((plugin) => (
+                  <button
+                    key={plugin.format}
+                    onClick={() => handleMenuItemClick(() => props.onExport?.(plugin.format))}
+                  >
+                    {plugin.menuLabel}{' '}
+                    {plugin.format === 'json' &&
+                      props.unsavedCount > 0 &&
+                      `(${props.unsavedCount}*)`}
+                  </button>
+                ))
+              ) : (
+                <>
+                  <button onClick={() => handleMenuItemClick(props.onExportJSON)}>
+                    Export JSON {props.unsavedCount > 0 && `(${props.unsavedCount}*)`}
+                  </button>
+                  <button onClick={() => handleMenuItemClick(props.onExportSnapshot)}>
+                    Export Snapshot (HTML)
+                  </button>
+                </>
+              )}
+
+              <div className="separator" />
+
+              {/* Dynamic Import Plugins */}
+              {props.importPlugins && props.importPlugins.length > 0 ? (
+                props.importPlugins.map((plugin) => (
+                  <div key={plugin.format}>
+                    <button
+                      onClick={() =>
+                        handleMenuItemClick(() => {
+                          importFileInputRefs.current[plugin.format]?.click()
+                        })
+                      }
+                    >
+                      {plugin.menuLabel}
+                    </button>
+                    <input
+                      ref={(el) => {
+                        importFileInputRefs.current[plugin.format] = el
+                      }}
+                      type="file"
+                      accept={plugin.extensions.join(',')}
+                      onChange={handleImportFileChange(plugin.format)}
+                      style={{ display: 'none' }}
+                    />
+                  </div>
+                ))
+              ) : (
+                <button onClick={() => handleMenuItemClick(() => fileInputRef.current?.click())}>
+                  Import JSON...
+                </button>
+              )}
+
+              <button
+                onClick={() => handleMenuItemClick(props.onPurge)}
+                className="danger"
+                style={{ marginTop: 8 }}
+              >
+                Clear All
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div
+          className="menu-group"
+          onMouseEnter={() => handleMouseEnter('edit')}
+          onMouseLeave={handleMouseLeave}
+        >
+          <button
+            className={`menu-btn ${activeMenu === 'edit' ? 'active' : ''}`}
+            onClick={() => handleMenuClick('edit')}
+          >
+            Edit
+          </button>
+          {activeMenu === 'edit' && (
+            <div className="dropdown">
+              {isMobile && (
+                <div className="dropdown-header">
+                  <span>Edit</span>
+                  <button className="dropdown-close" onClick={closeMenu}>
+                    ✕
+                  </button>
+                </div>
+              )}
+              <button
+                onClick={() => handleMenuItemClick(props.onDelete)}
+                disabled={props.selectionCount === 0}
+              >
+                Delete Selection
+              </button>
+              <button
+                onClick={() => handleMenuItemClick(props.onConnect)}
+                disabled={props.selectionCount !== 2}
+              >
+                Connect Selected
+              </button>
+              {props.onGroup && (
+                <button
+                  onClick={() => handleMenuItemClick(props.onGroup)}
+                  disabled={props.selectionCount === 0}
+                >
+                  Group Selection
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div
+          className="menu-group"
+          onMouseEnter={() => handleMouseEnter('view')}
+          onMouseLeave={handleMouseLeave}
+        >
+          <button
+            className={`menu-btn ${activeMenu === 'view' ? 'active' : ''}`}
+            onClick={() => handleMenuClick('view')}
+          >
+            View
+          </button>
+          {activeMenu === 'view' && (
+            <div className="dropdown view-dropdown">
+              {isMobile && (
+                <div className="dropdown-header">
+                  <span>View</span>
+                  <button className="dropdown-close" onClick={closeMenu}>
+                    ✕
+                  </button>
+                </div>
+              )}
+
+              {/* Minimap Toggle - Moved to top for visibility */}
+              <button
+                className={`minimap-toggle ${props.showMinimap ? 'active' : ''}`}
+                onClick={() => handleMenuItemClick(props.onToggleMinimap)}
+              >
+                <span className="minimap-icon">
+                  <i className="fa-solid fa-map" />
+                </span>
+                <span className="minimap-label">Minimap</span>
+                <span className="pill-toggle">
+                  <span className={`pill-knob ${props.showMinimap ? 'on' : 'off'}`} />
+                </span>
+              </button>
+
+              <div className="separator" />
+
+              {/* Layout Settings Section */}
+              <div className="section-label">Layout</div>
+              <div className="layout-settings-container" onClick={(e) => e.stopPropagation()}>
+                <LayoutSettings
+                  algorithm={props.layoutAlgorithm}
+                  direction={props.layoutDirection}
+                  edgeRouting={props.edgeRouting}
+                  nodeSpacing={props.nodeSpacing}
+                  layerSpacing={props.layerSpacing}
+                  nodeCount={props.nodeCount}
+                  onAlgorithmChange={props.onLayoutAlgorithmChange}
+                  onDirectionChange={props.onLayoutDirectionChange}
+                  onEdgeRoutingChange={props.onEdgeRoutingChange}
+                  onNodeSpacingChange={props.onNodeSpacingChange}
+                  onLayerSpacingChange={props.onLayerSpacingChange}
+                  onApplyLayout={() => handleMenuItemClick(props.onLayout)}
+                  compact={isMobile}
+                />
+              </div>
+              <button onClick={() => handleMenuItemClick(props.onFit)}>Fit View</button>
+
+              <div className="separator" />
+              <div className="section-label">Theme</div>
+              <div className="dropdown-select">
+                <select
+                  value={props.theme}
+                  onChange={(e) => props.onThemeChange(e.target.value as TTheme)}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
+                  <option value="neutral">Neutral</option>
+                  <option value="blueprint">Blueprint</option>
+                  <option value="pastel">Pastel</option>
+                </select>
+              </div>
+
+              <div className="section-label">Background</div>
+              <div className="dropdown-select">
+                <select
+                  value={props.background}
+                  onChange={(e) => props.onBackgroundChange(e.target.value as TBackgroundPattern)}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <option value="dots">Dots</option>
+                  <option value="lines">Lines</option>
+                  <option value="cross">Cross</option>
+                  <option value="none">None</option>
+                </select>
+              </div>
+
+              <div className="section-label">Mermaid Theme</div>
+              <div className="dropdown-select">
+                <select
+                  value={props.mermaidTheme}
+                  onChange={(e) => props.onMermaidThemeChange(e.target.value as TMermaidTheme)}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <option value="default">Default</option>
+                  <option value="dark">Dark</option>
+                  <option value="forest">Forest</option>
+                  <option value="neutral">Neutral</option>
+                  <option value="base">Base</option>
+                </select>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div
+          className="menu-group"
+          onMouseEnter={() => handleMouseEnter('history')}
+          onMouseLeave={handleMouseLeave}
+        >
+          <button
+            className={`menu-btn ${activeMenu === 'history' ? 'active' : ''}`}
+            onClick={() => handleMenuClick('history')}
+          >
+            History
+          </button>
+          {activeMenu === 'history' && (
+            <div className="dropdown">
+              {isMobile && (
+                <div className="dropdown-header">
+                  <span>History</span>
+                  <button className="dropdown-close" onClick={closeMenu}>
+                    ✕
+                  </button>
+                </div>
+              )}
+              <button onClick={() => handleMenuItemClick(props.onUndo)}>Undo</button>
+              <button onClick={() => handleMenuItemClick(props.onRedo)}>Redo</button>
+              <div className="separator" />
+              <button onClick={() => handleMenuItemClick((props as any).onShowHistory)}>
+                Event Log...
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div
+          className="menu-group"
+          onMouseEnter={() => handleMouseEnter('insert')}
+          onMouseLeave={handleMouseLeave}
+        >
+          <button
+            className={`menu-btn ${activeMenu === 'insert' ? 'active' : ''}`}
+            onClick={() => handleMenuClick('insert')}
+          >
+            Insert
+          </button>
+          {activeMenu === 'insert' && (
+            <div className="dropdown insert-dropdown">
+              {isMobile && (
+                <div className="dropdown-header">
+                  <span>Insert Node</span>
+                  <button className="dropdown-close" onClick={closeMenu}>
+                    ✕
+                  </button>
+                </div>
+              )}
+              {quickTypes.map((t) => (
+                <button
+                  key={t.type}
+                  onClick={() => handleMenuItemClick(() => props.onAddNode(t.type))}
+                >
+                  <span
+                    style={{
+                      marginRight: 8,
+                      width: 16,
+                      display: 'inline-block',
+                      textAlign: 'center',
+                    }}
+                  >
+                    {t.icon?.startsWith('fa') ? <i className={t.icon} /> : t.icon || '🔹'}
+                  </span>
+                  {t.label}
+                </button>
+              ))}
+
+              <div className="separator" />
+
+              <div className="search-container">
+                <input
+                  className="menu-search"
+                  placeholder="Find other..."
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                  autoFocus={!isMobile}
+                  onClick={(e) => e.stopPropagation()}
+                />
+              </div>
+
+              {filter && (
+                <div className="filtered-list">
+                  {otherTypes.map((t) => (
+                    <button
+                      key={t.type}
+                      onClick={() => handleMenuItemClick(() => props.onAddNode(t.type))}
+                    >
+                      <span
+                        style={{
+                          marginRight: 8,
+                          width: 16,
+                          display: 'inline-block',
+                          textAlign: 'center',
+                        }}
+                      >
+                        {t.icon?.startsWith('fa') ? <i className={t.icon} /> : t.icon || '🔹'}
+                      </span>
+                      {t.label}
+                    </button>
+                  ))}
+                  {otherTypes.length === 0 && <div className="no-results">No matches</div>}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="toolbar-actions">
+        {props.selectionCount === 2 && (
+          <button className="action-btn primary" onClick={props.onConnect}>
+            Connect Nodes
+          </button>
+        )}
+        {props.selectionCount >= 2 && props.onGroup && (
+          <button className="action-btn secondary" onClick={props.onGroup}>
+            Group Nodes
+          </button>
+        )}
+        {props.selectionCount > 0 && (
+          <button className="action-btn" onClick={props.onDelete}>
+            Delete ({props.selectionCount})
+          </button>
+        )}
+      </div>
+
+      <input
+        type="file"
+        ref={fileInputRef}
+        style={{ display: 'none' }}
+        accept=".json"
+        onChange={(e) => {
+          if (e.target.files?.[0]) {
+            props.onImportJSON(e.target.files[0])
+            e.target.value = ''
+          }
+        }}
+      />
+
+      <style>{`
+        .top-menu {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          background: var(--panel, #fff);
+          border-bottom: 1px solid var(--muted, #ddd);
+          padding: 0 16px;
+          height: 48px;
+          box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+          position: sticky;
+          top: 0;
+          z-index: 2000; /* High z-index to stay above canvas */
+          white-space: nowrap; /* Prevent wrapping */
+        }
+        /* Hide scrollbar for cleaner look */
+        .top-menu::-webkit-scrollbar {
+            display: none;
+        }
+        .top-menu {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .menu-bar {
+          display: flex;
+          gap: 4px;
+        }
+        .menu-group {
+          position: relative;
+          height: 100%;
+          display: flex;
+          align-items: center;
+        }
+        .menu-btn {
+          background: none;
+          border: none;
+          padding: 8px 12px;
+          border-radius: 4px;
+          cursor: pointer;
+          font-weight: 500;
+          color: var(--ink, #333);
+          height: 32px;
+          display: flex;
+          align-items: center;
+        }
+        .menu-btn:hover, .menu-btn.active {
+          background: var(--bg, #f0f0f0);
+        }
+        .dropdown {
+          position: absolute;
+          top: 100%;
+          left: 0;
+          background: var(--panel, #fff);
+          border: 1px solid var(--muted, #ddd);
+          border-radius: 4px;
+          box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+          min-width: 200px;
+          padding: 4px 0;
+          display: flex;
+          flex-direction: column;
+          z-index: 1000;
+        }
+        
+        /* Mobile overlay for dismissing menus */
+        .menu-overlay {
+            display: none;
+        }
+        
+        /* Dropdown header for mobile */
+        .dropdown-header {
+            display: none;
+        }
+        
+        /* Minimap Toggle Button - Desktop Styles */
+        .minimap-toggle {
+          display: flex !important;
+          align-items: center;
+          justify-content: space-between;
+          padding: 12px 16px !important;
+          background: linear-gradient(to bottom, #f8f9fa, #ffffff) !important;
+          border: 2px solid #d1d5db !important;
+          border-radius: 10px !important;
+          margin: 4px 8px !important;
+          font-weight: 600 !important;
+          color: #374151 !important;
+          transition: all 0.2s ease !important;
+          box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;
+          text-align: left;
+          width: calc(100% - 16px) !important;
+          cursor: pointer;
+          box-sizing: border-box !important;
+        }
+        
+        .minimap-toggle:hover {
+          background: linear-gradient(to bottom, #ffffff, #f8f9fa) !important;
+          border-color: #9ca3af !important;
+          transform: translateY(-1px) !important;
+          box-shadow: 0 2px 6px rgba(0,0,0,0.08) !important;
+        }
+        
+        .minimap-toggle.active {
+          background: linear-gradient(to bottom, #1f2937, #111827) !important;
+          border-color: #374151 !important;
+          color: #ffffff !important;
+        }
+        
+        .minimap-toggle.active:hover {
+          background: linear-gradient(to bottom, #111827, #1f2937) !important;
+          border-color: #4b5563 !important;
+        }
+        
+        .minimap-toggle.active .minimap-icon {
+          color: #10b981 !important;
+        }
+        
+        .minimap-icon {
+          font-size: 16px;
+          margin-right: 10px;
+          display: inline-flex;
+          align-items: center;
+          color: #666;
+        }
+        
+        .minimap-label {
+          flex: 1;
+          font-size: 14px;
+        }
+        
+        /* Pill Toggle Switch */
+        .pill-toggle {
+          width: 44px;
+          height: 24px;
+          background: #cbd5e0;
+          border-radius: 12px;
+          position: relative;
+          transition: background 0.3s ease;
+          flex-shrink: 0;
+        }
+        
+        .minimap-toggle.active .pill-toggle {
+          background: #10b981;
+        }
+        
+        .pill-knob {
+          width: 20px;
+          height: 20px;
+          background: white;
+          border-radius: 50%;
+          position: absolute;
+          top: 2px;
+          left: 2px;
+          transition: transform 0.3s ease;
+          box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        .pill-knob.on {
+          transform: translateX(20px);
+        }
+        
+        @media (max-width: 768px) {
+            .top-menu {
+                overflow-x: auto;
+            }
+            
+            .menu-overlay {
+                display: block;
+                position: fixed;
+                top: 48px;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background: linear-gradient(to bottom, rgba(0,0,0,0.25), rgba(0,0,0,0.4));
+                z-index: 999;
+                backdrop-filter: blur(4px);
+                -webkit-backdrop-filter: blur(4px);
+            }
+            
+            .dropdown {
+                position: fixed;
+                top: 48px;
+                left: 0;
+                right: 0;
+                bottom: auto;
+                max-height: calc(100vh - 48px - 70px);
+                margin-top: 0;
+                width: 100%;
+                border-radius: 0 0 20px 20px;
+                border: none;
+                overflow-y: auto;
+                background: linear-gradient(to bottom, #fafafa, #ffffff);
+                box-shadow: 
+                    0 8px 30px rgba(0,0,0,0.12),
+                    0 4px 8px rgba(0,0,0,0.06);
+                z-index: 1001;
+                padding-bottom: 16px;
+            }
+            
+            .dropdown-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 16px 20px;
+                background: linear-gradient(to bottom, #f8f9fa, #f1f3f4);
+                border-bottom: 1px solid rgba(0,0,0,0.06);
+                position: sticky;
+                top: 0;
+                z-index: 1;
+            }
+            
+            .dropdown-header span {
+                font-weight: 700;
+                font-size: 18px;
+                color: #1a1a2e;
+                letter-spacing: -0.3px;
+            }
+            
+            .dropdown-close {
+                width: 36px !important;
+                min-width: 36px !important;
+                max-width: 36px !important;
+                height: 36px !important;
+                border-radius: 10px !important;
+                border: none !important;
+                background: rgba(0,0,0,0.06) !important;
+                color: #555 !important;
+                font-size: 18px !important;
+                font-weight: 400 !important;
+                cursor: pointer !important;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+                flex-shrink: 0 !important;
+                transition: all 0.2s ease !important;
+            }
+            
+            .dropdown-close:hover {
+                background: rgba(0,0,0,0.1) !important;
+            }
+            
+            .dropdown-close:active {
+                background: rgba(0,0,0,0.15) !important;
+                transform: scale(0.92) !important;
+            }
+            
+            .dropdown button:not(.dropdown-close):not(.advanced-toggle):not(.apply-layout-btn):not(.minimap-toggle), 
+            .dropdown-item {
+                padding: 14px 20px;
+                font-size: 16px;
+                font-weight: 500;
+                color: #2d3748;
+                border: none;
+                border-radius: 0;
+                min-height: 52px;
+                display: flex;
+                align-items: center;
+                margin: 0 12px;
+                border-radius: 12px;
+                transition: background 0.15s ease;
+            }
+            
+            /* Mobile Minimap Toggle */
+            .minimap-toggle {
+                min-height: 56px !important;
+                padding: 14px 20px !important;
+                margin: 4px 12px !important;
+                font-size: 16px !important;
+                box-shadow: 0 2px 8px rgba(0,0,0,0.08) !important;
+                background: linear-gradient(to bottom, #f8f9fa, #ffffff) !important;
+                border: 2px solid #d1d5db !important;
+                border-radius: 12px !important;
+                width: calc(100% - 24px) !important;
+                box-sizing: border-box !important;
+            }
+            
+            .minimap-toggle:hover {
+                background: linear-gradient(to bottom, #ffffff, #f8f9fa) !important;
+                border-color: #9ca3af !important;
+            }
+            
+            .minimap-toggle:active {
+                transform: scale(0.98) !important;
+            }
+            
+            .minimap-toggle.active {
+                background: linear-gradient(to bottom, #1f2937, #111827) !important;
+                border-color: #374151 !important;
+                color: #ffffff !important;
+            }
+            
+            .minimap-toggle.active:hover {
+                background: linear-gradient(to bottom, #111827, #1f2937) !important;
+                border-color: #4b5563 !important;
+            }
+            
+            .minimap-toggle.active .minimap-icon {
+                color: #10b981 !important;
+            }
+            
+            .minimap-toggle .minimap-icon {
+                font-size: 20px !important;
+                margin-right: 12px !important;
+            }
+            
+            .minimap-toggle .minimap-label {
+                font-size: 16px !important;
+                font-weight: 500 !important;
+            }
+            
+            .minimap-toggle .pill-toggle {
+                width: 48px !important;
+                height: 28px !important;
+            }
+            
+            .minimap-toggle .pill-knob {
+                width: 24px !important;
+                height: 24px !important;
+            }
+            
+            .minimap-toggle .pill-knob.on {
+                transform: translateX(20px) !important;
+            }
+            
+            .dropdown button:not(.dropdown-close):not(.advanced-toggle):not(.apply-layout-btn):not(.minimap-toggle):hover,
+            .dropdown-item:hover {
+                background: rgba(0,0,0,0.04);
+            }
+            
+            .dropdown button:not(.dropdown-close):not(.advanced-toggle):not(.apply-layout-btn):not(.minimap-toggle):active,
+            .dropdown-item:active {
+                background: rgba(0,0,0,0.08);
+            }
+            
+            .separator {
+                height: 1px;
+                background: linear-gradient(to right, transparent, rgba(0,0,0,0.08), transparent);
+                margin: 8px 20px;
+            }
+            
+            .section-label {
+                padding: 20px 20px 8px;
+                font-size: 11px;
+                font-weight: 700;
+                color: #6b7280;
+                text-transform: uppercase;
+                letter-spacing: 0.8px;
+                background: none;
+                border: none;
+            }
+            
+            .dropdown-select {
+                padding: 4px 20px 16px;
+                background: none;
+            }
+            
+            .dropdown-select select {
+                padding: 14px 16px;
+                font-size: 16px;
+                border-radius: 12px;
+                border: 1px solid #e5e7eb;
+                background: white;
+                box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+                font-weight: 500;
+                color: #374151;
+                transition: all 0.15s ease;
+                -webkit-appearance: none;
+                appearance: none;
+                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+                background-repeat: no-repeat;
+                background-position: right 12px center;
+                padding-right: 40px;
+            }
+            
+            .dropdown-select select:focus {
+                outline: none;
+                border-color: #16a34a;
+                box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
+            }
+            
+            .menu-group {
+                position: static;
+            }
+            
+            .view-dropdown {
+                min-width: 100%;
+                max-height: calc(100vh - 48px - 70px);
+            }
+            
+            .menu-btn {
+                padding: 8px 10px;
+                font-size: 14px;
+            }
+            
+            /* Layout settings container in mobile */
+            .layout-settings-container {
+                padding: 4px 8px;
+            }
+            
+            /* Override for Apply Layout button */
+            .dropdown .apply-layout-btn {
+                background: #18181b !important;
+                color: white !important;
+                border: none !important;
+                border-radius: 10px !important;
+                font-weight: 500 !important;
+                font-size: 15px !important;
+                padding: 14px 20px !important;
+                box-shadow: 0 2px 8px rgba(0,0,0,0.12) !important;
+                margin: 12px 0 !important;
+            }
+            
+            .dropdown .apply-layout-btn:active {
+                transform: scale(0.98) !important;
+                background: #27272a !important;
+            }
+            
+            /* Custom scrollbar for mobile dropdown */
+            .dropdown::-webkit-scrollbar {
+                width: 4px;
+            }
+            
+            .dropdown::-webkit-scrollbar-track {
+                background: transparent;
+            }
+            
+            .dropdown::-webkit-scrollbar-thumb {
+                background: rgba(0,0,0,0.15);
+                border-radius: 4px;
+            }
+            
+            /* Hide minimap toggle on mobile since minimap doesn't work on mobile */
+            .minimap-toggle {
+                display: none !important;
+            }
+        }
+        .dropdown button:not(.apply-layout-btn), .dropdown-item {
+          background: none;
+          border: none;
+          text-align: left;
+          padding: 8px 16px;
+          cursor: pointer;
+          color: #333;
+          font-size: 14px;
+          display: block;
+          width: 100%;
+          box-sizing: border-box;
+        }
+        
+        .dropdown button:not(.apply-layout-btn):not(.minimap-toggle), .dropdown-item {
+          background: none;
+          border: none;
+          text-align: left;
+          padding: 8px 16px;
+          cursor: pointer;
+          color: #333;
+          font-size: 14px;
+          display: block;
+          width: 100%;
+          box-sizing: border-box;
+        }
+        .dropdown button:not(.apply-layout-btn):not(.minimap-toggle):hover, .dropdown-item:hover {
+          background: #f5f5f5;
+        }
+        .dropdown button:not(.apply-layout-btn):not(.minimap-toggle):disabled {
+          color: #aaa;
+          cursor: default;
+        }
+        .dropdown button.danger {
+          color: #d32f2f;
+        }
+        .separator {
+          height: 1px;
+          background: #eee;
+          margin: 4px 0;
+        }
+        .section-label {
+          padding: 4px 16px;
+          font-size: 11px;
+          font-weight: 600;
+          color: #888;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+        }
+        
+        /* Desktop dropdown polish - only on larger screens */
+        @media (min-width: 769px) {
+          .dropdown {
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.12), 0 1px 4px rgba(0,0,0,0.08);
+            border: 1px solid rgba(0,0,0,0.06);
+            backdrop-filter: blur(8px);
+            background: rgba(255,255,255,0.98);
+          }
+        }
+        
+        .view-dropdown {
+          padding: 12px 0;
+        }
+        
+        /* Layout settings in desktop dropdown */
+        .layout-settings-container {
+          padding: 8px 16px;
+        }
+        
+        .layout-settings-container .setting-group {
+          margin-bottom: 8px;
+        }
+        
+        .layout-settings-container .setting-label {
+          font-size: 11px;
+          font-weight: 600;
+          color: #6b7280;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+          margin-bottom: 6px;
+        }
+        
+        .layout-settings-container .setting-select {
+          padding: 10px 14px;
+          border-radius: 10px;
+          border: 1px solid #e5e7eb;
+          background: linear-gradient(to bottom, #ffffff, #f9fafb);
+          font-size: 14px;
+          font-weight: 500;
+          color: #374151;
+          box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+          transition: all 0.15s ease;
+        }
+        
+        .layout-settings-container .setting-select:hover {
+          border-color: #d1d5db;
+        }
+        
+        .layout-settings-container .setting-select:focus {
+          outline: none;
+          border-color: #16a34a;
+          box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.1);
+        }
+        
+        .layout-settings-container .setting-description {
+          font-size: 12px;
+          color: #9ca3af;
+          margin-top: 4px;
+        }
+        .dropdown-select {
+          padding: 4px 8px;
+        }
+        .dropdown-select select {
+          width: 100%;
+          padding: 6px 8px;
+          border: 1px solid #ddd;
+          border-radius: 4px;
+          font-size: 13px;
+          background: white;
+          cursor: pointer;
+          color: #333;
+        }
+        .dropdown-select select:focus {
+          outline: none;
+          border-color: #0d47a1;
+        }
+        .view-dropdown {
+          min-width: 280px;
+          max-height: 80vh;
+          overflow-y: auto;
+        }
+        .search-container {
+            padding: 4px 8px;
+        }
+        .menu-search {
+            width: 100%;
+            padding: 6px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 13px;
+            box-sizing: border-box;
+        }
+        .menu-search:focus {
+            outline: none;
+            border-color: #0d47a1;
+        }
+        .filtered-list {
+            max-height: 200px;
+            overflow-y: auto;
+            border-top: 1px solid #eee;
+        }
+        .no-results {
+            padding: 8px 16px;
+            color: #999;
+            font-size: 13px;
+            font-style: italic;
+        }
+        .toolbar-actions {
+          display: flex;
+          gap: 8px;
+        }
+        .action-btn {
+          padding: 6px 12px;
+          border-radius: 4px;
+          border: 1px solid #ddd;
+          background: #fff;
+          cursor: pointer;
+          font-size: 13px;
+        }
+        .action-btn.primary {
+          background: #0d47a1;
+          color: white;
+          border: none;
+        }
+        .action-btn:hover {
+          background: #f5f5f5;
+        }
+        .action-btn.primary:hover {
+          background: #1565c0;
+        }
+      `}</style>
+    </div>
+  )
+}

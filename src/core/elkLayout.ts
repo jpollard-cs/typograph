@@ -1,6 +1,12 @@
 import ELK, { ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk.bundled.js'
 
-import type { TGraphState, TLayoutAlgorithm, TLayoutDirection, TEdgeRouting } from './graphSchema'
+import type {
+  TGraphState,
+  TGraphNode,
+  TLayoutAlgorithm,
+  TLayoutDirection,
+  TEdgeRouting,
+} from './graphSchema'
 
 const elk = new ELK()
 
@@ -107,7 +113,7 @@ export async function elkLayout(
 
   // Estimate node size based on label and expanded state
   // This could be enhanced to measure actual rendered size
-  const estimateNodeSize = (n: any) => {
+  const estimateNodeSize = (n: TGraphNode) => {
     const baseWidth = 220
     const baseHeight = 64
     // If node has description and might be expanded, allocate more space
@@ -325,50 +331,15 @@ export async function elkLayout(
           const edge = e
           const section = sections[0]
 
-          const sourceNodeAbsolute = absoluteBounds.get(edge.sources[0])
-          const targetNodeAbsolute = absoluteBounds.get(edge.targets[0])
+          const startPoint = section.startPoint
+          const endPoint = section.endPoint
 
-          if (sourceNodeAbsolute && targetNodeAbsolute) {
-            const startPoint = section.startPoint
-            const endPoint = section.endPoint
+          const sourceSide = getSide(edge.sources[0], startPoint, 'source')
+          const targetSide = getSide(edge.targets[0], endPoint, 'target')
 
-            // Helper to determine side based on angle from center
-            const getSideForPoint = (
-              px: number,
-              py: number,
-              bounds: { x: number; y: number; width: number; height: number },
-              type: 'source' | 'target'
-            ) => {
-              const cx = bounds.x + bounds.width / 2
-              const cy = bounds.y + bounds.height / 2
-
-              const dx = px - cx
-              const dy = py - cy
-
-              const angle = Math.atan2(dy, dx) * (180 / Math.PI)
-
-              let side = 'right'
-              if (angle > 45 && angle <= 135) side = 'bottom'
-              else if (angle > 135 || angle <= -135) side = 'left'
-              else if (angle > -135 && angle <= -45) side = 'top'
-
-              return `${type}-${side}`
-            }
-
-            const sourceSide = getSideForPoint(
-              startPoint.x,
-              startPoint.y,
-              sourceNodeAbsolute,
-              'source'
-            )
-            const targetSide = getSideForPoint(endPoint.x, endPoint.y, targetNodeAbsolute, 'target')
-
-            edgeHandles[edge.id] = {
-              sourceHandle: sourceSide,
-              targetHandle: targetSide,
-            }
-          } else {
-            console.warn(`[ELK] Missing bounds for edge ${edge.id} source/target`)
+          edgeHandles[edge.id] = {
+            sourceHandle: sourceSide,
+            targetHandle: targetSide,
           }
         }
       }

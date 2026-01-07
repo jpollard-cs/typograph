@@ -27,6 +27,11 @@ export abstract class Entity<TId extends EntityId> implements IEntity<TId> {
     if (!(other instanceof Entity)) {
       return false
     }
-    return this._id.equals(other.id)
+    // Type guard: ensure other.id is an EntityId with equals method
+    const otherId = other.id as { equals?: (id: TId) => boolean }
+    if (!otherId.equals || typeof otherId.equals !== 'function') {
+      return false
+    }
+    return this._id.equals(other.id as TId)
   }
 }

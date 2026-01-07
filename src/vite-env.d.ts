@@ -8,6 +8,7 @@ interface ImportMetaEnv {
   readonly VITE_ENABLE_DEMO_PLUGINS?: string
 }
 
+// eslint-disable-next-line unused-imports/no-unused-vars
 interface ImportMeta {
   readonly env: ImportMetaEnv
 }

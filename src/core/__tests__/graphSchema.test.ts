@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 
-import { GraphDoc, GraphNode, DEFAULT_DOC } from '../graphSchema'
+import { DEFAULT_DOC } from '../defaultDoc'
+import { GraphDoc, GraphNode } from '../graphSchema'
 
 describe('graphSchema', () => {
   it('should validate a correct document', () => {

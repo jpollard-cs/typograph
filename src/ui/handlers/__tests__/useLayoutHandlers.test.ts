@@ -33,7 +33,7 @@ describe('useLayoutHandlers', () => {
   let mockApplyLayout: (updates: any[]) => void
 
   beforeEach(() => {
-    mockApplyLayout = vi.fn() as any
+    mockApplyLayout = vi.fn()
 
     mockDoc = {
       configuration: {
@@ -47,11 +47,11 @@ describe('useLayoutHandlers', () => {
         {
           id: { toString: () => '1' },
           toDTO: () => ({ id: '1', type: 'box', label: 'Node 1', position: { x: 0, y: 0 } }),
-        } as any,
+        } as unknown as import('../../../modules/diagram/domain/models/Node').Node,
         {
           id: { toString: () => '2' },
           toDTO: () => ({ id: '2', type: 'box', label: 'Node 2', position: { x: 0, y: 0 } }),
-        } as any,
+        } as unknown as import('../../../modules/diagram/domain/models/Node').Node,
       ],
       edges: [],
     } as Partial<GraphDocument>

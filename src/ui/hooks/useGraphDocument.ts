@@ -1,6 +1,8 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 
-import { getDefaultDocWithLayout, TTheme } from '../../core/graphSchema'
+import { getDefaultDocWithLayout } from '../../core/defaultDoc'
+import { TTheme, TGraphDoc } from '../../core/graphSchema'
+import { JsonObject } from '../../core/types/json'
 import { CollaborativeDiagramService } from '../../modules/diagram/application/services/CollaborativeDiagramService'
 import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
 import { DomainError } from '../../modules/diagram/domain/shared/DomainError'
@@ -47,6 +49,7 @@ function isTestEnvironment(): boolean {
 }
 
 export function useGraphDocument() {
+  console.log('useGraphDocument: Hook call')
   const [service, setService] = useState<CollaborativeDiagramService | null>(null)
   const [version, setVersion] = useState(0)
   const [error, setError] = useState<string | null>(null)
@@ -98,7 +101,9 @@ export function useGraphDocument() {
           return
         }
 
-        // Check if repository has existing data
+        console.log('useGraphDocument: Initializing repo', docId)
+        await repo.initialize(docId)
+        console.log('useGraphDocument: Repo initialized. Checking for existing data')
         const snapshot = repo.getSnapshot()
         const hasExistingData = snapshot.nodes.size > 0
 
@@ -106,7 +111,7 @@ export function useGraphDocument() {
 
         if (hasExistingData) {
           // Load configuration from metadata or fallback to default
-          let configuration = repo.getMetadata().configuration as any
+          let configuration = repo.getMetadata().configuration as TGraphDoc['configuration']
           if (!configuration || !configuration.nodeTypes) {
             const defaultDoc = await getDefaultDocWithLayout()
             configuration = defaultDoc.configuration
@@ -140,10 +145,13 @@ export function useGraphDocument() {
           return
         }
 
-        // Create collaborative service (handles repository connection internally)
+        console.log('useGraphDocument: Creating service with doc', { nodeCount: doc.nodes.size })
         const newService = new CollaborativeDiagramService(doc)
         currentService = newService
+        console.log('useGraphDocument: Connecting service to repo')
+        // Always migrate default state if repository is empty
         await newService.connect(repo, { migrateExistingState: !hasExistingData })
+        console.log('useGraphDocument: Service connected')
 
         // Check if unmounted during async operation
         if (!isMounted) {
@@ -154,6 +162,7 @@ export function useGraphDocument() {
 
         // Register in container
         container.current.setDiagramService(newService)
+        console.log('useGraphDocument: Service initialized', !!newService)
         serviceRef.current = newService
         setService(newService)
 
@@ -166,7 +175,7 @@ export function useGraphDocument() {
 
         setIsLoading(false)
       } catch (err) {
-        console.error('Failed to load graph:', err)
+        console.error('useGraphDocument: Failed to load graph:', err)
         if (isMounted) {
           setError(err instanceof Error ? err.message : 'Failed to load graph')
           setIsLoading(false)
@@ -178,16 +187,22 @@ export function useGraphDocument() {
 
     // Cleanup on unmount
     return () => {
+      console.log('useGraphDocument: useEffect cleanup')
       isMounted = false
-      isInitializedRef.current = false
-      currentService?.dispose()
-      currentRepo?.dispose()
+      isInitializedRef.current = false // Allow re-initialization if unmounted (e.g. StrictMode)
+      if (currentService) {
+        currentService.dispose()
+      }
+      if (currentRepo) {
+        currentRepo.dispose()
+      }
     }
   }, []) // Empty deps - only run once on mount
 
   // Expose service for E2E coverage and debugging
   useEffect(() => {
     if (service && typeof window !== 'undefined') {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access
       ;(window as any).graphService = service
     }
   }, [service])
@@ -199,7 +214,7 @@ export function useGraphDocument() {
     (nodeProps: {
       id?: string
       position: { x: number; y: number }
-      data: unknown
+      data: JsonObject
       type?: string
       label?: string
     }): boolean => {
@@ -242,7 +257,7 @@ export function useGraphDocument() {
       id: string,
       patch: {
         label?: string
-        data?: unknown
+        data?: JsonObject
         position?: { x: number; y: number }
         parentId?: string | null
       }

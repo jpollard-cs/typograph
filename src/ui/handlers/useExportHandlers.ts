@@ -40,13 +40,12 @@ export function useExportHandlers({ doc }: UseExportHandlersOptions): UseExportH
 
       try {
         const config = doc.configuration || DEFAULT_CONFIG
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-        const output = await plugin.export(GraphDocumentMapper.toDTO(doc), config as any)
+        const output = await plugin.export(GraphDocumentMapper.toDTO(doc), config as any) // eslint-disable-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         download(`diagram-${Date.now()}${plugin.extension}`, output)
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error(`Export failed for ${format}:`, err)
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-        alert(`Export failed: ${err.message}`)
+        const message = err instanceof Error ? err.message : 'Unknown error'
+        alert(`Export failed: ${message}`)
       }
     },
     [doc]

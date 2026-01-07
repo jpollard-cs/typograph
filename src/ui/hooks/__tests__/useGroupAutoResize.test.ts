@@ -1,6 +1,6 @@
 import { renderHook, act } from '@testing-library/react'
 import { Node, useReactFlow } from '@xyflow/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest'
 
 import { useGroupAutoResize } from '../useGroupAutoResize'
 
@@ -20,7 +20,7 @@ describe('useGroupAutoResize', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    ;(useReactFlow as any).mockReturnValue({
+    ;(useReactFlow as Mock).mockReturnValue({
       isNodeIntersecting: mockIsNodeIntersecting,
     })
   })
@@ -67,7 +67,7 @@ describe('useGroupAutoResize', () => {
     const draggedChild = { ...childNode, position: { x: 250, y: 80 } }
 
     act(() => {
-      result.current.onNodeDrag({} as any, draggedChild, [draggedChild])
+      result.current.onNodeDrag({} as React.MouseEvent, draggedChild, [draggedChild])
     })
 
     // During drag: ONLY dimension updates (no position shifts)
@@ -125,7 +125,7 @@ describe('useGroupAutoResize', () => {
     const draggedChild = { ...childNode, position: { x: 40, y: 350 } }
 
     act(() => {
-      result.current.onNodeDrag({} as any, draggedChild, [draggedChild])
+      result.current.onNodeDrag({} as React.MouseEvent, draggedChild, [draggedChild])
     })
 
     // During drag: ONLY dimension updates
@@ -176,7 +176,7 @@ describe('useGroupAutoResize', () => {
 
     act(() => {
       // DragStop allows shrinking AND position normalization
-      result.current.onNodeDragStop({} as any, childNode, [childNode])
+      result.current.onNodeDragStop({} as React.MouseEvent, childNode, [childNode])
     })
 
     // On dragStop with allowShrink: should normalize positions and shrink
@@ -245,7 +245,7 @@ describe('useGroupAutoResize', () => {
     const draggedChild = { ...childNode, position: { x: 250, y: 180 } }
 
     act(() => {
-      result.current.onNodeDrag({} as any, draggedChild, [draggedChild])
+      result.current.onNodeDrag({} as React.MouseEvent, draggedChild, [draggedChild])
     })
 
     // Should update parent dimensions
@@ -302,7 +302,7 @@ describe('useGroupAutoResize', () => {
     )
 
     act(() => {
-      result.current.onNodeDrag({} as any, childGroupNode, [childGroupNode])
+      result.current.onNodeDrag({} as React.MouseEvent, childGroupNode, [childGroupNode])
     })
 
     // During drag: only dimension updates (child at 80+300=380 exceeds 200)

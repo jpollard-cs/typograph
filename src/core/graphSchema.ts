@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { elkLayout } from './elkLayout'
+import { JsonObjectSchema, JsonValueOrUndefined } from './types/json'
 
 /**
  * HINT: Node type identifier - can be any string representing a domain concept
@@ -88,7 +88,7 @@ export const GraphNode = z.object({
         })
         .optional(),
     })
-    .passthrough() // Allow additional custom fields
+    .catchall(JsonValueOrUndefined) // Allow additional custom fields (strictly typed as JSON)
     .default({}),
 })
 
@@ -125,7 +125,7 @@ export const GraphEdge = z.object({
       arrowDirection: EdgeArrowDirectionEnum,
     })
     .optional(),
-  data: z.record(z.string(), z.any()).optional(),
+  data: JsonObjectSchema.optional(),
 })
 
 export const GraphState = z.object({
@@ -147,14 +147,154 @@ export const EventEnum = z.enum([
   'transaction',
 ])
 
-export const GraphEvent: z.ZodType<any> = z.lazy(() =>
-  z.object({
-    id: z.string(),
-    ts: z.number(),
-    actor: z.string().default('user'),
-    op: EventEnum,
-    payload: z.record(z.string(), z.any()).or(z.object({ events: z.array(GraphEvent) })),
-  })
+// Typed event payloads for each operation
+const AddNodePayload = z.object({
+  node: GraphNode.optional(),
+  id: z.string().optional(),
+  type: z.string().optional(),
+  label: z.string().optional(),
+  position: z.object({ x: z.number(), y: z.number() }).optional(),
+  data: GraphNode.shape.data.optional(),
+})
+
+const UpdateNodePayload = z.object({
+  id: z.string(),
+  patch: z
+    .object({
+      label: z.string().optional(),
+      type: z.string().optional(),
+      data: GraphNode.shape.data.optional(),
+      parentId: z.string().optional(),
+      position: z.object({ x: z.number(), y: z.number() }).optional(),
+    })
+    .catchall(JsonValueOrUndefined),
+})
+
+const MoveNodePayload = z.object({
+  id: z.string(),
+  position: z.object({ x: z.number(), y: z.number() }),
+})
+
+const RemoveNodePayload = z.object({
+  id: z.string(),
+})
+
+const AddEdgePayload = z.object({
+  edge: GraphEdge.optional(),
+  id: z.string().optional(),
+  source: z.string().optional(),
+  target: z.string().optional(),
+})
+
+const UpdateEdgePayload = z.object({
+  id: z.string(),
+  patch: z
+    .object({
+      label: z.string().optional(),
+      style: GraphEdge.shape.style.optional(),
+    })
+    .catchall(JsonValueOrUndefined)
+    .optional(),
+  style: GraphEdge.shape.style.optional(),
+})
+
+const RemoveEdgePayload = z.object({
+  id: z.string(),
+})
+
+const SetTitlePayload = z.object({
+  title: z.string(),
+})
+
+const SetThemePayload = z.object({
+  theme: z.string(),
+})
+
+const BulkUpdatePositionsPayload = z.object({
+  positions: z.record(z.string(), z.object({ x: z.number(), y: z.number() })),
+})
+
+// Base fields common to all events
+const EventBase = z.object({
+  id: z.string(),
+  ts: z.number(),
+  actor: z.string().default('user'),
+})
+
+// Discriminated union events - each op paired with its payload
+const AddNodeEvent = EventBase.extend({ op: z.literal('add_node'), payload: AddNodePayload })
+const UpdateNodeEvent = EventBase.extend({
+  op: z.literal('update_node'),
+  payload: UpdateNodePayload,
+})
+const MoveNodeEvent = EventBase.extend({ op: z.literal('move_node'), payload: MoveNodePayload })
+const RemoveNodeEvent = EventBase.extend({
+  op: z.literal('remove_node'),
+  payload: RemoveNodePayload,
+})
+const AddEdgeEvent = EventBase.extend({ op: z.literal('add_edge'), payload: AddEdgePayload })
+const UpdateEdgeEvent = EventBase.extend({
+  op: z.literal('update_edge'),
+  payload: UpdateEdgePayload,
+})
+const RemoveEdgeEvent = EventBase.extend({
+  op: z.literal('remove_edge'),
+  payload: RemoveEdgePayload,
+})
+const SetTitleEvent = EventBase.extend({ op: z.literal('set_title'), payload: SetTitlePayload })
+const SetThemeEvent = EventBase.extend({ op: z.literal('set_theme'), payload: SetThemePayload })
+const BulkUpdatePositionsEvent = EventBase.extend({
+  op: z.literal('bulk_update_positions'),
+  payload: BulkUpdatePositionsPayload,
+})
+
+// Non-recursive event union (all except transaction)
+const GraphEventNonRecursive = z.discriminatedUnion('op', [
+  AddNodeEvent,
+  UpdateNodeEvent,
+  MoveNodeEvent,
+  RemoveNodeEvent,
+  AddEdgeEvent,
+  UpdateEdgeEvent,
+  RemoveEdgeEvent,
+  SetTitleEvent,
+  SetThemeEvent,
+  BulkUpdatePositionsEvent,
+])
+
+// Export payload types for external use
+export type TAddNodePayload = z.infer<typeof AddNodePayload>
+export type TUpdateNodePayload = z.infer<typeof UpdateNodePayload>
+export type TMoveNodePayload = z.infer<typeof MoveNodePayload>
+export type TRemoveNodePayload = z.infer<typeof RemoveNodePayload>
+export type TAddEdgePayload = z.infer<typeof AddEdgePayload>
+export type TUpdateEdgePayload = z.infer<typeof UpdateEdgePayload>
+export type TRemoveEdgePayload = z.infer<typeof RemoveEdgePayload>
+export type TSetTitlePayload = z.infer<typeof SetTitlePayload>
+export type TSetThemePayload = z.infer<typeof SetThemePayload>
+export type TBulkUpdatePositionsPayload = z.infer<typeof BulkUpdatePositionsPayload>
+
+// Transaction event with recursive events
+interface TransactionEventType {
+  id: string
+  ts: number
+  actor: string
+  op: 'transaction'
+  payload: { events: TGraphEvent[] }
+}
+
+// Full event type including transactions
+export type TGraphEvent = z.infer<typeof GraphEventNonRecursive> | TransactionEventType
+
+// Zod schema for validation (uses lazy for recursion)
+export const GraphEvent: z.ZodType<TGraphEvent> = z.lazy(() =>
+  z.union([
+    GraphEventNonRecursive,
+    EventBase.extend({
+      op: z.literal('transaction'),
+      payload: z.object({ events: z.array(GraphEvent) }),
+    }),
+  ])
 )
 
 /**
@@ -213,6 +353,26 @@ export const LayoutDirectionEnum = z.enum(['RIGHT', 'DOWN', 'LEFT', 'UP']).defau
 export const EdgeRoutingEnum = z.enum(['ORTHOGONAL', 'POLYLINE', 'SPLINES']).default('ORTHOGONAL')
 
 /**
+ * Configuration for a custom node type
+ */
+export const NodeTypeConfig = z.object({
+  type: z.string(),
+  label: z.string(),
+  style: z
+    .object({
+      bgColor: z.string().optional(),
+      textColor: z.string().optional(),
+      borderColor: z.string().optional(),
+      /** HINT: Default shape for all nodes of this type */
+      shape: NodeShapeEnum.optional(),
+    })
+    .optional(),
+  icon: z.string().optional(),
+})
+
+export type TNodeTypeConfig = z.infer<typeof NodeTypeConfig>
+
+/**
  * Complete graph document with metadata, configuration, and event history
  */
 export const GraphDoc = z.object({
@@ -225,24 +385,7 @@ export const GraphDoc = z.object({
   events: z.array(GraphEvent).default([]),
   configuration: z
     .object({
-      nodeTypes: z
-        .array(
-          z.object({
-            type: z.string(),
-            label: z.string(),
-            style: z
-              .object({
-                bgColor: z.string().optional(),
-                textColor: z.string().optional(),
-                borderColor: z.string().optional(),
-                /** HINT: Default shape for all nodes of this type */
-                shape: NodeShapeEnum.optional(),
-              })
-              .optional(),
-            icon: z.string().optional(),
-          })
-        )
-        .optional(),
+      nodeTypes: z.array(NodeTypeConfig).optional(),
       /** HINT: Visual preferences for diagram presentation */
       appearance: z
         .object({
@@ -289,14 +432,22 @@ export const GraphDoc = z.object({
     })
     .optional(),
   templates: z.record(z.string(), GraphState).optional(),
-  metadata: z.record(z.string(), z.any()).optional(),
+  metadata: z
+    .object({
+      id: z.string().optional(),
+      userId: z.string().optional(),
+      createdAt: z.number().optional(),
+      updatedAt: z.number().optional(),
+    })
+    .catchall(JsonValueOrUndefined)
+    .optional(),
 })
 
 export type NodeType = z.infer<typeof NodeTypeEnum>
 export type TGraphNode = z.infer<typeof GraphNode>
 export type TGraphEdge = z.infer<typeof GraphEdge>
 export type TGraphState = z.infer<typeof GraphState>
-export type TGraphEvent = z.infer<typeof GraphEvent>
+// TGraphEvent is already exported earlier with discriminated union types
 export type TGraphDoc = z.infer<typeof GraphDoc>
 export type TTheme = z.infer<typeof ThemeEnum>
 export type TLayoutAlgorithm = z.infer<typeof LayoutAlgorithmEnum>
@@ -306,174 +457,3 @@ export type TBackgroundPattern = z.infer<typeof BackgroundPatternEnum>
 export type TNodeShape = z.infer<typeof NodeShapeEnum>
 export type TEdgeType = z.infer<typeof EdgeTypeEnum>
 export type TMermaidTheme = z.infer<typeof MermaidThemeEnum>
-
-export const DEFAULT_DOC: TGraphDoc = {
-  kind: 'orchestrator.graph',
-  version: '1.0.0',
-  title: 'AI Agent Orchestration Demo',
-  theme: 'light',
-  snapshot: {
-    nodes: [
-      {
-        id: 'n1',
-        type: 'agent',
-        label: 'AI Orchestrator',
-        position: { x: 0, y: 0 },
-        data: {
-          expanded: false,
-          description:
-            'Central orchestrator that coordinates all services and manages workflow.\n\n```mermaid\nflowchart LR\n    A[Request] --> B[Route]\n    B --> C[Execute]\n    C --> D[Response]\n```',
-        },
-      },
-      { id: 'n2', type: 'eventbus', label: 'Event Bus', position: { x: 0, y: 0 }, data: {} },
-      {
-        id: 'n3',
-        type: 'service',
-        label: 'Code Analysis',
-        position: { x: 0, y: 0 },
-        data: {
-          expanded: false,
-          description:
-            'Analyzes code structure and quality.\n\n```mermaid\nflowchart TB\n    Parse --> AST\n    AST --> Analyze\n    Analyze --> Report\n```',
-        },
-      },
-      { id: 'n4', type: 'service', label: 'Documentation', position: { x: 0, y: 0 }, data: {} },
-      {
-        id: 'n5',
-        type: 'tool',
-        label: 'GitHub API',
-        position: { x: 0, y: 0 },
-        data: {
-          expanded: false,
-          description:
-            'Interface to GitHub repositories and metadata.\n\n```mermaid\nsequenceDiagram\n    Client->>API: Request\n    API->>GitHub: Fetch\n    GitHub-->>API: Data\n    API-->>Client: Response\n```',
-        },
-      },
-      { id: 'n6', type: 'storage', label: 'Embeddings Store', position: { x: 0, y: 0 }, data: {} },
-      { id: 'n7', type: 'tool', label: 'Search Engine', position: { x: 0, y: 0 }, data: {} },
-      { id: 'n8', type: 'repo', label: 'Code Repository', position: { x: 0, y: 0 }, data: {} },
-      { id: 'n9', type: 'queue', label: 'Task Queue', position: { x: 0, y: 0 }, data: {} },
-      { id: 'n10', type: 'domain', label: 'Auth Service', position: { x: 0, y: 0 }, data: {} },
-    ],
-    edges: [
-      { id: 'e2-1', source: 'n2', target: 'n1', label: 'triggers', style: { animated: true } },
-      { id: 'e2-3', source: 'n2', target: 'n3', style: { animated: true } },
-      { id: 'e2-4', source: 'n2', target: 'n4', style: { animated: true } },
-      { id: 'e1-3', source: 'n1', target: 'n3', label: 'delegates', style: { animated: true } },
-      { id: 'e1-4', source: 'n1', target: 'n4', label: 'delegates', style: { animated: true } },
-      { id: 'e3-5', source: 'n3', target: 'n5', label: 'queries', style: { animated: true } },
-      { id: 'e1-6', source: 'n1', target: 'n6', label: 'stores', style: { animated: true } },
-      { id: 'e4-7', source: 'n4', target: 'n7', label: 'searches', style: { animated: true } },
-      { id: 'e5-8', source: 'n5', target: 'n8', label: 'reads', style: { animated: true } },
-      { id: 'e7-9', source: 'n7', target: 'n9', label: 'enqueues', style: { animated: true } },
-      {
-        id: 'e1-10',
-        source: 'n1',
-        target: 'n10',
-        label: 'authenticates',
-        style: { animated: true },
-      },
-      { id: 'e10-6', source: 'n10', target: 'n6', style: { animated: true } },
-      {
-        id: 'e6-3',
-        source: 'n6',
-        target: 'n3',
-        label: 'embeddings',
-        style: { animated: true, color: '#94a3b8' },
-      },
-    ],
-  },
-  events: [],
-  configuration: {
-    nodeTypes: [
-      {
-        type: 'agent',
-        label: 'Orchestrator',
-        style: { bgColor: '#ffffff', textColor: '#000000' },
-        icon: 'fa-solid fa-robot',
-      },
-      {
-        type: 'service',
-        label: 'Service',
-        style: { bgColor: '#e3f2fd', textColor: '#0d47a1' },
-        icon: 'fa-solid fa-microchip',
-      },
-      {
-        type: 'tool',
-        label: 'Tool',
-        style: { bgColor: '#f3e5f5', textColor: '#4a148c' },
-        icon: 'fa-solid fa-wrench',
-      },
-      {
-        type: 'repo',
-        label: 'Repository',
-        style: { bgColor: '#e8f5e9', textColor: '#1b5e20' },
-        icon: 'fa-brands fa-git-alt',
-      },
-      {
-        type: 'queue',
-        label: 'Message Queue',
-        style: { bgColor: '#fff3e0', textColor: '#e65100' },
-        icon: 'fa-solid fa-layer-group',
-      },
-      {
-        type: 'storage',
-        label: 'Vector Store',
-        style: { bgColor: '#fbe9e7', textColor: '#bf360c' },
-        icon: 'fa-solid fa-database',
-      },
-      {
-        type: 'domain',
-        label: 'Domain Service',
-        style: { bgColor: '#f9fbe7', textColor: '#827717' },
-        icon: 'fa-solid fa-cube',
-      },
-      {
-        type: 'eventbus',
-        label: 'Event Bus',
-        style: { bgColor: '#eceff1', textColor: '#263238' },
-        icon: 'fa-solid fa-bolt',
-      },
-    ],
-    appearance: {
-      background: 'dots',
-      defaultNodeShape: 'rounded',
-      defaultEdgeType: 'default',
-      mermaidTheme: 'default',
-    },
-    layout: {
-      algorithm: 'mrtree',
-      direction: 'RIGHT',
-      edgeRouting: 'POLYLINE',
-      nodeSpacing: 165,
-      layerSpacing: 250,
-    },
-  },
-}
-
-// Apply auto-layout to default doc on initialization
-export async function getDefaultDocWithLayout(): Promise<TGraphDoc> {
-  const { positions, edgeHandles } = await elkLayout(
-    DEFAULT_DOC.snapshot,
-    DEFAULT_DOC.configuration?.layout
-  )
-  const layoutedNodes = DEFAULT_DOC.snapshot.nodes.map((node) => ({
-    ...node,
-    position: positions[node.id] || node.position,
-  }))
-
-  const layoutedEdges = DEFAULT_DOC.snapshot.edges.map((edge) => ({
-    ...edge,
-    sourceHandle: edgeHandles[edge.id]?.sourceHandle,
-    targetHandle: edgeHandles[edge.id]?.targetHandle,
-  }))
-
-  return {
-    ...DEFAULT_DOC,
-    snapshot: {
-      ...DEFAULT_DOC.snapshot,
-      nodes: layoutedNodes,
-      edges: layoutedEdges,
-    },
-  }
-}

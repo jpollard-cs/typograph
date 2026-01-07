@@ -2,6 +2,7 @@ import { renderHook, act } from '@testing-library/react'
 import { ReactFlowProvider } from '@xyflow/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
+import { createStrictMockNode } from '../../__tests__/testUtils'
 import { useNodeHandlers } from '../useNodeHandlers'
 
 import type { GraphDocument } from '../../../modules/diagram/domain/models/GraphDocument'
@@ -25,17 +26,17 @@ describe('useNodeHandlers', () => {
   let mockAddEdge: (sourceId: string, targetId: string) => void
 
   beforeEach(() => {
-    mockAddNode = vi.fn() as any
-    mockRemoveNode = vi.fn() as any
-    mockRemoveNodes = vi.fn() as any
-    mockAddEdge = vi.fn() as any
+    mockAddNode = vi.fn()
+    mockRemoveNode = vi.fn()
+    mockRemoveNodes = vi.fn()
+    mockAddEdge = vi.fn()
 
     mockDoc = {
       nodes: [
         {
           id: { toString: () => '1' },
           position: { x: 100, y: 100 },
-        } as any,
+        } as unknown as import('../../../modules/diagram/domain/models/Node').Node,
       ],
     } as Partial<GraphDocument>
   })
@@ -68,9 +69,9 @@ describe('useNodeHandlers', () => {
 
   it('should delete selected nodes', () => {
     const rfNodes = [
-      { id: '1', selected: true },
-      { id: '2', selected: false },
-      { id: '3', selected: true },
+      createStrictMockNode({ id: '1', selected: true }),
+      createStrictMockNode({ id: '2', selected: false }),
+      createStrictMockNode({ id: '3', selected: true }),
     ]
 
     const { result } = renderHook(
@@ -95,9 +96,9 @@ describe('useNodeHandlers', () => {
 
   it('should calculate selection count', () => {
     const rfNodes = [
-      { id: '1', selected: true },
-      { id: '2', selected: false },
-      { id: '3', selected: true },
+      createStrictMockNode({ id: '1', selected: true }),
+      createStrictMockNode({ id: '2', selected: false }),
+      createStrictMockNode({ id: '3', selected: true }),
     ]
 
     const { result } = renderHook(

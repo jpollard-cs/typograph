@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 
-import { DEFAULT_DOC } from '../../core/graphSchema'
+import { DEFAULT_DOC } from '../../core/defaultDoc'
+import { TGraphDoc } from '../../core/graphSchema'
 import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
 import { GraphDocumentMapper } from '../../modules/diagram/infrastructure/mappers/GraphDocumentMapper'
 import { LocalStorageGraphRepository } from '../../modules/diagram/infrastructure/repositories/LocalStorageGraphRepository'
@@ -8,7 +9,7 @@ import { LocalStorageGraphRepository } from '../../modules/diagram/infrastructur
 // Mock User Service (since we didn't fully port User domain yet, just UserId)
 class LegacyUserServiceAdapter {
   async getCurrentUser() {
-    return { id: 'user_local', name: 'Guest' }
+    return Promise.resolve({ id: 'user_local', name: 'Guest' })
   }
 }
 
@@ -42,7 +43,7 @@ class LegacyGraphServiceAdapter {
     }
   }
 
-  async updateGraphContent(id: string, doc: any) {
+  async updateGraphContent(id: string, doc: TGraphDoc) {
     const domainDoc = GraphDocumentMapper.toDomain(doc)
     await this.repo.save(domainDoc)
   }

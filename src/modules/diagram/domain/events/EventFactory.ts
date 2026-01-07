@@ -1,20 +1,23 @@
 import {
+  EdgeCreatedEvent,
+  EdgeLabelUpdatedEvent,
+  EdgeRemovedEvent,
+  EdgeStyleUpdatedEvent,
   GraphDomainEvent,
   NodeCreatedEvent,
-  NodeMovedEvent,
-  NodeLabelUpdatedEvent,
   NodeDataUpdatedEvent,
+  NodeLabelUpdatedEvent,
+  NodeMovedEvent,
+  NodeParentUpdatedEvent,
   NodeRemovedEvent,
-  EdgeCreatedEvent,
-  EdgeRemovedEvent,
-  EdgeLabelUpdatedEvent,
-  EdgeStyleUpdatedEvent,
   TransactionEvent,
 } from './GraphDomainEvent'
 import { Edge } from '../models/Edge'
 import { Node } from '../models/Node'
 import { Position } from '../models/Position'
 import { generateId } from '../shared/IdGenerator'
+
+import type { JsonObject } from '../../../../core/types/json'
 
 export class EventFactory {
   static nodeCreated(node: Node): NodeCreatedEvent {
@@ -50,12 +53,25 @@ export class EventFactory {
     }
   }
 
-  static nodeDataUpdated(nodeId: string, data: any): NodeDataUpdatedEvent {
+  static nodeDataUpdated<T extends Partial<JsonObject>>(
+    nodeId: string,
+    data: T
+  ): NodeDataUpdatedEvent {
     return {
       type: 'NodeDataUpdated',
       id: generateId('evt_'),
       nodeId,
       data,
+      timestamp: Date.now(),
+    }
+  }
+
+  static nodeParentUpdated(nodeId: string, parentId: string | null): NodeParentUpdatedEvent {
+    return {
+      type: 'NodeParentUpdated',
+      id: generateId('evt_'),
+      nodeId,
+      parentId: parentId ?? undefined,
       timestamp: Date.now(),
     }
   }
@@ -74,16 +90,10 @@ export class EventFactory {
       type: 'EdgeCreated',
       id: generateId('evt_'),
       edgeId: edge.id.toString(),
-      sourceIds: { source: edge.source, target: edge.target },
-      timestamp: Date.now(),
-    }
-  }
-
-  static edgeRemoved(edgeId: string): EdgeRemovedEvent {
-    return {
-      type: 'EdgeRemoved',
-      id: generateId('evt_'),
-      edgeId,
+      sourceIds: {
+        source: edge.source,
+        target: edge.target,
+      },
       timestamp: Date.now(),
     }
   }
@@ -100,13 +110,27 @@ export class EventFactory {
 
   static edgeStyleUpdated(
     edgeId: string,
-    style: EdgeStyleUpdatedEvent['style']
+    style: {
+      dashed?: boolean
+      animated?: boolean
+      color?: string
+      width?: number
+    }
   ): EdgeStyleUpdatedEvent {
     return {
       type: 'EdgeStyleUpdated',
       id: generateId('evt_'),
       edgeId,
       style,
+      timestamp: Date.now(),
+    }
+  }
+
+  static edgeRemoved(edgeId: string): EdgeRemovedEvent {
+    return {
+      type: 'EdgeRemoved',
+      id: generateId('evt_'),
+      edgeId,
       timestamp: Date.now(),
     }
   }

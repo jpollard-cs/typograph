@@ -1,15 +1,12 @@
-import {
-  TGraphDoc,
-  TGraphNode,
-  TGraphEdge,
-  TGraphEvent,
-  DEFAULT_DOC,
-} from '../../../../core/graphSchema'
+import { DEFAULT_DOC } from '../../../../core/defaultDoc'
+import { TGraphDoc, TGraphNode, TGraphEdge, TGraphEvent } from '../../../../core/graphSchema'
 import { GraphDomainEvent } from '../../domain/events/GraphDomainEvent'
 import { Edge } from '../../domain/models/Edge'
 import { GraphDocument } from '../../domain/models/GraphDocument'
 import { Node } from '../../domain/models/Node'
 import { EdgeId } from '../../domain/shared/EntityId'
+
+import type { JsonObject } from '../../../../core/types/json'
 
 export class GraphDocumentMapper {
   /**
@@ -21,7 +18,7 @@ export class GraphDocumentMapper {
       type: dto.type,
       label: dto.label,
       position: dto.position,
-      data: dto.data,
+      data: dto.data as JsonObject,
       parentId: dto.parentId,
     })
     return result.isSuccess() ? result.getValue() : null
@@ -88,7 +85,7 @@ export class GraphDocumentMapper {
           type: n.type,
           label: n.label,
           position: n.position,
-          data: n.data,
+          data: n.data as JsonObject,
           parentId: n.parentId,
         })
         return result.isSuccess() ? result.getValue() : null
@@ -170,21 +167,27 @@ export class GraphDocumentMapper {
 
   private static mapEventToDomain(dto: TGraphEvent): GraphDomainEvent | null {
     switch (dto.op) {
-      case 'add_node':
+      case 'add_node': {
+        const nodeId = dto.payload.node?.id ?? dto.payload.id
+        const nodeType = dto.payload.node?.type ?? dto.payload.type ?? ''
+        const label = dto.payload.node?.label ?? dto.payload.label ?? ''
+        const position = dto.payload.node?.position ?? dto.payload.position
+        if (!nodeId || !position) return null // Required fields missing
         return {
           type: 'NodeCreated',
-          id: dto.id, // Preserve event ID
-          nodeId: dto.payload.node?.id || dto.payload.id, // Support varied payload shapes
-          nodeType: dto.payload.node?.type,
-          label: dto.payload.node?.label,
-          position: dto.payload.node?.position || dto.payload.position,
-          data: dto.payload.node?.data || dto.payload.data,
+          id: dto.id,
+          nodeId,
+          nodeType,
+          label,
+          position,
+          data: (dto.payload.node?.data ?? dto.payload.data) as JsonObject | undefined,
           timestamp: dto.ts,
         }
+      }
       case 'move_node':
         return {
           type: 'NodeMoved',
-          id: dto.id, // Preserve event ID
+          id: dto.id,
           nodeId: dto.payload.id,
           position: dto.payload.position,
           timestamp: dto.ts,
@@ -192,18 +195,23 @@ export class GraphDocumentMapper {
       case 'remove_node':
         return {
           type: 'NodeRemoved',
-          id: dto.id, // Preserve event ID
+          id: dto.id,
           nodeId: dto.payload.id,
           timestamp: dto.ts,
         }
-      case 'add_edge':
+      case 'add_edge': {
+        const edgeId = dto.payload.edge?.id ?? dto.payload.id
+        const source = dto.payload.edge?.source ?? dto.payload.source
+        const target = dto.payload.edge?.target ?? dto.payload.target
+        if (!edgeId || !source || !target) return null // Required fields missing
         return {
           type: 'EdgeCreated',
-          id: dto.id, // Preserve event ID
-          edgeId: dto.payload.edge?.id || dto.payload.id,
-          sourceIds: { source: dto.payload.edge?.source, target: dto.payload.edge?.target },
+          id: dto.id,
+          edgeId,
+          sourceIds: { source, target },
           timestamp: dto.ts,
         }
+      }
       case 'remove_edge':
         return {
           type: 'EdgeRemoved',
@@ -234,7 +242,7 @@ export class GraphDocumentMapper {
             type: 'NodeDataUpdated',
             id: dto.id, // Preserve event ID
             nodeId: dto.payload.id,
-            data: dto.payload.patch.data,
+            data: dto.payload.patch.data as Partial<JsonObject>,
             timestamp: dto.ts,
           }
         }
@@ -245,7 +253,7 @@ export class GraphDocumentMapper {
           return {
             type: 'TransactionCommitted',
             id: dto.id, // Preserve event ID
-            events: (dto.payload.events as TGraphEvent[])
+            events: dto.payload.events
               .map((e: TGraphEvent) => this.mapEventToDomain(e))
               .filter((e): e is GraphDomainEvent => e !== null),
             timestamp: dto.ts,
@@ -275,7 +283,7 @@ export class GraphDocumentMapper {
               type: domain.nodeType,
               label: domain.label,
               position: domain.position,
-              data: domain.data,
+              data: domain.data ?? {},
             },
           },
         }

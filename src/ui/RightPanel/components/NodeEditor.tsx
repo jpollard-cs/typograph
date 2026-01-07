@@ -5,8 +5,26 @@ import { ColorPicker } from '../../components'
 
 import type { TGraphDoc, TGraphNode } from '../../../core/graphSchema'
 
+export interface NodeEditorNode {
+  id: string
+  type: string
+  data: {
+    kind?: string
+    label?: string
+    description?: string
+    bgColor?: string
+    textColor?: string
+    borderColor?: string
+    contentBgColor?: string
+    customBgColor?: string
+    customTextColor?: string
+    [key: string]: unknown
+  }
+  [key: string]: unknown
+}
+
 export interface NodeEditorProps {
-  node: any
+  node: NodeEditorNode
   onChange: (id: string, patch: Partial<TGraphNode>) => void
   doc: TGraphDoc
 }
@@ -32,7 +50,7 @@ export function NodeEditor({ node, onChange, doc }: NodeEditorProps) {
     (e: React.ChangeEvent<HTMLSelectElement>) => {
       const newType = e.target.value
       onChange(node.id, {
-        type: newType as any,
+        type: newType,
         data: {
           ...node.data,
           kind: newType,
@@ -110,7 +128,7 @@ export function NodeEditor({ node, onChange, doc }: NodeEditorProps) {
 
       <div className="form-group">
         <label>Label</label>
-        <input className="input-field" value={node.data.label} onChange={handleLabelChange} />
+        <input className="input-field" value={node.data.label || ''} onChange={handleLabelChange} />
       </div>
 
       <DescriptionEditor

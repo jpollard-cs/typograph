@@ -28,7 +28,7 @@ describe('elkLayout', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     // Default mock implementation returns the graph as is (with positions)
-    mockLayout.mockImplementation(async (graph) => {
+    mockLayout.mockImplementation(async (graph: any) => {
       // Simulate ELK returning children with positions
       return {
         ...graph,
@@ -49,7 +49,7 @@ describe('elkLayout', () => {
     const children = graphPassedToElk.children
 
     expect(children).toHaveLength(2)
-    children.forEach((child: any) => {
+    children.forEach((child: { layoutOptions?: Record<string, string> }) => {
       // radial should NOT have org.eclipse.elk.portConstraints
       if (child.layoutOptions) {
         expect(child.layoutOptions['org.eclipse.elk.portConstraints']).toBeUndefined()
@@ -64,7 +64,7 @@ describe('elkLayout', () => {
     const children = graphPassedToElk.children
 
     expect(children).toHaveLength(2)
-    children.forEach((child: any) => {
+    children.forEach((child: { layoutOptions: Record<string, string> }) => {
       expect(child.layoutOptions).toBeDefined()
       // layered SHOULD have org.eclipse.elk.portConstraints
       expect(child.layoutOptions['org.eclipse.elk.portConstraints']).toBe('FIXED_SIDE')
@@ -74,7 +74,6 @@ describe('elkLayout', () => {
   it('should not explicitly set RADIAL_RADIUS for radial algorithm', async () => {
     await elkLayout(mockState, { algorithm: 'radial' })
 
-    const graphPassedToElk = mockLayout.mock.calls[0][0]
     // Check global layout options
     // The simplified test in previous version didn't check layoutOptions on the root
     // But we removed the specific radius line, so it shouldn't be there.

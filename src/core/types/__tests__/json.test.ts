@@ -74,9 +74,7 @@ describe('JSON Utilities', () => {
     })
 
     it('should throw on circular references', () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const circular: any = { name: 'test' }
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
       circular.self = circular
 
       expect(() => sanitizeForJson(circular)).toThrow('not JSON-serializable')
@@ -126,7 +124,10 @@ describe('JSON Utilities', () => {
 
     it('should return false for objects with non-JSON values', () => {
       expect(isJsonValue({ name: 'John', fn: () => {} })).toBe(false)
-      expect(isJsonValue({ name: 'John', undef: undefined })).toBe(false)
+    })
+
+    it('should return true for objects with undefined valus (omitted keys)', () => {
+      expect(isJsonValue({ name: 'John', undef: undefined })).toBe(true)
     })
 
     it('should handle nested structures', () => {
@@ -192,6 +193,11 @@ describe('JSON Utilities', () => {
     it('should validate nested objects', () => {
       const nested = { user: { name: 'John', data: { value: 42 } } }
       expect(JsonObjectSchema.parse(nested)).toEqual(nested)
+    })
+
+    it('should allow undefined values in objects', () => {
+      const obj = { name: 'John', optional: undefined }
+      expect(JsonObjectSchema.parse(obj)).toEqual(obj) // Zod preserves undefined in this schema
     })
   })
 })

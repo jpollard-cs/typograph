@@ -1,5 +1,5 @@
 import { Handle, Position, NodeToolbar, useStore, useReactFlow } from '@xyflow/react'
-import { memo, useState, useRef, useCallback } from 'react'
+import { memo, useRef, useCallback, useState } from 'react'
 import React from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -41,37 +41,18 @@ type Props = {
 }
 
 // Selector to get selection count from ReactFlow store - this prevents unnecessary re-renders
-const selectionCountSelector = (state: any) =>
-  state.nodes.filter((n: any) => n.selected).length +
-  state.edges.filter((e: any) => e.selected).length
+const selectionCountSelector = (state: {
+  nodes: { selected?: boolean }[]
+  edges: { selected?: boolean }[]
+}) => state.nodes.filter((n) => n.selected).length + state.edges.filter((e) => e.selected).length
 
-const badgeFor = (kind: string, types: any[]) => {
+const badgeFor = (kind: string, types: { type: string; icon?: string }[]) => {
   const t = types?.find((x) => x.type === kind)
   if (t?.icon) {
     if (t.icon.startsWith('fa')) return <i className={t.icon} />
     return t.icon
   }
-
-  switch (kind) {
-    case 'agent':
-      return '🤖'
-    case 'service':
-      return '🧩'
-    case 'tool':
-      return '🛠️'
-    case 'repo':
-      return '📦'
-    case 'queue':
-      return '📬'
-    case 'storage':
-      return '💾'
-    case 'domain':
-      return '🏷️'
-    case 'eventbus':
-      return '⚡'
-    default:
-      return '⬚'
-  }
+  return '⬚'
 }
 
 export const BoxNode = memo(({ data, selected, id }: Props) => {
@@ -119,13 +100,13 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
         selectThisNode()
       }
     },
-    [expanded, data.onToggleExpand, id, selected, selectThisNode]
+    [expanded, data, id, selected, selectThisNode]
   )
 
   const hasDescription = !!data.description
 
   const descRef = useRef<HTMLDivElement>(null)
-  const isOverflowing = useOverflow(descRef as React.RefObject<HTMLElement>, expanded)
+  const isOverflowing = useOverflow(descRef as React.RefObject<HTMLElement>, [expanded])
 
   // Use custom hooks for long-press and toolbar state
   const { isLongPressing, handleTouchStart, handleTouchEnd, handleTouchMove } = useLongPress({
@@ -140,14 +121,12 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   const {
     showNodeTypes,
     filter,
-    searchFocused,
     quickTypes,
     filteredTypes,
     handleAddConnection,
     handleBack,
     handleNodeTypeClick,
     setFilter,
-    setSearchFocused,
   } = useToolbarState({
     nodeTypes: allTypes,
     onAddNode: (type: string) => data.addNeighbor && data.addNeighbor(type, id, 'right'),
@@ -155,19 +134,35 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   })
 
   const handleDelete = () => {
-    data.onDeleteNode && data.onDeleteNode(id)
+    if (data.onDeleteNode) data.onDeleteNode(id)
   }
 
   const markdownComponents = React.useMemo(
     () => ({
-      code({ node, inline, className, children, ...props }: any) {
+      code({
+        node: _node,
+        inline,
+        className,
+        children,
+        ...props
+      }: React.HTMLAttributes<HTMLElement> & {
+        node?: unknown
+        inline?: boolean
+      }) {
         const match = /language-(\w+)/.exec(className || '')
         const isMermaid = match && match[1] === 'mermaid'
 
         if (!inline && isMermaid && (selected || expanded)) {
+          // Safely convert children to string for Mermaid
+          let childText = ''
+          if (typeof children === 'string') {
+            childText = children
+          } else if (typeof children === 'number' || typeof children === 'boolean') {
+            childText = String(children)
+          }
           return (
             <MermaidDiagram
-              code={String(children).replace(/\n$/, '')}
+              code={childText.replace(/\n$/, '')}
               className={nodeStyles['mermaid-node-preview']}
               onClick={(e) => e.stopPropagation()}
               theme={data.mermaidTheme}
@@ -392,7 +387,8 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
               className={nodeStyles['open-details-btn']}
               onClick={(e) => {
                 e.stopPropagation()
-                data.onOpenDetails && data.onOpenDetails(id)
+                e.stopPropagation()
+                if (data.onOpenDetails) data.onOpenDetails(id)
               }}
             >
               <svg

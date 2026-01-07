@@ -2,7 +2,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { ReactFlowProvider } from '@xyflow/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-import { NodeDetailsModal } from './NodeDetailsModal'
+import { NodeDetailsModal } from './shell/NodeDetailsModal'
 import { useOverflow } from '../hooks/useOverflow'
 import { BoxNode } from '../nodes/BoxNode'
 

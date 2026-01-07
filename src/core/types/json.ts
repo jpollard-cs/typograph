@@ -5,7 +5,7 @@ import { z } from 'zod'
  */
 export type JsonPrimitive = string | number | boolean | null
 export type JsonArray = JsonValue[]
-export type JsonObject = { [key: string]: JsonValue }
+export type JsonObject = { [key: string]: JsonValue | undefined }
 export type JsonValue = JsonPrimitive | JsonArray | JsonObject
 
 /**
@@ -36,8 +36,10 @@ export function isJsonValue(value: unknown): value is JsonValue {
   if (Array.isArray(value)) return value.every(isJsonValue)
   if (type === 'object') {
     // Objects with toJSON (like Date) are serializable
-    if (typeof (value as any).toJSON === 'function') return true
-    return Object.values(value as object).every(isJsonValue)
+    if (typeof (value as Record<string, unknown>).toJSON === 'function') return true
+    return Object.values(value as object)
+      .filter((v) => v !== undefined) // undefined values are omitted in JSON, so they are valid key checks
+      .every(isJsonValue)
   }
   return false
 }
@@ -48,7 +50,17 @@ export function isJsonValue(value: unknown): value is JsonValue {
 const jsonPrimitive = z.union([z.string(), z.number(), z.boolean(), z.null()])
 
 export const JsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
-  z.union([jsonPrimitive, z.array(JsonValueSchema), z.record(z.string(), JsonValueSchema)])
+  z.union([
+    jsonPrimitive,
+    z.array(JsonValueSchema),
+    z.record(z.string(), z.union([JsonValueSchema, z.undefined()])),
+  ])
 )
 
-export const JsonObjectSchema: z.ZodType<JsonObject> = z.record(z.string(), JsonValueSchema)
+/**
+ * Helper for schemas that allow JSON values or undefined (e.g., optional properties)
+ * Use with .catchall() to allow extra fields while maintaining type safety
+ */
+export const JsonValueOrUndefined = z.union([JsonValueSchema, z.undefined()])
+
+export const JsonObjectSchema: z.ZodType<JsonObject> = z.record(z.string(), JsonValueOrUndefined)

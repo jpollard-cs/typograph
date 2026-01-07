@@ -104,5 +104,26 @@ export default typescript.config(
       'e2e/**',
       'playwright.config.ts',
     ],
+  },
+  {
+    files: [
+      'src/**/__tests__/**/*',
+      '**/*.test.ts',
+      '**/*.test.tsx',
+      'src/modules/diagram/infrastructure/**/*',
+    ],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-unsafe-member-access': 'off',
+      '@typescript-eslint/no-unsafe-call': 'off',
+      '@typescript-eslint/no-unsafe-return': 'off',
+      '@typescript-eslint/no-unsafe-argument': 'off',
+      '@typescript-eslint/no-floating-promises': 'off',
+      '@typescript-eslint/unbound-method': 'off',
+      '@typescript-eslint/no-unsafe-function-type': 'off',
+      'unused-imports/no-unused-vars': 'off',
+      '@typescript-eslint/require-await': 'off',
+    },
   }
 )

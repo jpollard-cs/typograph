@@ -11,7 +11,7 @@ export class JsonExportPlugin implements IExportPlugin {
   menuLabel = 'Export JSON'
   extension = '.json'
 
-  async export(doc: TGraphDoc, _config: TTypographConfig): Promise<string> {
-    return JSON.stringify(doc, null, 2)
+  export(doc: TGraphDoc, _config: TTypographConfig): Promise<string> {
+    return Promise.resolve(JSON.stringify(doc, null, 2))
   }
 }

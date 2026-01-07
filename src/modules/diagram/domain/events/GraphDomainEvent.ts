@@ -1,5 +1,7 @@
 // --- Granular Events ---
 
+import type { JsonObject } from '../../../../core/types/json'
+
 export interface NodeCreatedEvent {
   type: 'NodeCreated'
   id: string // Event ID for persistence stability
@@ -7,7 +9,7 @@ export interface NodeCreatedEvent {
   nodeType: string
   label: string
   position: { x: number; y: number }
-  data: any
+  data: JsonObject | undefined
   timestamp: number
 }
 
@@ -32,7 +34,7 @@ export interface NodeDataUpdatedEvent {
   type: 'NodeDataUpdated'
   id: string // Event ID for persistence stability
   nodeId: string
-  data: any // Partial<NodeDataDTO>
+  data: Partial<JsonObject> // Partial node data update
   timestamp: number
 }
 export interface NodeParentUpdatedEvent {

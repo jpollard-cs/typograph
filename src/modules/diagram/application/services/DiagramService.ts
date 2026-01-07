@@ -7,6 +7,7 @@ import { NodeId, EdgeId } from '../../domain/shared/EntityId'
 import { GraphDocumentMapper } from '../../infrastructure/mappers/GraphDocumentMapper'
 
 import type { TGraphDoc, TGraphNode, TGraphEdge, TTheme } from '../../../../core/graphSchema'
+import type { JsonObject } from '../../../../core/types/json'
 
 type Subscriber = () => void
 
@@ -146,7 +147,7 @@ export class DiagramService {
   addNode(nodeProps: {
     id?: string
     position: { x: number; y: number }
-    data: any
+    data: JsonObject
     type?: string
     label?: string
   }): void {
@@ -242,7 +243,7 @@ export class DiagramService {
   /**
    * Update configuration
    */
-  updateConfiguration(config: any): void {
+  updateConfiguration(config: JsonObject): void {
     this.document.updateConfiguration(config)
     this.notify()
   }

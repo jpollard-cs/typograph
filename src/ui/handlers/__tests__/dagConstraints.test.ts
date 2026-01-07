@@ -75,12 +75,24 @@ describe('DAG Constraints Integration', () => {
 
     act(() => {
       // Drag Start
-      result.current.onNodeDragStart({} as any, groupA, [groupA])
+      result.current.onNodeDragStart({} as any, groupA as any, [groupA as any, groupB as any])
     })
 
     // Drag Update
     act(() => {
-      result.current.onNodeDrag({} as any, groupA, [groupA])
+      // Drag groupA over groupB
+      result.current.onNodeDrag({} as React.MouseEvent, groupA as any, [
+        groupA as any,
+        groupB as any,
+      ])
+    })
+
+    act(() => {
+      // Should handle drop
+      const handled = result.current.onNodeDragStop({} as React.MouseEvent, groupA as any, [
+        groupA as any,
+        groupB as any,
+      ])
     })
 
     // Expectation:
@@ -136,7 +148,7 @@ describe('DAG Constraints Integration', () => {
     mockGetIntersectingNodes.mockReturnValue([groupB]) // Intersects B (and maybe A, but B is smaller)
 
     act(() => {
-      result.current.onNodeDrag({} as any, groupC, [groupC])
+      result.current.onNodeDrag({} as any, groupC as any, [groupC as any])
     })
 
     // Should target groupB

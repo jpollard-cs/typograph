@@ -2,17 +2,12 @@ import * as React from 'react'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 
-import type { TGraphDoc } from '../core/graphSchema'
+import type { TGraphDoc, TNodeTypeConfig } from '../core/graphSchema'
 
 type Props = {
   doc: TGraphDoc
   onClose: () => void
-  onAddType: (typeDef: {
-    type: string
-    label: string
-    style: { bgColor: string; textColor: string }
-    icon?: string
-  }) => void
+  onAddType: (typeDef: TNodeTypeConfig) => void
   onDeleteType: (typeId: string) => void
 }
 
@@ -45,7 +40,7 @@ export function TypeManager({ doc, onClose, onAddType, onDeleteType }: Props) {
     onClose()
   }
 
-  const handleEdit = (t: any) => {
+  const handleEdit = (t: TNodeTypeConfig) => {
     setLabel(t.label)
     setBgColor(t.style?.bgColor || '#ffffff')
     setTextColor(t.style?.textColor || '#000000')

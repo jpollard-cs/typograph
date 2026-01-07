@@ -96,7 +96,7 @@ describe('GraphDocumentMapper', () => {
       // Find transaction event
       const transactionEvent = dto1.events.find((e) => e.op === 'transaction')
       if (transactionEvent && transactionEvent.payload.events) {
-        const nestedEventIds = transactionEvent.payload.events.map((e: any) => e.id)
+        const nestedEventIds = transactionEvent.payload.events.map((e) => e.id)
 
         // Round trip
         const restoredDoc = GraphDocumentMapper.toDomain(dto1)
@@ -106,9 +106,7 @@ describe('GraphDocumentMapper', () => {
         expect(restoredTransactionEvent).toBeDefined()
 
         if (restoredTransactionEvent && restoredTransactionEvent.payload.events) {
-          const restoredNestedEventIds = restoredTransactionEvent.payload.events.map(
-            (e: any) => e.id
-          )
+          const restoredNestedEventIds = restoredTransactionEvent.payload.events.map((e) => e.id)
           expect(restoredNestedEventIds).toEqual(nestedEventIds)
         }
       }
@@ -146,8 +144,10 @@ describe('GraphDocumentMapper', () => {
       const dtoEvent = GraphDocumentMapper['mapEventToDTO'](domainEvent)
 
       expect(dtoEvent.op).toBe('update_node')
-      expect(dtoEvent.payload.id).toBe('node-1')
-      expect(dtoEvent.payload.patch.data).toEqual({
+      // Type assertion needed since payload is discriminated union
+      const payload = dtoEvent.payload as { id: string; patch: { data: unknown } }
+      expect(payload.id).toBe('node-1')
+      expect(payload.patch.data).toEqual({
         description: 'Updated description',
         bgColor: '#ff0000',
         expanded: true,
@@ -231,7 +231,9 @@ describe('GraphDocumentMapper', () => {
         const dto = GraphDocumentMapper['mapEventToDTO'](event)
 
         expect(dto.op).toBe('update_node')
-        expect(dto.payload.patch.data).toEqual(data)
+        // Type assertion for discriminated union payload
+        const payload = dto.payload as { id: string; patch: { data: unknown } }
+        expect(payload.patch.data).toEqual(data)
       })
     })
 

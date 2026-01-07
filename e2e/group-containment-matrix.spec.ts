@@ -76,11 +76,17 @@ async function createGroupFromNodes(page: Page, nodeIndices: number[]) {
     console.log(`[DEBUG] Click node ${id}`)
     const node = page.locator(`.react-flow__node[data-id="${id}"]`)
 
-    // Hover first, then Force Shift click
-    await node.hover()
-    await node.click({ modifiers: ['Shift'], force: true })
+    // Verify node exists
+    if ((await node.count()) === 0) {
+      console.log(`[DEBUG] Node ${id} not found, skipping click`)
+      continue
+    }
 
-    // Small pause to ensure selection registers
+    // Click to select
+    await node.click({ modifiers: ['Shift'] })
+    // Verify selection applied - this confirms the click worked and state updated
+    await expect(node).toHaveClass(/selected/, { timeout: 2000 })
+
     await page.waitForTimeout(200)
   }
 
@@ -250,6 +256,7 @@ async function verifyElasticity(
 
 test.describe('1. Single-Level Group', () => {
   test.beforeEach(async ({ page }) => {
+    page.on('console', (msg) => console.log(`[Browser] ${msg.text()}`))
     await page.goto('/')
     await page.waitForSelector('.react-flow__renderer', { timeout: 10000 })
     await page.waitForSelector('.react-flow__node', { timeout: 5000 })

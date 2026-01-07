@@ -78,7 +78,7 @@ export class Node extends Entity<NodeId> {
     type: string
     label: string
     position: { x: number; y: number }
-    data?: any
+    data?: JsonObject
     parentId?: string
   }): Result<Node, DomainError> {
     const idResult = NodeId.fromString(props.id)
@@ -172,8 +172,8 @@ export class Node extends Entity<NodeId> {
       data: dataDTO,
       parentId: this._parentId,
       // Include dimensions from data for layout calculations
-      width: (dataDTO as any).width,
-      height: (dataDTO as any).height,
+      width: typeof dataDTO.width === 'number' ? dataDTO.width : undefined,
+      height: typeof dataDTO.height === 'number' ? dataDTO.height : undefined,
     }
   }
 

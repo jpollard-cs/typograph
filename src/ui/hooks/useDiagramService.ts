@@ -22,7 +22,7 @@ import { DiagramService } from '../../modules/diagram/application/services/Diagr
  * ```
  */
 export function useDiagramService(service: DiagramService) {
-  const [version, setVersion] = useState(service.getVersion())
+  const [_, setVersion] = useState(service.getVersion())
 
   useEffect(() => {
     // Subscribe to changes
@@ -35,5 +35,5 @@ export function useDiagramService(service: DiagramService) {
   }, [service])
 
   // Return the service itself - React will re-render when version changes
-  return useMemo(() => service, [service, version])
+  return useMemo(() => service, [service])
 }

@@ -1453,13 +1453,21 @@ Check the repository discussions for community-contributed plugins and share you
 
 ## Future Enhancements
 
-1. **Node Action Plugins** - Custom actions on nodes
-2. **Code Generator Plugins** - Generate code from diagrams
-3. **Validation Plugins** - Validate diagram structure
-4. **Transform Plugins** - Transform diagrams programmatically
-5. **Remote Plugins** - Load plugins from URLs or NPM packages
-6. **Plugin Marketplace** - Discover and install community plugins
-7. **Plugin Configuration UI** - Configure plugins from the UI
-8. **Streaming Exports** - Support for very large diagrams
-9. **Incremental Imports** - Import and merge with existing diagrams
-10. **Plugin Hooks** - Lifecycle hooks for advanced use cases
+### Completed
+
+- ✅ **Schema-Driven Node Types** - Icons/styling read from `configuration.nodeTypes` (merged into graph docs)
+
+### Planned
+
+1. **Graph Traversal Utility** - BFS/DFS walker with visitor pattern for plugins
+2. **Constraint Enforcement Plugins** - Validate `allowCycles`, `maxNestingDepth` on graph changes
+3. **Transform Plugins** - Apply bulk operations/rules (e.g., rename all nodes of type X)
+4. **Plugin Manifest Format** - JSON-based plugin discovery (file drops or URLs)
+5. **Node Action Plugins** - Custom actions on nodes
+6. **Code Generator Plugins** - Generate code from diagrams
+7. **Remote Plugins** - Load plugins from URLs or NPM packages
+8. **Plugin Marketplace** - Discover and install community plugins
+9. **Plugin Configuration UI** - Configure plugins from the UI
+10. **Streaming Exports** - Support for very large diagrams
+11. **Incremental Imports** - Import and merge with existing diagrams
+12. **Plugin Hooks** - Lifecycle hooks for advanced use cases

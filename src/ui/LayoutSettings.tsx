@@ -89,7 +89,7 @@ const STORAGE_KEY = 'diagram-manager.layoutSettings'
 function loadSettings(): AllAlgorithmSettings {
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
-    return saved ? JSON.parse(saved) : {}
+    return saved ? (JSON.parse(saved) as AllAlgorithmSettings) : {}
   } catch {
     return {}
   }
@@ -164,6 +164,7 @@ export function LayoutSettings({
         onLayerSpacingChange(settings.layerSpacing)
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [algorithm]) // Only run when algorithm changes
 
   // Save current settings when they change
@@ -185,7 +186,7 @@ export function LayoutSettings({
   useEffect(() => {
     const timeoutId = setTimeout(saveCurrentSettings, 500)
     return () => clearTimeout(timeoutId)
-  }, [direction, edgeRouting, nodeSpacing, layerSpacing])
+  }, [direction, edgeRouting, nodeSpacing, layerSpacing, saveCurrentSettings])
 
   const handleAlgorithmChange = (newAlgo: TLayoutAlgorithm) => {
     // Save current settings before switching

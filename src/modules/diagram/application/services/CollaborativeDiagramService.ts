@@ -63,7 +63,7 @@ export class CollaborativeDiagramService {
    * Connect to a state repository for real-time persistence.
    * This is an application-layer concern, not domain.
    */
-  async connect(
+  connect(
     repository: IGraphStateRepository,
     options?: CollaborativeDiagramServiceOptions
   ): Promise<void> {
@@ -83,9 +83,9 @@ export class CollaborativeDiagramService {
       // Clear undo stack after migration
       repository.getUndoRedoManager().clear()
     } else {
-      // Sync from repository state
       this.syncFromRepository()
     }
+    return Promise.resolve()
   }
 
   /**
@@ -315,7 +315,6 @@ export class CollaborativeDiagramService {
 
       // Record events for log visibility
       // Re-calculate impacted edges for logging purposes using current state (snapshot might be safer but local state is close enough for log)
-      const edgesToRemove = new Set<string>()
       // Note: In a real implementation we would track exactly what was removed based on snapshot
       // Here we approximate for the log
       for (const id of nodeIds) {

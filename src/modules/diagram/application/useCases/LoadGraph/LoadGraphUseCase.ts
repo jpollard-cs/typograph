@@ -26,8 +26,9 @@ export class LoadGraphUseCase {
       }
 
       return Result.ok(doc)
-    } catch (err: any) {
-      return Result.fail(DomainErrors.internalError(`Unexpected error: ${err.message}`))
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error'
+      return Result.fail(DomainErrors.internalError(`Unexpected error: ${message}`))
     }
   }
 }

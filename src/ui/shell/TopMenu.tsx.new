@@ -1,0 +1,261 @@
+import { Plus, Trash2, Download, Upload, History, Settings2, Layout, Share2 } from 'lucide-react'
+
+import { ResponsiveDropdownMenu } from '../ResponsiveDropdownMenu'
+
+import type { TTheme, TBackgroundPattern, TMermaidTheme } from '../../core/graphSchema'
+
+interface TopMenuProps {
+  onLayout: () => void
+  onFit: () => void
+  onAddNode: (type: string) => void
+  onDelete: () => void
+  onConnect: () => void
+  onGroup: () => void
+  onUndo: () => void
+  onRedo: () => void
+  onPurge: () => void
+  onExportJSON: () => void
+  onExportSnapshot: () => void
+  onImportJSON: (file: File) => void
+  onShowHistory: () => void
+  unsavedCount: number
+  selectionCount: number
+  showMinimap: boolean
+  onToggleMinimap: () => void
+  availableTypes: { type: string; label: string }[]
+
+  // Theme Interface
+  theme: TTheme
+  onThemeChange: (theme: TTheme) => void
+  background: TBackgroundPattern
+  onBackgroundChange: (bg: TBackgroundPattern) => void
+  mermaidTheme: TMermaidTheme
+  onMermaidThemeChange: (theme: TMermaidTheme) => void
+
+  // Layout Interface
+  layoutAlgorithm: string
+  onLayoutAlgorithmChange: (algo: string) => void
+  layoutDirection: string
+  onLayoutDirectionChange: (dir: string) => void
+  edgeRouting: string
+  onEdgeRoutingChange: (routing: string) => void
+  nodeSpacing?: number
+  onNodeSpacingChange: (spacing: number) => void
+  layerSpacing?: number
+  onLayerSpacingChange: (spacing: number) => void
+}
+
+export function TopMenu({
+  onLayout,
+  onFit,
+  onAddNode,
+  onDelete,
+  // onConnect, // used in menu
+  // onGroup, // used in menu
+  // onUndo,
+  // onRedo,
+  onPurge,
+  onExportJSON,
+  onExportSnapshot,
+  // onImportJSON, // used in menu
+  onShowHistory,
+  unsavedCount,
+  selectionCount,
+  // showMinimap,
+  // onToggleMinimap,
+  availableTypes,
+
+  theme,
+  onThemeChange,
+  background,
+  onBackgroundChange,
+  mermaidTheme,
+  onMermaidThemeChange,
+
+  layoutAlgorithm,
+  onLayoutAlgorithmChange,
+  layoutDirection,
+  onLayoutDirectionChange,
+  // edgeRouting,
+  // onEdgeRoutingChange,
+}: TopMenuProps) {
+  return (
+    <div className="h-14 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex items-center justify-between px-4 z-10 w-full">
+      {/* Left Group: Logo & Primary Actions */}
+      <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 font-semibold text-zinc-900 dark:text-zinc-100">
+          <div className="w-6 h-6 bg-blue-600 rounded-lg flex items-center justify-center text-white text-xs">
+            T
+          </div>
+          <span className="hidden sm:inline">Typograph</span>
+        </div>
+
+        <div className="h-6 w-px bg-zinc-200 dark:bg-zinc-800 mx-2" />
+
+        {/* Add Node Dropdown */}
+        <ResponsiveDropdownMenu
+          triggerLabel="Add Node"
+          trigger={
+            <button className="flex items-center gap-2 px-3 py-1.5 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-md hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors text-sm font-medium">
+              <Plus size={16} />
+              Add Node
+            </button>
+          }
+          sections={[
+            {
+              items: availableTypes.map((t) => ({
+                label: t.label,
+                onClick: () => onAddNode(t.type),
+              })),
+            },
+          ]}
+        />
+
+        {/* Edit Actions Group (visible when selection > 0) */}
+        {selectionCount > 0 && (
+          <div className="flex items-center gap-1 animate-in fade-in slide-in-from-left-2">
+            <button
+              onClick={onDelete}
+              className="p-2 hover:bg-red-50 text-zinc-500 hover:text-red-500 rounded transition-colors"
+              title="Delete Selection"
+            >
+              <Trash2 size={16} />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Center Group: Toolbar */}
+      <div className="hidden md:flex items-center gap-1 absolute left-1/2 -translate-x-1/2">
+        <div className="flex items-center p-1 bg-zinc-100 dark:bg-zinc-800/50 rounded-lg border border-zinc-200 dark:border-zinc-800">
+          {/* Layout Controls */}
+          <ResponsiveDropdownMenu
+            triggerLabel="Layout"
+            trigger={
+              <button
+                className="p-1.5 hover:bg-white dark:hover:bg-zinc-700 rounded-md text-zinc-600 dark:text-zinc-400 transition-colors"
+                title="Layout Settings"
+              >
+                <Layout size={16} />
+              </button>
+            }
+            sections={[
+              {
+                title: 'Actions',
+                items: [
+                  { label: 'Auto Layout', onClick: onLayout },
+                  { label: 'Fit View', onClick: onFit },
+                ],
+              },
+              {
+                title: `Algorithm: ${layoutAlgorithm}`,
+                items: [
+                  { label: 'Mrtree', onClick: () => onLayoutAlgorithmChange('mrtree') },
+                  { label: 'Layered (ELK)', onClick: () => onLayoutAlgorithmChange('layered') },
+                  { label: 'Force', onClick: () => onLayoutAlgorithmChange('force') },
+                ],
+              },
+              {
+                title: `Direction: ${layoutDirection}`,
+                items: [
+                  { label: 'Down', onClick: () => onLayoutDirectionChange('DOWN') },
+                  { label: 'Right', onClick: () => onLayoutDirectionChange('RIGHT') },
+                ],
+              },
+            ]}
+          />
+
+          <div className="w-px h-4 bg-zinc-300 dark:bg-zinc-700 mx-1" />
+
+          {/* Theme Controls */}
+          <ResponsiveDropdownMenu
+            triggerLabel="Theme"
+            trigger={
+              <button
+                className="p-1.5 hover:bg-white dark:hover:bg-zinc-700 rounded-md text-zinc-600 dark:text-zinc-400 transition-colors"
+                title="Theme Settings"
+              >
+                <Settings2 size={16} />
+              </button>
+            }
+            sections={[
+              {
+                title: `Theme: ${theme}`,
+                items: [
+                  { label: 'Light', onClick: () => onThemeChange('light') },
+                  { label: 'Dark', onClick: () => onThemeChange('dark') },
+                  { label: 'Blueprint', onClick: () => onThemeChange('blueprint') },
+                ],
+              },
+              {
+                title: `Background: ${background}`,
+                items: [
+                  { label: 'Dots', onClick: () => onBackgroundChange('dots') },
+                  { label: 'Lines', onClick: () => onBackgroundChange('lines') },
+                  { label: 'Cross', onClick: () => onBackgroundChange('cross') },
+                ],
+              },
+              {
+                title: `Mermaid: ${mermaidTheme}`,
+                items: [
+                  { label: 'Default', onClick: () => onMermaidThemeChange('default') },
+                  { label: 'Dark', onClick: () => onMermaidThemeChange('dark') },
+                  { label: 'Forest', onClick: () => onMermaidThemeChange('forest') },
+                  { label: 'Neutral', onClick: () => onMermaidThemeChange('neutral') },
+                ],
+              },
+            ]}
+          />
+        </div>
+      </div>
+
+      {/* Right Group: Document Actions */}
+      <div className="flex items-center gap-2">
+        <button
+          onClick={onShowHistory}
+          className="flex items-center gap-1.5 px-3 py-1.5 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-md transition-colors text-sm"
+        >
+          <History size={16} />
+          {unsavedCount > 0 ? (
+            <span className="text-amber-500 font-medium">Unsaved</span>
+          ) : (
+            <span className="hidden lg:inline">History</span>
+          )}
+        </button>
+
+        <ResponsiveDropdownMenu
+          triggerLabel="Export"
+          trigger={
+            <button className="flex items-center gap-2 px-3 py-1.5 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-md hover:opacity-90 transition-opacity text-sm font-medium">
+              <Share2 size={16} />
+              <span className="hidden sm:inline">Export</span>
+            </button>
+          }
+          sections={[
+            {
+              items: [
+                { label: 'Download JSON', onClick: onExportJSON, icon: <Download size={14} /> },
+                { label: 'Export Image', onClick: onExportSnapshot, disabled: true }, // TODO
+              ],
+            },
+            {
+              items: [
+                {
+                  label: 'Import File',
+                  onClick: () => document.getElementById('file-input')?.click(),
+                  icon: <Upload size={14} />,
+                },
+                {
+                  label: 'Clear All',
+                  onClick: onPurge,
+                  icon: <Trash2 size={14} />,
+                  disabled: false,
+                },
+              ],
+            },
+          ]}
+        />
+      </div>
+    </div>
+  )
+}

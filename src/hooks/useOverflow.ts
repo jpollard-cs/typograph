@@ -1,6 +1,6 @@
-import { useState, useEffect, RefObject, useCallback } from 'react'
+import { DependencyList, RefObject, useCallback, useEffect, useState } from 'react'
 
-export function useOverflow(ref: RefObject<HTMLElement>, dependency: any) {
+export function useOverflow(ref: RefObject<HTMLElement>, dependencies: DependencyList = []) {
   const [isOverflowing, setIsOverflowing] = useState(false)
 
   const checkOverflow = useCallback(() => {
@@ -36,7 +36,8 @@ export function useOverflow(ref: RefObject<HTMLElement>, dependency: any) {
       resizeObserver?.disconnect()
       window.removeEventListener('resize', checkOverflow)
     }
-  }, [dependency, checkOverflow])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- dependencies spread is intentional
+  }, [ref, checkOverflow, ...dependencies])
 
   return isOverflowing
 }

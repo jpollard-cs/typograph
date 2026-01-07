@@ -2,7 +2,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { ReactFlowProvider } from '@xyflow/react'
 import { describe, it, expect } from 'vitest'
 
-import { DEFAULT_DOC } from '../../core/graphSchema'
+import { DEFAULT_DOC } from '../../core/defaultDoc'
 import { RightPanel } from '../RightPanel'
 
 const renderRightPanel = (props = {}) => {

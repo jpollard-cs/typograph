@@ -20,8 +20,9 @@ function getNodesBounds(nodes: Node[]) {
     const y = node.position.y
     // CRITICAL: Trust explicit width/height if available (for Groups), fallback to measured (for auto-sized nodes)
     // We also check data.width/height as 'width' prop might be undefined in some store states
-    const w = Math.max(node.measured?.width ?? 0, node.width ?? 0, (node.data as any).width ?? 0)
-    const h = Math.max(node.measured?.height ?? 0, node.height ?? 0, (node.data as any).height ?? 0)
+    const nodeData = node.data as { width?: number; height?: number }
+    const w = Math.max(node.measured?.width ?? 0, node.width ?? 0, nodeData.width ?? 0)
+    const h = Math.max(node.measured?.height ?? 0, node.height ?? 0, nodeData.height ?? 0)
 
     if (x < minX) minX = x
     if (y < minY) minY = y
@@ -44,117 +45,130 @@ function getNodesBounds(nodes: Node[]) {
  * GroupNode - A container node for subgraphs/grouped nodes
  * Implementation: "Labeled Group" style with restricted drag handle and Internal Auto-Resize.
  */
-export const GroupNode = memo(({ id, data, selected, width, height }: NodeProps) => {
-  const isGroupSelected = (data as any).isGroupSelected
-  const isDragTarget = (data as any).isDragTarget
-  const isDragLeaving = (data as any).isDragLeaving
-  const nestingDepth = (data as any).nestingDepth || 0
-  const onResize = (data as any).onResize
-
-  const description = (data as any).description
-
-  // Select children of this group from internal store
-  // We use a selector to avoid unnecessary re-renders
-  const childNodes = useStore(
-    // CRITICAL: Include dragging nodes so the group expands dynamically AS you drag
-    (s) => s.nodes.filter((n) => n.parentId === id),
-    (a, b) =>
-      a.length === b.length &&
-      a.every(
-        (n, i) =>
-          n.id === b[i].id &&
-          n.position.x === b[i].position.x &&
-          n.position.y === b[i].position.y &&
-          n.width === b[i].width &&
-          n.height === b[i].height &&
-          (n.data as any).width === (b[i].data as any).width &&
-          (n.data as any).height === (b[i].data as any).height
-      )
-  )
-
-  // Calculate required dimensions
-  const minDimensions = useMemo(() => {
-    if (childNodes.length === 0) return { width: 200, height: 150 }
-
-    // Calculate bounds of children relative to parent
-    const bounds = getNodesBounds(childNodes as any) // Type cast for internal util
-
-    // PADDING
-    const PADDING = 20
-
-    // Required Width = Max(Child Right Edge) + Padding
-    const requiredWidth = bounds.x + bounds.width + PADDING
-    // Required Height = Max(Child Bottom Edge) + Padding
-    const requiredHeight = bounds.y + bounds.height + PADDING
-
-    return {
-      width: Math.max(200, requiredWidth),
-      height: Math.max(150, requiredHeight),
+export const GroupNode = memo(
+  ({ id, data, selected, width: _width, height: _height }: NodeProps) => {
+    const groupData = data as {
+      isGroupSelected?: boolean
+      isDragTarget?: boolean
+      isDragLeaving?: boolean
+      nestingDepth?: number
+      onResize?: (width: number, height: number) => void
+      description?: string
+      borderColor?: string
+      customBgColor?: string
+      contentBgColor?: string
+      customTextColor?: string
     }
-  }, [childNodes, id])
+    const isDragTarget = groupData.isDragTarget
+    const isDragLeaving = groupData.isDragLeaving
+    const nestingDepth = groupData.nestingDepth || 0
+    const onResize = groupData.onResize
 
-  return (
-    <div
-      className={`${styles['group-node']} ${nestingDepth > 0 ? styles['group-nested'] : ''} ${isDragTarget ? styles['drag-target'] : ''} ${isDragLeaving ? styles['drag-leaving'] : ''}`}
-      style={{
-        borderColor: (data as any).borderColor || (data as any).customBgColor || undefined,
-        // Use CSS minWidth/minHeight for IMMEDIATE visual resize
-        minWidth: minDimensions.width,
-        minHeight: minDimensions.height,
-      }}
-    >
-      <NodeResizer
-        minWidth={minDimensions.width}
-        minHeight={minDimensions.height}
-        isVisible={selected}
-        lineClassName={styles.resizer}
-        handleClassName={styles['resizer-handle']}
-        onResizeEnd={(_, params) => {
-          if (onResize) {
-            onResize(params.width, params.height)
-          }
-        }}
-      />
+    const description = groupData.description
 
-      {/* Header: The ONLY draggable area. Class 'group-drag-handle' is referenced in App.tsx */}
+    // Select children of this group from internal store
+    // We use a selector to avoid unnecessary re-renders
+    const childNodes = useStore(
+      // CRITICAL: Include dragging nodes so the group expands dynamically AS you drag
+      (s) => s.nodes.filter((n) => n.parentId === id),
+      (a, b) =>
+        a.length === b.length &&
+        a.every(
+          (n, i) =>
+            n.id === b[i].id &&
+            n.position.x === b[i].position.x &&
+            n.position.y === b[i].position.y &&
+            n.width === b[i].width &&
+            n.height === b[i].height &&
+            (n.data as { width?: number }).width === (b[i].data as { width?: number }).width &&
+            (n.data as { height?: number }).height === (b[i].data as { height?: number }).height
+        )
+    )
+
+    // Calculate required dimensions
+    const minDimensions = useMemo(() => {
+      if (childNodes.length === 0) return { width: 200, height: 150 }
+
+      // Calculate bounds of children relative to parent
+      const bounds = getNodesBounds(childNodes)
+
+      // PADDING
+      const PADDING = 20
+
+      // Required Width = Max(Child Right Edge) + Padding
+      const requiredWidth = bounds.x + bounds.width + PADDING
+      // Required Height = Max(Child Bottom Edge) + Padding
+      const requiredHeight = bounds.y + bounds.height + PADDING
+
+      return {
+        width: Math.max(200, requiredWidth),
+        height: Math.max(150, requiredHeight),
+      }
+    }, [childNodes])
+
+    return (
       <div
-        className={`${styles.header} group-drag-handle`}
+        className={`${styles['group-node']} ${nestingDepth > 0 ? styles['group-nested'] : ''} ${isDragTarget ? styles['drag-target'] : ''} ${isDragLeaving ? styles['drag-leaving'] : ''}`}
         style={{
-          backgroundColor: (data as any).customBgColor
-            ? `color-mix(in srgb, ${(data as any).customBgColor}, transparent 50%)`
-            : undefined,
-          color: (data as any).customTextColor || undefined,
+          borderColor: groupData.borderColor || groupData.customBgColor || undefined,
+          // Use CSS minWidth/minHeight for IMMEDIATE visual resize
+          minWidth: minDimensions.width,
+          minHeight: minDimensions.height,
         }}
       >
+        <NodeResizer
+          minWidth={minDimensions.width}
+          minHeight={minDimensions.height}
+          isVisible={selected}
+          lineClassName={styles.resizer}
+          handleClassName={styles['resizer-handle']}
+          onResizeEnd={(_, params) => {
+            if (onResize) {
+              onResize(params.width, params.height)
+            }
+          }}
+        />
+
+        {/* Header: The ONLY draggable area. Class 'group-drag-handle' is referenced in App.tsx */}
         <div
-          style={{ display: 'flex', alignItems: 'center', flex: 1, minWidth: 0, marginRight: 8 }}
+          className={`${styles.header} group-drag-handle`}
+          style={{
+            backgroundColor: groupData.customBgColor
+              ? `color-mix(in srgb, ${groupData.customBgColor}, transparent 50%)`
+              : undefined,
+            color: groupData.customTextColor || undefined,
+          }}
         >
           <div
-            className={styles.label}
-            style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+            style={{ display: 'flex', alignItems: 'center', flex: 1, minWidth: 0, marginRight: 8 }}
           >
-            {data.label as string}
+            <div
+              className={styles.label}
+              style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+            >
+              {data.label as string}
+            </div>
           </div>
+
+          {description && (
+            <div className={styles.description} title={description}>
+              {description}
+            </div>
+          )}
         </div>
 
-        {description && (
-          <div className={styles.description} title={description}>
-            {description}
-          </div>
-        )}
+        {/* Content: Non-draggable container for children */}
+        <div
+          className={styles.content}
+          style={{
+            backgroundColor: groupData.contentBgColor || undefined,
+          }}
+        >
+          {/* Child nodes render here via React Flow absolute positioning */}
+        </div>
       </div>
-
-      {/* Content: Non-draggable container for children */}
-      <div
-        className={styles.content}
-        style={{
-          backgroundColor: (data as any).contentBgColor || undefined,
-        }}
-      >
-        {/* Child nodes render here via React Flow absolute positioning */}
-      </div>
-    </div>
-  )
-})
+    )
+  }
+)
 
 GroupNode.displayName = 'GroupNode'

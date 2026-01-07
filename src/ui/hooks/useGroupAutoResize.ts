@@ -1,12 +1,26 @@
-import { Node, useReactFlow } from '@xyflow/react'
+import { Node } from '@xyflow/react'
 import React, { useCallback } from 'react'
 
+import { TGraphNode } from '../../core/graphSchema'
 import { Bounds, calculateNormalizationShift } from '../utils/groupContainmentUtils'
 
+import type { JsonObject } from '../../core/types/json'
+
 export interface UseGroupAutoResizeOptions {
-  domainUpdateNode: (id: string, patch: any) => void
+  domainUpdateNode: (id: string, patch: Partial<TGraphNode>) => void
   getRFNodes: () => Node[]
   nodes: Node[]
+}
+
+// Helper type for updates
+type NodeUpdate = {
+  label?: string
+  data?: JsonObject
+  position?: { x: number; y: number }
+  parentId?: string
+  measured?: { width: number; height: number }
+  width?: number
+  height?: number
 }
 
 const PADDING = 40
@@ -52,7 +66,7 @@ export function useGroupAutoResize({
   getRFNodes,
   nodes,
 }: UseGroupAutoResizeOptions) {
-  const { isNodeIntersecting } = useReactFlow()
+  // const { isNodeIntersecting } = useReactFlow()
 
   /**
    * Check if a group needs to be resized based on its children's positions.
@@ -68,8 +82,7 @@ export function useGroupAutoResize({
     (
       parentNodeId: string,
       allNodesMap: Map<string, Node>,
-      options: { allowShrink?: boolean; skipPositionShifts?: boolean } = {},
-      draggedNodeId?: string
+      options: { allowShrink?: boolean; skipPositionShifts?: boolean } = {}
     ) => {
       const { allowShrink = true, skipPositionShifts = false } = options
 
@@ -77,7 +90,7 @@ export function useGroupAutoResize({
       if (!parent || parent.type !== 'group') return
 
       // Skip resize if explicitly collapsed
-      if (parent.data && (parent.data as any).expanded === false) return
+      if (parent.data && (parent.data as { expanded?: boolean }).expanded === false) return
 
       const children = Array.from(allNodesMap.values()).filter((n) => n.parentId === parentNodeId)
 
@@ -214,7 +227,7 @@ export function useGroupAutoResize({
       }
 
       // Prepare updates
-      const updates: Record<string, any> = {}
+      const updates: Record<string, NodeUpdate> = {}
 
       // If children need shifting (expansion OR shrink-back)
       if (needsShift) {
@@ -287,12 +300,7 @@ export function useGroupAutoResize({
       allNodesMap.set(node.id, node)
 
       // During drag: allow dimension changes but NOT position shifts (prevents anchor drift)
-      checkGroupResize(
-        node.parentId,
-        allNodesMap,
-        { allowShrink: true, skipPositionShifts: true },
-        node.id
-      )
+      checkGroupResize(node.parentId, allNodesMap, { allowShrink: true, skipPositionShifts: true })
     },
     [checkGroupResize, getRFNodes]
   )

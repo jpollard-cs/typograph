@@ -130,7 +130,9 @@ export const MermaidDiagram = memo(function MermaidDiagram({
     // Debounce the render to avoid rapid re-renders
     // Use shorter debounce if we already have a render (user is typing)
     const debounceMs = hasRenderedRef.current ? 200 : 100
-    const timeoutId = setTimeout(render, debounceMs)
+    const timeoutId = setTimeout(() => {
+      void render()
+    }, debounceMs)
 
     return () => {
       cancelled = true

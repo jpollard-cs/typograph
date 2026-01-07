@@ -100,8 +100,8 @@ vi.mock('../../../modules/diagram/infrastructure/container', () => ({
 }))
 
 // Mock getDefaultDocWithLayout
-vi.mock('../../../core/graphSchema', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../core/graphSchema')>()
+vi.mock('../../../core/defaultDoc', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../../core/defaultDoc')>()
   return {
     ...original,
     getDefaultDocWithLayout: () =>

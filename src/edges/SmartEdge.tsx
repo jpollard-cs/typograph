@@ -4,17 +4,9 @@ import {
   getBezierPath,
   getSmoothStepPath,
   getStraightPath,
-  MarkerType,
   useStore,
   type EdgeProps,
 } from '@xyflow/react'
-// Helper to generate marker ID matching React Flow's internal format
-// Format: {rfId}__color={color}&type={markerType}
-function getMarkerUrl(marker: { type: MarkerType; color?: string }, rfId?: string): string {
-  const prefix = rfId ? `${rfId}__` : ''
-  const color = marker.color || '#000'
-  return `url('#${prefix}color=${color}&type=${marker.type}')`
-}
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 
 import styles from './styles/edge.module.css'
@@ -44,12 +36,12 @@ export function SmartEdge({
   targetPosition,
   style = {},
   markerEnd,
+  markerStart,
   label,
   selected,
   data,
   source,
   target,
-  ...rest
 }: EdgeProps) {
   const edgeData = data as SmartEdgeData | undefined
 
@@ -80,8 +72,8 @@ export function SmartEdge({
   })
 
   // Get all nodes from ReactFlow store for collision detection
-  const nodes = useStore((store) => store.nodes) || []
-  const transform = useStore((store) => store.transform) || [0, 0, 1]
+  const nodes = useStore((store) => store.nodes)
+  const transform = useStore((store) => store.transform)
 
   // Calculate label offset to avoid node collisions
   const labelOffset = useMemo(() => {
@@ -200,36 +192,15 @@ export function SmartEdge({
 
   const showToolbar = (isHovered || selected) && !isEditing
 
-  // Determine arrow markers based on arrowDirection style
-  const arrowDirection = edgeData?.arrowDirection || 'to-target'
-
-  // Resolve CSS variable to actual color for marker ID
-  const edgeColor = useMemo(() => {
-    const strokeColor = (style.stroke as string) || 'var(--accent)'
-
-    // If it's a CSS variable, resolve it
-    if (strokeColor.startsWith('var(')) {
-      const varName = strokeColor.match(/var\(([^)]+)\)/)?.[1]
-      if (varName) {
-        const computedColor = getComputedStyle(document.documentElement)
-          .getPropertyValue(varName)
-          .trim()
-        return computedColor || '#3b82f6' // Fallback blue
-      }
-    }
-    return strokeColor
-  }, [style.stroke])
-
   // Get the React Flow instance ID for marker URL generation
-  const rfId = useStore((store) => store.rfId)
 
   const markerConfig = useMemo(() => {
     // Use markers passed from parent (App.tsx) which handles the logic
     return {
       markerEnd: markerEnd,
-      markerStart: (rest as any).markerStart,
+      markerStart: markerStart,
     }
-  }, [markerEnd, (rest as any).markerStart])
+  }, [markerEnd, markerStart])
 
   return (
     <>
