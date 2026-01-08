@@ -170,6 +170,16 @@ export function Shell() {
     handleToggleGroupMode()
   }, [groupMode, handleToggleGroupMode, setLinkMode, setLinkModeFirstNode])
 
+  // Direct connect handler - connects 2 selected nodes without entering link mode
+  const handleConnectSelected = useCallback(() => {
+    const selectedNodes = rfNodes.filter((n) => n.selected)
+    if (selectedNodes.length === 2) {
+      // Use leftmost node as source for consistent directionality
+      const sorted = [...selectedNodes].sort((a, b) => a.position.x - b.position.x)
+      domainAddEdge(sorted[0].id, sorted[1].id)
+    }
+  }, [rfNodes, domainAddEdge])
+
   // Auto-Resize Hook - handles resize during drag events
   const {
     resizeGroup,
@@ -376,7 +386,7 @@ export function Shell() {
           onFit={() => void fitView({ padding: 0.2 })}
           onAddNode={handleAddNode}
           onDelete={handleDeleteSelection}
-          onConnect={handleToggleLinkModeExclusive}
+          onConnect={handleConnectSelected}
           onGroup={handleToggleGroupModeExclusive}
           onUndo={() => void domainUndo()}
           onRedo={() => void domainRedo()}
@@ -437,6 +447,7 @@ export function Shell() {
           onAddNode={handleAddNode}
           onDeleteSelected={handleDeleteSelection}
           onConnect={handleToggleLinkModeExclusive}
+          onConnectSelected={handleConnectSelected}
           linkMode={linkMode}
           onLinkModeChange={setLinkMode}
           linkModeSelectionCount={linkModeFirstNode ? 1 : 0}

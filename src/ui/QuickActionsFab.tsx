@@ -11,6 +11,7 @@ interface Props {
   onAddNode: (type: string) => void
   onDeleteSelected?: () => void
   onConnect?: () => void
+  onConnectSelected?: () => void // Direct connect when 2 nodes selected
   linkMode?: boolean
   onLinkModeChange?: (enabled: boolean) => void
   linkModeSelectionCount?: number
@@ -29,6 +30,7 @@ export function QuickActionsFab({
   onAddNode,
   onDeleteSelected,
   onConnect,
+  onConnectSelected,
   linkMode: externalLinkMode = false,
   onLinkModeChange,
   linkModeSelectionCount = 0,
@@ -149,11 +151,14 @@ export function QuickActionsFab({
   }, [linkMode, onLinkModeChange])
 
   const handleConnect = useCallback(() => {
-    if (onConnect) {
+    // If 2 nodes selected and we have direct connect handler, use it
+    if (selectionCount === 2 && onConnectSelected) {
+      onConnectSelected()
+    } else if (onConnect) {
       onConnect()
-      setIsExpanded(false)
     }
-  }, [onConnect])
+    setIsExpanded(false)
+  }, [onConnect, onConnectSelected, selectionCount])
 
   // Get quick types (first 4) and filtered other types
   const quickTypes = nodeTypes.slice(0, 4)
@@ -351,30 +356,6 @@ export function QuickActionsFab({
       {/* Main actions menu - Level 1 */}
       {isExpanded && !showNodeTypes && (
         <div className="fab-actions-list">
-          {/* Connect action - show if exactly 2 nodes are selected (normal mode) */}
-          {selectionCount === 2 && onConnect && !linkMode && (
-            <button
-              className="fab-action-item primary"
-              onClick={handleConnect}
-              title="Connect 2 selected nodes"
-            >
-              <span className="fab-action-icon">
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-                </svg>
-              </span>
-              <span className="fab-action-label">Connect Nodes</span>
-            </button>
-          )}
-
           {/* Delete action - only show if something is selected */}
           {selectionCount > 0 && onDeleteSelected && !linkMode && (
             <button
@@ -399,12 +380,21 @@ export function QuickActionsFab({
             </button>
           )}
 
-          {/* Link Mode toggle - only show when no nodes are selected or when already in link mode */}
-          {(selectionCount === 0 || linkMode) && onConnect && !groupMode && (
+          {/* Link Mode toggle / Connect Nodes button */}
+          {/* When 2 nodes selected: shows "Connect Nodes" and directly connects */}
+          {/* When 0-1 nodes selected: shows "Link Mode" to enter mode */}
+          {/* Hidden when group mode is active */}
+          {onConnect && !groupMode && (linkMode || selectionCount !== 1) && (
             <button
-              className={`fab-action-item ${linkMode ? 'active' : 'secondary'}`}
+              className={`fab-action-item ${linkMode ? 'active' : selectionCount === 2 ? 'primary' : 'secondary'}`}
               onClick={handleConnect}
-              title={linkMode ? 'Exit Link Mode' : 'Enter Link Mode to connect nodes'}
+              title={
+                linkMode
+                  ? 'Exit Link Mode'
+                  : selectionCount === 2
+                    ? 'Connect the 2 selected nodes'
+                    : 'Enter Link Mode to connect nodes'
+              }
             >
               <span className="fab-action-icon">
                 <svg
@@ -419,7 +409,9 @@ export function QuickActionsFab({
                   <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
                 </svg>
               </span>
-              <span className="fab-action-label">{linkMode ? '✓ Link Mode' : 'Link Mode'}</span>
+              <span className="fab-action-label">
+                {linkMode ? '✓ Link Mode' : selectionCount === 2 ? 'Connect Nodes' : 'Link Mode'}
+              </span>
             </button>
           )}
 
