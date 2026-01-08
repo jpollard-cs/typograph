@@ -1,5 +1,5 @@
 import { NodeChange, useEdgesState, useNodesState, useReactFlow } from '@xyflow/react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import '@xyflow/react/dist/style.css'
 
@@ -67,7 +67,9 @@ export function Shell() {
   const [showEventLog, setShowEventLog] = useState(false)
   const [activeNodeDetails, setActiveNodeDetails] = useState<DomainNode | null>(null)
   const [desktopPanelMode, setDesktopPanelMode] = useState<DesktopPanelMode>('quarter')
-  const [isTopMenuOpen] = useState(false)
+  // Note: isTopMenuOpen is currently always false but used by QuickActionsFab's hidden prop
+  // TODO: Wire this to actual TopMenu open state if needed in future
+  const isTopMenuOpen = false
 
   const [mobilePanelMode, setMobilePanelMode] = useState<'hidden' | 'half' | 'full'>('hidden')
 
@@ -123,6 +125,16 @@ export function Shell() {
   } = useLinkModeHandlers({ domainAddEdge })
 
   const [showPostGroupBanner, setShowPostGroupBanner] = useState(false)
+  const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // Cleanup banner timer on unmount
+  useEffect(() => {
+    return () => {
+      if (bannerTimerRef.current) {
+        clearTimeout(bannerTimerRef.current)
+      }
+    }
+  }, [])
 
   // Group mode handlers - for creating subgraphs via node selection
   const {
@@ -146,8 +158,8 @@ export function Shell() {
       } else {
         // Show banner
         setShowPostGroupBanner(true)
-        // Auto-hide after 5 seconds to not be annoying
-        setTimeout(() => setShowPostGroupBanner(false), 8000)
+        // Auto-hide after 8 seconds - store timer ID for cleanup
+        bannerTimerRef.current = setTimeout(() => setShowPostGroupBanner(false), 8000)
       }
     },
   })
@@ -299,7 +311,7 @@ export function Shell() {
       // Delegate auto-resizing to the hook (handles dimensions/position changes)
       // processNodeChanges(changes) // Moved to GroupNode component
     },
-    [domainRemoveNode, onNodesChangeRF, doc, rfNodes, domainUpdateNode]
+    [domainRemoveNode, onNodesChangeRF]
   )
 
   const handleTitleChange = useCallback((_t: string) => {

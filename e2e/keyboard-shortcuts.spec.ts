@@ -5,13 +5,11 @@ test.describe('Keyboard Shortcuts', () => {
 
   test.beforeEach(async ({ browser }) => {
     page = await browser.newPage()
+    // Clear persistent state before navigating to avoid stale data
     await page.goto('/')
-    // Wait for the diagram to load
-    await expect(page.locator('.react-flow__renderer')).toBeVisible()
-
-    // Clear any persistent state if necessary
     await page.evaluate(() => localStorage.clear())
     await page.reload()
+    // Wait for the diagram to load
     await expect(page.locator('.react-flow__renderer')).toBeVisible()
   })
 
