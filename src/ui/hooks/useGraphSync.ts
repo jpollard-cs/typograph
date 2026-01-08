@@ -1,0 +1,375 @@
+import { MarkerType } from '@xyflow/react'
+import { useCallback, useEffect, useMemo } from 'react'
+
+import { Edge as DomainEdge } from '../../modules/diagram/domain/models/Edge'
+import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
+import { Node as DomainNode } from '../../modules/diagram/domain/models/Node'
+import { AppEdge, AppNode } from '../../types/reactflow'
+
+interface UseGraphSyncProps {
+  doc: GraphDocument | undefined
+
+  version: number
+  setRFNodes: React.Dispatch<React.SetStateAction<AppNode[]>>
+  setRFEdges: React.Dispatch<React.SetStateAction<AppEdge[]>>
+  domainUpdateNode: (
+    id: string,
+    updates: Partial<Omit<DomainNode, 'data'>> & { data?: unknown }
+  ) => void
+  domainUpdateEdge: (id: string, updates: Partial<DomainEdge>) => void
+  domainRemoveEdge: (id: string) => void
+  // Interaction states for node styling
+  activeNodeDetails?: DomainNode | null
+  onOpenDetails: (id: string) => void
+  addNeighborWrapper: (id: string) => void
+  deleteNodeWrapper: (id: string) => void
+  handleStartLinkMode: (id: string) => void
+  handleLinkModeTap: (id: string) => void
+  linkMode: boolean
+  linkModeFirstNode: string | null
+  groupMode: boolean
+  groupModeNodes: Set<string>
+  dragTargetGroupId: string | null
+  dragLeavingGroupId: string | null
+}
+
+export function useGraphSync({
+  doc,
+  version,
+  setRFNodes,
+  setRFEdges,
+  domainUpdateNode,
+  domainUpdateEdge,
+  domainRemoveEdge,
+  onOpenDetails,
+  addNeighborWrapper,
+  deleteNodeWrapper,
+  handleStartLinkMode,
+  handleLinkModeTap,
+  linkMode,
+  linkModeFirstNode,
+  groupMode,
+  groupModeNodes,
+  dragTargetGroupId,
+  dragLeavingGroupId,
+}: UseGraphSyncProps) {
+  // Extract appearance config to stable values
+  const appearanceConfig = useMemo(
+    () => ({
+      mermaidTheme: doc?.configuration?.appearance?.mermaidTheme || 'default',
+      mermaidThemeVariables: doc?.configuration?.appearance?.mermaidThemeVariables,
+    }),
+    [
+      doc?.configuration?.appearance?.mermaidTheme,
+      doc?.configuration?.appearance?.mermaidThemeVariables,
+    ]
+  )
+
+  const toRFNode = useCallback(
+    (n: DomainNode): AppNode => {
+      const typeDef = doc?.configuration?.nodeTypes?.find((t) => t.type === n.type)
+
+      // Determine node type: use 'group' for nodes with a 'group' type or if they have children
+      const hasChildren = doc?.nodes.some((node) => node.parentId === n.id.toString())
+      const nodeType = n.type === 'group' || hasChildren ? 'group' : 'box'
+
+      // For group nodes, get dimensions from data if available
+      // NodeData.toDTO() reliably includes width/height (extracted from customData)
+      const isGroupNode = nodeType === 'group'
+
+      // Use toDTO() to get the full data object with customData merged
+      const dataDTO =
+        typeof n.data?.toDTO === 'function'
+          ? n.data.toDTO()
+          : (n.data as unknown as Record<string, unknown>)
+      let groupWidth = (dataDTO?.width as number) || undefined
+      let groupHeight = (dataDTO?.height as number) || undefined
+
+      if (isGroupNode && (!groupWidth || !groupHeight)) {
+        // Fallback size to prevent tiny nodes if data is missing
+        groupWidth = groupWidth || 300
+        groupHeight = groupHeight || 200
+      }
+
+      // Calculate nesting depth for z-index
+      // CRITICAL: Group nodes must render BELOW their children
+      // Otherwise the group background covers children and makes them unclickable
+      let nestingDepth = 0
+      let parentId = n.parentId
+      while (parentId && doc) {
+        nestingDepth++
+        const parent = doc.nodes.find((node) => node.id.toString() === parentId)
+        parentId = parent?.parentId
+      }
+
+      // Z-index strategy:
+      // - Groups at depth D get z-index = D * 1000
+      // - Non-group children at depth D get z-index = D * 1000 + 500
+      // Increased gap to prevent overlap issues
+      const zIndex = isGroupNode ? nestingDepth * 1000 : nestingDepth * 1000 + 500
+
+      // Clear orphaned parentId if parent doesn't exist
+      // This prevents ReactFlow "Parent node not found" errors
+      let effectiveParentId = n.parentId
+      if (effectiveParentId && doc) {
+        const parentExists = doc.nodes.some((node) => node.id.toString() === effectiveParentId)
+        if (!parentExists) {
+          effectiveParentId = undefined
+        }
+      }
+
+      return {
+        id: n.id.toString(),
+        type: nodeType,
+        position: { x: n.position.x, y: n.position.y },
+        zIndex, // Ensure proper layering of nested groups
+        parentId: effectiveParentId, // ReactFlow uses parentId for subgraphs
+        draggable: true, // Enable dragging
+        dragHandle: isGroupNode ? '.group-drag-handle' : undefined, // Restrict group dragging to header
+        // extent: n.parentId ? ('parent' as const) : undefined, // Removed to allow dragging out to detach
+        // Set explicit dimensions for group nodes
+        ...(isGroupNode && groupWidth ? { width: groupWidth } : {}),
+        ...(isGroupNode && groupHeight ? { height: groupHeight } : {}),
+        style: isGroupNode
+          ? {
+              width: groupWidth || 300,
+              height: groupHeight || 200,
+            }
+          : undefined,
+        data: {
+          label: n.label,
+          kind: n.type,
+          description: n.data.description,
+          bgColor: n.data.bgColor ?? typeDef?.style?.bgColor,
+          textColor: n.data.textColor ?? typeDef?.style?.textColor,
+          customBgColor: n.data.bgColor,
+          customTextColor: n.data.textColor,
+          borderColor: (dataDTO?.borderColor as string) || undefined,
+          contentBgColor: (dataDTO?.contentBgColor as string) || undefined,
+          // Dimensions for group nodes
+          height: groupHeight,
+          // Interactions
+
+          onOpenDetails,
+          selectionCount: 0, // Simplified for now
+          availableTypes: doc?.configuration?.nodeTypes || [],
+          mermaidTheme: appearanceConfig.mermaidTheme,
+          mermaidThemeVariables: appearanceConfig.mermaidThemeVariables,
+          // Handlers
+          addNeighbor: addNeighborWrapper,
+          onDeleteNode: deleteNodeWrapper,
+          onStartLinkMode: handleStartLinkMode,
+          onLinkModeTap: handleLinkModeTap,
+          linkMode: linkMode,
+          isLinkModeFirstNode: linkMode && linkModeFirstNode === n.id.toString(),
+          onResize: (width: number, height: number) => {
+            domainUpdateNode(n.id.toString(), { data: { width, height } })
+          },
+          // Phase 2: Group Mode Visual Feedback
+          isGroupSelected: groupMode && groupModeNodes.has(n.id.toString()),
+          // Drag-to-Group Feedback
+          isDragTarget: dragTargetGroupId === n.id.toString(),
+          isDragLeaving: dragLeavingGroupId === n.id.toString(),
+          nestingDepth,
+        },
+        selected: false, // Managed by RF internal state? No, controlled.
+      }
+    },
+    [
+      doc,
+      appearanceConfig,
+      onOpenDetails,
+      addNeighborWrapper,
+      deleteNodeWrapper,
+      handleStartLinkMode,
+      handleLinkModeTap,
+      linkMode,
+      linkModeFirstNode,
+      domainUpdateNode,
+      groupMode,
+      groupModeNodes,
+      dragTargetGroupId,
+      dragLeavingGroupId,
+    ]
+  )
+
+  const toRFEdge = useCallback(
+    (e: DomainEdge) => {
+      const arrowDirection = e.style?.arrowDirection || 'to-target'
+      const edgeColor = e.style?.color || 'var(--accent)'
+
+      // Only set default markerEnd if direction is to-target (default)
+      // SmartEdge will handle other directions
+      // Determine markers based on direction
+      const markerType = {
+        type: MarkerType.ArrowClosed,
+        color: edgeColor,
+      }
+
+      let markerEnd = undefined
+      let markerStart = undefined
+
+      if (arrowDirection === 'to-target' || arrowDirection === 'both') {
+        markerEnd = markerType
+      }
+      if (arrowDirection === 'to-source' || arrowDirection === 'both') {
+        markerStart = markerType
+      }
+
+      return {
+        id: e.id.toString(),
+        source: e.source,
+        target: e.target,
+        sourceHandle: e.sourceHandle,
+        targetHandle: e.targetHandle,
+        label: e.label ?? '',
+        type: 'smart' as const,
+        animated: e.style?.animated ?? true,
+        markerEnd,
+        markerStart,
+        style: {
+          strokeDasharray: e.style?.dashed ? '6 4' : undefined,
+          stroke: e.style?.color || 'var(--accent)',
+          strokeWidth: e.style?.width,
+        },
+        data: {
+          onDelete: domainRemoveEdge,
+          onLabelChange: (id: string, label: string) => domainUpdateEdge(id, { label }),
+          onStyleChange: (id: string, style: Record<string, unknown>) =>
+            domainUpdateEdge(id, { style: style as any }),
+          pathType: e.style?.type || 'default',
+          arrowDirection,
+        },
+      }
+    },
+    [domainRemoveEdge, domainUpdateEdge]
+  )
+
+  // Sync Domain -> RF
+  useEffect(() => {
+    if (!doc) return
+
+    setRFNodes((currentNodes) => {
+      const uiStateMap = new Map(
+        currentNodes.map((n) => [
+          n.id,
+          {
+            selected: n.selected,
+            dragging: n.dragging,
+            position: n.position,
+            width: n.width,
+            height: n.height,
+            measured: n.measured,
+            style: n.style,
+            parentId: n.parentId,
+          },
+        ])
+      )
+
+      // Sort nodes to ensure parents are always before children
+      // This fixes "Parent node not found" errors in React Flow
+      const sortedDomainNodes = [...doc.nodes]
+      const nodeMap = new Map(sortedDomainNodes.map((n) => [n.id.toString(), n]))
+      const visited = new Set<string>()
+      const result: typeof doc.nodes = []
+
+      const visit = (n: (typeof doc.nodes)[0]) => {
+        if (visited.has(n.id.toString())) return
+
+        // If this node has a parent, ensure parent is visited first
+        if (n.parentId) {
+          const parent = nodeMap.get(n.parentId)
+          if (parent) {
+            visit(parent)
+          } else {
+            // Orphaned node: parent doesn't exist
+            // We'll clear the parentId in toRFNode to avoid ReactFlow errors
+            console.warn(
+              `[App] Orphaned node ${n.id.toString()} has parentId=${n.parentId} but parent not found.`
+            )
+          }
+        }
+
+        visited.add(n.id.toString())
+        result.push(n)
+      }
+
+      sortedDomainNodes.forEach((n) => visit(n))
+
+      return result.map((n: DomainNode) => {
+        const fresh = toRFNode(n)
+        const ui = uiStateMap.get(fresh.id)
+
+        if (ui) {
+          // Preserve UI state if matching node exists
+
+          // CRITICAL: If parentId changed, the coordinate system changed (World <-> Local).
+          // We MUST NOT use the old UI position (ui.position) in the new context.
+          const parentChanged = ui.parentId !== fresh.parentId
+
+          if (parentChanged) {
+            // console.log(`[App] Parent Change Detected for ${fresh.id}: ${ui.parentId} -> ${fresh.parentId}`)
+          }
+
+          // Polyfill measured for new nodes (or reparented ones) if we have dimensions
+          const syntheticMeasured =
+            fresh.width && fresh.height ? { width: fresh.width, height: fresh.height } : undefined
+
+          return {
+            ...fresh,
+            selected: ui.selected,
+            // If parent changed, we force dragging to false to snap to the new correct context
+            dragging: parentChanged ? false : ui.dragging,
+            // If dragging and parent didn't change, trust UI position to prevent snapping back.
+            // If parent changed, ALWAYS use fresh position (converted by domain logic).
+            position: !parentChanged && ui.dragging ? ui.position : fresh.position,
+
+            // Dimensions Logic:
+            // 1. Groups: Always use fresh (domain) dimensions
+            // 2. Reparenting: Use OLD measured dimensions as explicit fallback (smooth transition)
+            // 3. Normal: Use UI dimensions to avoid flicker
+            width:
+              fresh.type === 'group'
+                ? fresh.width
+                : parentChanged
+                  ? (ui.measured?.width ?? ui.width)
+                  : ui.width,
+            height:
+              fresh.type === 'group'
+                ? fresh.height
+                : parentChanged
+                  ? (ui.measured?.height ?? ui.height)
+                  : ui.height,
+
+            // Measured Logic (Prevents Error #015):
+            // 1. Groups: Start with fresh.measured, fallback to synthetic (if new), finally ui.measured
+            // 2. Normal: Use ui.measured, fallback to synthetic
+            // This ensures we ALWAYS provide a 'measured' object if we know the size, even for new nodes.
+            measured:
+              fresh.type === 'group'
+                ? fresh.measured || ui.measured || syntheticMeasured
+                : ui.measured || syntheticMeasured,
+
+            // For groups, ALWAYS use fresh style (contains width/height from domain)
+            // For other nodes, preserve UI style to avoid flicker
+            style: fresh.type === 'group' ? fresh.style : ui.style || fresh.style,
+          }
+        }
+        return fresh
+      })
+    })
+
+    setRFEdges((currentEdges) => {
+      const uiStateMap = new Map(currentEdges.map((e) => [e.id, { selected: e.selected }]))
+
+      return doc.edges.map((e) => {
+        const fresh = toRFEdge(e)
+        const ui = uiStateMap.get(fresh.id)
+        if (ui) {
+          return { ...fresh, selected: ui.selected }
+        }
+        return fresh
+      })
+    })
+  }, [doc, version, toRFNode, toRFEdge, setRFNodes, setRFEdges])
+}

@@ -1,0 +1,77 @@
+import {
+  ReactFlow,
+  Background,
+  Controls,
+  MiniMap,
+  MarkerType,
+  type NodeChange,
+  type EdgeChange,
+} from '@xyflow/react'
+
+import { getBackgroundConfig } from '../../core/themeUtils'
+import { SmartEdge } from '../../edges/SmartEdge'
+import { BoxNode } from '../../nodes/BoxNode'
+import { GroupNode } from '../../nodes/GroupNode'
+import { AppNode, AppEdge } from '../../types/reactflow'
+
+const NODE_TYPES = { box: BoxNode, group: GroupNode }
+const EDGE_TYPES = { smart: SmartEdge }
+
+interface GraphCanvasProps {
+  nodes: AppNode[]
+  edges: AppEdge[]
+  onNodesChange: (changes: NodeChange[]) => void
+  onEdgesChange: (changes: EdgeChange[]) => void
+  onNodeDragStart: (event: React.MouseEvent, node: AppNode, nodes: AppNode[]) => void
+  onNodeDrag: (event: React.MouseEvent, node: AppNode, nodes: AppNode[]) => void
+  onNodeDragStop: (event: React.MouseEvent, node: AppNode, nodes: AppNode[]) => void
+  onNodeClick: (event: React.MouseEvent, node: AppNode) => void
+  showMinimap: boolean
+  background: string
+}
+
+export function GraphCanvas({
+  nodes,
+  edges,
+  onNodesChange,
+  onEdgesChange,
+  onNodeDragStart,
+  onNodeDrag,
+  onNodeDragStop,
+  onNodeClick,
+  showMinimap,
+  background,
+}: GraphCanvasProps) {
+  return (
+    <ReactFlow
+      nodes={nodes}
+      edges={edges}
+      onNodesChange={onNodesChange}
+      onEdgesChange={onEdgesChange}
+      onNodeDragStart={onNodeDragStart}
+      onNodeDrag={onNodeDrag}
+      onNodeDragStop={onNodeDragStop}
+      onNodeClick={onNodeClick}
+      nodeTypes={NODE_TYPES}
+      edgeTypes={EDGE_TYPES}
+      defaultEdgeOptions={{
+        animated: true,
+        type: 'smart',
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+        },
+      }}
+      minZoom={0.1}
+      maxZoom={4}
+      fitView
+      fitViewOptions={{ padding: 0.2 }}
+      proOptions={{ hideAttribution: true }}
+    >
+      <Background
+        {...getBackgroundConfig((background as 'none' | 'dots' | 'lines' | 'cross') || 'dots')}
+      />
+      <Controls />
+      {showMinimap && <MiniMap pannable zoomable />}
+    </ReactFlow>
+  )
+}
