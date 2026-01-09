@@ -46,7 +46,7 @@ describe('useNodeHandlers', () => {
         useNodeHandlers({
           doc: mockDoc as GraphDocument,
           addNode: mockAddNode as any,
-          domainRemoveNode: mockRemoveNode as any,
+          removeNode: mockRemoveNode as any,
           removeNodes: mockRemoveNodes as any,
           addEdge: mockAddEdge as any,
           rfNodes: [],
@@ -78,7 +78,7 @@ describe('useNodeHandlers', () => {
         useNodeHandlers({
           doc: mockDoc as GraphDocument,
           addNode: mockAddNode as any,
-          domainRemoveNode: mockRemoveNode as any,
+          removeNode: mockRemoveNode as any,
           removeNodes: mockRemoveNodes as any,
           addEdge: mockAddEdge as any,
           rfNodes,
@@ -105,7 +105,7 @@ describe('useNodeHandlers', () => {
         useNodeHandlers({
           doc: mockDoc as GraphDocument,
           addNode: mockAddNode as any,
-          domainRemoveNode: mockRemoveNode as any,
+          removeNode: mockRemoveNode as any,
           removeNodes: mockRemoveNodes as any,
           addEdge: mockAddEdge as any,
           rfNodes,

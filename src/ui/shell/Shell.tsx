@@ -39,23 +39,23 @@ export function Shell() {
     doc,
     version,
     // nodes: domainNodes, // Unused
-    addNode: addNode,
-    addEdge: addEdge,
-    removeEdge: removeEdge,
-    updateEdge: updateEdge,
+    addNode,
+    addEdge,
+    removeEdge,
+    updateEdge,
     // moveNode: domainMoveNode, // Unused
-    removeNode: domainRemoveNode,
-    removeNodes: removeNodes,
+    removeNode,
+    removeNodes,
     // save: domainSave, // Unused
-    undo: undo,
-    redo: redo,
-    jumpTo: jumpTo,
-    updateNode: updateNode,
-    updateConfiguration: updateConfiguration,
-    updateTheme: updateTheme,
-    applyLayout: applyLayout,
-    replaceDocument: replaceDocument,
-    purgeAndReset: purgeAndReset,
+    undo,
+    redo,
+    jumpTo,
+    updateNode,
+    updateConfiguration,
+    updateTheme,
+    applyLayout,
+    replaceDocument,
+    purgeAndReset,
     // error, // Unused
     // isSaving, // Unused
     isLoading,
@@ -117,7 +117,7 @@ export function Shell() {
   } = useNodeHandlers({
     doc,
     addNode,
-    domainRemoveNode,
+    removeNode,
     removeNodes,
     addEdge,
     rfNodes,
@@ -339,14 +339,14 @@ export function Shell() {
 
       changes.forEach((change) => {
         if (change.type === 'remove') {
-          domainRemoveNode(change.id)
+          removeNode(change.id)
         }
       })
 
       // Delegate auto-resizing to the hook (handles dimensions/position changes)
       // processNodeChanges(changes) // Moved to GroupNode component
     },
-    [domainRemoveNode, onNodesChangeRF]
+    [removeNode, onNodesChangeRF]
   )
 
   const handleTitleChange = useCallback((_t: string) => {

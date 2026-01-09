@@ -16,7 +16,7 @@ export interface UseNodeHandlersOptions {
     type?: string
     label?: string
   }) => boolean
-  domainRemoveNode: (nodeId: string) => void
+  removeNode: (nodeId: string) => void
   removeNodes: (nodeIds: string[]) => void
   addEdge: (sourceId: string, targetId: string) => void
   rfNodes: Node[]
@@ -37,7 +37,7 @@ export interface UseNodeHandlersReturn {
 export function useNodeHandlers({
   doc,
   addNode,
-  domainRemoveNode,
+  removeNode,
   removeNodes,
   addEdge,
   rfNodes,
@@ -77,9 +77,9 @@ export function useNodeHandlers({
     }
 
     deleteNodeRef.current = (nodeId: string) => {
-      domainRemoveNode(nodeId)
+      removeNode(nodeId)
     }
-  }, [doc, addNode, domainRemoveNode, addEdge])
+  }, [doc, addNode, removeNode, addEdge])
 
   const handleAddNode = useCallback(
     (kind: string) => {

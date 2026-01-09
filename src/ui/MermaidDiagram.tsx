@@ -56,7 +56,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
       startOnLoad: false,
       suppressErrorRendering: true,
       securityLevel: 'strict',
-      theme: theme,
+      theme,
       themeVariables: themeVariables || {},
     })
   }, [theme, themeVariables])

@@ -180,7 +180,7 @@ export function useGraphSync({
           onDeleteNode: deleteNodeWrapper,
           onStartLinkMode: handleStartLinkMode,
           onLinkModeTap: handleLinkModeTap,
-          linkMode: linkMode,
+          linkMode,
           isLinkModeFirstNode: linkMode && linkModeFirstNode === n.id.toString(),
           onResize: (width: number, height: number) => {
             updateNode(n.id.toString(), { data: { width, height } })

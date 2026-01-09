@@ -43,7 +43,7 @@ describe('useGroupAutoResize', () => {
     // Position child in valid area to avoid position shifts during drag
     const childNode: Node = {
       id: childId,
-      parentId: parentId,
+      parentId,
       position: { x: 40, y: 80 }, // At PADDING, PADDING+HEADER
       data: {},
       width: 50,
@@ -102,7 +102,7 @@ describe('useGroupAutoResize', () => {
     // Position child in valid area
     const childNode: Node = {
       id: childId,
-      parentId: parentId,
+      parentId,
       position: { x: 40, y: 80 },
       data: {},
       width: 50,
@@ -155,7 +155,7 @@ describe('useGroupAutoResize', () => {
     // Child in a position that's not at the expected minimum (PADDING)
     const childNode: Node = {
       id: childId,
-      parentId: parentId,
+      parentId,
       position: { x: 100, y: 150 }, // Far from PADDING=40, PADDING+HEADER=80
       data: {},
       width: 50,
@@ -222,7 +222,7 @@ describe('useGroupAutoResize', () => {
 
     const childNode: Node = {
       id: childId,
-      parentId: parentId,
+      parentId,
       position: { x: 40, y: 80 }, // At PADDING for parent
       data: {},
       width: 50,
@@ -280,7 +280,7 @@ describe('useGroupAutoResize', () => {
 
     const childGroupNode: Node = {
       id: childGroupId,
-      parentId: parentId,
+      parentId,
       type: 'group',
       position: { x: 80, y: 100 }, // Valid position inside parent
       data: { width: 300, height: 200 },
