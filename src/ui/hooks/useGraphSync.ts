@@ -82,6 +82,7 @@ export function useGraphSync({
       id: e.id.toString(),
       source: e.source,
       target: e.target,
+      arrowDirection: e.style?.arrowDirection,
     }))
     return computeLineageVisibility(lineageMode.nodeId, lineageMode.direction, nodes, edges)
   }, [lineageMode, doc, version])
@@ -219,6 +220,8 @@ export function useGraphSync({
       dragTargetGroupId,
       dragLeavingGroupId,
       lineageVisibility,
+      lineageMode,
+      onExitLineageMode,
     ]
   )
 

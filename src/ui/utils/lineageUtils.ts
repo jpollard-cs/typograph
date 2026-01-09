@@ -37,12 +37,26 @@ export function getUpstreamNodes(nodeId: string, edges: LineageEdge[]): Set<stri
   const upstream = new Set<string>()
   const visited = new Set<string>()
 
-  // Build reverse adjacency: target -> sources
+  // Build reverse adjacency respecting arrowDirection
+  // Upstream = nodes that flow INTO this node
   const reverseAdj = new Map<string, string[]>()
   for (const edge of edges) {
-    const sources = reverseAdj.get(edge.target) || []
-    sources.push(edge.source)
-    reverseAdj.set(edge.target, sources)
+    const dir = edge.arrowDirection ?? 'to-target'
+
+    // Flow from source -> target (default)
+    if (dir === 'to-target' || dir === 'both') {
+      const parents = reverseAdj.get(edge.target) || []
+      parents.push(edge.source)
+      reverseAdj.set(edge.target, parents)
+    }
+
+    // Flow from target -> source (reversed)
+    if (dir === 'to-source' || dir === 'both') {
+      const parents = reverseAdj.get(edge.source) || []
+      parents.push(edge.target)
+      reverseAdj.set(edge.source, parents)
+    }
+    // 'none' = no directional flow, skip
   }
 
   // BFS from target going upstream
@@ -76,12 +90,26 @@ export function getDownstreamNodes(nodeId: string, edges: LineageEdge[]): Set<st
   const downstream = new Set<string>()
   const visited = new Set<string>()
 
-  // Build forward adjacency: source -> targets
+  // Build forward adjacency respecting arrowDirection
+  // Downstream = nodes that this node flows INTO
   const forwardAdj = new Map<string, string[]>()
   for (const edge of edges) {
-    const targets = forwardAdj.get(edge.source) || []
-    targets.push(edge.target)
-    forwardAdj.set(edge.source, targets)
+    const dir = edge.arrowDirection ?? 'to-target'
+
+    // Flow from source -> target (default)
+    if (dir === 'to-target' || dir === 'both') {
+      const children = forwardAdj.get(edge.source) || []
+      children.push(edge.target)
+      forwardAdj.set(edge.source, children)
+    }
+
+    // Flow from target -> source (reversed)
+    if (dir === 'to-source' || dir === 'both') {
+      const children = forwardAdj.get(edge.target) || []
+      children.push(edge.source)
+      forwardAdj.set(edge.target, children)
+    }
+    // 'none' = no directional flow, skip
   }
 
   // BFS from source going downstream

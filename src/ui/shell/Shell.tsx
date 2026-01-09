@@ -89,6 +89,7 @@ export function Shell() {
       id: e.id.toString(),
       source: e.source,
       target: e.target,
+      arrowDirection: e.style?.arrowDirection,
     }))
     return isDAG(edges)
   }, [doc, version])
