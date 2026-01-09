@@ -1,0 +1,165 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+
+import { DEFAULT_PREFERENCES } from '../defaults'
+import { UserPreferencesService } from '../UserPreferencesService'
+
+import type { IPreferencesStorage, UserPreferences } from '../IPreferencesStorage'
+
+// Mock storage adapter
+function createMockStorage(
+  initialData: UserPreferences | null = null
+): IPreferencesStorage & { data: UserPreferences | null } {
+  return {
+    data: initialData,
+    load: vi.fn(function (this: { data: UserPreferences | null }) {
+      return Promise.resolve(this.data)
+    }),
+    save: vi.fn(function (this: { data: UserPreferences | null }, prefs: UserPreferences) {
+      this.data = prefs
+      return Promise.resolve()
+    }),
+    clear: vi.fn(function (this: { data: UserPreferences | null }) {
+      this.data = null
+      return Promise.resolve()
+    }),
+  }
+}
+
+describe('UserPreferencesService', () => {
+  let mockStorage: ReturnType<typeof createMockStorage>
+  let service: UserPreferencesService
+
+  beforeEach(() => {
+    mockStorage = createMockStorage()
+    service = new UserPreferencesService(mockStorage)
+  })
+
+  describe('load', () => {
+    it('returns defaults when storage is empty', async () => {
+      const result = await service.load()
+      expect(result).toEqual(DEFAULT_PREFERENCES)
+    })
+
+    it('returns stored preferences merged with defaults', async () => {
+      mockStorage.data = { showMinimap: false, theme: 'dark', layoutDefaults: {} }
+      service = new UserPreferencesService(mockStorage)
+
+      const result = await service.load()
+      expect(result.showMinimap).toBe(false)
+      expect(result.theme).toBe('dark')
+    })
+
+    it('fills in missing fields with defaults', async () => {
+      mockStorage.data = { showMinimap: false } as UserPreferences
+      service = new UserPreferencesService(mockStorage)
+
+      const result = await service.load()
+      expect(result.showMinimap).toBe(false)
+      expect(result.theme).toBe('system') // default
+    })
+  })
+
+  describe('save', () => {
+    it('persists partial updates', async () => {
+      await service.save({ showMinimap: false })
+
+      // eslint-disable-next-line @typescript-eslint/unbound-method
+      expect(mockStorage.save).toHaveBeenCalled()
+      const savedPrefs = mockStorage.data
+      expect(savedPrefs?.showMinimap).toBe(false)
+      expect(savedPrefs?.theme).toBe('system') // default preserved
+    })
+
+    it('deep merges layoutDefaults', async () => {
+      await service.save({ layoutDefaults: { layered: { direction: 'DOWN' } } })
+      await service.save({ layoutDefaults: { tree: { nodeSpacing: 100 } } })
+
+      const result = await service.load()
+      expect(result.layoutDefaults.layered?.direction).toBe('DOWN')
+      expect(result.layoutDefaults.tree?.nodeSpacing).toBe(100)
+    })
+  })
+
+  describe('reset', () => {
+    it('restores all defaults', async () => {
+      await service.save({ showMinimap: false, theme: 'dark' })
+      await service.reset()
+
+      const result = await service.load()
+      expect(result).toEqual(DEFAULT_PREFERENCES)
+    })
+
+    it('clears storage', async () => {
+      await service.reset()
+      // eslint-disable-next-line @typescript-eslint/unbound-method
+      expect(mockStorage.clear).toHaveBeenCalled()
+    })
+  })
+
+  describe('getDefaults', () => {
+    it('returns a copy of default preferences', () => {
+      const defaults = service.getDefaults()
+      expect(defaults).toEqual(DEFAULT_PREFERENCES)
+      expect(defaults).not.toBe(DEFAULT_PREFERENCES) // Should be a copy
+    })
+  })
+
+  describe('subscribe', () => {
+    it('notifies subscribers on save', async () => {
+      const callback = vi.fn()
+      service.subscribe(callback)
+
+      await service.save({ showMinimap: false })
+
+      expect(callback).toHaveBeenCalledWith(expect.objectContaining({ showMinimap: false }))
+    })
+
+    it('notifies subscribers on reset', async () => {
+      const callback = vi.fn()
+      service.subscribe(callback)
+
+      await service.reset()
+
+      expect(callback).toHaveBeenCalledWith(DEFAULT_PREFERENCES)
+    })
+
+    it('returns unsubscribe function', async () => {
+      const callback = vi.fn()
+      const unsubscribe = service.subscribe(callback)
+
+      unsubscribe()
+      await service.save({ showMinimap: false })
+
+      expect(callback).not.toHaveBeenCalled()
+    })
+
+    it('supports multiple subscribers', async () => {
+      const callback1 = vi.fn()
+      const callback2 = vi.fn()
+
+      service.subscribe(callback1)
+      service.subscribe(callback2)
+
+      await service.save({ theme: 'light' })
+
+      expect(callback1).toHaveBeenCalled()
+      expect(callback2).toHaveBeenCalled()
+    })
+  })
+
+  describe('getSnapshot', () => {
+    it('returns current preferences', async () => {
+      await service.save({ showMinimap: false })
+
+      const snapshot = service.getSnapshot()
+      expect(snapshot.showMinimap).toBe(false)
+    })
+  })
+
+  describe('getServerSnapshot', () => {
+    it('returns defaults for SSR', () => {
+      const snapshot = service.getServerSnapshot()
+      expect(snapshot).toBe(DEFAULT_PREFERENCES)
+    })
+  })
+})
