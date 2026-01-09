@@ -17,7 +17,7 @@ export default defineConfig(({ command }) => ({
     globals: true,
     environment: 'happy-dom',
     setupFiles: './src/test-setup.ts',
-    exclude: ['**/node_modules/**', '**/dist/**', '**/e2e/**'],
+    exclude: ['**/node_modules/**', '**/dist/**', '**/e2e/**', '**/.pnpm-store/**'],
   },
   build: {
     target: 'esnext',

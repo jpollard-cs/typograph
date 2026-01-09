@@ -35,6 +35,11 @@ type Props = {
     expanded?: boolean
     onToggleExpand?: (id: string, expanded: boolean) => void
     isGroupSelected?: boolean
+    // Lineage badge - shows when this node is the lineage target
+    lineageBadge?: {
+      direction: 'upstream' | 'downstream'
+      onExit?: () => void
+    } | null
   }
   selected?: boolean
   id: string
@@ -434,6 +439,21 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
       {/* Additional Source on Left */}
       <Handle type="source" position={Position.Left} id="source-left" style={{ top: '70%' }} />
       <Handle type="target" position={Position.Left} id="target-left" style={{ top: '30%' }} />
+
+      {/* Lineage Badge - floating indicator when this is the lineage target */}
+      {data.lineageBadge && (
+        <div
+          className={nodeStyles['lineage-badge']}
+          onClick={(e) => {
+            e.stopPropagation()
+            data.lineageBadge?.onExit?.()
+          }}
+          title="Click to exit lineage view"
+        >
+          {data.lineageBadge.direction === 'upstream' ? '⬆ Upstream' : '⬇ Downstream'}
+          <span className={nodeStyles['lineage-badge-exit']}>✕</span>
+        </div>
+      )}
     </div>
   )
 })

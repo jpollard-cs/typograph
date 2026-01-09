@@ -2,6 +2,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { vi } from 'vitest'
 
 import { GroupModeBanner } from '../GroupModeBanner'
+import { LineageModeBanner } from '../LineageModeBanner'
 import { LinkModeBanner } from '../LinkModeBanner'
 import { PostGroupBanner } from '../PostGroupBanner'
 
@@ -110,5 +111,53 @@ describe('PostGroupBanner', () => {
     fireEvent.click(screen.getByText('✕'))
     expect(onDismiss).toHaveBeenCalledTimes(1)
     expect(onApplyLayout).not.toHaveBeenCalled()
+  })
+})
+
+describe('LineageModeBanner', () => {
+  it('renders with upstream direction', () => {
+    const onExit = vi.fn()
+    render(<LineageModeBanner nodeId="node-1" direction="upstream" onExit={onExit} />)
+
+    expect(screen.getByText(/Upstream of/)).toBeInTheDocument()
+  })
+
+  it('renders with downstream direction', () => {
+    const onExit = vi.fn()
+    render(<LineageModeBanner nodeId="node-1" direction="downstream" onExit={onExit} />)
+
+    expect(screen.getByText(/Downstream of/)).toBeInTheDocument()
+  })
+
+  it('displays node label when provided', () => {
+    const onExit = vi.fn()
+    render(
+      <LineageModeBanner nodeId="node-1" direction="upstream" nodeLabel="My Node" onExit={onExit} />
+    )
+
+    expect(screen.getByText('My Node')).toBeInTheDocument()
+  })
+
+  it('falls back to nodeId when label not provided', () => {
+    const onExit = vi.fn()
+    render(<LineageModeBanner nodeId="node-123" direction="upstream" onExit={onExit} />)
+
+    expect(screen.getByText('node-123')).toBeInTheDocument()
+  })
+
+  it('calls onExit when exit button is clicked', () => {
+    const onExit = vi.fn()
+    render(<LineageModeBanner nodeId="node-1" direction="upstream" onExit={onExit} />)
+
+    fireEvent.click(screen.getByText('Exit'))
+    expect(onExit).toHaveBeenCalledTimes(1)
+  })
+
+  it('calls onExit when badge is clicked', () => {
+    const onExit = vi.fn()
+    render(<LineageModeBanner nodeId="node-1" direction="upstream" onExit={onExit} />)
+
+    fireEvent.click(screen.getByTitle('Click to exit lineage view'))
+    expect(onExit).toHaveBeenCalledTimes(1)
   })
 })

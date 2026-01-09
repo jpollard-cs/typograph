@@ -9,12 +9,27 @@ export interface NodeEditorProps {
   node: any
   onChange: (id: string, patch: Partial<TGraphNode>) => void
   doc: TGraphDoc
+  // Lineage props
+  isDAG?: boolean
+  lineageMode?: { nodeId: string; direction: 'upstream' | 'downstream' } | null
+  onShowUpstream?: (nodeId: string) => void
+  onShowDownstream?: (nodeId: string) => void
+  onExitLineage?: () => void
 }
 
 /**
  * Editor for node properties (type, label, colors, description)
  */
-export function NodeEditor({ node, onChange, doc }: NodeEditorProps) {
+export function NodeEditor({
+  node,
+  onChange,
+  doc,
+  isDAG = true,
+  lineageMode,
+  onShowUpstream,
+  onShowDownstream,
+  onExitLineage,
+}: NodeEditorProps) {
   const allTypes = doc.configuration?.nodeTypes || []
   const typeDef = allTypes.find((t) => t.type === node.data.kind)
 
@@ -164,6 +179,57 @@ export function NodeEditor({ node, onChange, doc }: NodeEditorProps) {
           Reset to Type Defaults
         </button>
       )}
+
+      {/* Lineage Actions */}
+      {(onShowUpstream || onShowDownstream) && (
+        <div className="lineage-actions">
+          <div className="lineage-label">Lineage</div>
+          <div className="lineage-buttons">
+            {onShowUpstream && (
+              <button
+                className={`btn-lineage ${lineageMode?.nodeId === node.id && lineageMode?.direction === 'upstream' ? 'active' : ''}`}
+                onClick={() => {
+                  if (lineageMode?.nodeId === node.id && lineageMode?.direction === 'upstream') {
+                    onExitLineage?.()
+                  } else {
+                    onShowUpstream(node.id)
+                  }
+                }}
+                disabled={!isDAG}
+                title={
+                  isDAG
+                    ? 'Show all upstream dependencies'
+                    : 'Graph has cycles - lineage view unavailable'
+                }
+              >
+                ⬆ Upstream
+              </button>
+            )}
+            {onShowDownstream && (
+              <button
+                className={`btn-lineage ${lineageMode?.nodeId === node.id && lineageMode?.direction === 'downstream' ? 'active' : ''}`}
+                onClick={() => {
+                  if (lineageMode?.nodeId === node.id && lineageMode?.direction === 'downstream') {
+                    onExitLineage?.()
+                  } else {
+                    onShowDownstream(node.id)
+                  }
+                }}
+                disabled={!isDAG}
+                title={
+                  isDAG
+                    ? 'Show all downstream dependents'
+                    : 'Graph has cycles - lineage view unavailable'
+                }
+              >
+                ⬇ Downstream
+              </button>
+            )}
+          </div>
+          {!isDAG && <div className="lineage-warning">Graph contains cycles</div>}
+        </div>
+      )}
+
       <style>{`
         .readonly-field {
           padding: 8px 12px;
@@ -195,6 +261,66 @@ export function NodeEditor({ node, onChange, doc }: NodeEditorProps) {
           background: var(--panel);
           border-style: solid;
           color: var(--text);
+        }
+        
+        /* Lineage Actions */
+        .lineage-actions {
+          margin-top: 16px;
+          padding-top: 16px;
+          border-top: 1px solid var(--border, #ddd);
+        }
+        .lineage-label {
+          font-size: 12px;
+          font-weight: 500;
+          color: var(--text-muted, #666);
+          margin-bottom: 8px;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+        }
+        .lineage-buttons {
+          display: flex;
+          gap: 8px;
+        }
+        .btn-lineage {
+          flex: 1;
+          padding: 8px 12px;
+          font-size: 13px;
+          font-weight: 500;
+          background: var(--panel, #fff);
+          border: 1px solid var(--border, #ddd);
+          border-radius: 6px;
+          color: var(--text, #333);
+          cursor: pointer;
+          transition: all 0.15s ease;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 4px;
+        }
+        .btn-lineage:hover:not(:disabled) {
+          background: var(--bg, #f5f5f5);
+          border-color: var(--accent, #3b82f6);
+          color: var(--accent, #3b82f6);
+        }
+        .btn-lineage:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+        }
+        .btn-lineage.active {
+          background: linear-gradient(135deg, #1e3a8a, #3b82f6);
+          border-color: #3b82f6;
+          color: white;
+          box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+        }
+        .btn-lineage.active:hover:not(:disabled) {
+          background: linear-gradient(135deg, #1e40af, #60a5fa);
+          color: white;
+        }
+        .lineage-warning {
+          margin-top: 6px;
+          font-size: 11px;
+          color: var(--warning, #f59e0b);
+          font-style: italic;
         }
       `}</style>
     </div>

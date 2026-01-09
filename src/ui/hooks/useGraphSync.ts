@@ -5,6 +5,7 @@ import { Edge as DomainEdge } from '../../modules/diagram/domain/models/Edge'
 import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
 import { Node as DomainNode } from '../../modules/diagram/domain/models/Node'
 import { AppEdge, AppNode } from '../../types/reactflow'
+import { computeLineageVisibility, LineageResult } from '../utils/lineageUtils'
 
 interface UseGraphSyncProps {
   doc: GraphDocument | undefined
@@ -31,6 +32,10 @@ interface UseGraphSyncProps {
   groupModeNodes: Set<string>
   dragTargetGroupId: string | null
   dragLeavingGroupId: string | null
+  // Lineage mode for filtering visible nodes
+  lineageMode: { nodeId: string; direction: 'upstream' | 'downstream' } | null
+  // Handler to exit lineage mode (for node badge click)
+  onExitLineageMode?: () => void
 }
 
 export function useGraphSync({
@@ -52,6 +57,8 @@ export function useGraphSync({
   groupModeNodes,
   dragTargetGroupId,
   dragLeavingGroupId,
+  lineageMode,
+  onExitLineageMode,
 }: UseGraphSyncProps) {
   // Extract appearance config to stable values
   const appearanceConfig = useMemo(
@@ -64,6 +71,20 @@ export function useGraphSync({
       doc?.configuration?.appearance?.mermaidThemeVariables,
     ]
   )
+
+  // Compute lineage visibility if active
+  // Include version to recompute when edges are added/deleted
+  const lineageVisibility: LineageResult | null = useMemo(() => {
+    if (!lineageMode || !doc) return null
+    // Convert domain nodes/edges to the format expected by lineageUtils
+    const nodes = doc.nodes.map((n) => ({ id: n.id.toString(), parentId: n.parentId }))
+    const edges = doc.edges.map((e) => ({
+      id: e.id.toString(),
+      source: e.source,
+      target: e.target,
+    }))
+    return computeLineageVisibility(lineageMode.nodeId, lineageMode.direction, nodes, edges)
+  }, [lineageMode, doc, version])
 
   const toRFNode = useCallback(
     (n: DomainNode): AppNode => {
@@ -171,8 +192,15 @@ export function useGraphSync({
           isDragTarget: dragTargetGroupId === n.id.toString(),
           isDragLeaving: dragLeavingGroupId === n.id.toString(),
           nestingDepth,
+          // Lineage badge - show on the target node
+          lineageBadge:
+            lineageMode && lineageMode.nodeId === n.id.toString()
+              ? { direction: lineageMode.direction, onExit: onExitLineageMode }
+              : null,
         },
         selected: false, // Managed by RF internal state? No, controlled.
+        // Hide nodes not in lineage when lineage mode is active
+        hidden: lineageVisibility ? !lineageVisibility.visibleNodeIds.has(n.id.toString()) : false,
       }
     },
     [
@@ -190,6 +218,7 @@ export function useGraphSync({
       groupModeNodes,
       dragTargetGroupId,
       dragLeavingGroupId,
+      lineageVisibility,
     ]
   )
 

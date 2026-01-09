@@ -62,6 +62,8 @@ describe('useGraphSync', () => {
     groupModeNodes: new Set<string>(),
     dragTargetGroupId: null,
     dragLeavingGroupId: null,
+    lineageMode: null,
+    onExitLineageMode: vi.fn(),
   })
 
   it('calls setRFNodes when doc is defined', () => {
