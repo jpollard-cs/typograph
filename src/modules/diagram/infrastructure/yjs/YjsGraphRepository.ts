@@ -74,7 +74,7 @@ export class YjsGraphRepository implements IGraphStateRepository {
   private ydoc: Y.Doc
   private yNodes: Y.Map<TGraphNode>
   private yEdges: Y.Map<TGraphEdge>
-  private yEvents: Y.Array<any>
+  private yEvents: Y.Array<unknown>
   private yMeta: Y.Map<unknown>
 
   private undoManager: Y.UndoManager
@@ -89,7 +89,7 @@ export class YjsGraphRepository implements IGraphStateRepository {
     this.ydoc = new Y.Doc()
     this.yNodes = this.ydoc.getMap<TGraphNode>('nodes')
     this.yEdges = this.ydoc.getMap<TGraphEdge>('edges')
-    this.yEvents = this.ydoc.getArray<any>('events')
+    this.yEvents = this.ydoc.getArray<unknown>('events')
     this.yMeta = this.ydoc.getMap<unknown>('meta')
 
     // Initialize undo manager tracking nodes, edges, and events (for visual history sync)
@@ -136,7 +136,7 @@ export class YjsGraphRepository implements IGraphStateRepository {
   dispose(): void {
     this.listeners.clear()
     this.undoManager.destroy()
-    this.persistence?.destroy()
+    void this.persistence?.destroy()
     this.ydoc.destroy()
   }
 
@@ -331,7 +331,7 @@ export class YjsGraphRepository implements IGraphStateRepository {
   }
 
   private getOriginFromTransaction(transaction: Y.Transaction): ChangeOrigin {
-    const origin = transaction.origin
+    const origin: unknown = transaction.origin
     if (origin === 'local') return 'local'
     if (origin === 'undo') return 'undo'
     if (origin === 'redo') return 'redo'

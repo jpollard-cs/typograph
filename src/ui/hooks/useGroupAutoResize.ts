@@ -3,8 +3,18 @@ import React, { useCallback } from 'react'
 
 import { Bounds, calculateNormalizationShift } from '../utils/groupContainmentUtils'
 
+/**
+ * Patch object for updating a node via domainUpdateNode
+ */
+export interface NodeUpdatePatch {
+  position?: { x: number; y: number }
+  data?: Record<string, unknown>
+  parentId?: string | null
+  label?: string
+}
+
 export interface UseGroupAutoResizeOptions {
-  domainUpdateNode: (id: string, patch: any) => void
+  domainUpdateNode: (id: string, patch: NodeUpdatePatch) => void
   getRFNodes: () => Node[]
   nodes: Node[]
 }
@@ -52,7 +62,7 @@ export function useGroupAutoResize({
   getRFNodes,
   nodes,
 }: UseGroupAutoResizeOptions) {
-  const { isNodeIntersecting } = useReactFlow()
+  const { isNodeIntersecting: _isNodeIntersecting } = useReactFlow()
 
   /**
    * Check if a group needs to be resized based on its children's positions.
@@ -69,7 +79,7 @@ export function useGroupAutoResize({
       parentNodeId: string,
       allNodesMap: Map<string, Node>,
       options: { allowShrink?: boolean; skipPositionShifts?: boolean } = {},
-      draggedNodeId?: string
+      _draggedNodeId?: string
     ) => {
       const { allowShrink = true, skipPositionShifts = false } = options
 
@@ -77,7 +87,8 @@ export function useGroupAutoResize({
       if (!parent || parent.type !== 'group') return
 
       // Skip resize if explicitly collapsed
-      if (parent.data && (parent.data as any).expanded === false) return
+      const parentData = parent.data as Record<string, unknown> | undefined
+      if (parentData && parentData.expanded === false) return
 
       const children = Array.from(allNodesMap.values()).filter((n) => n.parentId === parentNodeId)
 
@@ -214,7 +225,7 @@ export function useGroupAutoResize({
       }
 
       // Prepare updates
-      const updates: Record<string, any> = {}
+      const updates: Record<string, NodeUpdatePatch> = {}
 
       // If children need shifting (expansion OR shrink-back)
       if (needsShift) {
@@ -265,7 +276,7 @@ export function useGroupAutoResize({
         if (updates[parentNodeId]?.position) {
           updatedParent.position = updates[parentNodeId].position
         }
-        allNodesMap.set(parentNodeId, updatedParent)
+        allNodesMap.set(parentNodeId, updatedParent as Node)
 
         // Recursively check parent
         checkGroupResize(parent.parentId, allNodesMap, options)

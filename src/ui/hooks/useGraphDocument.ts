@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 
-import { getDefaultDocWithLayout, TTheme } from '../../core/graphSchema'
+import { getDefaultDocWithLayout, TTheme, TGraphDoc } from '../../core/graphSchema'
 import { CollaborativeDiagramService } from '../../modules/diagram/application/services/CollaborativeDiagramService'
 import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
 import { DomainError } from '../../modules/diagram/domain/shared/DomainError'
@@ -106,7 +106,9 @@ export function useGraphDocument() {
 
         if (hasExistingData) {
           // Load configuration from metadata or fallback to default
-          let configuration = repo.getMetadata().configuration as any
+          const metadata = repo.getMetadata()
+          let configuration: TGraphDoc['configuration'] =
+            metadata.configuration as TGraphDoc['configuration']
           if (!configuration || !configuration.nodeTypes) {
             const defaultDoc = await getDefaultDocWithLayout()
             configuration = defaultDoc.configuration
@@ -143,7 +145,7 @@ export function useGraphDocument() {
         // Create collaborative service (handles repository connection internally)
         const newService = new CollaborativeDiagramService(doc)
         currentService = newService
-        await newService.connect(repo, { migrateExistingState: !hasExistingData })
+        newService.connect(repo, { migrateExistingState: !hasExistingData })
 
         // Check if unmounted during async operation
         if (!isMounted) {
@@ -188,7 +190,8 @@ export function useGraphDocument() {
   // Expose service for E2E coverage and debugging
   useEffect(() => {
     if (service && typeof window !== 'undefined') {
-      ;(window as any).graphService = service
+      // Extending window for E2E test access
+      ;(window as Window & { graphService?: CollaborativeDiagramService }).graphService = service
     }
   }, [service])
 
@@ -199,7 +202,7 @@ export function useGraphDocument() {
     (nodeProps: {
       id?: string
       position: { x: number; y: number }
-      data: unknown
+      data?: Record<string, unknown>
       type?: string
       label?: string
     }): boolean => {
@@ -350,8 +353,8 @@ export function useGraphDocument() {
   )
 
   const replaceDocument = useCallback(
-    async (newDoc: GraphDocument): Promise<boolean> => {
-      if (!service) return false
+    (newDoc: GraphDocument): Promise<boolean> => {
+      if (!service) return Promise.resolve(false)
 
       setIsSaving(true)
       setError(null)
@@ -361,12 +364,12 @@ export function useGraphDocument() {
       if (!repo) {
         setError('No repository connected')
         setIsSaving(false)
-        return false
+        return Promise.resolve(false)
       }
 
       // Create new service with the new document
       const newService = new CollaborativeDiagramService(newDoc)
-      await newService.connect(repo, { migrateExistingState: true })
+      newService.connect(repo, { migrateExistingState: true })
 
       container.current.setDiagramService(newService)
       setService(newService)
@@ -376,7 +379,7 @@ export function useGraphDocument() {
       })
 
       setIsSaving(false)
-      return true
+      return Promise.resolve(true)
     },
     [service]
   )
@@ -410,7 +413,7 @@ export function useGraphDocument() {
       const defaultDoc = GraphDocumentMapper.toDomain(defaultDTO)
 
       const newService = new CollaborativeDiagramService(defaultDoc)
-      await newService.connect(repo, { migrateExistingState: true })
+      newService.connect(repo, { migrateExistingState: true })
 
       container.current.setDiagramService(newService)
       serviceRef.current = newService

@@ -7,47 +7,50 @@ export function emptyState(): TGraphState {
 }
 
 export function applyEvent(state: TGraphState, ev: TGraphEvent): TGraphState {
+  // Cast payload to Record for dynamic property access (event payloads vary by op type)
+  const payload = ev.payload as Record<string, any>
+
   return produce(state, (draft) => {
     switch (ev.op) {
       case 'add_node': {
-        draft.nodes.push(ev.payload.node as TGraphNode)
+        draft.nodes.push(payload.node as TGraphNode)
         break
       }
       case 'update_node': {
-        const { id, patch } = ev.payload
+        const { id, patch } = payload
         const n = draft.nodes.find((n) => n.id === id)
         if (n) Object.assign(n, patch)
         break
       }
       case 'move_node': {
-        const { id, position } = ev.payload
+        const { id, position } = payload
         const n = draft.nodes.find((n) => n.id === id)
         if (n) n.position = position
         break
       }
       case 'remove_node': {
-        const { id } = ev.payload
+        const { id } = payload
         draft.nodes = draft.nodes.filter((n) => n.id !== id)
         draft.edges = draft.edges.filter((e) => e.source !== id && e.target !== id)
         break
       }
       case 'add_edge': {
-        draft.edges.push(ev.payload.edge as TGraphEdge)
+        draft.edges.push(payload.edge as TGraphEdge)
         break
       }
       case 'remove_edge': {
-        const { id } = ev.payload
+        const { id } = payload
         draft.edges = draft.edges.filter((e) => e.id !== id)
         break
       }
       case 'update_edge': {
-        const { id, patch } = ev.payload
+        const { id, patch } = payload
         const e = draft.edges.find((e) => e.id === id)
         if (e) Object.assign(e, patch)
         break
       }
       case 'bulk_update_positions': {
-        const map = ev.payload.positions as Record<string, { x: number; y: number }>
+        const map = payload.positions as Record<string, { x: number; y: number }>
         draft.nodes.forEach((n) => {
           if (map[n.id]) n.position = map[n.id]
         })
@@ -71,7 +74,7 @@ export function replay(doc: TGraphDoc, upto: number): TGraphState {
   return s
 }
 
-export function newEvent(op: TGraphEvent['op'], payload: any): TGraphEvent {
+export function newEvent(op: TGraphEvent['op'], payload: TGraphEvent['payload']): TGraphEvent {
   return {
     id: cryptoRandomId(),
     ts: Date.now(),

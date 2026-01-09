@@ -22,7 +22,7 @@ interface UseGraphSyncProps {
   // Interaction states for node styling
   activeNodeDetails?: DomainNode | null
   onOpenDetails: (id: string) => void
-  addNeighborWrapper: (id: string) => void
+  addNeighborWrapper: (type: string, sourceId: string, side?: string) => void
   deleteNodeWrapper: (id: string) => void
   handleStartLinkMode: (id: string) => void
   handleLinkModeTap: (id: string) => void
@@ -85,6 +85,7 @@ export function useGraphSync({
       arrowDirection: e.style?.arrowDirection,
     }))
     return computeLineageVisibility(lineageMode.nodeId, lineageMode.direction, nodes, edges)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- version triggers recompute on edge changes
   }, [lineageMode, doc, version])
 
   const toRFNode = useCallback(
@@ -268,7 +269,7 @@ export function useGraphSync({
           onDelete: domainRemoveEdge,
           onLabelChange: (id: string, label: string) => domainUpdateEdge(id, { label }),
           onStyleChange: (id: string, style: Record<string, unknown>) =>
-            domainUpdateEdge(id, { style: style as any }),
+            domainUpdateEdge(id, { style: style as DomainEdge['style'] }),
           pathType: e.style?.type || 'default',
           arrowDirection,
         },

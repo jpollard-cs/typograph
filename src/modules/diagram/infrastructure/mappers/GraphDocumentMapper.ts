@@ -33,7 +33,7 @@ export class GraphDocumentMapper {
   static nodeToDTO(node: Node): TGraphNode {
     return {
       id: node.id.toString(),
-      type: node.type as any,
+      type: node.type, // NodeType is string, no cast needed
       label: node.label,
       position: node.position.toDTO(),
       parentId: node.parentId,
@@ -110,14 +110,19 @@ export class GraphDocumentMapper {
       .map((ev) => this.mapEventToDomain(ev))
       .filter((e): e is GraphDomainEvent => e !== null)
 
+    // Extract metadata if present
+    const metadata = dto.metadata as Record<string, unknown> | undefined
+    const docId = typeof metadata?.id === 'string' ? metadata.id : 'current'
+    const userId = typeof metadata?.userId === 'string' ? metadata.userId : undefined
+
     const result = GraphDocument.restore({
-      id: (dto.metadata as any)?.id || 'current',
+      id: docId,
       title: dto.title,
       nodes,
       edges,
       events,
       cursor: events.length,
-      userId: (dto.metadata as any)?.userId,
+      userId,
       theme: dto.theme,
       configuration: dto.configuration,
     })
@@ -131,7 +136,7 @@ export class GraphDocumentMapper {
   static toDTO(domain: GraphDocument): TGraphDoc {
     const nodes: TGraphNode[] = domain.nodes.map((n) => ({
       id: n.id.toString(),
-      type: n.type as any,
+      type: n.type, // NodeType is string, no cast needed
       label: n.label,
       position: n.position.toDTO(),
       parentId: n.parentId,
@@ -154,8 +159,8 @@ export class GraphDocumentMapper {
     return {
       ...DEFAULT_DOC,
       title: domain.title,
-      theme: domain.theme as any,
-      configuration: domain.configuration as any,
+      theme: domain.theme,
+      configuration: domain.configuration as TGraphDoc['configuration'],
       snapshot: {
         nodes,
         edges,
@@ -169,89 +174,140 @@ export class GraphDocumentMapper {
   }
 
   private static mapEventToDomain(dto: TGraphEvent): GraphDomainEvent | null {
+    // Helper types for payload shapes since Zod schema is loose (Record<string, any>)
+    interface NodePayload {
+      node?: TGraphNode
+      id?: string
+      position?: { x: number; y: number }
+      data?: Record<string, unknown>
+      patch?: {
+        label?: string
+        data?: Record<string, unknown>
+        parentId?: string
+      }
+    }
+
+    interface EdgePayload {
+      edge?: {
+        id: string
+        source: string
+        target: string
+      }
+      id?: string
+      style?: Record<string, unknown>
+    }
+
+    interface TransactionPayload {
+      events?: TGraphEvent[]
+    }
+
     switch (dto.op) {
-      case 'add_node':
+      case 'add_node': {
+        const p = dto.payload as NodePayload
         return {
           type: 'NodeCreated',
           id: dto.id, // Preserve event ID
-          nodeId: dto.payload.node?.id || dto.payload.id, // Support varied payload shapes
-          nodeType: dto.payload.node?.type,
-          label: dto.payload.node?.label,
-          position: dto.payload.node?.position || dto.payload.position,
-          data: dto.payload.node?.data || dto.payload.data,
+          nodeId: p.node?.id || p.id || '',
+          nodeType: p.node?.type || '',
+          label: p.node?.label || '',
+          position: p.node?.position || p.position || { x: 0, y: 0 },
+          data: p.node?.data || p.data || {},
           timestamp: dto.ts,
         }
-      case 'move_node':
+      }
+      case 'move_node': {
+        const p = dto.payload as NodePayload
+        if (!p.id || !p.position) return null
         return {
           type: 'NodeMoved',
           id: dto.id, // Preserve event ID
-          nodeId: dto.payload.id,
-          position: dto.payload.position,
+          nodeId: p.id,
+          position: p.position,
           timestamp: dto.ts,
         }
-      case 'remove_node':
+      }
+      case 'remove_node': {
+        const p = dto.payload as NodePayload
+        if (!p.id) return null
         return {
           type: 'NodeRemoved',
           id: dto.id, // Preserve event ID
-          nodeId: dto.payload.id,
+          nodeId: p.id,
           timestamp: dto.ts,
         }
-      case 'add_edge':
+      }
+      case 'add_edge': {
+        const p = dto.payload as EdgePayload
+        const edgeId = p.edge?.id || p.id || ''
+        if (!edgeId) return null
         return {
           type: 'EdgeCreated',
           id: dto.id, // Preserve event ID
-          edgeId: dto.payload.edge?.id || dto.payload.id,
-          sourceIds: { source: dto.payload.edge?.source, target: dto.payload.edge?.target },
+          edgeId,
+          sourceIds: { source: p.edge?.source || '', target: p.edge?.target || '' },
           timestamp: dto.ts,
         }
-      case 'remove_edge':
+      }
+      case 'remove_edge': {
+        const p = dto.payload as EdgePayload
+        if (!p.id) return null
         return {
           type: 'EdgeRemoved',
           id: dto.id, // Preserve event ID
-          edgeId: dto.payload.id,
+          edgeId: p.id,
           timestamp: dto.ts,
         }
-      case 'update_edge':
+      }
+      case 'update_edge': {
+        const p = dto.payload as EdgePayload
+        if (!p.id) return null
         return {
           type: 'EdgeStyleUpdated',
           id: dto.id,
-          edgeId: dto.payload.id,
-          style: dto.payload.style || {},
+          edgeId: p.id,
+          style: (p.style as Record<string, unknown>) || {},
           timestamp: dto.ts,
         }
-      case 'update_node':
-        if (dto.payload.patch?.label) {
+      }
+      case 'update_node': {
+        const p = dto.payload as NodePayload
+        if (!p.id || !p.patch) return null
+
+        if (p.patch.label) {
           return {
             type: 'NodeLabelUpdated',
             id: dto.id, // Preserve event ID
-            nodeId: dto.payload.id,
-            label: dto.payload.patch.label,
+            nodeId: p.id,
+            label: p.patch.label,
             timestamp: dto.ts,
           }
         }
-        if (dto.payload.patch?.data) {
+        if (p.patch.data) {
           return {
             type: 'NodeDataUpdated',
             id: dto.id, // Preserve event ID
-            nodeId: dto.payload.id,
-            data: dto.payload.patch.data,
+            nodeId: p.id,
+            data: p.patch.data,
             timestamp: dto.ts,
           }
         }
         return null // Ignore generic updates for now or map to generic?
-      case 'transaction':
+      }
+      case 'transaction': {
+        const p = dto.payload as TransactionPayload
         // Check if payload has events (new format)
-        if (dto.payload.events) {
+        if (p.events) {
           return {
             type: 'TransactionCommitted',
             id: dto.id, // Preserve event ID
-            events: (dto.payload.events as TGraphEvent[])
-              .map((e: TGraphEvent) => this.mapEventToDomain(e))
+            events: p.events
+              .map((e) => this.mapEventToDomain(e))
               .filter((e): e is GraphDomainEvent => e !== null),
             timestamp: dto.ts,
           }
         }
         return null
+      }
       default:
         return null
     }
@@ -356,8 +412,11 @@ export class GraphDocumentMapper {
             events: domain.events.map((e) => this.mapEventToDTO(e)),
           },
         }
-      default:
-        throw new Error(`Unknown event type: ${(domain as any).type}`)
+      default: {
+        // Type assertion to extract the type for error message
+        const unknownEvent = domain as { type: string }
+        throw new Error(`Unknown event type: ${unknownEvent.type}`)
+      }
     }
   }
 }

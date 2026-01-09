@@ -10,13 +10,26 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import App from '../App'
 
 // Mock React Flow to avoid canvas issues in JSDOM
+interface MockNode {
+  id: string
+  data: {
+    label: string
+    linkMode?: boolean
+    onStartLinkMode?: (id: string) => void
+    onLinkModeTap?: (id: string) => void
+    [key: string]: unknown
+  }
+}
+
 vi.mock('@xyflow/react', async () => {
   const actual = await vi.importActual('@xyflow/react')
+  type ReactBox = typeof import('@xyflow/react')
+
   return {
     ...actual,
-    ReactFlow: ({ children, nodes, onNodesChange }: any) => (
+    ReactFlow: ({ children, nodes }: { children: React.ReactNode; nodes: MockNode[] }) => (
       <div data-testid="react-flow">
-        {nodes.map((n: any) => (
+        {nodes.map((n) => (
           <div key={n.id} data-testid={`node-${n.id}`} data-link-mode={n.data.linkMode}>
             {n.data.label}
             <button
@@ -36,14 +49,14 @@ vi.mock('@xyflow/react', async () => {
     Background: () => <div>Background</div>,
     Controls: () => <div>Controls</div>,
     MiniMap: () => <div>MiniMap</div>,
-    ReactFlowProvider: ({ children }: any) => <div>{children}</div>,
-    useNodesState: (initial: any) => {
-      const [nodes, setNodes] = (actual as any).useNodesState(initial)
-      return [nodes, setNodes, vi.fn()] // Mock onNodesChange
+    ReactFlowProvider: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+    useNodesState: (initial: MockNode[]) => {
+      const [nodes, setNodes] = (actual as ReactBox).useNodesState(initial as any)
+      return [nodes, setNodes, vi.fn()] as any // Mock onNodesChange
     },
-    useEdgesState: (initial: any) => {
-      const [edges, setEdges] = (actual as any).useEdgesState(initial)
-      return [edges, setEdges, vi.fn()] // Mock onEdgesChange
+    useEdgesState: (initial: unknown[]) => {
+      const [edges, setEdges] = (actual as ReactBox).useEdgesState(initial as any)
+      return [edges, setEdges, vi.fn()] as any // Mock onEdgesChange
     },
     useReactFlow: () => ({
       fitView: vi.fn(),

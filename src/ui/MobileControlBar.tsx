@@ -27,7 +27,7 @@ export function MobileControlBar({
   onAddNode,
   onDeleteSelected,
   selectionCount = 0,
-  panelMode = 'hidden',
+  panelMode: _panelMode = 'hidden',
   onPanelModeChange,
   linkMode = false,
   onConnect,
@@ -152,7 +152,7 @@ export function MobileControlBar({
         {/* Fit View Button - Direct action, no menu */}
         <button
           className="mobile-circle-btn"
-          onClick={() => fitView({ padding: 0.2 })}
+          onClick={() => void fitView({ padding: 0.2 })}
           title="Fit View"
         >
           <i className="fa-solid fa-expand" style={{ fontSize: '20px' }} />

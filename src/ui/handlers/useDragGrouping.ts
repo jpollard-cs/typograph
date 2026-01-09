@@ -2,6 +2,7 @@ import { Node, XYPosition, useReactFlow } from '@xyflow/react'
 import React, { useState, useCallback } from 'react'
 
 import { wouldCreateContainmentCycle } from '../../core/dagUtils'
+import { NodeUpdatePatch } from '../hooks/useGroupAutoResize'
 import { calculateOverlapPercentage, shouldDetach } from '../utils/groupContainmentUtils'
 
 import type { Node as DomainNode } from '../../modules/diagram/domain/models/Node'
@@ -9,7 +10,7 @@ import type { Node as DomainNode } from '../../modules/diagram/domain/models/Nod
 const HEADER_HEIGHT = 40
 
 export interface UseDragGroupingOptions {
-  domainUpdateNode: (id: string, patch: any) => void
+  domainUpdateNode: (id: string, patch: NodeUpdatePatch) => void
   getRFNodes: () => Node[]
   resizeGroup?: (groupId: string) => void // Callback to trigger resize after reparenting
 }
@@ -25,7 +26,6 @@ export interface UseDragGroupingReturn {
 export function useDragGrouping({
   domainUpdateNode,
   getRFNodes,
-  resizeGroup,
 }: UseDragGroupingOptions): UseDragGroupingReturn {
   const [dragTargetGroupId, setDragTargetGroupId] = useState<string | null>(null)
   const [dragLeavingGroupId, setDragLeavingGroupId] = useState<string | null>(null)
@@ -46,14 +46,17 @@ export function useDragGrouping({
   const { getIntersectingNodes, screenToFlowPosition } = useReactFlow()
 
   // Helper: Validates if the React Flow internal state matches the expected parent
-  const isParentInSync = (node: Node, expectedParentId: string | undefined): boolean => {
-    const rfNodes = getRFNodes()
-    const rfNode = rfNodes.find((n) => n.id === node.id)
-    return rfNode?.parentId === expectedParentId
-  }
+  const isParentInSync = useCallback(
+    (node: Node, expectedParentId: string | undefined): boolean => {
+      const rfNodes = getRFNodes()
+      const rfNode = rfNodes.find((n) => n.id === node.id)
+      return rfNode?.parentId === expectedParentId
+    },
+    [getRFNodes]
+  )
 
   const onNodeDragStart = useCallback(
-    (_: React.MouseEvent, node: Node, nodes: Node[]) => {
+    (_: React.MouseEvent, node: Node, _nodes: Node[]) => {
       // Snapshot parent bounds at drag start for stable detachment calculation
       if (node.parentId) {
         const allNodes = getRFNodes()
@@ -93,7 +96,7 @@ export function useDragGrouping({
   )
 
   const onNodeDrag = useCallback(
-    (event: React.MouseEvent, node: Node, nodes: Node[]) => {
+    (event: React.MouseEvent, node: Node, _nodes: Node[]) => {
       const allNodes = getRFNodes()
       const allNodesMap = new Map(allNodes.map((n) => [n.id, n]))
 
@@ -281,7 +284,7 @@ export function useDragGrouping({
   )
 
   const onNodeDragStop = useCallback(
-    (_: React.MouseEvent, node: Node, nodes: Node[]) => {
+    (_: React.MouseEvent, _node: Node, _nodes: Node[]) => {
       const targetGroupId = dragTargetGroupId
       const leavingGroupId = dragLeavingGroupId
 
@@ -311,7 +314,7 @@ export function useDragGrouping({
 
       // REPARENTING TO GROUP
       if (targetGroupId) {
-        if (targetGroupId === node.parentId) return false
+        if (targetGroupId === _node.parentId) return false
 
         const domainNodes: DomainNode[] = allNodes.map(
           (n) =>
@@ -324,20 +327,20 @@ export function useDragGrouping({
             }) as unknown as DomainNode
         )
 
-        if (wouldCreateContainmentCycle(node.id, targetGroupId, domainNodes)) {
+        if (wouldCreateContainmentCycle(_node.id, targetGroupId, domainNodes)) {
           return true
         }
 
         const group = allNodesMap.get(targetGroupId)
         if (!group) return false
 
-        const absPos = getAbsolutePosition(node)
+        const absPos = getAbsolutePosition(_node)
         const groupAbsPos = getAbsolutePosition(group)
 
         const relX = absPos.x - groupAbsPos.x
         const relY = absPos.y - groupAbsPos.y
 
-        domainUpdateNode(node.id, {
+        domainUpdateNode(_node.id, {
           parentId: targetGroupId,
           position: { x: relX, y: relY },
           data: { nestingDepth: ((group.data?.nestingDepth as number) || 0) + 1 },
@@ -350,17 +353,16 @@ export function useDragGrouping({
       }
 
       // DETACHING FROM PARENT
-      else if (node.parentId && leavingGroupId) {
-        if (!isParentInSync(node, node.parentId)) {
+      else if (_node.parentId && leavingGroupId) {
+        if (!isParentInSync(_node, _node.parentId)) {
           return false
         }
 
-        const parent = allNodesMap.get(node.parentId)
-        const nodeData = node.data as { width?: number; height?: number } | undefined
-        const width = node.measured?.width ?? nodeData?.width ?? node.width ?? 200
-        const height = node.measured?.height ?? nodeData?.height ?? node.height ?? 150
-        const { x, y } = getAbsolutePosition(node)
-        const nodeRect = { x, y, width, height }
+        const parent = allNodesMap.get(_node.parentId)
+        const nodeData = _node.data as { width?: number; height?: number } | undefined
+        const width = _node.measured?.width ?? nodeData?.width ?? _node.width ?? 200
+        const height = _node.measured?.height ?? nodeData?.height ?? _node.height ?? 150
+        const { x, y } = getAbsolutePosition(_node)
 
         let shouldLeave = false
         if (parent) {
@@ -388,7 +390,7 @@ export function useDragGrouping({
         }
 
         if (shouldLeave) {
-          domainUpdateNode(node.id, {
+          domainUpdateNode(_node.id, {
             parentId: null,
             position: { x, y },
             data: { nestingDepth: 0 },
@@ -399,7 +401,7 @@ export function useDragGrouping({
 
       return false
     },
-    [dragTargetGroupId, dragLeavingGroupId, getRFNodes, domainUpdateNode, resizeGroup]
+    [dragTargetGroupId, dragLeavingGroupId, isParentInSync, getRFNodes, domainUpdateNode]
   )
 
   return {

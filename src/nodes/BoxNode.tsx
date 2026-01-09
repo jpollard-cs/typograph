@@ -12,6 +12,16 @@ import nodeStyles from './BoxNode/styles/node.module.css'
 import toolbarStyles from './BoxNode/styles/toolbar.module.css'
 
 import type { TMermaidTheme } from '../core/graphSchema'
+import type { ReactFlowState } from '@xyflow/react'
+
+/**
+ * Node type definition for badgeFor function
+ */
+interface NodeTypeDef {
+  type: string
+  label: string
+  icon?: string
+}
 
 type Props = {
   data: {
@@ -46,11 +56,13 @@ type Props = {
 }
 
 // Selector to get selection count from ReactFlow store - this prevents unnecessary re-renders
-const selectionCountSelector = (state: any) =>
-  state.nodes.filter((n: any) => n.selected).length +
-  state.edges.filter((e: any) => e.selected).length
+const selectionCountSelector = (state: ReactFlowState) => {
+  const selectedNodes = state.nodes.filter((n) => n.selected).length
+  const selectedEdges = state.edges.filter((e) => e.selected).length
+  return selectedNodes + selectedEdges
+}
 
-const badgeFor = (kind: string, types: any[]) => {
+const badgeFor = (kind: string, types: NodeTypeDef[]) => {
   const t = types?.find((x) => x.type === kind)
   if (t?.icon) {
     if (t.icon.startsWith('fa')) return <i className={t.icon} />
@@ -124,7 +136,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
         selectThisNode()
       }
     },
-    [expanded, data.onToggleExpand, id, selected, selectThisNode]
+    [expanded, id, selected, selectThisNode, data]
   )
 
   const hasDescription = !!data.description
@@ -145,14 +157,12 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   const {
     showNodeTypes,
     filter,
-    searchFocused,
     quickTypes,
     filteredTypes,
     handleAddConnection,
     handleBack,
     handleNodeTypeClick,
     setFilter,
-    setSearchFocused,
   } = useToolbarState({
     nodeTypes: allTypes,
     onAddNode: (type: string) => data.addNeighbor && data.addNeighbor(type, id, 'right'),
@@ -160,19 +170,35 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   })
 
   const handleDelete = () => {
-    data.onDeleteNode && data.onDeleteNode(id)
+    if (data.onDeleteNode) {
+      data.onDeleteNode(id)
+    }
   }
 
   const markdownComponents = React.useMemo(
     () => ({
-      code({ node, inline, className, children, ...props }: any) {
+      code({
+        inline,
+        className,
+        children,
+        ...props
+      }: React.ComponentProps<'code'> & { inline?: boolean }) {
         const match = /language-(\w+)/.exec(className || '')
         const isMermaid = match && match[1] === 'mermaid'
+
+        // Convert children to string safely for mermaid processing
+        // ReactMarkdown passes code content as string children, but TypeScript types it as ReactNode
+        const childrenText =
+          typeof children === 'string'
+            ? children
+            : Array.isArray(children)
+              ? children.filter((c): c is string => typeof c === 'string').join('')
+              : ''
 
         if (!inline && isMermaid && (selected || expanded)) {
           return (
             <MermaidDiagram
-              code={String(children).replace(/\n$/, '')}
+              code={childrenText.replace(/\n$/, '')}
               className={nodeStyles['mermaid-node-preview']}
               onClick={(e) => e.stopPropagation()}
               theme={data.mermaidTheme}
@@ -387,7 +413,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
 
               return (
                 <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-                  {data.description}
+                  {data.description || ''}
                 </ReactMarkdown>
               )
             })()}
@@ -397,20 +423,24 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
               className={nodeStyles['open-details-btn']}
               onClick={(e) => {
                 e.stopPropagation()
-                data.onOpenDetails && data.onOpenDetails(id)
+                if (data.onOpenDetails) {
+                  data.onOpenDetails(id)
+                }
               }}
             >
               <svg
-                width="14"
-                height="14"
+                width="16"
+                height="16"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
               >
-                <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                <path d="M15 3h6v6M14 10L21 3M21 3l-6 6" />
+                <path d="M9 21H3v-6M10 14l-7 7M3 21l6-6" />
               </svg>
-              <span>View Full</span>
             </button>
           )}
         </div>

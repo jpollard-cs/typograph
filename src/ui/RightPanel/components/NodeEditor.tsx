@@ -5,8 +5,32 @@ import { ColorPicker } from '../../components'
 
 import type { TGraphDoc, TGraphNode } from '../../../core/graphSchema'
 
+/**
+ * Shape of node.data properties used by the editor
+ */
+interface EditorNodeData {
+  kind?: string
+  label?: string
+  description?: string
+  bgColor?: string
+  textColor?: string
+  customBgColor?: string
+  customTextColor?: string
+  borderColor?: string
+  contentBgColor?: string
+}
+
+/**
+ * Shape of a node as passed to the editor
+ */
+interface EditorNode {
+  id: string
+  type: string
+  data: EditorNodeData
+}
+
 export interface NodeEditorProps {
-  node: any
+  node: EditorNode
   onChange: (id: string, patch: Partial<TGraphNode>) => void
   doc: TGraphDoc
   // Lineage props
@@ -47,7 +71,7 @@ export function NodeEditor({
     (e: React.ChangeEvent<HTMLSelectElement>) => {
       const newType = e.target.value
       onChange(node.id, {
-        type: newType as any,
+        type: newType,
         data: {
           ...node.data,
           kind: newType,

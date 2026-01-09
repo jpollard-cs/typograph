@@ -19,13 +19,23 @@ const createMarkdownComponents = (
   mermaidTheme: TMermaidTheme = 'default',
   mermaidThemeVariables?: Record<string, string>
 ) => ({
-  code({ node, inline, className, children, ...props }: any) {
+  code({
+    node: _node,
+    inline,
+    className,
+    children,
+    ...props
+  }: { node?: unknown; inline?: boolean; className?: string; children?: React.ReactNode } & Record<
+    string,
+    unknown
+  >) {
     const match = /language-(\w+)/.exec(className || '')
     const isMermaid = match && match[1] === 'mermaid'
 
     if (!inline && isMermaid) {
       return (
         <MermaidDiagram
+          // eslint-disable-next-line @typescript-eslint/no-base-to-string
           code={String(children).replace(/\n$/, '')}
           theme={mermaidTheme}
           themeVariables={mermaidThemeVariables}
@@ -85,7 +95,7 @@ export function NodeDetailsModal({
         <div className="modal-body markdown-body">
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
-            components={createMarkdownComponents(mermaidTheme, mermaidThemeVariables)}
+            components={createMarkdownComponents(mermaidTheme, mermaidThemeVariables) as any}
           >
             {content}
           </ReactMarkdown>

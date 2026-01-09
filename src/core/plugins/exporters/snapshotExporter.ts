@@ -13,7 +13,7 @@ export class SnapshotExportPlugin implements IExportPlugin {
   menuLabel = 'Export Snapshot (HTML)'
   extension = '.snapshot.json'
 
-  async export(doc: TGraphDoc, _config: TTypographConfig): Promise<string> {
+  export(doc: TGraphDoc, _config: TTypographConfig): Promise<string> {
     // Get the current state by replaying all events
     const events = doc.events || []
     const current = replay(doc, events.length)
@@ -25,6 +25,6 @@ export class SnapshotExportPlugin implements IExportPlugin {
       events: [],
     }
 
-    return JSON.stringify(snapshotDoc, null, 2)
+    return Promise.resolve(JSON.stringify(snapshotDoc, null, 2))
   }
 }

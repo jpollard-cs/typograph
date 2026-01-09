@@ -2,7 +2,7 @@ import { GraphDoc } from '../../../../core/graphSchema'
 import { GraphDocument } from '../../domain/models/GraphDocument'
 import { IGraphRepository } from '../../domain/repositories/IGraphRepository'
 import { DomainError, DomainErrors } from '../../domain/shared/DomainError'
-import { GraphId, UserId } from '../../domain/shared/EntityId'
+import { GraphId } from '../../domain/shared/EntityId'
 import { Result } from '../../domain/shared/Result'
 import { GraphDocumentMapper } from '../mappers/GraphDocumentMapper'
 
@@ -17,6 +17,7 @@ export class LocalStorageGraphRepository implements IGraphRepository {
 
   async save(doc: GraphDocument): Promise<Result<void, DomainError>> {
     try {
+      await Promise.resolve()
       const dto = GraphDocumentMapper.toDTO(doc)
       localStorage.setItem(this.STORAGE_KEY, JSON.stringify(dto))
       return Result.ok()
@@ -27,6 +28,7 @@ export class LocalStorageGraphRepository implements IGraphRepository {
 
   async findById(id: GraphId | string): Promise<Result<GraphDocument | null, DomainError>> {
     try {
+      await Promise.resolve()
       const raw = localStorage.getItem(this.STORAGE_KEY)
       if (!raw) return Result.ok(null)
 
@@ -53,19 +55,20 @@ export class LocalStorageGraphRepository implements IGraphRepository {
     }
   }
 
-  async findByUserId(userId: UserId | string): Promise<Result<GraphDocument[], DomainError>> {
+  async findByUserId(_userId: string): Promise<Result<GraphDocument[], DomainError>> {
     const res = await this.findById('current')
     if (res.isFailure()) return Result.fail(res.getError())
     const doc = res.getValue()
     return Result.ok(doc ? [doc] : [])
   }
 
-  async delete(id: GraphId | string): Promise<Result<void, DomainError>> {
+  async delete(_id: string): Promise<Result<void, DomainError>> {
+    await Promise.resolve()
     localStorage.removeItem(this.STORAGE_KEY)
     return Result.ok()
   }
 
-  async listRecent(limit: number): Promise<Result<GraphDocument[], DomainError>> {
+  async listRecent(_limit: number): Promise<Result<GraphDocument[], DomainError>> {
     return this.findByUserId('any')
   }
 }

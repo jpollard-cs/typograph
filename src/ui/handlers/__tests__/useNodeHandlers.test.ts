@@ -19,16 +19,16 @@ vi.mock('@xyflow/react', async () => {
 
 describe('useNodeHandlers', () => {
   let mockDoc: Partial<GraphDocument>
-  let mockAddNode: (node: any) => void
-  let mockRemoveNode: (nodeId: string) => void
-  let mockRemoveNodes: (nodeIds: string[]) => void
-  let mockAddEdge: (sourceId: string, targetId: string) => void
+  let mockAddNode: ReturnType<typeof vi.fn>
+  let mockRemoveNode: ReturnType<typeof vi.fn>
+  let mockRemoveNodes: ReturnType<typeof vi.fn>
+  let mockAddEdge: ReturnType<typeof vi.fn>
 
   beforeEach(() => {
-    mockAddNode = vi.fn() as any
-    mockRemoveNode = vi.fn() as any
-    mockRemoveNodes = vi.fn() as any
-    mockAddEdge = vi.fn() as any
+    mockAddNode = vi.fn().mockReturnValue(true)
+    mockRemoveNode = vi.fn()
+    mockRemoveNodes = vi.fn()
+    mockAddEdge = vi.fn()
 
     mockDoc = {
       nodes: [
@@ -45,10 +45,10 @@ describe('useNodeHandlers', () => {
       () =>
         useNodeHandlers({
           doc: mockDoc as GraphDocument,
-          domainAddNode: mockAddNode,
-          domainRemoveNode: mockRemoveNode,
-          domainRemoveNodes: mockRemoveNodes,
-          domainAddEdge: mockAddEdge,
+          domainAddNode: mockAddNode as any,
+          domainRemoveNode: mockRemoveNode as any,
+          domainRemoveNodes: mockRemoveNodes as any,
+          domainAddEdge: mockAddEdge as any,
           rfNodes: [],
         }),
       { wrapper: ReactFlowProvider }
@@ -68,19 +68,19 @@ describe('useNodeHandlers', () => {
 
   it('should delete selected nodes', () => {
     const rfNodes = [
-      { id: '1', selected: true },
-      { id: '2', selected: false },
-      { id: '3', selected: true },
-    ]
+      { id: '1', selected: true, position: { x: 0, y: 0 }, data: {} },
+      { id: '2', selected: false, position: { x: 0, y: 0 }, data: {} },
+      { id: '3', selected: true, position: { x: 0, y: 0 }, data: {} },
+    ] as any
 
     const { result } = renderHook(
       () =>
         useNodeHandlers({
           doc: mockDoc as GraphDocument,
-          domainAddNode: mockAddNode,
-          domainRemoveNode: mockRemoveNode,
-          domainRemoveNodes: mockRemoveNodes,
-          domainAddEdge: mockAddEdge,
+          domainAddNode: mockAddNode as any,
+          domainRemoveNode: mockRemoveNode as any,
+          domainRemoveNodes: mockRemoveNodes as any,
+          domainAddEdge: mockAddEdge as any,
           rfNodes,
         }),
       { wrapper: ReactFlowProvider }
@@ -95,19 +95,19 @@ describe('useNodeHandlers', () => {
 
   it('should calculate selection count', () => {
     const rfNodes = [
-      { id: '1', selected: true },
-      { id: '2', selected: false },
-      { id: '3', selected: true },
-    ]
+      { id: '1', selected: true, position: { x: 0, y: 0 }, data: {} },
+      { id: '2', selected: false, position: { x: 0, y: 0 }, data: {} },
+      { id: '3', selected: true, position: { x: 0, y: 0 }, data: {} },
+    ] as any
 
     const { result } = renderHook(
       () =>
         useNodeHandlers({
           doc: mockDoc as GraphDocument,
-          domainAddNode: mockAddNode,
-          domainRemoveNode: mockRemoveNode,
-          domainRemoveNodes: mockRemoveNodes,
-          domainAddEdge: mockAddEdge,
+          domainAddNode: mockAddNode as any,
+          domainRemoveNode: mockRemoveNode as any,
+          domainRemoveNodes: mockRemoveNodes as any,
+          domainAddEdge: mockAddEdge as any,
           rfNodes,
         }),
       { wrapper: ReactFlowProvider }

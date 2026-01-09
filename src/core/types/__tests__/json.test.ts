@@ -74,9 +74,7 @@ describe('JSON Utilities', () => {
     })
 
     it('should throw on circular references', () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const circular: any = { name: 'test' }
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
+      const circular: any = { a: 1 }
       circular.self = circular
 
       expect(() => sanitizeForJson(circular)).toThrow('not JSON-serializable')

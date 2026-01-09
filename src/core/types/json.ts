@@ -36,7 +36,13 @@ export function isJsonValue(value: unknown): value is JsonValue {
   if (Array.isArray(value)) return value.every(isJsonValue)
   if (type === 'object') {
     // Objects with toJSON (like Date) are serializable
-    if (typeof (value as any).toJSON === 'function') return true
+    if (
+      value !== null &&
+      typeof value === 'object' &&
+      'toJSON' in value &&
+      typeof value.toJSON === 'function'
+    )
+      return true
     return Object.values(value as object).every(isJsonValue)
   }
   return false

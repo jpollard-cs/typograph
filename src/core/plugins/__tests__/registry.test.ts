@@ -14,6 +14,7 @@ class MockExportPlugin implements IExportPlugin {
   extension = '.mock'
 
   async export(_doc: TGraphDoc, _config: TTypographConfig): Promise<string> {
+    await Promise.resolve()
     return 'mock export'
   }
 }
@@ -25,6 +26,7 @@ class MockImportPlugin implements IImportPlugin {
   extensions = ['.mock', '.test']
 
   async import(_content: string): Promise<TGraphDoc> {
+    await Promise.resolve()
     return {
       kind: 'orchestrator.graph',
       version: '1.0.0',

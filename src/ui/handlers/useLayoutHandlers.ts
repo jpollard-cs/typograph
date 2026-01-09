@@ -1,17 +1,17 @@
 import { useReactFlow } from '@xyflow/react'
 import { useCallback } from 'react'
 
-import { elkLayout } from '../../core/elkLayout'
+import { elkLayout, LayoutOptions } from '../../core/elkLayout'
 
 import type { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
 
 export interface UseLayoutHandlersOptions {
   doc: GraphDocument | null
   domainApplyLayout: (
-    updates: any[],
+    updates: { nodeId: string; x: number; y: number }[],
     edgeUpdates?: Record<string, { sourceHandle: string; targetHandle: string }>
   ) => void
-  domainUpdateNode: (id: string, patch: any) => void
+  domainUpdateNode: (id: string, patch: Record<string, unknown>) => void
 }
 
 export interface UseLayoutHandlersReturn {
@@ -53,7 +53,10 @@ export function useLayoutHandlers({
     }))
 
     try {
-      const { positions, edgeHandles } = await elkLayout({ nodes, edges }, layoutOptions as any)
+      const { positions, edgeHandles } = await elkLayout(
+        { nodes, edges },
+        layoutOptions as LayoutOptions
+      )
 
       const updates = Object.entries(positions).map(([id, pos]) => ({
         nodeId: id,
@@ -78,14 +81,16 @@ export function useLayoutHandlers({
         }
       })
 
-      setTimeout(() => fitView({ padding: 0.2, duration: 800 }), 100)
+      setTimeout(() => {
+        void fitView({ padding: 0.2, duration: 800 })
+      }, 100)
     } catch (err) {
       console.error('Layout failed:', err)
     }
   }, [doc, domainApplyLayout, domainUpdateNode, fitView])
 
   const handleFitView = useCallback(() => {
-    fitView({ padding: 0.2 })
+    void fitView({ padding: 0.2 })
   }, [fitView])
 
   return {

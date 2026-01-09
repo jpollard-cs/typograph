@@ -12,12 +12,12 @@ export class JsonImportPlugin implements IImportPlugin {
   menuLabel = 'Import JSON...'
   extensions = ['.json']
 
-  async import(content: string): Promise<TGraphDoc> {
+  import(content: string): Promise<TGraphDoc> {
     try {
-      const raw = JSON.parse(content)
-      return migrateToDoc(raw)
+      const raw: unknown = JSON.parse(content)
+      return Promise.resolve(migrateToDoc(raw))
     } catch (e) {
-      throw new Error(`Failed to import JSON: ${(e as Error).message}`)
+      return Promise.reject(new Error(`Failed to import JSON: ${(e as Error).message}`))
     }
   }
 }

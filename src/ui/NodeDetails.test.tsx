@@ -88,7 +88,9 @@ describe('Node Details', () => {
       // Expand
       fireEvent.click(screen.getByRole('button', { name: '' }))
 
-      expect(screen.getByText('View Full')).toBeInTheDocument()
+      expect(
+        document.querySelector('.open-details-btn, [class*="open-details-btn"]')
+      ).toBeInTheDocument()
     })
 
     it('calls onOpenDetails when "Open Details" is clicked', () => {
@@ -103,8 +105,11 @@ describe('Node Details', () => {
       // Expand first
       fireEvent.click(screen.getByRole('button', { name: '' }))
 
-      // Click open details
-      fireEvent.click(screen.getByText('View Full'))
+      // Click open details button (icon only, no text)
+      const openDetailsBtn = document.querySelector(
+        '.open-details-btn, [class*="open-details-btn"]'
+      ) as HTMLElement
+      fireEvent.click(openDetailsBtn)
       expect(defaultProps.data.onOpenDetails).toHaveBeenCalledWith('node-1')
     })
   })

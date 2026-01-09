@@ -50,7 +50,7 @@ export class EventFactory {
     }
   }
 
-  static nodeDataUpdated(nodeId: string, data: any): NodeDataUpdatedEvent {
+  static nodeDataUpdated(nodeId: string, data: unknown): NodeDataUpdatedEvent {
     return {
       type: 'NodeDataUpdated',
       id: generateId('evt_'),

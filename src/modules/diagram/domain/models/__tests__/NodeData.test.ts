@@ -74,9 +74,7 @@ describe('NodeData Value Object', () => {
   })
 
   it('should handle circular references gracefully when using fromRaw', () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const raw: any = { description: 'desc' }
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
     raw.self = raw // Create circular reference
 
     const data = NodeData.fromRaw(raw)

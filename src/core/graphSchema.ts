@@ -147,7 +147,15 @@ export const EventEnum = z.enum([
   'transaction',
 ])
 
-export const GraphEvent: z.ZodType<any> = z.lazy(() =>
+export interface TGraphEvent {
+  id: string
+  ts: number
+  actor: string
+  op: z.infer<typeof EventEnum>
+  payload: Record<string, any> | { events: TGraphEvent[] }
+}
+
+export const GraphEvent: z.ZodType<TGraphEvent> = z.lazy(() =>
   z.object({
     id: z.string(),
     ts: z.number(),
@@ -296,7 +304,7 @@ export type NodeType = z.infer<typeof NodeTypeEnum>
 export type TGraphNode = z.infer<typeof GraphNode>
 export type TGraphEdge = z.infer<typeof GraphEdge>
 export type TGraphState = z.infer<typeof GraphState>
-export type TGraphEvent = z.infer<typeof GraphEvent>
+// TGraphEvent is defined above as interface
 export type TGraphDoc = z.infer<typeof GraphDoc>
 export type TTheme = z.infer<typeof ThemeEnum>
 export type TLayoutAlgorithm = z.infer<typeof LayoutAlgorithmEnum>

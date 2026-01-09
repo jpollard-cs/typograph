@@ -7,7 +7,7 @@ export interface NodeCreatedEvent {
   nodeType: string
   label: string
   position: { x: number; y: number }
-  data: any
+  data: unknown
   timestamp: number
 }
 
@@ -32,7 +32,7 @@ export interface NodeDataUpdatedEvent {
   type: 'NodeDataUpdated'
   id: string // Event ID for persistence stability
   nodeId: string
-  data: any // Partial<NodeDataDTO>
+  data: unknown // Partial<NodeDataDTO>
   timestamp: number
 }
 export interface NodeParentUpdatedEvent {

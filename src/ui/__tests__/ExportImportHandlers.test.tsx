@@ -61,8 +61,6 @@ describe('Export/Import Handlers', () => {
   })
 
   it('should have exportJSON handler wired up', async () => {
-    const createElementSpy = vi.spyOn(document, 'createElement')
-
     render(<App />)
 
     // Wait for app to load

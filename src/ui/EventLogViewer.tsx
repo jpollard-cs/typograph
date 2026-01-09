@@ -5,11 +5,11 @@ import type { GraphDomainEvent } from '../modules/diagram/domain/events/GraphDom
 type Props = {
   events: GraphDomainEvent[]
   onClose: () => void
-  onRestore: (index: number) => void
+  onRestore: (_index: number) => void
   currentIndex?: number
 }
 
-export function EventLogViewer({ events, onClose, onRestore, currentIndex }: Props) {
+export function EventLogViewer({ events, onClose, onRestore: _onRestore, currentIndex }: Props) {
   return (
     <div className="event-log-overlay">
       <div className="event-log-modal">
@@ -22,7 +22,6 @@ export function EventLogViewer({ events, onClose, onRestore, currentIndex }: Pro
         <div className="log-list">
           {events.length === 0 && <div className="empty">No events recorded.</div>}
           {events.map((e, i) => {
-            const isActive = currentIndex !== undefined && i < currentIndex
             const isFuture = currentIndex !== undefined && i >= currentIndex
             return (
               <div key={i} className={`log-entry ${isFuture ? 'future' : 'active'}`}>
@@ -37,7 +36,7 @@ export function EventLogViewer({ events, onClose, onRestore, currentIndex }: Pro
                     e,
                     (key, value) => {
                       if (key === 'type' || key === 'timestamp') return undefined
-                      return value
+                      return value as unknown
                     },
                     2
                   )}

@@ -65,7 +65,7 @@ export class HtmlExportPlugin implements IExportPlugin {
   menuLabel = 'Export Standalone HTML'
   extension = '.html'
 
-  async export(doc: TGraphDoc, _config: TTypographConfig): Promise<string> {
+  export(doc: TGraphDoc, _config: TTypographConfig): Promise<string> {
     // Use the embedded template, or fallback if not available
     const template = EXPORT_TEMPLATE || getFallbackTemplate()
 
@@ -76,6 +76,6 @@ export class HtmlExportPlugin implements IExportPlugin {
     // We use a global replace to handle multiple occurrences
     const result = template.replace(/__EMBEDDED_DIAGRAM__/g, serializedDoc)
 
-    return result
+    return Promise.resolve(result)
   }
 }

@@ -14,7 +14,7 @@ vi.mock('@xyflow/react', async () => {
   const actual = await vi.importActual('@xyflow/react')
   return {
     ...actual,
-    ReactFlow: ({ children, nodes, onNodesChange }: any) => (
+    ReactFlow: ({ children, nodes }: any) => (
       <div data-testid="react-flow">
         {nodes.map((n: any) => (
           <div key={n.id} data-testid="node">

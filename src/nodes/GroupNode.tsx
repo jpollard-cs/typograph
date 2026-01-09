@@ -3,6 +3,22 @@ import { memo, useMemo } from 'react'
 
 import styles from './styles/group-node.module.css'
 
+interface GroupNodeData extends Record<string, unknown> {
+  label: string
+  isGroupSelected?: boolean
+  isDragTarget?: boolean
+  isDragLeaving?: boolean
+  nestingDepth?: number
+  onResize?: (width: number, height: number) => void
+  description?: string
+  borderColor?: string
+  customBgColor?: string
+  customTextColor?: string
+  contentBgColor?: string
+  width?: number
+  height?: number
+}
+
 /**
  * Helper to calculate bounds of nodes
  * Handles negative coordinates by finding the true min/max extent
@@ -20,8 +36,9 @@ function getNodesBounds(nodes: Node[]) {
     const y = node.position.y
     // CRITICAL: Trust explicit width/height if available (for Groups), fallback to measured (for auto-sized nodes)
     // We also check data.width/height as 'width' prop might be undefined in some store states
-    const w = Math.max(node.measured?.width ?? 0, node.width ?? 0, (node.data as any).width ?? 0)
-    const h = Math.max(node.measured?.height ?? 0, node.height ?? 0, (node.data as any).height ?? 0)
+    const data = node.data as GroupNodeData
+    const w = Math.max(node.measured?.width ?? 0, node.width ?? 0, data.width ?? 0)
+    const h = Math.max(node.measured?.height ?? 0, node.height ?? 0, data.height ?? 0)
 
     if (x < minX) minX = x
     if (y < minY) minY = y
@@ -44,14 +61,15 @@ function getNodesBounds(nodes: Node[]) {
  * GroupNode - A container node for subgraphs/grouped nodes
  * Implementation: "Labeled Group" style with restricted drag handle and Internal Auto-Resize.
  */
-export const GroupNode = memo(({ id, data, selected, width, height }: NodeProps) => {
-  const isGroupSelected = (data as any).isGroupSelected
-  const isDragTarget = (data as any).isDragTarget
-  const isDragLeaving = (data as any).isDragLeaving
-  const nestingDepth = (data as any).nestingDepth || 0
-  const onResize = (data as any).onResize
+export const GroupNode = memo(({ id, data: rawData, selected }: NodeProps) => {
+  const data = rawData as GroupNodeData
 
-  const description = (data as any).description
+  const isDragTarget = data.isDragTarget
+  const isDragLeaving = data.isDragLeaving
+  const nestingDepth = data.nestingDepth || 0
+  const onResize = data.onResize
+
+  const description = data.description
 
   // Select children of this group from internal store
   // We use a selector to avoid unnecessary re-renders
@@ -67,8 +85,8 @@ export const GroupNode = memo(({ id, data, selected, width, height }: NodeProps)
           n.position.y === b[i].position.y &&
           n.width === b[i].width &&
           n.height === b[i].height &&
-          (n.data as any).width === (b[i].data as any).width &&
-          (n.data as any).height === (b[i].data as any).height
+          (n.data as GroupNodeData).width === (b[i].data as GroupNodeData).width &&
+          (n.data as GroupNodeData).height === (b[i].data as GroupNodeData).height
       )
   )
 
@@ -77,7 +95,7 @@ export const GroupNode = memo(({ id, data, selected, width, height }: NodeProps)
     if (childNodes.length === 0) return { width: 200, height: 150 }
 
     // Calculate bounds of children relative to parent
-    const bounds = getNodesBounds(childNodes as any) // Type cast for internal util
+    const bounds = getNodesBounds(childNodes)
 
     // PADDING
     const PADDING = 20
@@ -91,13 +109,13 @@ export const GroupNode = memo(({ id, data, selected, width, height }: NodeProps)
       width: Math.max(200, requiredWidth),
       height: Math.max(150, requiredHeight),
     }
-  }, [childNodes, id])
+  }, [childNodes])
 
   return (
     <div
       className={`${styles['group-node']} ${nestingDepth > 0 ? styles['group-nested'] : ''} ${isDragTarget ? styles['drag-target'] : ''} ${isDragLeaving ? styles['drag-leaving'] : ''}`}
       style={{
-        borderColor: (data as any).borderColor || (data as any).customBgColor || undefined,
+        borderColor: data.borderColor || data.customBgColor || undefined,
         // Use CSS minWidth/minHeight for IMMEDIATE visual resize
         minWidth: minDimensions.width,
         minHeight: minDimensions.height,
@@ -120,10 +138,10 @@ export const GroupNode = memo(({ id, data, selected, width, height }: NodeProps)
       <div
         className={`${styles.header} group-drag-handle`}
         style={{
-          backgroundColor: (data as any).customBgColor
-            ? `color-mix(in srgb, ${(data as any).customBgColor}, transparent 50%)`
+          backgroundColor: data.customBgColor
+            ? `color-mix(in srgb, ${data.customBgColor}, transparent 50%)`
             : undefined,
-          color: (data as any).customTextColor || undefined,
+          color: data.customTextColor || undefined,
         }}
       >
         <div
@@ -133,7 +151,7 @@ export const GroupNode = memo(({ id, data, selected, width, height }: NodeProps)
             className={styles.label}
             style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
           >
-            {data.label as string}
+            {data.label}
           </div>
         </div>
 
@@ -148,7 +166,7 @@ export const GroupNode = memo(({ id, data, selected, width, height }: NodeProps)
       <div
         className={styles.content}
         style={{
-          backgroundColor: (data as any).contentBgColor || undefined,
+          backgroundColor: data.contentBgColor || undefined,
         }}
       >
         {/* Child nodes render here via React Flow absolute positioning */}

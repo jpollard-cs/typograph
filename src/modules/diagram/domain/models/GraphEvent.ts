@@ -17,11 +17,11 @@ export class GraphEvent {
     public readonly id: string,
     public readonly ts: number,
     public readonly op: EventOp,
-    public readonly payload: any,
+    public readonly payload: Record<string, unknown>,
     public readonly actor: string = 'user'
   ) {}
 
-  static create(op: EventOp, payload: any, actor: string = 'user'): GraphEvent {
+  static create(op: EventOp, payload: Record<string, unknown>, actor: string = 'user'): GraphEvent {
     return new GraphEvent(generateId('evt_'), Date.now(), op, payload, actor)
   }
 }

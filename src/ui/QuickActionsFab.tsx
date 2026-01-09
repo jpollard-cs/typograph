@@ -13,7 +13,7 @@ interface Props {
   onConnect?: () => void
   onConnectSelected?: () => void // Direct connect when 2 nodes selected
   linkMode?: boolean
-  onLinkModeChange?: (enabled: boolean) => void
+  onLinkModeChange?: (_isLinkMode: boolean) => void
   linkModeSelectionCount?: number
   selectionCount?: number
   mobileIntegrated?: boolean
@@ -32,7 +32,7 @@ export function QuickActionsFab({
   onConnect,
   onConnectSelected,
   linkMode: externalLinkMode = false,
-  onLinkModeChange,
+  onLinkModeChange: _onLinkModeChange,
   linkModeSelectionCount = 0,
   selectionCount = 0,
   mobileIntegrated = false,
@@ -142,13 +142,6 @@ export function QuickActionsFab({
       setIsExpanded(false)
     }
   }, [onDeleteSelected])
-
-  const handleToggleLinkMode = useCallback(() => {
-    if (onLinkModeChange) {
-      onLinkModeChange(!linkMode)
-    }
-    setIsExpanded(false)
-  }, [linkMode, onLinkModeChange])
 
   const handleConnect = useCallback(() => {
     // If 2 nodes selected and we have direct connect handler, use it

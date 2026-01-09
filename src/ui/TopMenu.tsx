@@ -81,9 +81,10 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
 
   // Notify parent when menu state changes
   // Note: Parent should memoize onMenuStateChange with useCallback to avoid unnecessary re-renders
+  const { onMenuStateChange } = props
   useEffect(() => {
-    props.onMenuStateChange?.(activeMenu !== null)
-  }, [activeMenu, props.onMenuStateChange])
+    onMenuStateChange?.(activeMenu !== null)
+  }, [activeMenu, onMenuStateChange])
 
   // Mobile: toggle on click, Desktop: hover behavior
   const handleMenuClick = useCallback(
@@ -339,7 +340,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                   label="Minimap"
                   icon={<i className="fa-solid fa-map" />}
                   value={props.showMinimap}
-                  onChange={(val) => handleMenuItemClick(() => props.onToggleMinimap())}
+                  onChange={(_) => handleMenuItemClick(() => props.onToggleMinimap())}
                   variant="prominent"
                 />
               </div>
@@ -451,9 +452,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
               <button onClick={() => handleMenuItemClick(props.onUndo)}>Undo</button>
               <button onClick={() => handleMenuItemClick(props.onRedo)}>Redo</button>
               <div className="separator" />
-              <button onClick={() => handleMenuItemClick((props as any).onShowHistory)}>
-                Event Log...
-              </button>
+              <button onClick={() => handleMenuItemClick(props.onShowHistory)}>Event Log...</button>
             </div>
           )}
         </div>
