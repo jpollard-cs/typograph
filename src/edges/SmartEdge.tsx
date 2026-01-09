@@ -227,8 +227,8 @@ export function SmartEdge({
   const markerConfig = useMemo(() => {
     // Use markers passed from parent (App.tsx) which handles the logic
     return {
-      markerEnd: markerEnd,
-      markerStart: markerStart,
+      markerEnd,
+      markerStart,
     }
   }, [markerEnd, markerStart])
 

@@ -10,7 +10,7 @@ import type { Node as DomainNode } from '../../modules/diagram/domain/models/Nod
 const HEADER_HEIGHT = 40
 
 export interface UseDragGroupingOptions {
-  domainUpdateNode: (id: string, patch: NodeUpdatePatch) => void
+  updateNode: (id: string, patch: NodeUpdatePatch) => void
   getRFNodes: () => Node[]
   resizeGroup?: (groupId: string) => void // Callback to trigger resize after reparenting
 }
@@ -24,7 +24,7 @@ export interface UseDragGroupingReturn {
 }
 
 export function useDragGrouping({
-  domainUpdateNode,
+  updateNode,
   getRFNodes,
 }: UseDragGroupingOptions): UseDragGroupingReturn {
   const [dragTargetGroupId, setDragTargetGroupId] = useState<string | null>(null)
@@ -340,7 +340,7 @@ export function useDragGrouping({
         const relX = absPos.x - groupAbsPos.x
         const relY = absPos.y - groupAbsPos.y
 
-        domainUpdateNode(_node.id, {
+        updateNode(_node.id, {
           parentId: targetGroupId,
           position: { x: relX, y: relY },
           data: { nestingDepth: ((group.data?.nestingDepth as number) || 0) + 1 },
@@ -390,7 +390,7 @@ export function useDragGrouping({
         }
 
         if (shouldLeave) {
-          domainUpdateNode(_node.id, {
+          updateNode(_node.id, {
             parentId: null,
             position: { x, y },
             data: { nestingDepth: 0 },
@@ -401,7 +401,7 @@ export function useDragGrouping({
 
       return false
     },
-    [dragTargetGroupId, dragLeavingGroupId, isParentInSync, getRFNodes, domainUpdateNode]
+    [dragTargetGroupId, dragLeavingGroupId, isParentInSync, getRFNodes, updateNode]
   )
 
   return {

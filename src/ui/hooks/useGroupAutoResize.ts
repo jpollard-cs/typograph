@@ -4,7 +4,7 @@ import React, { useCallback } from 'react'
 import { Bounds, calculateNormalizationShift } from '../utils/groupContainmentUtils'
 
 /**
- * Patch object for updating a node via domainUpdateNode
+ * Patch object for updating a node via updateNode
  */
 export interface NodeUpdatePatch {
   position?: { x: number; y: number }
@@ -14,7 +14,7 @@ export interface NodeUpdatePatch {
 }
 
 export interface UseGroupAutoResizeOptions {
-  domainUpdateNode: (id: string, patch: NodeUpdatePatch) => void
+  updateNode: (id: string, patch: NodeUpdatePatch) => void
   getRFNodes: () => Node[]
   nodes: Node[]
 }
@@ -57,11 +57,7 @@ function nodeToBounds(node: Node): Bounds {
   }
 }
 
-export function useGroupAutoResize({
-  domainUpdateNode,
-  getRFNodes,
-  nodes,
-}: UseGroupAutoResizeOptions) {
+export function useGroupAutoResize({ updateNode, getRFNodes, nodes }: UseGroupAutoResizeOptions) {
   const { isNodeIntersecting: _isNodeIntersecting } = useReactFlow()
 
   /**
@@ -111,7 +107,7 @@ export function useGroupAutoResize({
       // If no children, shrink to minimum if allowed
       if (children.length === 0) {
         if (allowShrink && (groupWidth !== MIN_WIDTH || groupHeight !== MIN_HEIGHT)) {
-          domainUpdateNode(parentNodeId, {
+          updateNode(parentNodeId, {
             data: { ...parent.data, width: MIN_WIDTH, height: MIN_HEIGHT },
           })
         }
@@ -260,7 +256,7 @@ export function useGroupAutoResize({
 
       // Apply all updates
       Object.keys(updates).forEach((id) => {
-        domainUpdateNode(id, updates[id])
+        updateNode(id, updates[id])
       })
 
       // Update the map with new parent dimensions for recursive check
@@ -282,7 +278,7 @@ export function useGroupAutoResize({
         checkGroupResize(parent.parentId, allNodesMap, options)
       }
     },
-    [domainUpdateNode]
+    [updateNode]
   )
 
   /**

@@ -13,7 +13,7 @@ describe('useLinkModeHandlers', () => {
   it('should initialize with link mode off', () => {
     const { result } = renderHook(() =>
       useLinkModeHandlers({
-        domainAddEdge: mockAddEdge,
+        addEdge: mockAddEdge,
       })
     )
 
@@ -24,7 +24,7 @@ describe('useLinkModeHandlers', () => {
   it('should start link mode with first node', () => {
     const { result } = renderHook(() =>
       useLinkModeHandlers({
-        domainAddEdge: mockAddEdge,
+        addEdge: mockAddEdge,
       })
     )
 
@@ -39,7 +39,7 @@ describe('useLinkModeHandlers', () => {
   it('should connect two nodes and exit link mode', () => {
     const { result } = renderHook(() =>
       useLinkModeHandlers({
-        domainAddEdge: mockAddEdge,
+        addEdge: mockAddEdge,
       })
     )
 
@@ -59,7 +59,7 @@ describe('useLinkModeHandlers', () => {
   it('should not connect node to itself', () => {
     const { result } = renderHook(() =>
       useLinkModeHandlers({
-        domainAddEdge: mockAddEdge,
+        addEdge: mockAddEdge,
       })
     )
 
@@ -77,7 +77,7 @@ describe('useLinkModeHandlers', () => {
   it('should toggle link mode', () => {
     const { result } = renderHook(() =>
       useLinkModeHandlers({
-        domainAddEdge: mockAddEdge,
+        addEdge: mockAddEdge,
       })
     )
 

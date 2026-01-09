@@ -29,8 +29,8 @@ describe('useThemeHandlers', () => {
     const { result } = renderHook(() =>
       useThemeHandlers({
         doc: mockDoc as GraphDocument,
-        domainUpdateTheme: mockUpdateTheme,
-        domainUpdateConfiguration: mockUpdateConfiguration,
+        updateTheme: mockUpdateTheme,
+        updateConfiguration: mockUpdateConfiguration,
       })
     )
 
@@ -45,8 +45,8 @@ describe('useThemeHandlers', () => {
     const { result } = renderHook(() =>
       useThemeHandlers({
         doc: mockDoc as GraphDocument,
-        domainUpdateTheme: mockUpdateTheme,
-        domainUpdateConfiguration: mockUpdateConfiguration,
+        updateTheme: mockUpdateTheme,
+        updateConfiguration: mockUpdateConfiguration,
       })
     )
 
@@ -66,8 +66,8 @@ describe('useThemeHandlers', () => {
     const { result } = renderHook(() =>
       useThemeHandlers({
         doc: mockDoc as GraphDocument,
-        domainUpdateTheme: mockUpdateTheme,
-        domainUpdateConfiguration: mockUpdateConfiguration,
+        updateTheme: mockUpdateTheme,
+        updateConfiguration: mockUpdateConfiguration,
       })
     )
 
@@ -88,8 +88,8 @@ describe('useThemeHandlers', () => {
     const { result } = renderHook(() =>
       useThemeHandlers({
         doc: null,
-        domainUpdateTheme: mockUpdateTheme,
-        domainUpdateConfiguration: mockUpdateConfiguration,
+        updateTheme: mockUpdateTheme,
+        updateConfiguration: mockUpdateConfiguration,
       })
     )
 

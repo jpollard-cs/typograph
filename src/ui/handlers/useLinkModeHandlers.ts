@@ -1,7 +1,7 @@
 import { useState, useCallback } from 'react'
 
 export interface UseLinkModeHandlersOptions {
-  domainAddEdge: (sourceId: string, targetId: string) => void
+  addEdge: (sourceId: string, targetId: string) => void
 }
 
 export interface UseLinkModeHandlersReturn {
@@ -19,7 +19,7 @@ export interface UseLinkModeHandlersReturn {
  * Manages the UI state for connecting nodes via click/tap
  */
 export function useLinkModeHandlers({
-  domainAddEdge,
+  addEdge,
 }: UseLinkModeHandlersOptions): UseLinkModeHandlersReturn {
   const [linkMode, setLinkMode] = useState(false)
   const [linkModeFirstNode, setLinkModeFirstNode] = useState<string | null>(null)
@@ -32,12 +32,12 @@ export function useLinkModeHandlers({
   const handleLinkModeTap = useCallback(
     (nodeId: string) => {
       if (linkMode && linkModeFirstNode && nodeId !== linkModeFirstNode) {
-        domainAddEdge(linkModeFirstNode, nodeId)
+        addEdge(linkModeFirstNode, nodeId)
         setLinkMode(false)
         setLinkModeFirstNode(null)
       }
     },
-    [linkMode, linkModeFirstNode, domainAddEdge]
+    [linkMode, linkModeFirstNode, addEdge]
   )
 
   const handleToggleLinkMode = useCallback(() => {

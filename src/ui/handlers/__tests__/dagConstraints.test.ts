@@ -29,7 +29,7 @@ describe('DAG Constraints Integration', () => {
   const runScenario = () => {
     return renderHook(() =>
       useDragGrouping({
-        domainUpdateNode: mockDomainUpdateNode,
+        updateNode: mockDomainUpdateNode,
         getRFNodes: mockGetRFNodes,
       })
     )

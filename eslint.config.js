@@ -75,6 +75,7 @@ export default typescript.config(
       '@typescript-eslint/no-unnecessary-type-assertion': 'warn',
       'prefer-spread': 'warn',
       'no-useless-escape': 'warn',
+      'object-shorthand': ['error', 'always'],
     },
   },
   {

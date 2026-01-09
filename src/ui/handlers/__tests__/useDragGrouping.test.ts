@@ -28,7 +28,7 @@ describe('useDragGrouping', () => {
   it('should initialize with no drag target', () => {
     const { result } = renderHook(() =>
       useDragGrouping({
-        domainUpdateNode: mockUpdateNode,
+        updateNode: mockUpdateNode,
         getRFNodes: mockGetRFNodes,
       })
     )
@@ -40,7 +40,7 @@ describe('useDragGrouping', () => {
   it('should detect reparenting target using getIntersectingNodes', () => {
     const { result } = renderHook(() =>
       useDragGrouping({
-        domainUpdateNode: mockUpdateNode,
+        updateNode: mockUpdateNode,
         getRFNodes: mockGetRFNodes,
       })
     )

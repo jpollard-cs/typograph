@@ -33,7 +33,7 @@ describe('useImportHandlers', () => {
   it('should import valid JSON', async () => {
     const { result } = renderHook(() =>
       useImportHandlers({
-        domainReplaceDocument: mockReplaceDocument,
+        replaceDocument: mockReplaceDocument,
       })
     )
 
@@ -56,7 +56,7 @@ describe('useImportHandlers', () => {
   it('should handle import errors gracefully', () => {
     const { result } = renderHook(() =>
       useImportHandlers({
-        domainReplaceDocument: mockReplaceDocument,
+        replaceDocument: mockReplaceDocument,
       })
     )
 

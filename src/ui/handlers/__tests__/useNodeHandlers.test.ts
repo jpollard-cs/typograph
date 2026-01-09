@@ -45,10 +45,10 @@ describe('useNodeHandlers', () => {
       () =>
         useNodeHandlers({
           doc: mockDoc as GraphDocument,
-          domainAddNode: mockAddNode as any,
-          domainRemoveNode: mockRemoveNode as any,
-          domainRemoveNodes: mockRemoveNodes as any,
-          domainAddEdge: mockAddEdge as any,
+          addNode: mockAddNode as any,
+          removeNode: mockRemoveNode as any,
+          removeNodes: mockRemoveNodes as any,
+          addEdge: mockAddEdge as any,
           rfNodes: [],
         }),
       { wrapper: ReactFlowProvider }
@@ -77,10 +77,10 @@ describe('useNodeHandlers', () => {
       () =>
         useNodeHandlers({
           doc: mockDoc as GraphDocument,
-          domainAddNode: mockAddNode as any,
-          domainRemoveNode: mockRemoveNode as any,
-          domainRemoveNodes: mockRemoveNodes as any,
-          domainAddEdge: mockAddEdge as any,
+          addNode: mockAddNode as any,
+          removeNode: mockRemoveNode as any,
+          removeNodes: mockRemoveNodes as any,
+          addEdge: mockAddEdge as any,
           rfNodes,
         }),
       { wrapper: ReactFlowProvider }
@@ -104,10 +104,10 @@ describe('useNodeHandlers', () => {
       () =>
         useNodeHandlers({
           doc: mockDoc as GraphDocument,
-          domainAddNode: mockAddNode as any,
-          domainRemoveNode: mockRemoveNode as any,
-          domainRemoveNodes: mockRemoveNodes as any,
-          domainAddEdge: mockAddEdge as any,
+          addNode: mockAddNode as any,
+          removeNode: mockRemoveNode as any,
+          removeNodes: mockRemoveNodes as any,
+          addEdge: mockAddEdge as any,
           rfNodes,
         }),
       { wrapper: ReactFlowProvider }

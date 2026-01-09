@@ -31,7 +31,7 @@ describe('Group Reparenting Scenario (A -> B -> A)', () => {
   const runScenario = () => {
     return renderHook(() =>
       useDragGrouping({
-        domainUpdateNode: mockDomainUpdateNode,
+        updateNode: mockDomainUpdateNode,
         getRFNodes: mockGetRFNodes,
       })
     )

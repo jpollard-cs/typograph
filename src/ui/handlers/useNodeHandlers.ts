@@ -9,16 +9,16 @@ type AddNeighborFunction = (type: string, sourceId: string, _side?: string) => v
 
 export interface UseNodeHandlersOptions {
   doc: GraphDocument | null
-  domainAddNode: (node: {
+  addNode: (node: {
     id?: string
     position: { x: number; y: number }
     data?: Record<string, unknown>
     type?: string
     label?: string
   }) => boolean
-  domainRemoveNode: (nodeId: string) => void
-  domainRemoveNodes: (nodeIds: string[]) => void
-  domainAddEdge: (sourceId: string, targetId: string) => void
+  removeNode: (nodeId: string) => void
+  removeNodes: (nodeIds: string[]) => void
+  addEdge: (sourceId: string, targetId: string) => void
   rfNodes: Node[]
 }
 
@@ -36,10 +36,10 @@ export interface UseNodeHandlersReturn {
  */
 export function useNodeHandlers({
   doc,
-  domainAddNode,
-  domainRemoveNode,
-  domainRemoveNodes,
-  domainAddEdge,
+  addNode,
+  removeNode,
+  removeNodes,
+  addEdge,
   rfNodes,
 }: UseNodeHandlersOptions): UseNodeHandlersReturn {
   const { screenToFlowPosition } = useReactFlow()
@@ -65,7 +65,7 @@ export function useNodeHandlers({
       const newPos = { x: source.position.x + OFFSET, y: source.position.y }
       const newId = cryptoRandomId()
 
-      domainAddNode({
+      addNode({
         id: newId,
         type,
         label: type,
@@ -73,18 +73,18 @@ export function useNodeHandlers({
         data: {},
       })
 
-      domainAddEdge(sourceId, newId)
+      addEdge(sourceId, newId)
     }
 
     deleteNodeRef.current = (nodeId: string) => {
-      domainRemoveNode(nodeId)
+      removeNode(nodeId)
     }
-  }, [doc, domainAddNode, domainRemoveNode, domainAddEdge])
+  }, [doc, addNode, removeNode, addEdge])
 
   const handleAddNode = useCallback(
     (kind: string) => {
       const center = screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 })
-      domainAddNode({
+      addNode({
         id: cryptoRandomId(),
         type: kind,
         label: kind,
@@ -92,13 +92,13 @@ export function useNodeHandlers({
         data: {},
       })
     },
-    [screenToFlowPosition, domainAddNode]
+    [screenToFlowPosition, addNode]
   )
 
   const handleDeleteSelection = useCallback(() => {
     const selected = rfNodes.filter((n) => n.selected).map((n) => n.id)
-    if (selected.length > 0) domainRemoveNodes(selected)
-  }, [rfNodes, domainRemoveNodes])
+    if (selected.length > 0) removeNodes(selected)
+  }, [rfNodes, removeNodes])
 
   const selectionCount = rfNodes.filter((n) => n.selected).length
 

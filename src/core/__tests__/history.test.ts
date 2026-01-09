@@ -64,7 +64,7 @@ describe('history', () => {
       title: 'Test',
       theme: 'neutral',
       snapshot: { nodes: [], edges: [] },
-      events: events,
+      events,
     })
 
     const state = replay(doc, events.length)
@@ -95,7 +95,7 @@ describe('history', () => {
       title: 'Test Undo',
       theme: 'neutral',
       snapshot: { nodes: [], edges: [] },
-      events: events,
+      events,
     })
 
     // After all events: should have 1 node, 0 edges

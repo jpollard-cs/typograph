@@ -18,8 +18,8 @@ interface AddNodeInput {
 }
 
 export interface UseGroupModeHandlersOptions {
-  domainAddNode: (node: AddNodeInput) => void
-  domainUpdateNode: (id: string, patch: NodeUpdatePatch) => void
+  addNode: (node: AddNodeInput) => void
+  updateNode: (id: string, patch: NodeUpdatePatch) => void
   getRFNodes: () => Node[]
   onGroupCreated?: () => void // Optional callback when a group is created
 }
@@ -39,8 +39,8 @@ export interface UseGroupModeHandlersReturn {
  * Manages the UI state for creating groups via click/tap selection
  */
 export function useGroupModeHandlers({
-  domainAddNode,
-  domainUpdateNode,
+  addNode,
+  updateNode,
   getRFNodes,
   onGroupCreated,
 }: UseGroupModeHandlersOptions): UseGroupModeHandlersReturn {
@@ -199,13 +199,13 @@ export function useGroupModeHandlers({
     }
 
     // Add the group node first
-    domainAddNode(groupNode)
+    addNode(groupNode)
 
     // Use a timeout to ensure the group node is fully registered before updating children
     // This prevents race conditions where children are updated before parent exists in React Flow
     setTimeout(() => {
       // Update group dimensions explicitly
-      domainUpdateNode(groupId, {
+      updateNode(groupId, {
         data: { width: groupWidth, height: groupHeight },
       })
 
@@ -221,7 +221,7 @@ export function useGroupModeHandlers({
 
         console.log('[GroupMode] Moving Child', node.id, 'to Relative:', relativeX, relativeY)
 
-        domainUpdateNode(node.id, {
+        updateNode(node.id, {
           parentId: groupId,
           position: { x: relativeX, y: relativeY },
         })
@@ -236,7 +236,7 @@ export function useGroupModeHandlers({
     // Exit group mode
     setGroupMode(false)
     setGroupModeNodes(new Set())
-  }, [groupModeNodes, domainAddNode, domainUpdateNode, onGroupCreated])
+  }, [groupModeNodes, addNode, updateNode, onGroupCreated])
 
   const handleCancelGroupMode = useCallback(() => {
     setGroupMode(false)

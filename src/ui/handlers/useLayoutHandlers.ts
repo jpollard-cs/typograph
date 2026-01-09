@@ -7,11 +7,11 @@ import type { GraphDocument } from '../../modules/diagram/domain/models/GraphDoc
 
 export interface UseLayoutHandlersOptions {
   doc: GraphDocument | null
-  domainApplyLayout: (
+  applyLayout: (
     updates: { nodeId: string; x: number; y: number }[],
     edgeUpdates?: Record<string, { sourceHandle: string; targetHandle: string }>
   ) => void
-  domainUpdateNode: (id: string, patch: Record<string, unknown>) => void
+  updateNode: (id: string, patch: Record<string, unknown>) => void
 }
 
 export interface UseLayoutHandlersReturn {
@@ -24,8 +24,8 @@ export interface UseLayoutHandlersReturn {
  */
 export function useLayoutHandlers({
   doc,
-  domainApplyLayout,
-  domainUpdateNode,
+  applyLayout,
+  updateNode,
 }: UseLayoutHandlersOptions): UseLayoutHandlersReturn {
   const { fitView } = useReactFlow()
 
@@ -64,7 +64,7 @@ export function useLayoutHandlers({
         y: pos.y,
       }))
 
-      domainApplyLayout(updates, edgeHandles)
+      applyLayout(updates, edgeHandles)
 
       // Apply width/height updates for groups
       // ELK calculates the bounding box for groups, so we must update the domain model
@@ -74,7 +74,7 @@ export function useLayoutHandlers({
           // Check if it's a group node in the doc
           const node = doc.nodes.find((n) => n.id.toString() === id)
           if (node && node.type === 'group') {
-            domainUpdateNode(id, {
+            updateNode(id, {
               data: { width: pos.width, height: pos.height },
             })
           }
@@ -87,7 +87,7 @@ export function useLayoutHandlers({
     } catch (err) {
       console.error('Layout failed:', err)
     }
-  }, [doc, domainApplyLayout, domainUpdateNode, fitView])
+  }, [doc, applyLayout, updateNode, fitView])
 
   const handleFitView = useCallback(() => {
     void fitView({ padding: 0.2 })

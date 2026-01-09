@@ -19,8 +19,8 @@ describe('useGroupModeHandlers', () => {
 
     const { result } = renderHook(() =>
       useGroupModeHandlers({
-        domainAddNode: mockAddNode,
-        domainUpdateNode: mockUpdateNode,
+        addNode: mockAddNode,
+        updateNode: mockUpdateNode,
         getRFNodes: mockGetRFNodes,
       })
     )
@@ -34,8 +34,8 @@ describe('useGroupModeHandlers', () => {
 
     const { result } = renderHook(() =>
       useGroupModeHandlers({
-        domainAddNode: mockAddNode,
-        domainUpdateNode: mockUpdateNode,
+        addNode: mockAddNode,
+        updateNode: mockUpdateNode,
         getRFNodes: mockGetRFNodes,
       })
     )
@@ -59,8 +59,8 @@ describe('useGroupModeHandlers', () => {
 
     const { result } = renderHook(() =>
       useGroupModeHandlers({
-        domainAddNode: mockAddNode,
-        domainUpdateNode: mockUpdateNode,
+        addNode: mockAddNode,
+        updateNode: mockUpdateNode,
         getRFNodes: mockGetRFNodes,
       })
     )
@@ -99,8 +99,8 @@ describe('useGroupModeHandlers', () => {
 
     const { result } = renderHook(() =>
       useGroupModeHandlers({
-        domainAddNode: mockAddNode,
-        domainUpdateNode: mockUpdateNode,
+        addNode: mockAddNode,
+        updateNode: mockUpdateNode,
         getRFNodes: mockGetRFNodes,
       })
     )
@@ -119,8 +119,8 @@ describe('useGroupModeHandlers', () => {
 
     const { result } = renderHook(() =>
       useGroupModeHandlers({
-        domainAddNode: mockAddNode,
-        domainUpdateNode: mockUpdateNode,
+        addNode: mockAddNode,
+        updateNode: mockUpdateNode,
         getRFNodes: mockGetRFNodes,
       })
     )
@@ -151,8 +151,8 @@ describe('useGroupModeHandlers', () => {
 
       const { result } = renderHook(() =>
         useGroupModeHandlers({
-          domainAddNode: mockAddNode,
-          domainUpdateNode: mockUpdateNode,
+          addNode: mockAddNode,
+          updateNode: mockUpdateNode,
           getRFNodes: mockGetRFNodes,
         })
       )
@@ -210,8 +210,8 @@ describe('useGroupModeHandlers', () => {
 
       const { result } = renderHook(() =>
         useGroupModeHandlers({
-          domainAddNode: mockAddNode,
-          domainUpdateNode: mockUpdateNode,
+          addNode: mockAddNode,
+          updateNode: mockUpdateNode,
           getRFNodes: mockGetRFNodes,
         })
       )
@@ -250,8 +250,8 @@ describe('useGroupModeHandlers', () => {
 
       const { result } = renderHook(() =>
         useGroupModeHandlers({
-          domainAddNode: mockAddNode,
-          domainUpdateNode: mockUpdateNode,
+          addNode: mockAddNode,
+          updateNode: mockUpdateNode,
           getRFNodes: mockGetRFNodes,
         })
       )
@@ -291,8 +291,8 @@ describe('useGroupModeHandlers', () => {
 
       const { result } = renderHook(() =>
         useGroupModeHandlers({
-          domainAddNode: mockAddNode,
-          domainUpdateNode: mockUpdateNode,
+          addNode: mockAddNode,
+          updateNode: mockUpdateNode,
           getRFNodes: mockGetRFNodes,
         })
       )
@@ -340,8 +340,8 @@ describe('useGroupModeHandlers', () => {
 
     const { result } = renderHook(() =>
       useGroupModeHandlers({
-        domainAddNode: mockAddNode,
-        domainUpdateNode: mockUpdateNode,
+        addNode: mockAddNode,
+        updateNode: mockUpdateNode,
         getRFNodes: mockGetRFNodes,
       })
     )
@@ -383,8 +383,8 @@ describe('useGroupModeHandlers', () => {
 
     const { result } = renderHook(() =>
       useGroupModeHandlers({
-        domainAddNode: mockAddNode,
-        domainUpdateNode: mockUpdateNode,
+        addNode: mockAddNode,
+        updateNode: mockUpdateNode,
         getRFNodes: mockGetRFNodes,
       })
     )
@@ -417,8 +417,8 @@ describe('useGroupModeHandlers', () => {
 
     const { result } = renderHook(() =>
       useGroupModeHandlers({
-        domainAddNode: mockAddNode,
-        domainUpdateNode: mockUpdateNode,
+        addNode: mockAddNode,
+        updateNode: mockUpdateNode,
         getRFNodes: mockGetRFNodes,
       })
     )
