@@ -458,7 +458,7 @@ export class YjsGraphDocument {
    * Destroy the document and cleanup resources
    */
   destroy(): void {
-    this.persistence?.destroy()
+    void this.persistence?.destroy()
     this.undoManager?.destroy()
     this.ydoc.destroy()
     this.nodeObservers.clear()

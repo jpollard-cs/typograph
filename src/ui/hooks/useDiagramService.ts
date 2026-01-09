@@ -35,5 +35,6 @@ export function useDiagramService(service: DiagramService) {
   }, [service])
 
   // Return the service itself - React will re-render when version changes
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- version triggers re-render on service updates
   return useMemo(() => service, [service, version])
 }

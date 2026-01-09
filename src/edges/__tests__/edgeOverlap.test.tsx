@@ -328,7 +328,7 @@ describe('Edge Overlap Prevention', () => {
       // Edge label positioned near where node handles would be (left/right midpoints)
       // This is a visual test scenario - in practice, collision detection
       // should account for handle positions
-      const mockStore = createMockStore([{ id: 'node1', x: 100, y: 100, width: 200, height: 100 }])
+      createMockStore([{ id: 'node1', x: 100, y: 100, width: 200, height: 100 }])
 
       // Edge with label near node's right handle position
       mockStoreState.impl = createMockStore([

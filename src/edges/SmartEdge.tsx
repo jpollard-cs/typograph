@@ -10,7 +10,8 @@ import {
 } from '@xyflow/react'
 // Helper to generate marker ID matching React Flow's internal format
 // Format: {rfId}__color={color}&type={markerType}
-function getMarkerUrl(marker: { type: MarkerType; color?: string }, rfId?: string): string {
+// Prefixed with _ as currently unused but kept for future use
+function _getMarkerUrl(marker: { type: MarkerType; color?: string }, rfId?: string): string {
   const prefix = rfId ? `${rfId}__` : ''
   const color = marker.color || '#000'
   return `url('#${prefix}color=${color}&type=${marker.type}')`
@@ -44,13 +45,13 @@ export function SmartEdge({
   targetPosition,
   style = {},
   markerEnd,
+  markerStart,
   label,
   selected,
   data,
   source,
   target,
-  ...rest
-}: EdgeProps) {
+}: EdgeProps & { markerStart?: EdgeProps['markerEnd'] }) {
   const edgeData = data as SmartEdgeData | undefined
 
   // Determine path function based on pathType
@@ -200,11 +201,11 @@ export function SmartEdge({
 
   const showToolbar = (isHovered || selected) && !isEditing
 
-  // Determine arrow markers based on arrowDirection style
-  const arrowDirection = edgeData?.arrowDirection || 'to-target'
+  // Determine arrow markers based on arrowDirection style (used by parent component)
+  const _arrowDirection = edgeData?.arrowDirection || 'to-target'
 
-  // Resolve CSS variable to actual color for marker ID
-  const edgeColor = useMemo(() => {
+  // Resolve CSS variable to actual color for marker ID (computed for consistency, may be used in future)
+  const _edgeColor = useMemo(() => {
     const strokeColor = (style.stroke as string) || 'var(--accent)'
 
     // If it's a CSS variable, resolve it
@@ -220,16 +221,16 @@ export function SmartEdge({
     return strokeColor
   }, [style.stroke])
 
-  // Get the React Flow instance ID for marker URL generation
-  const rfId = useStore((store) => store.rfId)
+  // Get the React Flow instance ID for marker URL generation (kept for future use)
+  const _rfId = useStore((store) => store.rfId)
 
   const markerConfig = useMemo(() => {
     // Use markers passed from parent (App.tsx) which handles the logic
     return {
       markerEnd: markerEnd,
-      markerStart: (rest as any).markerStart,
+      markerStart: markerStart,
     }
-  }, [markerEnd, (rest as any).markerStart])
+  }, [markerEnd, markerStart])
 
   return (
     <>

@@ -107,7 +107,7 @@ export async function elkLayout(
 
   // Estimate node size based on label and expanded state
   // This could be enhanced to measure actual rendered size
-  const estimateNodeSize = (n: any) => {
+  const estimateNodeSize = (n: { data?: { description?: string } }) => {
     const baseWidth = 220
     const baseHeight = 64
     // If node has description and might be expanded, allocate more space
@@ -283,39 +283,6 @@ export async function elkLayout(
 
     // Calculate optimal handles for edges based on routing
     const edgeHandles: Record<string, { sourceHandle: string; targetHandle: string }> = {}
-
-    // Helper to determine side based on angle from center
-    const getSide = (
-      nodeId: string,
-      point: { x: number; y: number },
-      type: 'source' | 'target'
-    ) => {
-      const bounds = absoluteBounds.get(nodeId)
-      if (!bounds) return type === 'source' ? 'source-right' : 'target-left' // Fallback
-
-      const cx = bounds.x + bounds.width / 2
-      const cy = bounds.y + bounds.height / 2
-
-      // Vector from center to point
-      const dx = point.x - cx
-      const dy = point.y - cy
-
-      // Angle in degrees (-180 to 180)
-      const angle = Math.atan2(dy, dx) * (180 / Math.PI)
-
-      // Determine side based on 45-degree quadrants
-      // Right: -45 to 45
-      // Bottom: 45 to 135
-      // Left: 135 to 180 OR -180 to -135
-      // Top: -135 to -45
-
-      let side = 'right'
-      if (angle > 45 && angle <= 135) side = 'bottom'
-      else if (angle > 135 || angle <= -135) side = 'left'
-      else if (angle > -135 && angle <= -45) side = 'top'
-
-      return `${type}-${side}`
-    }
 
     if (g.edges) {
       for (const e of g.edges) {

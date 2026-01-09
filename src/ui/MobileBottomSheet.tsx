@@ -49,11 +49,11 @@ export function MobileBottomSheet({
     }
   }
 
-  const handleDrag = (_: any, info: PanInfo) => {
+  const handleDrag = (_: unknown, _info: PanInfo) => {
     // Handle drag gestures on the drag handle
   }
 
-  const handleDragEnd = (_: any, info: PanInfo) => {
+  const handleDragEnd = (_: unknown, info: PanInfo) => {
     const velocity = info.velocity.y
     const offset = info.offset.y
 

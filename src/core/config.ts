@@ -97,7 +97,7 @@ export async function loadConfig(cwd: string = process.cwd()): Promise<TTypograp
         try {
           await fs.access(configPath)
           const content = await fs.readFile(configPath, 'utf-8')
-          const raw = JSON.parse(content)
+          const raw: unknown = JSON.parse(content)
           return TypographConfig.parse(raw)
         } catch {
           // continue searching

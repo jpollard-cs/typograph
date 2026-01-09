@@ -45,7 +45,12 @@ export function TypeManager({ doc, onClose, onAddType, onDeleteType }: Props) {
     onClose()
   }
 
-  const handleEdit = (t: any) => {
+  const handleEdit = (t: {
+    type: string
+    label: string
+    style?: { bgColor?: string; textColor?: string; borderColor?: string }
+    icon?: string
+  }) => {
     setLabel(t.label)
     setBgColor(t.style?.bgColor || '#ffffff')
     setTextColor(t.style?.textColor || '#000000')

@@ -7,6 +7,8 @@ import { Node } from '../../../domain/models/Node'
 import { Position } from '../../../domain/models/Position'
 import { GraphDocumentMapper } from '../GraphDocumentMapper'
 
+import type { NodeDataUpdatedEvent } from '../../../domain/events/GraphDomainEvent'
+
 describe('GraphDocumentMapper', () => {
   describe('Event ID Stability', () => {
     it('should preserve event IDs when converting to DTO and back to domain', () => {
@@ -96,7 +98,7 @@ describe('GraphDocumentMapper', () => {
       // Find transaction event
       const transactionEvent = dto1.events.find((e) => e.op === 'transaction')
       if (transactionEvent && transactionEvent.payload.events) {
-        const nestedEventIds = transactionEvent.payload.events.map((e: any) => e.id)
+        const nestedEventIds = transactionEvent.payload.events.map((e: { id: string }) => e.id)
 
         // Round trip
         const restoredDoc = GraphDocumentMapper.toDomain(dto1)
@@ -107,7 +109,7 @@ describe('GraphDocumentMapper', () => {
 
         if (restoredTransactionEvent && restoredTransactionEvent.payload.events) {
           const restoredNestedEventIds = restoredTransactionEvent.payload.events.map(
-            (e: any) => e.id
+            (e: { id: string }) => e.id
           )
           expect(restoredNestedEventIds).toEqual(nestedEventIds)
         }
@@ -146,8 +148,8 @@ describe('GraphDocumentMapper', () => {
       const dtoEvent = GraphDocumentMapper['mapEventToDTO'](domainEvent)
 
       expect(dtoEvent.op).toBe('update_node')
-      expect(dtoEvent.payload.id).toBe('node-1')
-      expect(dtoEvent.payload.patch.data).toEqual({
+      expect((dtoEvent.payload as any).id).toBe('node-1')
+      expect((dtoEvent.payload as any).patch.data).toEqual({
         description: 'Updated description',
         bgColor: '#ff0000',
         expanded: true,
@@ -231,7 +233,7 @@ describe('GraphDocumentMapper', () => {
         const dto = GraphDocumentMapper['mapEventToDTO'](event)
 
         expect(dto.op).toBe('update_node')
-        expect(dto.payload.patch.data).toEqual(data)
+        expect((dto.payload as any).patch.data).toEqual(data)
       })
     })
 
@@ -242,7 +244,8 @@ describe('GraphDocumentMapper', () => {
 
       expect(restored?.id).toBe(originalEvent.id)
       expect(restored?.type).toBe('NodeDataUpdated')
-      expect((restored as any)?.nodeId).toBe('node-1')
+      const nodeDataEvent = restored as NodeDataUpdatedEvent
+      expect(nodeDataEvent?.nodeId).toBe('node-1')
     })
 
     it('should map DTO update_node with patch.data to NodeDataUpdated domain event', () => {
@@ -266,8 +269,9 @@ describe('GraphDocumentMapper', () => {
 
       expect(domainEvent).not.toBeNull()
       expect(domainEvent?.type).toBe('NodeDataUpdated')
-      expect((domainEvent as any)?.nodeId).toBe('node-1')
-      expect((domainEvent as any)?.data).toEqual({
+      const nodeDataEvent = domainEvent as NodeDataUpdatedEvent
+      expect(nodeDataEvent?.nodeId).toBe('node-1')
+      expect(nodeDataEvent?.data).toEqual({
         bgColor: '#ff0000',
         expanded: true,
       })

@@ -370,7 +370,7 @@ export class YjsCollaborativeDocument implements ICollaborativeDocument {
   destroy(): void {
     this.changeCallbacks.clear()
     this.yUndoManager.destroy()
-    this.persistence?.destroy()
+    void this.persistence?.destroy()
     this.ydoc.destroy()
   }
 

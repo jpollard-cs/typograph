@@ -92,6 +92,7 @@ export function Shell() {
       arrowDirection: e.style?.arrowDirection,
     }))
     return isDAG(edges)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- version triggers recompute on edge changes
   }, [doc, version])
 
   // Auto-exit lineage mode if graph becomes cyclic
@@ -289,12 +290,16 @@ export function Shell() {
   }, [showMinimap])
 
   // Apply theme
+  // Apply theme
+  // Apply theme
+  const theme = doc?.theme
+  const hasDoc = !!doc
   useEffect(() => {
-    if (doc) {
-      const effectiveTheme = getEffectiveTheme(doc.theme)
+    if (hasDoc) {
+      const effectiveTheme = getEffectiveTheme(theme)
       applyThemeToDOM(effectiveTheme)
     }
-  }, [doc?.theme])
+  }, [hasDoc, theme])
 
   const onOpenDetails = useCallback(
     (nodeId: string) => {
@@ -371,12 +376,35 @@ export function Shell() {
   const handlePurge = useCallback(async () => {
     if (!confirm('This will delete all your diagrams. Are you sure?')) return
 
+    // Reset all active modes
+    setLineageMode(null)
+    setLinkMode(false)
+    setLinkModeFirstNode(null)
+    handleCancelGroupMode()
+    setShowPostGroupBanner(false)
+
+    // Clear any selections before purge
+    setRFNodes((nodes) => nodes.map((n) => ({ ...n, selected: false })))
+    setRFEdges((edges) => edges.map((e) => ({ ...e, selected: false })))
+
     // Use domain layer to purge and reset
     const success = await domainPurgeAndReset()
     if (!success) {
       alert('Failed to clear diagrams')
+      return
     }
-  }, [domainPurgeAndReset])
+
+    // Fit viewport to new content after a brief delay for render
+    setTimeout(() => fitView({ duration: 300 }), 100)
+  }, [
+    domainPurgeAndReset,
+    setLinkMode,
+    setLinkModeFirstNode,
+    handleCancelGroupMode,
+    setRFNodes,
+    setRFEdges,
+    fitView,
+  ])
 
   const onNodeClick = useCallback(
     (_: React.MouseEvent, node: AppNode) => {

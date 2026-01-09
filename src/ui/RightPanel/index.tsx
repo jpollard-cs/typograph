@@ -11,6 +11,7 @@ import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument
 import { isDAG } from '../utils/lineageUtils'
 
 import type { TGraphDoc, TGraphNode, TGraphEdge } from '../../core/graphSchema'
+import type { AppNode, AppEdge } from '../../types/reactflow'
 
 export type PanelMode = 'hidden' | 'half' | 'full'
 export type DesktopPanelMode = 'hidden' | 'quarter' | 'half' | 'full'
@@ -20,11 +21,16 @@ type Props = {
   domainDoc?: GraphDocument | null // Domain model for cycle detection reactivity
   version?: number // Version counter to trigger re-renders
   onTitleChange: (title: string) => void
-  nodes: any[]
-  edges: any[]
+  nodes: AppNode[]
+  edges: AppEdge[]
   onNodeChange: (id: string, patch: Partial<TGraphNode>) => void
   onEdgeChange: (id: string, patch: Partial<TGraphEdge>) => void
-  onAddType: (t: any) => void
+  onAddType: (t: {
+    type: string
+    label: string
+    style: { bgColor: string; textColor: string; borderColor?: string }
+    icon?: string
+  }) => void
   onDeleteType: (typeId: string) => void
   // Mobile panel mode control (optional for backwards compatibility)
   panelMode?: PanelMode
@@ -143,6 +149,8 @@ export function RightPanel({
   // Compute DAG status for lineage buttons
   // Include version to recompute when edges or their properties change
   const graphIsDAG = useMemo(() => {
+    // Trigger re-calculation on version change
+    void version
     if (!domainDoc) return true
     const edgeList = domainDoc.edges.map((e) => ({
       id: e.id.toString(),
@@ -230,7 +238,7 @@ export function RightPanel({
           )}
 
           {selectedEdge && (
-            <EdgeEditor key={selectedEdge.id} edge={selectedEdge} onChange={onEdgeChange} />
+            <EdgeEditor key={selectedEdge.id} edge={selectedEdge as any} onChange={onEdgeChange} />
           )}
         </div>
       </div>
@@ -426,7 +434,11 @@ export function RightPanel({
 
             {selectedEdge && (
               <>
-                <EdgeEditor key={selectedEdge.id} edge={selectedEdge} onChange={onEdgeChange} />
+                <EdgeEditor
+                  key={selectedEdge.id}
+                  edge={selectedEdge as any}
+                  onChange={onEdgeChange}
+                />
                 <div className="panel-divider" />
                 <CycleDetectionPanel doc={domainDoc || null} version={version} />
               </>

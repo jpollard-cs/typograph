@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 
 import { MenuToggle } from './components/MenuToggle'
 import { SettingSelect } from './components/SettingSelect'
@@ -89,7 +89,7 @@ const STORAGE_KEY = 'diagram-manager.layoutSettings'
 function loadSettings(): AllAlgorithmSettings {
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
-    return saved ? JSON.parse(saved) : {}
+    return saved ? (JSON.parse(saved) as AllAlgorithmSettings) : {}
   } catch {
     return {}
   }
@@ -147,24 +147,41 @@ export function LayoutSettings({
       ? `Best for ≤${info.maxNodes} nodes`
       : null
 
+  // Store callbacks in refs to avoid triggering effect on callback reference changes
+  const onDirectionChangeRef = useRef(onDirectionChange)
+  const onEdgeRoutingChangeRef = useRef(onEdgeRoutingChange)
+  const onNodeSpacingChangeRef = useRef(onNodeSpacingChange)
+  const onLayerSpacingChangeRef = useRef(onLayerSpacingChange)
+
+  // Keep refs updated
+  useEffect(() => {
+    onDirectionChangeRef.current = onDirectionChange
+    onEdgeRoutingChangeRef.current = onEdgeRoutingChange
+    onNodeSpacingChangeRef.current = onNodeSpacingChange
+    onLayerSpacingChangeRef.current = onLayerSpacingChange
+  })
+
   // When algorithm changes, restore its saved settings
+  // Only depends on algorithm - callbacks are accessed via refs
   useEffect(() => {
     const settings = savedSettings[algorithm]
     if (settings) {
       if (settings.direction && info.supportsDirection) {
-        onDirectionChange(settings.direction)
+        onDirectionChangeRef.current(settings.direction)
       }
       if (settings.edgeRouting && info.supportsEdgeRouting) {
-        onEdgeRoutingChange(settings.edgeRouting)
+        onEdgeRoutingChangeRef.current(settings.edgeRouting)
       }
-      if (settings.nodeSpacing && onNodeSpacingChange) {
-        onNodeSpacingChange(settings.nodeSpacing)
+      if (settings.nodeSpacing && onNodeSpacingChangeRef.current) {
+        onNodeSpacingChangeRef.current(settings.nodeSpacing)
       }
-      if (settings.layerSpacing && info.supportsLayerSpacing && onLayerSpacingChange) {
-        onLayerSpacingChange(settings.layerSpacing)
+      if (settings.layerSpacing && info.supportsLayerSpacing && onLayerSpacingChangeRef.current) {
+        onLayerSpacingChangeRef.current(settings.layerSpacing)
       }
     }
-  }, [algorithm]) // Only run when algorithm changes
+    // Only re-run when algorithm actually changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [algorithm])
 
   // Save current settings when they change
   const saveCurrentSettings = useCallback(() => {
@@ -179,13 +196,23 @@ export function LayoutSettings({
     }
     setSavedSettings(newSettings)
     saveSettings(newSettings)
-  }, [algorithm, direction, edgeRouting, nodeSpacing, layerSpacing, savedSettings, info])
+  }, [
+    algorithm,
+    direction,
+    edgeRouting,
+    nodeSpacing,
+    layerSpacing,
+    savedSettings,
+    info.supportsDirection,
+    info.supportsEdgeRouting,
+    info.supportsLayerSpacing,
+  ])
 
   // Auto-save when settings change
   useEffect(() => {
     const timeoutId = setTimeout(saveCurrentSettings, 500)
     return () => clearTimeout(timeoutId)
-  }, [direction, edgeRouting, nodeSpacing, layerSpacing])
+  }, [saveCurrentSettings, direction, edgeRouting, nodeSpacing, layerSpacing])
 
   const handleAlgorithmChange = (newAlgo: TLayoutAlgorithm) => {
     // Save current settings before switching

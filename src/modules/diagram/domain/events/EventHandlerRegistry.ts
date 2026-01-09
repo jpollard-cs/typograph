@@ -1,4 +1,16 @@
-import { GraphDomainEvent } from './GraphDomainEvent'
+import {
+  GraphDomainEvent,
+  NodeCreatedEvent,
+  NodeMovedEvent,
+  NodeLabelUpdatedEvent,
+  NodeDataUpdatedEvent,
+  NodeRemovedEvent,
+  EdgeCreatedEvent,
+  EdgeRemovedEvent,
+  EdgeLabelUpdatedEvent,
+  EdgeStyleUpdatedEvent,
+  TransactionEvent,
+} from './GraphDomainEvent'
 import { Edge } from '../models/Edge'
 import { GraphDocument } from '../models/GraphDocument'
 import { Node } from '../models/Node'
@@ -24,7 +36,7 @@ export class EventHandlerRegistry {
     this.reducers.set(eventType, reducer)
   }
 
-  public apply(doc: GraphDocument, event: GraphDomainEvent): Result<void, DomainError> {
+  public dispatch(doc: GraphDocument, event: GraphDomainEvent): Result<void, DomainError> {
     const reducer = this.reducers.get(event.type)
     if (!reducer) {
       // Ignore unknown events or fail?
@@ -38,23 +50,33 @@ export class EventHandlerRegistry {
   }
 
   private registerDefaults() {
-    this.register('NodeCreated', (doc, e) => this.handleNodeCreated(doc, e as any))
-    this.register('NodeMoved', (doc, e) => this.handleNodeMoved(doc, e as any))
-    this.register('NodeLabelUpdated', (doc, e) => this.handleNodeLabelUpdated(doc, e as any))
-    this.register('NodeDataUpdated', (doc, e) => this.handleNodeDataUpdated(doc, e as any))
-    this.register('NodeRemoved', (doc, e) => this.handleNodeRemoved(doc, e as any))
-    this.register('EdgeCreated', (doc, e) => this.handleEdgeCreated(doc, e as any))
-    this.register('EdgeRemoved', (doc, e) => this.handleEdgeRemoved(doc, e as any))
-    this.register('EdgeLabelUpdated', (doc, e) => this.handleEdgeLabelUpdated(doc, e as any))
-    this.register('EdgeStyleUpdated', (doc, e) => this.handleEdgeStyleUpdated(doc, e as any))
-    this.register('TransactionCommitted', (doc, e) => this.handleTransaction(doc, e as any))
+    this.register('NodeCreated', (doc, e) => this.handleNodeCreated(doc, e as NodeCreatedEvent))
+    this.register('NodeMoved', (doc, e) => this.handleNodeMoved(doc, e as NodeMovedEvent))
+    this.register('NodeLabelUpdated', (doc, e) =>
+      this.handleNodeLabelUpdated(doc, e as NodeLabelUpdatedEvent)
+    )
+    this.register('NodeDataUpdated', (doc, e) =>
+      this.handleNodeDataUpdated(doc, e as NodeDataUpdatedEvent)
+    )
+    this.register('NodeRemoved', (doc, e) => this.handleNodeRemoved(doc, e as NodeRemovedEvent))
+    this.register('EdgeCreated', (doc, e) => this.handleEdgeCreated(doc, e as EdgeCreatedEvent))
+    this.register('EdgeRemoved', (doc, e) => this.handleEdgeRemoved(doc, e as EdgeRemovedEvent))
+    this.register('EdgeLabelUpdated', (doc, e) =>
+      this.handleEdgeLabelUpdated(doc, e as EdgeLabelUpdatedEvent)
+    )
+    this.register('EdgeStyleUpdated', (doc, e) =>
+      this.handleEdgeStyleUpdated(doc, e as EdgeStyleUpdatedEvent)
+    )
+    this.register('TransactionCommitted', (doc, e) =>
+      this.handleTransaction(doc, e as TransactionEvent)
+    )
   }
 
   // --- Reducers ---
 
   private handleNodeCreated(
     doc: GraphDocument,
-    event: import('./GraphDomainEvent').NodeCreatedEvent
+    event: NodeCreatedEvent
   ): Result<void, DomainError> {
     const result = Node.restore({
       id: event.nodeId,
@@ -74,10 +96,7 @@ export class EventHandlerRegistry {
     return Result.ok()
   }
 
-  private handleNodeMoved(
-    doc: GraphDocument,
-    event: import('./GraphDomainEvent').NodeMovedEvent
-  ): Result<void, DomainError> {
+  private handleNodeMoved(doc: GraphDocument, event: NodeMovedEvent): Result<void, DomainError> {
     const posResult = Position.create(event.position.x, event.position.y)
 
     if (posResult.isFailure()) {
@@ -90,7 +109,7 @@ export class EventHandlerRegistry {
 
   private handleNodeLabelUpdated(
     doc: GraphDocument,
-    event: import('./GraphDomainEvent').NodeLabelUpdatedEvent
+    event: NodeLabelUpdatedEvent
   ): Result<void, DomainError> {
     doc._applyNodeLabelUpdated(event.nodeId, event.label)
     return Result.ok()
@@ -98,9 +117,10 @@ export class EventHandlerRegistry {
 
   private handleNodeDataUpdated(
     doc: GraphDocument,
-    event: import('./GraphDomainEvent').NodeDataUpdatedEvent
+    event: NodeDataUpdatedEvent
   ): Result<void, DomainError> {
-    const newDataRes = NodeData.create(event.data)
+    // Cast event.data to the expected shape - events store partial node data as unknown
+    const newDataRes = NodeData.create(event.data as Record<string, unknown>)
 
     if (newDataRes.isFailure()) {
       return Result.fail(newDataRes.getError())
@@ -112,7 +132,7 @@ export class EventHandlerRegistry {
 
   private handleNodeRemoved(
     doc: GraphDocument,
-    event: import('./GraphDomainEvent').NodeRemovedEvent
+    event: NodeRemovedEvent
   ): Result<void, DomainError> {
     doc._applyNodeRemoved(event.nodeId)
     // Also clean up edges?
@@ -124,7 +144,7 @@ export class EventHandlerRegistry {
 
   private handleEdgeCreated(
     doc: GraphDocument,
-    event: import('./GraphDomainEvent').EdgeCreatedEvent
+    event: EdgeCreatedEvent
   ): Result<void, DomainError> {
     const edgeIdRes = EdgeId.fromString(event.edgeId)
     if (edgeIdRes.isFailure()) return Result.fail(edgeIdRes.getError())
@@ -136,7 +156,7 @@ export class EventHandlerRegistry {
 
   private handleEdgeRemoved(
     doc: GraphDocument,
-    event: import('./GraphDomainEvent').EdgeRemovedEvent
+    event: EdgeRemovedEvent
   ): Result<void, DomainError> {
     doc._applyEdgeRemoved(event.edgeId)
     return Result.ok()
@@ -144,7 +164,7 @@ export class EventHandlerRegistry {
 
   private handleEdgeLabelUpdated(
     doc: GraphDocument,
-    event: import('./GraphDomainEvent').EdgeLabelUpdatedEvent
+    event: EdgeLabelUpdatedEvent
   ): Result<void, DomainError> {
     doc._applyEdgeLabelUpdated(event.edgeId, event.label)
     return Result.ok()
@@ -152,7 +172,7 @@ export class EventHandlerRegistry {
 
   private handleEdgeStyleUpdated(
     doc: GraphDocument,
-    event: import('./GraphDomainEvent').EdgeStyleUpdatedEvent
+    event: EdgeStyleUpdatedEvent
   ): Result<void, DomainError> {
     doc._applyEdgeStyleUpdated(event.edgeId, event.style)
     return Result.ok()
@@ -160,10 +180,10 @@ export class EventHandlerRegistry {
 
   private handleTransaction(
     doc: GraphDocument,
-    event: import('./GraphDomainEvent').TransactionEvent
+    event: TransactionEvent
   ): Result<void, DomainError> {
     for (const subEvent of event.events) {
-      const res = this.apply(doc, subEvent)
+      const res = this.dispatch(doc, subEvent)
       if (res.isFailure()) return res
     }
     return Result.ok()

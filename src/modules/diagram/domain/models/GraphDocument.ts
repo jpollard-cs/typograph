@@ -397,7 +397,7 @@ export class GraphDocument {
       } else {
         // Legacy mode
         const event = EventFactory.nodeCreated(node)
-        const result = this.registry.apply(this, event)
+        const result = this.registry.dispatch(this, event)
         if (result.isFailure()) return result
         this.recordEvent(event)
       }
@@ -415,7 +415,10 @@ export class GraphDocument {
     return this.removeNodes([id.toString()])
   }
 
-  updateNode(id: string, patch: { label?: string; data?: any }): Result<void, DomainError> {
+  updateNode(
+    id: string,
+    patch: { label?: string; data?: Record<string, unknown> }
+  ): Result<void, DomainError> {
     // In repository mode, check repository directly (local cache may be out of sync)
     if (this.hasRepository) {
       const existingDTO = this._repository!.getNode(id)
@@ -470,7 +473,7 @@ export class GraphDocument {
 
     if (events.length === 1) {
       const event = events[0]
-      const result = this.registry.apply(this, event)
+      const result = this.registry.dispatch(this, event)
       if (result.isFailure()) return result
       this.recordEvent(event)
       this.emitDomainEvent(event)
@@ -580,7 +583,7 @@ export class GraphDocument {
     }
 
     const event = EventFactory.nodeMoved(nodeIdStr, posResult.getValue())
-    const result = this.registry.apply(this, event)
+    const result = this.registry.dispatch(this, event)
     if (result.isFailure()) return result
 
     this.recordEvent(event)
@@ -627,7 +630,7 @@ export class GraphDocument {
       } else {
         // Legacy mode
         const event = EventFactory.edgeCreated(edge)
-        const result = this.registry.apply(this, event)
+        const result = this.registry.dispatch(this, event)
         if (result.isFailure()) return result
         this.recordEvent(event)
       }
@@ -666,7 +669,7 @@ export class GraphDocument {
     }
 
     const event = EventFactory.edgeRemoved(edgeId)
-    const result = this.registry.apply(this, event)
+    const result = this.registry.dispatch(this, event)
     if (result.isFailure()) return result
 
     this.recordEvent(event)
@@ -727,7 +730,7 @@ export class GraphDocument {
 
     if (events.length === 1) {
       const event = events[0]
-      const result = this.registry.apply(this, event)
+      const result = this.registry.dispatch(this, event)
       if (result.isFailure()) return result
       this.recordEvent(event)
       this.emitDomainEvent(event)
@@ -833,7 +836,7 @@ export class GraphDocument {
     if (!this.canRedo()) return Result.ok()
     const event = this._events[this._cursor]
     this._cursor++
-    return this.registry.apply(this, event)
+    return this.registry.dispatch(this, event)
   }
 
   jumpTo(index: number): Result<void, DomainError> {
@@ -856,7 +859,7 @@ export class GraphDocument {
     if (events.length === 0) return Result.ok()
 
     const batchEvent = EventFactory.transaction(events)
-    const result = this.registry.apply(this, batchEvent)
+    const result = this.registry.dispatch(this, batchEvent)
     if (result.isFailure()) return result
 
     this.recordEvent(batchEvent)
@@ -878,7 +881,7 @@ export class GraphDocument {
 
     for (let i = 0; i < this._cursor; i++) {
       const event = this._events[i]
-      const result = this.registry.apply(this, event)
+      const result = this.registry.dispatch(this, event)
       if (result.isFailure()) return result
     }
 

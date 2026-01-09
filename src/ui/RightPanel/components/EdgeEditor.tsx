@@ -1,9 +1,60 @@
 import { ColorPicker } from '../../components/ColorPicker'
 
 import type { TGraphEdge } from '../../../core/graphSchema'
+import type { ReactNode } from 'react'
+
+/**
+ * Shape of edge style properties
+ */
+/**
+ * Shape of edge style properties
+ * Note: strokeWidth uses string | number to match CSSProperties from ReactFlow
+ */
+interface EdgeStyle {
+  stroke?: string
+  color?: string
+  strokeWidth?: string | number
+  width?: string | number
+  strokeDasharray?: string
+  animated?: boolean
+  arrowDirection?: 'to-target' | 'to-source' | 'both' | 'none'
+  type?: 'default' | 'straight' | 'step' | 'smoothstep' | 'bezier'
+}
+
+/**
+ * Shape of edge data properties
+ */
+interface EdgeData {
+  arrowDirection?: 'to-target' | 'to-source' | 'both' | 'none'
+  pathType?: 'default' | 'straight' | 'step' | 'smoothstep' | 'bezier'
+}
+
+/**
+ * Shape of an edge as passed to the editor
+ * Accepts string or ReactNode for label to work with both domain edges and ReactFlow edges
+ */
+export interface EditorEdge {
+  id: string
+  label?: string | ReactNode
+  style?: EdgeStyle
+  data?: EdgeData
+  animated?: boolean
+}
+
+/**
+ * Domain style patch shape
+ */
+interface DomainStylePatch {
+  color?: string
+  width?: number
+  dashed?: boolean
+  animated?: boolean
+  type?: 'default' | 'straight' | 'step' | 'smoothstep' | 'bezier'
+  arrowDirection?: 'to-target' | 'to-source' | 'both' | 'none'
+}
 
 export interface EdgeEditorProps {
-  edge: any
+  edge: EditorEdge
   onChange: (id: string, patch: Partial<TGraphEdge>) => void
 }
 
@@ -21,11 +72,12 @@ export function EdgeEditor({ edge, onChange }: EdgeEditorProps) {
   const pathType = edge.data?.pathType || edge.style?.type || 'default'
 
   // Helper to construct domain style from RF edge state + override
-  const getDomainStyle = (override: Record<string, any>) => {
-    // Start with values from edge props
-    const baseStyle: Record<string, any> = {
+  const getDomainStyle = (override: Partial<DomainStylePatch>): DomainStylePatch => {
+    // Start with values from edge props - coerce string widths to numbers
+    const widthValue = edge.style?.strokeWidth || edge.style?.width
+    const baseStyle: DomainStylePatch = {
       color: edge.style?.stroke || edge.style?.color,
-      width: edge.style?.strokeWidth || edge.style?.width,
+      width: typeof widthValue === 'string' ? parseInt(widthValue, 10) || undefined : widthValue,
       dashed: !!(edge.style && edge.style.strokeDasharray),
       animated: edge.animated ?? edge.style?.animated ?? true,
       type: edge.data?.pathType || edge.style?.type,
@@ -57,8 +109,8 @@ export function EdgeEditor({ edge, onChange }: EdgeEditorProps) {
         <label>Label</label>
         <input
           className="input-field"
-          value={edge.label ?? ''}
-          onChange={(ev) => onChange(edge.id, { label: ev.target.value } as any)}
+          value={typeof edge.label === 'string' ? edge.label : ''}
+          onChange={(ev) => onChange(edge.id, { label: ev.target.value })}
           placeholder="Edge label..."
         />
       </div>
@@ -74,7 +126,7 @@ export function EdgeEditor({ edge, onChange }: EdgeEditorProps) {
               onChange={(newColor) =>
                 onChange(edge.id, {
                   style: getDomainStyle({ color: newColor }),
-                } as any)
+                })
               }
             />
           </div>
@@ -90,7 +142,7 @@ export function EdgeEditor({ edge, onChange }: EdgeEditorProps) {
             onChange={(ev) =>
               onChange(edge.id, {
                 style: getDomainStyle({ width: Number(ev.target.value) }),
-              } as any)
+              })
             }
           />
         </div>
@@ -107,7 +159,7 @@ export function EdgeEditor({ edge, onChange }: EdgeEditorProps) {
             console.log('[EdgeEditor] Arrow direction changing to:', newDirection)
             const styleUpdate = getDomainStyle({ arrowDirection: newDirection })
             console.log('[EdgeEditor] Style update with arrowDirection:', styleUpdate)
-            onChange(edge.id, { style: styleUpdate } as any)
+            onChange(edge.id, { style: styleUpdate })
           }}
         >
           <option value="to-target">To Target (→)</option>
@@ -124,7 +176,7 @@ export function EdgeEditor({ edge, onChange }: EdgeEditorProps) {
           onChange={(ev) =>
             onChange(edge.id, {
               style: getDomainStyle({ dashed: ev.target.checked }),
-            } as any)
+            })
           }
         />
         Dashed Line
@@ -137,7 +189,7 @@ export function EdgeEditor({ edge, onChange }: EdgeEditorProps) {
           onChange={(ev) =>
             onChange(edge.id, {
               style: getDomainStyle({ animated: ev.target.checked }),
-            } as any)
+            })
           }
         />
         Animated
@@ -150,10 +202,15 @@ export function EdgeEditor({ edge, onChange }: EdgeEditorProps) {
           className="input-field"
           value={pathType}
           onChange={(ev) => {
-            const newType = ev.target.value
+            const newType = ev.target.value as
+              | 'default'
+              | 'straight'
+              | 'step'
+              | 'smoothstep'
+              | 'bezier'
             onChange(edge.id, {
               style: getDomainStyle({ type: newType }),
-            } as any)
+            })
           }}
         >
           <option value="default">Default (Bezier)</option>

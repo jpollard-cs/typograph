@@ -24,7 +24,7 @@ export class MermaidExportPlugin implements IExportPlugin {
   menuLabel = 'Export as Mermaid'
   extension = '.mmd'
 
-  async export(doc: TGraphDoc, _config: TTypographConfig): Promise<string> {
+  export(doc: TGraphDoc, _config: TTypographConfig): Promise<string> {
     const nodes = doc.snapshot.nodes
     const edges = doc.snapshot.edges
 
@@ -90,7 +90,7 @@ export class MermaidExportPlugin implements IExportPlugin {
       mermaid += `  ${edgeDeclaration}\n`
     })
 
-    return mermaid
+    return Promise.resolve(mermaid)
   }
 
   /**

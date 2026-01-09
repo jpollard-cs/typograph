@@ -78,7 +78,7 @@ export class Node extends Entity<NodeId> {
     type: string
     label: string
     position: { x: number; y: number }
-    data?: any
+    data?: unknown
     parentId?: string
   }): Result<Node, DomainError> {
     const idResult = NodeId.fromString(props.id)
@@ -164,6 +164,8 @@ export class Node extends Entity<NodeId> {
   // Compat helper for DTO/Mappers
   public toDTO(): NodeDTO {
     const dataDTO = this.data.toDTO()
+    // Extract dimensions from dataDTO with proper type check
+    const dataDTOObj = dataDTO as Record<string, unknown>
     return {
       id: this.id.toString(),
       type: this.type,
@@ -172,8 +174,8 @@ export class Node extends Entity<NodeId> {
       data: dataDTO,
       parentId: this._parentId,
       // Include dimensions from data for layout calculations
-      width: (dataDTO as any).width,
-      height: (dataDTO as any).height,
+      width: typeof dataDTOObj.width === 'number' ? dataDTOObj.width : undefined,
+      height: typeof dataDTOObj.height === 'number' ? dataDTOObj.height : undefined,
     }
   }
 

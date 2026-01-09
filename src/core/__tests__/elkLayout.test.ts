@@ -74,7 +74,8 @@ describe('elkLayout', () => {
   it('should not explicitly set RADIAL_RADIUS for radial algorithm', async () => {
     await elkLayout(mockState, { algorithm: 'radial' })
 
-    const graphPassedToElk = mockLayout.mock.calls[0][0]
+    // Verify mock calls if needed, otherwise this variable was unused
+    // const graphPassedToElk = mockLayout.mock.calls[0][0]
     // Check global layout options
     // The simplified test in previous version didn't check layoutOptions on the root
     // But we removed the specific radius line, so it shouldn't be there.

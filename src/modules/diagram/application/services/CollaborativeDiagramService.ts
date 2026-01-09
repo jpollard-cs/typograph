@@ -63,10 +63,7 @@ export class CollaborativeDiagramService {
    * Connect to a state repository for real-time persistence.
    * This is an application-layer concern, not domain.
    */
-  async connect(
-    repository: IGraphStateRepository,
-    options?: CollaborativeDiagramServiceOptions
-  ): Promise<void> {
+  connect(repository: IGraphStateRepository, options?: CollaborativeDiagramServiceOptions): void {
     // Disconnect any existing repository
     this.disconnect()
 
@@ -221,7 +218,7 @@ export class CollaborativeDiagramService {
   addNode(nodeProps: {
     id?: string
     position: { x: number; y: number }
-    data: unknown
+    data?: unknown
     type?: string
     label?: string
   }): Result<void, DomainError> {
@@ -314,10 +311,9 @@ export class CollaborativeDiagramService {
       this.notify()
 
       // Record events for log visibility
-      // Re-calculate impacted edges for logging purposes using current state (snapshot might be safer but local state is close enough for log)
-      const edgesToRemove = new Set<string>()
-      // Note: In a real implementation we would track exactly what was removed based on snapshot
-      // Here we approximate for the log
+      // Note: edgesToRemove would track exactly what was removed based on snapshot
+      // Here we approximate for the log by just recording node removals
+      const _edgesToRemove = new Set<string>() // Prefixed as informational, not actively used yet
       for (const id of nodeIds) {
         const event = EventFactory.nodeRemoved(id)
         this.document.recordEvent(event)
@@ -394,7 +390,10 @@ export class CollaborativeDiagramService {
     }
 
     // Legacy mode - only supports label and data
-    const result = this.document.updateNode(nodeId, { label: patch.label, data: patch.data })
+    const result = this.document.updateNode(nodeId, {
+      label: patch.label,
+      data: patch.data as Record<string, unknown>,
+    })
     if (result.isSuccess()) {
       this.notify()
     }

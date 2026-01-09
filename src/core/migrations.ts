@@ -1,8 +1,29 @@
-import { GraphDoc, TGraphDoc, DEFAULT_DOC } from './graphSchema'
+import { GraphDoc, TGraphDoc, TGraphEdge, DEFAULT_DOC } from './graphSchema'
 
-export function migrateToDoc(raw: any): TGraphDoc {
+/**
+ * Shape of edges during migration (before validation)
+ */
+interface LegacyEdge {
+  id: string
+  source: string
+  target: string
+  style?: {
+    arrowDirection?: string
+    [key: string]: unknown
+  }
+  [key: string]: unknown
+}
+
+/**
+ * Type guard to check if value is a record/object
+ */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export function migrateToDoc(raw: unknown): TGraphDoc {
   // 1. Handle legacy/plain formats
-  if (!raw) return DEFAULT_DOC
+  if (!raw || !isRecord(raw)) return DEFAULT_DOC
 
   // If it's already a valid doc, return it (Zod parse will strip unknown fields by default unless we use passthrough,
   // but for now strict validation is safer for the core schema)
@@ -16,18 +37,19 @@ export function migrateToDoc(raw: any): TGraphDoc {
         }
       }
       // Migrate old arrowDirection values to new terminology
-      const migrationMap: Record<string, string> = {
+      const migrationMap: Record<string, 'to-target' | 'to-source' | 'both'> = {
         forward: 'to-target',
         backward: 'to-source',
         bidirectional: 'both',
       }
-      const migratedEdges = parsed.snapshot.edges.map((edge) => {
-        if (edge.style?.arrowDirection && migrationMap[edge.style.arrowDirection]) {
+      const migratedEdges: TGraphEdge[] = parsed.snapshot.edges.map((edge) => {
+        const oldDirection = edge.style?.arrowDirection
+        if (oldDirection && migrationMap[oldDirection]) {
           return {
             ...edge,
             style: {
               ...edge.style,
-              arrowDirection: migrationMap[edge.style.arrowDirection] as any,
+              arrowDirection: migrationMap[oldDirection],
             },
           }
         }
@@ -49,48 +71,59 @@ export function migrateToDoc(raw: any): TGraphDoc {
   if (Array.isArray(raw.nodes) && Array.isArray(raw.edges)) {
     return {
       ...DEFAULT_DOC,
-      snapshot: { nodes: raw.nodes, edges: raw.edges },
+      snapshot: {
+        nodes: raw.nodes as TGraphDoc['snapshot']['nodes'],
+        edges: raw.edges as TGraphDoc['snapshot']['edges'],
+      },
       events: [],
     }
   }
 
   // 3. Handle "V0" format (implicit version)
-  if (raw.snapshot && Array.isArray(raw.snapshot.nodes) && Array.isArray(raw.snapshot.edges)) {
+  const rawSnapshot = raw.snapshot
+  if (
+    isRecord(rawSnapshot) &&
+    Array.isArray(rawSnapshot.nodes) &&
+    Array.isArray(rawSnapshot.edges)
+  ) {
     // Migrate old arrowDirection values to new terminology
-    const migratedEdges = raw.snapshot.edges.map((edge: any) => {
-      if (edge.style?.arrowDirection) {
-        const oldValue = edge.style.arrowDirection
-        const migrationMap: Record<string, string> = {
-          forward: 'to-target',
-          backward: 'to-source',
-          bidirectional: 'both',
-        }
-        if (migrationMap[oldValue]) {
-          return {
-            ...edge,
-            style: {
-              ...edge.style,
-              arrowDirection: migrationMap[oldValue],
-            },
-          }
+    const migrationMap: Record<string, 'to-target' | 'to-source' | 'both'> = {
+      forward: 'to-target',
+      backward: 'to-source',
+      bidirectional: 'both',
+    }
+    const migratedEdges = (rawSnapshot.edges as LegacyEdge[]).map((edge) => {
+      const oldValue = edge.style?.arrowDirection
+      if (oldValue && typeof oldValue === 'string' && migrationMap[oldValue]) {
+        return {
+          ...edge,
+          style: {
+            ...edge.style,
+            arrowDirection: migrationMap[oldValue],
+          },
         }
       }
       return edge
     })
 
+    const rawConfig = raw.configuration
     return {
       kind: 'orchestrator.graph',
-      version: raw.version || '1.0.0',
-      title: raw.title || 'Orchestrator Diagram',
-      theme: raw.theme || 'neutral',
+      version: typeof raw.version === 'string' ? raw.version : '1.0.0',
+      title: typeof raw.title === 'string' ? raw.title : 'Orchestrator Diagram',
+      theme: (raw.theme as TGraphDoc['theme']) || 'neutral',
       snapshot: {
-        ...raw.snapshot,
-        edges: migratedEdges,
+        nodes: rawSnapshot.nodes as TGraphDoc['snapshot']['nodes'],
+        edges: migratedEdges as TGraphDoc['snapshot']['edges'],
       },
       events: Array.isArray(raw.events) ? raw.events : [],
       configuration: {
-        ...raw.configuration,
-        nodeTypes: raw.configuration?.nodeTypes || DEFAULT_DOC.configuration?.nodeTypes,
+        ...(isRecord(rawConfig) ? rawConfig : {}),
+        nodeTypes: (isRecord(rawConfig) && Array.isArray(rawConfig.nodeTypes)
+          ? rawConfig.nodeTypes
+          : DEFAULT_DOC.configuration?.nodeTypes) as NonNullable<
+          TGraphDoc['configuration']
+        >['nodeTypes'],
       },
     }
   }

@@ -71,7 +71,7 @@ describe('TopMenu', () => {
     fireEvent.mouseEnter(screen.getByText('View'))
 
     // Find the algorithm dropdown
-    const algorithmSelect = screen.getByDisplayValue('Layered (Hierarchical)')
+    screen.getByDisplayValue('Layered (Hierarchical)')
 
     // Verify layered option exists
     expect(screen.getByText('Layered (Hierarchical)')).toBeInTheDocument()
