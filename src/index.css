@@ -146,3 +146,9 @@
   border-radius: 4px;
   z-index: 10 !important;
 }
+
+/* Hide edge connection handles by default - they still work for connections */
+.react-flow__handle {
+  opacity: 0;
+  pointer-events: auto;
+}

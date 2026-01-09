@@ -135,3 +135,46 @@
   max-width: 100%;
   height: auto;
 }
+
+/* Lineage Badge - floating indicator on the lineage target node */
+.lineage-badge {
+  position: absolute;
+  bottom: -32px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: linear-gradient(135deg, #1e3a8a, #3b82f6);
+  color: white;
+  font-size: 11px;
+  font-weight: 500;
+  border-radius: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.4);
+  transition: all 0.15s ease;
+  z-index: 100;
+}
+
+.lineage-badge:hover {
+  transform: translateX(-50%) scale(1.05);
+  box-shadow: 0 3px 12px rgba(59, 130, 246, 0.5);
+}
+
+.lineage-badge-exit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  font-size: 10px;
+  margin-left: 2px;
+}
+
+.lineage-badge-exit:hover {
+  background: rgba(255, 255, 255, 0.3);
+}

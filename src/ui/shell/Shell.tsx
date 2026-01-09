@@ -1,5 +1,5 @@
 import { NodeChange, useEdgesState, useNodesState, useReactFlow } from '@xyflow/react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import '@xyflow/react/dist/style.css'
 
@@ -29,6 +29,7 @@ import { NodeDetailsModal } from '../NodeDetailsModal'
 import { QuickActionsFab } from '../QuickActionsFab'
 import { DesktopPanelMode, RightPanel } from '../RightPanel'
 import { TopMenu } from '../TopMenu'
+import { isDAG } from '../utils/lineageUtils'
 
 export function Shell() {
   const { fitView } = useReactFlow()
@@ -70,6 +71,35 @@ export function Shell() {
   // Note: isTopMenuOpen is currently always false but used by QuickActionsFab's hidden prop
   // TODO: Wire this to actual TopMenu open state if needed in future
   const isTopMenuOpen = false
+
+  // Lineage mode state - for viewing node ancestry/descendants
+  const [lineageMode, setLineageMode] = useState<{
+    nodeId: string
+    direction: 'upstream' | 'downstream'
+  } | null>(null)
+
+  const handleExitLineageMode = useCallback(() => {
+    setLineageMode(null)
+  }, [])
+
+  // Check if graph is DAG - used to auto-exit lineage mode on cycle
+  const graphIsDAG = useMemo(() => {
+    if (!doc) return true
+    const edges = doc.edges.map((e) => ({
+      id: e.id.toString(),
+      source: e.source,
+      target: e.target,
+      arrowDirection: e.style?.arrowDirection,
+    }))
+    return isDAG(edges)
+  }, [doc, version])
+
+  // Auto-exit lineage mode if graph becomes cyclic
+  useEffect(() => {
+    if (lineageMode && !graphIsDAG) {
+      setLineageMode(null)
+    }
+  }, [graphIsDAG, lineageMode])
 
   const [mobilePanelMode, setMobilePanelMode] = useState<'hidden' | 'half' | 'full'>('hidden')
 
@@ -294,6 +324,8 @@ export function Shell() {
     groupModeNodes,
     dragTargetGroupId,
     dragLeavingGroupId,
+    lineageMode,
+    onExitLineageMode: handleExitLineageMode,
   })
 
   // --- Render ---
@@ -529,6 +561,9 @@ export function Shell() {
         onDesktopPanelModeChange={setDesktopPanelMode}
         onAddType={() => {}}
         onDeleteType={() => {}}
+        lineageMode={lineageMode}
+        onShowLineage={setLineageMode}
+        onExitLineage={handleExitLineageMode}
       />
 
       {showEventLog && doc && (
