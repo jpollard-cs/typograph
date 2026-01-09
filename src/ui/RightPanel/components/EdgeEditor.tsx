@@ -5,9 +5,6 @@ import type { ReactNode } from 'react'
 
 /**
  * Shape of edge style properties
- */
-/**
- * Shape of edge style properties
  * Note: strokeWidth uses string | number to match CSSProperties from ReactFlow
  */
 interface EdgeStyle {

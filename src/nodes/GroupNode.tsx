@@ -85,8 +85,6 @@ export const GroupNode = memo(({ id, data: rawData, selected }: NodeProps) => {
           n.position.y === b[i].position.y &&
           n.width === b[i].width &&
           n.height === b[i].height &&
-          n.width === b[i].width &&
-          n.height === b[i].height &&
           (n.data as GroupNodeData).width === (b[i].data as GroupNodeData).width &&
           (n.data as GroupNodeData).height === (b[i].data as GroupNodeData).height
       )

@@ -290,8 +290,6 @@ export function Shell() {
   }, [showMinimap])
 
   // Apply theme
-  // Apply theme
-  // Apply theme
   const theme = doc?.theme
   const hasDoc = !!doc
   useEffect(() => {
