@@ -5,8 +5,8 @@ import type { GraphDocument } from '../../modules/diagram/domain/models/GraphDoc
 
 export interface UseThemeHandlersOptions {
   doc: GraphDocument | null
-  domainUpdateTheme: (theme: TTheme) => void
-  domainUpdateConfiguration: (config: Record<string, unknown>) => void
+  updateTheme: (theme: TTheme) => void
+  updateConfiguration: (config: Record<string, unknown>) => void
 }
 
 export interface UseThemeHandlersReturn {
@@ -20,41 +20,41 @@ export interface UseThemeHandlersReturn {
  */
 export function useThemeHandlers({
   doc,
-  domainUpdateTheme,
-  domainUpdateConfiguration,
+  updateTheme,
+  updateConfiguration,
 }: UseThemeHandlersOptions): UseThemeHandlersReturn {
   const handleThemeChange = useCallback(
     (theme: TTheme) => {
       if (!doc) return
-      domainUpdateTheme(theme)
+      updateTheme(theme)
     },
-    [doc, domainUpdateTheme]
+    [doc, updateTheme]
   )
 
   const handleBackgroundChange = useCallback(
     (background: TBackgroundPattern) => {
       if (!doc) return
-      domainUpdateConfiguration({
+      updateConfiguration({
         appearance: {
           ...doc.configuration?.appearance,
           background,
         },
       })
     },
-    [doc, domainUpdateConfiguration]
+    [doc, updateConfiguration]
   )
 
   const handleMermaidThemeChange = useCallback(
     (mermaidTheme: TMermaidTheme) => {
       if (!doc) return
-      domainUpdateConfiguration({
+      updateConfiguration({
         appearance: {
           ...doc.configuration?.appearance,
           mermaidTheme,
         },
       })
     },
-    [doc, domainUpdateConfiguration]
+    [doc, updateConfiguration]
   )
 
   return {

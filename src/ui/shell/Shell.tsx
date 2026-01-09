@@ -39,23 +39,23 @@ export function Shell() {
     doc,
     version,
     // nodes: domainNodes, // Unused
-    addNode: domainAddNode,
-    addEdge: domainAddEdge,
-    removeEdge: domainRemoveEdge,
-    updateEdge: domainUpdateEdge,
+    addNode: addNode,
+    addEdge: addEdge,
+    removeEdge: removeEdge,
+    updateEdge: updateEdge,
     // moveNode: domainMoveNode, // Unused
     removeNode: domainRemoveNode,
-    removeNodes: domainRemoveNodes,
+    removeNodes: removeNodes,
     // save: domainSave, // Unused
-    undo: domainUndo,
-    redo: domainRedo,
-    jumpTo: domainJumpTo,
-    updateNode: domainUpdateNode,
-    updateConfiguration: domainUpdateConfiguration,
-    updateTheme: domainUpdateTheme,
-    applyLayout: domainApplyLayout,
-    replaceDocument: domainReplaceDocument,
-    purgeAndReset: domainPurgeAndReset,
+    undo: undo,
+    redo: redo,
+    jumpTo: jumpTo,
+    updateNode: updateNode,
+    updateConfiguration: updateConfiguration,
+    updateTheme: updateTheme,
+    applyLayout: applyLayout,
+    replaceDocument: replaceDocument,
+    purgeAndReset: purgeAndReset,
     // error, // Unused
     // isSaving, // Unused
     isLoading,
@@ -116,17 +116,17 @@ export function Shell() {
     deleteNodeWrapper,
   } = useNodeHandlers({
     doc,
-    domainAddNode,
+    addNode,
     domainRemoveNode,
-    domainRemoveNodes,
-    domainAddEdge,
+    removeNodes,
+    addEdge,
     rfNodes,
   })
 
   const { handleLayout } = useLayoutHandlers({
     doc,
-    domainApplyLayout,
-    domainUpdateNode,
+    applyLayout,
+    updateNode,
   })
 
   const { handleExportJSON, handleExportSnapshot, handlePluginExport } = useExportHandlers({
@@ -136,13 +136,13 @@ export function Shell() {
   })
 
   const { handleImportJSON, handlePluginImport } = useImportHandlers({
-    domainReplaceDocument,
+    replaceDocument,
   })
 
   const { handleThemeChange, handleBackgroundChange, handleMermaidThemeChange } = useThemeHandlers({
     doc,
-    domainUpdateTheme,
-    domainUpdateConfiguration,
+    updateTheme,
+    updateConfiguration,
   })
 
   const {
@@ -153,7 +153,7 @@ export function Shell() {
     handleToggleLinkMode,
     setLinkMode,
     setLinkModeFirstNode,
-  } = useLinkModeHandlers({ domainAddEdge })
+  } = useLinkModeHandlers({ addEdge })
 
   const [showPostGroupBanner, setShowPostGroupBanner] = useState(false)
   const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -176,8 +176,8 @@ export function Shell() {
     handleConfirmGroup,
     handleCancelGroupMode,
   } = useGroupModeHandlers({
-    domainAddNode,
-    domainUpdateNode,
+    addNode,
+    updateNode,
     getRFNodes: () => rfNodes,
     onGroupCreated: () => {
       // Check if auto-layout is enabled
@@ -219,9 +219,9 @@ export function Shell() {
     if (selectedNodes.length === 2) {
       // Use leftmost node as source for consistent directionality
       const sorted = [...selectedNodes].sort((a, b) => a.position.x - b.position.x)
-      domainAddEdge(sorted[0].id, sorted[1].id)
+      addEdge(sorted[0].id, sorted[1].id)
     }
-  }, [rfNodes, domainAddEdge])
+  }, [rfNodes, addEdge])
 
   // Auto-Resize Hook - handles resize during drag events
   const {
@@ -229,7 +229,7 @@ export function Shell() {
     onNodeDrag: onAutoResizeDrag,
     onNodeDragStop: onAutoResizeDragStop,
   } = useGroupAutoResize({
-    domainUpdateNode,
+    updateNode,
     getRFNodes: () => rfNodes,
     nodes: rfNodes,
   })
@@ -242,7 +242,7 @@ export function Shell() {
     onNodeDrag: onDragGroupingDrag,
     onNodeDragStop: onDragGroupingStop,
   } = useDragGrouping({
-    domainUpdateNode,
+    updateNode,
     getRFNodes: () => rfNodes,
     resizeGroup, // Pass resizeGroup to trigger resize after reparenting
   })
@@ -267,20 +267,20 @@ export function Shell() {
       // If not reparented/detached, we must save the new position manually
       // strictly for the node that was dragged.
       if (!wasReparented) {
-        domainUpdateNode(node.id, { position: node.position })
+        updateNode(node.id, { position: node.position })
       }
 
       if (!wasReparented && onAutoResizeDragStop) {
         onAutoResizeDragStop(event, node, nodes)
       }
     },
-    [onDragGroupingStop, onAutoResizeDragStop, domainUpdateNode]
+    [onDragGroupingStop, onAutoResizeDragStop, updateNode]
   )
 
   // Keyboard shortcuts for undo/redo
   useKeyboardShortcuts({
-    onUndo: () => void domainUndo(),
-    onRedo: () => void domainRedo(),
+    onUndo: () => void undo(),
+    onRedo: () => void redo(),
     onCancelGroup: handleCancelGroupMode,
     groupMode,
   })
@@ -313,9 +313,9 @@ export function Shell() {
     version,
     setRFNodes,
     setRFEdges,
-    domainUpdateNode,
-    domainUpdateEdge,
-    domainRemoveEdge,
+    updateNode,
+    updateEdge,
+    removeEdge,
     onOpenDetails,
     addNeighborWrapper,
     deleteNodeWrapper,
@@ -354,16 +354,13 @@ export function Shell() {
   }, [])
   const handleEdgeChange = useCallback(
     (id: string, patch: unknown) => {
-      domainUpdateEdge(
-        id,
-        patch as Partial<import('../../modules/diagram/domain/models/Edge').Edge>
-      )
+      updateEdge(id, patch as Partial<import('../../modules/diagram/domain/models/Edge').Edge>)
     },
-    [domainUpdateEdge]
+    [updateEdge]
   )
 
   const handleConfigChange = (key: string, value: unknown) => {
-    domainUpdateConfiguration({
+    updateConfiguration({
       layout: {
         ...(doc?.configuration?.layout || {}),
         [key]: value,
@@ -386,7 +383,7 @@ export function Shell() {
     setRFEdges((edges) => edges.map((e) => ({ ...e, selected: false })))
 
     // Use domain layer to purge and reset
-    const success = await domainPurgeAndReset()
+    const success = await purgeAndReset()
     if (!success) {
       alert('Failed to clear diagrams')
       return
@@ -395,7 +392,7 @@ export function Shell() {
     // Fit viewport to new content after a brief delay for render
     setTimeout(() => fitView({ duration: 300 }), 100)
   }, [
-    domainPurgeAndReset,
+    purgeAndReset,
     setLinkMode,
     setLinkModeFirstNode,
     handleCancelGroupMode,
@@ -411,7 +408,7 @@ export function Shell() {
           setLinkModeFirstNode(node.id)
         } else {
           if (node.id !== linkModeFirstNode) {
-            domainAddEdge(linkModeFirstNode, node.id)
+            addEdge(linkModeFirstNode, node.id)
           }
           setLinkMode(false)
           setLinkModeFirstNode(null)
@@ -428,7 +425,7 @@ export function Shell() {
       linkModeFirstNode,
       groupMode,
       handleGroupModeTap,
-      domainAddEdge,
+      addEdge,
       setLinkMode,
       setLinkModeFirstNode,
     ]
@@ -458,8 +455,8 @@ export function Shell() {
           onDelete={handleDeleteSelection}
           onConnect={handleConnectSelected}
           onGroup={handleToggleGroupModeExclusive}
-          onUndo={() => void domainUndo()}
-          onRedo={() => void domainRedo()}
+          onUndo={() => void undo()}
+          onRedo={() => void redo()}
           onPurge={() => void handlePurge()}
           onExportJSON={() => void handleExportJSON()}
           onExportSnapshot={() => void handleExportSnapshot()}
@@ -579,7 +576,7 @@ export function Shell() {
         onTitleChange={handleTitleChange}
         nodes={rfNodes}
         edges={rfEdges}
-        onNodeChange={domainUpdateNode}
+        onNodeChange={updateNode}
         onEdgeChange={handleEdgeChange}
         panelMode={mobilePanelMode}
         onPanelModeChange={setMobilePanelMode}
@@ -597,7 +594,7 @@ export function Shell() {
           events={doc.events}
           currentIndex={doc.cursor}
           onClose={() => setShowEventLog(false)}
-          onRestore={domainJumpTo}
+          onRestore={jumpTo}
         />
       )}
     </div>

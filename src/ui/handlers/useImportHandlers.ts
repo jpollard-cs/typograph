@@ -7,7 +7,7 @@ import { GraphDocumentMapper } from '../../modules/diagram/infrastructure/mapper
 import type { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
 
 export interface UseImportHandlersOptions {
-  domainReplaceDocument: (doc: GraphDocument) => Promise<boolean>
+  replaceDocument: (doc: GraphDocument) => Promise<boolean>
 }
 
 export interface UseImportHandlersReturn {
@@ -19,7 +19,7 @@ export interface UseImportHandlersReturn {
  * Custom hook for import handlers (JSON, plugins)
  */
 export function useImportHandlers({
-  domainReplaceDocument,
+  replaceDocument,
 }: UseImportHandlersOptions): UseImportHandlersReturn {
   const handleImportJSON = useCallback(
     (file: File): Promise<void> => {
@@ -31,7 +31,7 @@ export function useImportHandlers({
             const validated = GraphDoc.parse(dto)
             const restored = GraphDocumentMapper.toDomain(validated)
 
-            const success = await domainReplaceDocument(restored)
+            const success = await replaceDocument(restored)
             if (!success) {
               alert('Failed to import diagram')
             }
@@ -44,7 +44,7 @@ export function useImportHandlers({
         reader.readAsText(file)
       })
     },
-    [domainReplaceDocument]
+    [replaceDocument]
   )
 
   const handlePluginImport = useCallback(
@@ -60,7 +60,7 @@ export function useImportHandlers({
           const validated = GraphDoc.parse(dto)
           const restored = GraphDocumentMapper.toDomain(validated)
 
-          const success = await domainReplaceDocument(restored)
+          const success = await replaceDocument(restored)
           if (!success) {
             alert(`Import failed: Could not save diagram`)
           }
@@ -72,7 +72,7 @@ export function useImportHandlers({
       }
       reader.readAsText(file)
     },
-    [domainReplaceDocument]
+    [replaceDocument]
   )
 
   return {

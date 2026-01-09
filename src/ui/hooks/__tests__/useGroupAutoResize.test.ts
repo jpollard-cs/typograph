@@ -56,7 +56,7 @@ describe('useGroupAutoResize', () => {
 
     const { result } = renderHook(() =>
       useGroupAutoResize({
-        domainUpdateNode: mockDomainUpdateNode,
+        updateNode: mockDomainUpdateNode,
         getRFNodes: mockGetRFNodes,
         nodes,
       })
@@ -115,7 +115,7 @@ describe('useGroupAutoResize', () => {
 
     const { result } = renderHook(() =>
       useGroupAutoResize({
-        domainUpdateNode: mockDomainUpdateNode,
+        updateNode: mockDomainUpdateNode,
         getRFNodes: mockGetRFNodes,
         nodes,
       })
@@ -168,7 +168,7 @@ describe('useGroupAutoResize', () => {
 
     const { result } = renderHook(() =>
       useGroupAutoResize({
-        domainUpdateNode: mockDomainUpdateNode,
+        updateNode: mockDomainUpdateNode,
         getRFNodes: mockGetRFNodes,
         nodes,
       })
@@ -235,7 +235,7 @@ describe('useGroupAutoResize', () => {
 
     const { result } = renderHook(() =>
       useGroupAutoResize({
-        domainUpdateNode: mockDomainUpdateNode,
+        updateNode: mockDomainUpdateNode,
         getRFNodes: mockGetRFNodes,
         nodes,
       })
@@ -295,7 +295,7 @@ describe('useGroupAutoResize', () => {
 
     const { result } = renderHook(() =>
       useGroupAutoResize({
-        domainUpdateNode: mockDomainUpdateNode,
+        updateNode: mockDomainUpdateNode,
         getRFNodes: mockGetRFNodes,
         nodes,
       })

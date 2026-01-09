@@ -13,12 +13,9 @@ interface UseGraphSyncProps {
   version: number
   setRFNodes: React.Dispatch<React.SetStateAction<AppNode[]>>
   setRFEdges: React.Dispatch<React.SetStateAction<AppEdge[]>>
-  domainUpdateNode: (
-    id: string,
-    updates: Partial<Omit<DomainNode, 'data'>> & { data?: unknown }
-  ) => void
-  domainUpdateEdge: (id: string, updates: Partial<DomainEdge>) => void
-  domainRemoveEdge: (id: string) => void
+  updateNode: (id: string, updates: Partial<Omit<DomainNode, 'data'>> & { data?: unknown }) => void
+  updateEdge: (id: string, updates: Partial<DomainEdge>) => void
+  removeEdge: (id: string) => void
   // Interaction states for node styling
   activeNodeDetails?: DomainNode | null
   onOpenDetails: (id: string) => void
@@ -43,9 +40,9 @@ export function useGraphSync({
   version,
   setRFNodes,
   setRFEdges,
-  domainUpdateNode,
-  domainUpdateEdge,
-  domainRemoveEdge,
+  updateNode,
+  updateEdge,
+  removeEdge,
   onOpenDetails,
   addNeighborWrapper,
   deleteNodeWrapper,
@@ -186,7 +183,7 @@ export function useGraphSync({
           linkMode: linkMode,
           isLinkModeFirstNode: linkMode && linkModeFirstNode === n.id.toString(),
           onResize: (width: number, height: number) => {
-            domainUpdateNode(n.id.toString(), { data: { width, height } })
+            updateNode(n.id.toString(), { data: { width, height } })
           },
           // Phase 2: Group Mode Visual Feedback
           isGroupSelected: groupMode && groupModeNodes.has(n.id.toString()),
@@ -215,7 +212,7 @@ export function useGraphSync({
       handleLinkModeTap,
       linkMode,
       linkModeFirstNode,
-      domainUpdateNode,
+      updateNode,
       groupMode,
       groupModeNodes,
       dragTargetGroupId,
@@ -266,16 +263,16 @@ export function useGraphSync({
           strokeWidth: e.style?.width,
         },
         data: {
-          onDelete: domainRemoveEdge,
-          onLabelChange: (id: string, label: string) => domainUpdateEdge(id, { label }),
+          onDelete: removeEdge,
+          onLabelChange: (id: string, label: string) => updateEdge(id, { label }),
           onStyleChange: (id: string, style: Record<string, unknown>) =>
-            domainUpdateEdge(id, { style: style as DomainEdge['style'] }),
+            updateEdge(id, { style: style as DomainEdge['style'] }),
           pathType: e.style?.type || 'default',
           arrowDirection,
         },
       }
     },
-    [domainRemoveEdge, domainUpdateEdge]
+    [removeEdge, updateEdge]
   )
 
   // Sync Domain -> RF
