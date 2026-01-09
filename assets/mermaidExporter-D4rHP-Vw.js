@@ -1,0 +1,9 @@
+class f{format="mermaid";description="Mermaid flowchart diagram";menuLabel="Export as Mermaid";extension=".mmd";export(e,i){const s=e.snapshot.nodes,t=e.snapshot.edges;let o=`flowchart TD
+`;e.title&&(o+=`  %% ${this.sanitizeComment(e.title)}
+
+`);const r=new Map;r.set(void 0,[]),s.forEach(n=>{const a=n.parentId||void 0;r.has(a)||r.set(a,[]),r.get(a).push(n)});const h=(n,a)=>{let c="";const p="  ".repeat(a);return(r.get(n)||[]).forEach(l=>{const d=r.get(l.id);if(d&&d.length>0)c+=`${p}subgraph ${l.id} ["${this.sanitizeLabel(l.label)}"]
+`,c+=h(l.id,a+1),c+=`${p}end
+`;else{const u=this.formatNode(l);c+=`${p}${u}
+`}}),c};return o+=h(void 0,1),s.length>0&&t.length>0&&(o+=`
+`),t.forEach(n=>{const a=this.formatEdge(n);o+=`  ${a}
+`}),Promise.resolve(o)}formatNode(e){const i=this.sanitizeLabel(e.label),s=this.getNodeShape(e.type);return`${e.id}${s.open}"${i}"${s.close}`}formatEdge(e){const i=e.style?.dashed??!1,s=e.style?.arrowDirection??"to-target";let t="";if(i)switch(s){case"to-source":t="<-.-";break;case"both":t="<-.->";break;case"none":t="-.-";break;default:t="-.->";break}else switch(s){case"to-source":t="<--";break;case"both":t="<-->";break;case"none":t="---";break;default:t="-->";break}if(e.label){const o=this.sanitizeLabel(e.label);return`${e.source} ${t}|"${o}"| ${e.target}`}return`${e.source} ${t} ${e.target}`}getNodeShape(e){return{service:{open:"[",close:"]"},agent:{open:"[",close:"]"},database:{open:"[(",close:")]"},storage:{open:"[(",close:")]"},queue:{open:"([",close:"])"},eventbus:{open:"([",close:"])"},domain:{open:"{{",close:"}}"},tool:{open:">",close:"]"},repo:{open:"[/",close:"/]"}}[e]||{open:"[",close:"]"}}sanitizeLabel(e){return e.replace(/"/g,"#quot;").replace(/\n/g," ").replace(/\r/g,"").trim()}sanitizeComment(e){return e.replace(/\n/g," ").replace(/\r/g,"").trim()}}export{f as MermaidExportPlugin};
