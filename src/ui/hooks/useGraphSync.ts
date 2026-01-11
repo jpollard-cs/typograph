@@ -1,6 +1,7 @@
 import { MarkerType } from '@xyflow/react'
 import { useCallback, useEffect, useMemo } from 'react'
 
+import { getMermaidThemeConfig } from '../../core/themeUtils'
 import { Edge as DomainEdge } from '../../modules/diagram/domain/models/Edge'
 import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
 import { Node as DomainNode } from '../../modules/diagram/domain/models/Node'
@@ -60,13 +61,10 @@ export function useGraphSync({
   // Extract appearance config to stable values
   const appearanceConfig = useMemo(
     () => ({
-      mermaidTheme: doc?.configuration?.appearance?.mermaidTheme || 'default',
-      mermaidThemeVariables: doc?.configuration?.appearance?.mermaidThemeVariables,
+      mermaidTheme: getMermaidThemeConfig(doc?.theme || 'light').theme,
+      mermaidThemeVariables: getMermaidThemeConfig(doc?.theme || 'light').themeVariables,
     }),
-    [
-      doc?.configuration?.appearance?.mermaidTheme,
-      doc?.configuration?.appearance?.mermaidThemeVariables,
-    ]
+    [doc?.theme]
   )
 
   // Compute lineage visibility if active
@@ -161,6 +159,7 @@ export function useGraphSync({
           kind: n.type,
           description: n.data.description,
           bgColor: n.data.bgColor ?? typeDef?.style?.bgColor,
+          bgOpacity: n.data.bgOpacity,
           textColor: n.data.textColor ?? typeDef?.style?.textColor,
           customBgColor: n.data.bgColor,
           customTextColor: n.data.textColor,
@@ -379,6 +378,9 @@ export function useGraphSync({
               fresh.type === 'group'
                 ? fresh.measured || ui.measured || syntheticMeasured
                 : ui.measured || syntheticMeasured,
+
+            // Z-Index Boost for Selection/Dragging to ensure visibility above siblings
+            zIndex: (fresh.zIndex ?? 0) + (ui.selected || ui.dragging ? 100 : 0),
 
             // For groups, ALWAYS use fresh style (contains width/height from domain)
             // For other nodes, preserve UI style to avoid flicker

@@ -34,6 +34,12 @@ test.describe('Group Node Styling', () => {
     await page.waitForSelector('.react-flow__renderer')
     // Wait for nodes to load
     await page.waitForSelector('.react-flow__node', { timeout: 5000 })
+    // Trigger fitView to ensure all nodes are in viewport
+    await page.evaluate(() => {
+      const fitBtn = document.querySelector('.react-flow__controls-fitview') as HTMLButtonElement
+      if (fitBtn) fitBtn.click()
+    })
+    await page.waitForTimeout(300)
   })
 
   test('should apply selection style to the wrapper element', async ({ page }) => {

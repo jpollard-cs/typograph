@@ -46,7 +46,38 @@
   overflow-y: auto;
   height: 100%;
   /* Ensure content isn't hidden by the FAB at the bottom */
-  padding-bottom: 120px;
+  padding-bottom: 160px;
+  /* Ensure right panel is above the Quick Actions FAB */
+  position: relative;
+  z-index: 2100 !important;
+  /* Higher than app-right-panel */
+}
+
+/* Layout Utilities for NodeEditor */
+.row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.col {
+  flex: 1;
+  min-width: 0;
+}
+
+.color-row {
+  margin-bottom: 12px;
+}
+
+.app-right-panel {
+  position: relative !important;
+  z-index: 2000 !important;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel, #fff);
+  border-left: 1px solid var(--border, #e5e7eb);
+  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: -4px 0 16px rgba(0, 0, 0, 0.05);
 }
 
 .app-right-panel.desktop-hidden {
@@ -57,11 +88,13 @@
 }
 
 .app-right-panel.desktop-full {
-  position: fixed;
+  position: fixed !important;
   top: 48px;
+  left: 0;
   right: 0;
   bottom: 0;
-  z-index: 500;
+  width: 100% !important;
+  z-index: 2500;
 }
 
 /* Desktop panel mode controls */
@@ -198,7 +231,6 @@
     flex-direction: column;
   }
 
-  /* Ensure panel content scrolls properly */
   .app-right-panel.mobile-mode-half .right-panel,
   .app-right-panel.mobile-mode-full .right-panel {
     flex: 1;

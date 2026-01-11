@@ -90,10 +90,7 @@
 }
 
 /* Theme Overrides */
-.dark .group-node {
-  background: rgba(30, 41, 59, 0.5);
-  border-color: #475569;
-}
+/* Background and border handled by variables --node-bg and --node-border */
 
 .dark .header {
   background: #334155;

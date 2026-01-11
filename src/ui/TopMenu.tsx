@@ -10,7 +10,6 @@ import type {
   TLayoutAlgorithm,
   TLayoutDirection,
   TEdgeRouting,
-  TMermaidTheme,
 } from '../core/graphSchema'
 import type { IExportPlugin, IImportPlugin } from '../core/plugins/types'
 
@@ -45,8 +44,6 @@ type Props = {
   onThemeChange: (theme: TTheme) => void
   background: TBackgroundPattern
   onBackgroundChange: (bg: TBackgroundPattern) => void
-  mermaidTheme: TMermaidTheme
-  onMermaidThemeChange: (theme: TMermaidTheme) => void
 
   // Layout settings
   layoutAlgorithm: TLayoutAlgorithm
@@ -369,10 +366,11 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 />
               </div>
 
-              <div style={{ padding: '8px 0' }}>
+              <div style={{ padding: '8px 16px' }}>
                 <button
-                  className="menu-action-btn fit-view-btn"
+                  className="btn-secondary fit-view-btn"
                   onClick={() => handleMenuItemClick(props.onFit)}
+                  style={{ minHeight: '48px' }}
                 >
                   <i className="fa-solid fa-expand btn-icon-left" />
                   <span className="btn-text">Fit View</span>
@@ -407,21 +405,6 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                   <option value="lines">Lines</option>
                   <option value="cross">Cross</option>
                   <option value="none">None</option>
-                </SettingSelect>
-              </div>
-
-              <div style={{ padding: '0 14px', marginTop: 12 }}>
-                <SettingSelect
-                  label="Mermaid Theme"
-                  value={props.mermaidTheme}
-                  onChange={(e) => props.onMermaidThemeChange(e.target.value as TMermaidTheme)}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <option value="default">Default</option>
-                  <option value="dark">Dark</option>
-                  <option value="forest">Forest</option>
-                  <option value="neutral">Neutral</option>
-                  <option value="base">Base</option>
                 </SettingSelect>
               </div>
             </div>
@@ -481,6 +464,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
               {quickTypes.map((t) => (
                 <button
                   key={t.type}
+                  className="dropdown-item"
                   onClick={() => handleMenuItemClick(() => props.onAddNode(t.type))}
                 >
                   <span
@@ -581,7 +565,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
           box-shadow: 0 2px 4px rgba(0,0,0,0.05);
           position: sticky;
           top: 0;
-          z-index: 2000; /* High z-index to stay above canvas */
+          z-index: 3000; /* High z-index to stay above canvas and right panel */
           white-space: nowrap; /* Prevent wrapping */
         }
         /* Hide scrollbar for cleaner look */
@@ -638,10 +622,10 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
         /* Dropdown Select Styling (matching LayoutSettings) */
         .setting-select {
           padding: 10px 14px;
-          border: 1px solid #e5e7eb;
+          border: 1px solid var(--border, #e5e7eb);
           border-radius: 10px;
-          background: white;
-          color: #374151;
+          background: var(--panel, white);
+          color: var(--ink, #374151);
           font-size: 14px;
           font-weight: 500;
           cursor: pointer;
@@ -656,44 +640,52 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
           width: 100%;
           box-sizing: border-box;
         }
-        
-        .view-dropdown button.menu-action-btn,
-        button.menu-action-btn.fit-view-btn {
-            display: flex !important;
-            align-items: center;
-            justify-content: center;
-            max-width: 160px;
-            margin: 0 auto;
-            padding: 10px 18px;
-            background: #18181b;
-            color: white;
-            border: none;
-            border-radius: 8px;
-            font-size: 13px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: all 0.15s ease;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
-            position: relative;
-            text-align: center;
-        }
-        .view-dropdown button.menu-action-btn:hover,
-        button.menu-action-btn.fit-view-btn:hover {
-            background: #27272a;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
-        }
-        
         button.menu-action-btn .btn-icon-left {
-            position: absolute;
-            left: 14px;
-            opacity: 0.7;
-            font-size: 12px;
+            font-size: 14px;
+            opacity: 0.9;
+            width: 18px;
+            text-align: center;
+            flex-shrink: 0;
+            color: inherit;
         }
         
         button.menu-action-btn .btn-text {
             flex: 1;
+        }
+        
+        button.menu-action-btn .btn-icon-left {
+            font-size: 14px;
+            opacity: 0.9;
+            width: 18px;
             text-align: center;
-            width: 100%;
+            flex-shrink: 0;
+            color: inherit;
+        }
+        
+        button.menu-action-btn .btn-text {
+            flex: 1;
+        }
+
+        /* Mobile specific adjustments */
+        @media (max-width: 768px) {
+            .dropdown {
+                width: 100vw !important;
+                max-width: none !important;
+                left: 0;
+                right: 0;
+                border-radius: 0 0 20px 20px;
+                margin: 0;
+                box-sizing: border-box;
+            }
+            
+            .view-dropdown button.menu-action-btn,
+            button.menu-action-btn.fit-view-btn {
+                width: calc(100% - 32px); /* Full width minus padding */
+                margin: 4px 16px;
+                background: var(--btn-bg) !important;
+                color: var(--btn-ink) !important;
+                border: 1px solid var(--border) !important;
+            }
         }
 
         /* Match LayoutSettings labels */
@@ -705,7 +697,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
         .setting-label {
             font-size: 13px;
             font-weight: 600;
-            color: #374151;
+            color: var(--muted, #374151);
             letter-spacing: -0.1px;
         }
         
@@ -722,7 +714,45 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
         
         /* Dropdown header for mobile */
         .dropdown-header {
-            display: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 20px;
+            font-size: 20px;
+            font-weight: 700;
+            color: white;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            background: #18181b;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            order: -1; /* Ensure it stays at the top */
+        }
+
+        .dropdown .apply-layout-btn {
+            background: var(--accent, #16a34a) !important;
+            color: white !important;
+        }
+
+        /* Explicit styling for Fit View button on mobile to ensure visibility */
+        .view-dropdown button.menu-action-btn,
+        button.fit-view-btn { /* Removed menu-action-btn requirement */
+            width: calc(100% - 32px) !important;
+            margin: 8px 16px !important;
+            background: var(--panel, #ffffff) !important;
+            color: var(--ink, #374151) !important;
+            border: 1px solid var(--border, #d1d5db) !important;
+            border-radius: 10px !important;
+            min-height: 48px !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05) !important;
+        }
+        
+        button.fit-view-btn:active {
+            background: var(--bg-subtle, #f3f4f6) !important;
+            transform: scale(0.98);
         }
         
         /* Minimap Toggle Button - Desktop Styles */
@@ -823,7 +853,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 left: 0;
                 right: 0;
                 bottom: 0;
-                background: linear-gradient(to bottom, rgba(0,0,0,0.25), rgba(0,0,0,0.4));
+                background: rgba(0,0,0,0.4);
                 z-index: 999;
                 backdrop-filter: blur(4px);
                 -webkit-backdrop-filter: blur(4px);
@@ -841,7 +871,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 border-radius: 0 0 20px 20px;
                 border: none;
                 overflow-y: auto;
-                background: linear-gradient(to bottom, #fafafa, #ffffff);
+                background: var(--panel, #ffffff);
                 box-shadow: 
                     0 8px 30px rgba(0,0,0,0.12),
                     0 4px 8px rgba(0,0,0,0.06);
@@ -854,8 +884,8 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 justify-content: space-between;
                 align-items: center;
                 padding: 16px 20px;
-                background: linear-gradient(to bottom, #f8f9fa, #f1f3f4);
-                border-bottom: 1px solid rgba(0,0,0,0.06);
+                background: var(--bg, #f8f9fa);
+                border-bottom: 1px solid var(--muted, rgba(0,0,0,0.1));
                 position: sticky;
                 top: 0;
                 z-index: 1;
@@ -864,7 +894,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
             .dropdown-header span {
                 font-weight: 700;
                 font-size: 18px;
-                color: #1a1a2e;
+                color: var(--ink, #1a1a2e);
                 letter-spacing: -0.3px;
             }
             
@@ -875,8 +905,8 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 height: 36px !important;
                 border-radius: 10px !important;
                 border: none !important;
-                background: rgba(0,0,0,0.06) !important;
-                color: #555 !important;
+                background: var(--accent-soft, rgba(0,0,0,0.06)) !important;
+                color: var(--muted, #555) !important;
                 font-size: 18px !important;
                 font-weight: 400 !important;
                 cursor: pointer !important;
@@ -890,11 +920,11 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
             }
             
             .dropdown-close:hover {
-                background: rgba(0,0,0,0.1) !important;
+                background: var(--bg, rgba(0,0,0,0.1)) !important;
             }
             
             .dropdown-close:active {
-                background: rgba(0,0,0,0.15) !important;
+                background: var(--accent-soft, rgba(0,0,0,0.15)) !important;
                 transform: scale(0.92) !important;
             }
             
@@ -903,7 +933,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 padding: 14px 20px;
                 font-size: 16px;
                 font-weight: 500;
-                color: #2d3748;
+                color: var(--ink, #18181b);
                 border: none;
                 border-radius: 0;
                 min-height: 52px;
@@ -921,8 +951,8 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 margin: 4px 12px !important;
                 font-size: 16px !important;
                 box-shadow: 0 2px 8px rgba(0,0,0,0.08) !important;
-                background: linear-gradient(to bottom, #f8f9fa, #ffffff) !important;
-                border: 2px solid #d1d5db !important;
+                background: var(--panel, #ffffff) !important;
+                border: 2px solid var(--border, #d1d5db) !important;
                 border-radius: 12px !important;
                 width: calc(100% - 24px) !important;
                 box-sizing: border-box !important;
@@ -978,17 +1008,17 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
             
             .dropdown button:not(.dropdown-close):not(.advanced-toggle):not(.apply-layout-btn):not(.minimap-toggle):hover,
             .dropdown-item:hover {
-                background: rgba(0,0,0,0.04);
+                background: var(--accent-soft, rgba(0,0,0,0.04));
             }
             
             .dropdown button:not(.dropdown-close):not(.advanced-toggle):not(.apply-layout-btn):not(.minimap-toggle):active,
             .dropdown-item:active {
-                background: rgba(0,0,0,0.08);
+                background: var(--accent-soft, rgba(0,0,0,0.08));
             }
             
             .separator {
                 height: 1px;
-                background: linear-gradient(to right, transparent, rgba(0,0,0,0.08), transparent);
+                background: linear-gradient(to right, transparent, var(--muted, rgba(0,0,0,0.08)), transparent);
                 margin: 8px 20px;
             }
             
@@ -996,7 +1026,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 padding: 20px 20px 8px;
                 font-size: 11px;
                 font-weight: 700;
-                color: #6b7280;
+                color: var(--muted, #6b7280);
                 text-transform: uppercase;
                 letter-spacing: 0.8px;
                 background: none;
@@ -1012,11 +1042,11 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 padding: 14px 16px;
                 font-size: 16px;
                 border-radius: 12px;
-                border: 1px solid #e5e7eb;
-                background: white;
+                border: 1px solid var(--border, #e5e7eb);
+                background: var(--panel, white);
                 box-shadow: 0 1px 3px rgba(0,0,0,0.04);
                 font-weight: 500;
-                color: #374151;
+                color: var(--ink, #374151);
                 transition: all 0.15s ease;
                 -webkit-appearance: none;
                 appearance: none;
@@ -1039,6 +1069,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
             .view-dropdown {
                 min-width: 100%;
                 max-height: calc(100vh - 48px - 70px);
+                padding-top: 0 !important; /* Fix gap caused by global rule */
             }
             
             .menu-btn {
@@ -1052,22 +1083,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
             }
             
             /* Override for Apply Layout button */
-            .dropdown .apply-layout-btn {
-                background: #18181b !important;
-                color: white !important;
-                border: none !important;
-                border-radius: 10px !important;
-                font-weight: 500 !important;
-                font-size: 15px !important;
-                padding: 14px 20px !important;
-                box-shadow: 0 2px 8px rgba(0,0,0,0.12) !important;
-                margin: 12px 0 !important;
-            }
-            
-            .dropdown .apply-layout-btn:active {
-                transform: scale(0.98) !important;
-                background: #27272a !important;
-            }
+            /* Override for Apply Layout button removed */
             
             /* Custom scrollbar for mobile dropdown */
             .dropdown::-webkit-scrollbar {
@@ -1083,41 +1099,41 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 border-radius: 4px;
             }
             
-            /* Hide minimap toggle on mobile since minimap doesn't work on mobile */
+            /* Minimap Toggle visibility managed by component */
             .minimap-toggle {
-                display: none !important;
+               /* Clean up */
             }
         }
-        .dropdown button:not(.apply-layout-btn), .dropdown-item {
+        .dropdown button:not(.apply-layout-btn):not(.btn-secondary), .dropdown-item {
           background: none;
           border: none;
           text-align: left;
           padding: 8px 16px;
           cursor: pointer;
-          color: #333;
+          color: var(--ink, #333);
           font-size: 14px;
           display: block;
           width: 100%;
           box-sizing: border-box;
         }
         
-        .dropdown button:not(.apply-layout-btn):not(.minimap-toggle), .dropdown-item {
+        .dropdown button:not(.apply-layout-btn):not(.minimap-toggle):not(.btn-secondary), .dropdown-item {
           background: none;
           border: none;
           text-align: left;
           padding: 8px 16px;
           cursor: pointer;
-          color: #333;
+          color: var(--ink, #333);
           font-size: 14px;
           display: block;
           width: 100%;
           box-sizing: border-box;
         }
-        .dropdown button:not(.apply-layout-btn):not(.minimap-toggle):hover, .dropdown-item:hover {
-          background: #f5f5f5;
+        .dropdown button:not(.apply-layout-btn):not(.minimap-toggle):not(.btn-secondary):hover, .dropdown-item:hover {
+          background: var(--bg, #f5f5f5);
         }
-        .dropdown button:not(.apply-layout-btn):not(.minimap-toggle):disabled {
-          color: #aaa;
+        .dropdown button:not(.apply-layout-btn):not(.minimap-toggle):not(.btn-secondary):disabled {
+          color: var(--muted, #aaa);
           cursor: default;
         }
         .dropdown button.danger {
@@ -1125,14 +1141,14 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
         }
         .separator {
           height: 1px;
-          background: #eee;
+          background: var(--border, #eee);
           margin: 4px 0;
         }
         .section-label {
           padding: 4px 16px;
           font-size: 11px;
           font-weight: 600;
-          color: #888;
+          color: var(--muted, #888);
           text-transform: uppercase;
           letter-spacing: 0.5px;
         }
@@ -1144,7 +1160,9 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
             box-shadow: 0 4px 20px rgba(0,0,0,0.12), 0 1px 4px rgba(0,0,0,0.08);
             border: 1px solid rgba(0,0,0,0.06);
             backdrop-filter: blur(8px);
-            background: rgba(255,255,255,0.98);
+            border: 1px solid rgba(0,0,0,0.06);
+            backdrop-filter: blur(8px);
+            background: var(--panel, #ffffff);
           }
         }
         
@@ -1164,7 +1182,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
         .layout-settings-container .setting-label {
           font-size: 11px;
           font-weight: 600;
-          color: #6b7280;
+          color: var(--muted, #6b7280);
           text-transform: uppercase;
           letter-spacing: 0.5px;
           margin-bottom: 6px;
@@ -1173,28 +1191,28 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
         .layout-settings-container .setting-select {
           padding: 10px 14px;
           border-radius: 10px;
-          border: 1px solid #e5e7eb;
-          background: linear-gradient(to bottom, #ffffff, #f9fafb);
+          border: 1px solid var(--border, #e5e7eb);
+          background: var(--panel, #ffffff);
           font-size: 14px;
           font-weight: 500;
-          color: #374151;
+          color: var(--ink, #374151);
           box-shadow: 0 1px 2px rgba(0,0,0,0.04);
           transition: all 0.15s ease;
         }
         
         .layout-settings-container .setting-select:hover {
-          border-color: #d1d5db;
+          border-color: var(--muted, #d1d5db);
         }
         
         .layout-settings-container .setting-select:focus {
           outline: none;
-          border-color: #16a34a;
+          border-color: var(--accent, #16a34a);
           box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.1);
         }
         
         .layout-settings-container .setting-description {
           font-size: 12px;
-          color: #9ca3af;
+          color: var(--muted, #9ca3af);
           margin-top: 4px;
         }
         .dropdown-select {
@@ -1254,8 +1272,9 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
         .action-btn {
           padding: 6px 12px;
           border-radius: 4px;
-          border: 1px solid #ddd;
-          background: #fff;
+          border: 1px solid var(--border, #ddd);
+          background: var(--btn-bg, #fff);
+          color: var(--btn-ink, #333);
           cursor: pointer;
           font-size: 13px;
         }
@@ -1265,7 +1284,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
           border: none;
         }
         .action-btn:hover {
-          background: #f5f5f5;
+          background: var(--bg, #f5f5f5);
         }
         .action-btn.primary:hover {
           background: #1565c0;

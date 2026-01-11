@@ -19,6 +19,7 @@ vi.mock('@xyflow/react', () => ({
   useReactFlow: () => ({
     setNodes: vi.fn(),
   }),
+  useUpdateNodeInternals: () => vi.fn(),
 }))
 
 describe('BoxNode', () => {

@@ -13,6 +13,7 @@ export class NodeData {
     public readonly notes?: string,
     public readonly tags: ReadonlyArray<string> = [],
     public readonly bgColor?: string,
+    public readonly bgOpacity?: number,
     public readonly textColor?: string,
     public readonly expanded?: boolean,
     public readonly customData: Readonly<JsonObject> = {}
@@ -27,6 +28,7 @@ export class NodeData {
     notes?: string
     tags?: string[]
     bgColor?: string
+    bgOpacity?: number
     textColor?: string
     expanded?: boolean
     customData?: JsonObject
@@ -37,6 +39,7 @@ export class NodeData {
         props.notes,
         props.tags ? [...props.tags] : [],
         props.bgColor,
+        props.bgOpacity,
         props.textColor,
         props.expanded,
         props.customData ? { ...props.customData } : {}
@@ -50,6 +53,7 @@ export class NodeData {
       this.notes,
       this.tags,
       this.bgColor,
+      this.bgOpacity,
       this.textColor,
       this.expanded,
       this.customData
@@ -68,6 +72,7 @@ export class NodeData {
       'notes',
       'tags',
       'bgColor',
+      'bgOpacity',
       'textColor',
       'expanded',
     ])
@@ -92,6 +97,7 @@ export class NodeData {
       typeof input.notes === 'string' ? input.notes : undefined,
       Array.isArray(input.tags) ? input.tags.filter((t): t is string => typeof t === 'string') : [],
       typeof input.bgColor === 'string' ? input.bgColor : undefined,
+      typeof input.bgOpacity === 'number' ? input.bgOpacity : undefined,
       typeof input.textColor === 'string' ? input.textColor : undefined,
       typeof input.expanded === 'boolean' ? input.expanded : undefined,
       safeCustomData
@@ -106,6 +112,7 @@ export class NodeData {
     if (this.description !== undefined) result.description = this.description
     if (this.notes !== undefined) result.notes = this.notes
     if (this.bgColor !== undefined) result.bgColor = this.bgColor
+    if (this.bgOpacity !== undefined) result.bgOpacity = this.bgOpacity
     if (this.textColor !== undefined) result.textColor = this.textColor
     if (this.expanded !== undefined) result.expanded = this.expanded
 

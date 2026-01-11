@@ -9,6 +9,7 @@ import { GraphCanvas } from './GraphCanvas'
 import { TGraphDoc } from '../../core/graphSchema'
 import { pluginRegistry } from '../../core/plugins'
 import { applyThemeToDOM, getEffectiveTheme } from '../../core/themeUtils'
+import { useUserPreferences, useUpdatePreferences } from '../../hooks/useUserPreferences'
 import { Node as DomainNode } from '../../modules/diagram/domain/models/Node'
 import { AppNode, AppEdge } from '../../types/reactflow'
 import { EventLogViewer } from '../EventLogViewer'
@@ -61,10 +62,13 @@ export function Shell() {
     isLoading,
   } = useGraphDocument()
 
-  // Local UI State
-  const [showMinimap, setShowMinimap] = useState<boolean>(
-    () => localStorage.getItem('diagram-manager.showMinimap') !== 'false'
-  )
+  // User preferences from consolidated storage
+  const userPrefs = useUserPreferences()
+  const updatePrefs = useUpdatePreferences()
+
+  // Derive showMinimap from preferences
+  const showMinimap = userPrefs.showMinimap
+
   const [showEventLog, setShowEventLog] = useState(false)
   const [activeNodeDetails, setActiveNodeDetails] = useState<DomainNode | null>(null)
   const [desktopPanelMode, setDesktopPanelMode] = useState<DesktopPanelMode>('quarter')
@@ -107,6 +111,22 @@ export function Shell() {
   const [rfNodes, setRFNodes, onNodesChangeRF] = useNodesState<AppNode>([])
   const [rfEdges, setRFEdges, onEdgesChangeRF] = useEdgesState<AppEdge>([])
 
+  /**
+   * INITIAL FIT VIEW AFTER LOADING
+   *
+   * When the graph loads (isLoading becomes false), we need to trigger fitView
+   * to ensure the viewport shows all nodes.
+   */
+  const initialFitDoneRef = useRef(false)
+  useEffect(() => {
+    if (!isLoading && rfNodes.length > 0 && !initialFitDoneRef.current) {
+      initialFitDoneRef.current = true
+      setTimeout(() => {
+        void fitView({ padding: 0.2, duration: 0 })
+      }, 50)
+    }
+  }, [isLoading, rfNodes.length, fitView])
+
   // Handler Hooks
   const {
     handleAddNode,
@@ -139,7 +159,7 @@ export function Shell() {
     replaceDocument,
   })
 
-  const { handleThemeChange, handleBackgroundChange, handleMermaidThemeChange } = useThemeHandlers({
+  const { handleThemeChange, handleBackgroundChange } = useThemeHandlers({
     doc,
     updateTheme,
     updateConfiguration,
@@ -251,9 +271,10 @@ export function Shell() {
   const combinedOnNodeDrag = useCallback(
     (event: React.MouseEvent, node: AppNode, nodes: AppNode[]) => {
       const allowResize = onDragGroupingDrag(event, node, nodes)
-      // Only auto-resize if explicitly permitted (true)
-      // undefined = skip (node uninitialized), false = detaching
-      if (allowResize === true) {
+      // Only auto-resize if node is initialized (allowResize !== undefined)
+      // If allowResize is false (detaching), we STILL call auto-resize to allow the group
+      // to "shrink back" (ignore the escaping node).
+      if (allowResize !== undefined) {
         onAutoResizeDrag(event, node, nodes)
       }
     },
@@ -285,9 +306,36 @@ export function Shell() {
     groupMode,
   })
 
-  useEffect(() => {
-    localStorage.setItem('diagram-manager.showMinimap', String(showMinimap))
-  }, [showMinimap])
+  // Preferences are now handled by useUserPreferences hook
+
+  // Handle adding/editing node types
+  const handleAddNodeType = useCallback(
+    (t: {
+      type: string
+      label: string
+      style: { bgColor: string; textColor: string }
+      icon?: string
+    }) => {
+      const currentTypes = doc?.configuration?.nodeTypes || []
+      const exists = currentTypes.find((ct) => ct.type === t.type)
+
+      const newTypes = exists
+        ? currentTypes.map((ct) => (ct.type === t.type ? t : ct))
+        : [...currentTypes, t]
+
+      updateConfiguration({ nodeTypes: newTypes })
+    },
+    [doc?.configuration?.nodeTypes, updateConfiguration]
+  )
+
+  // Handle deleting node types
+  const handleDeleteNodeType = useCallback(
+    (typeId: string) => {
+      const currentTypes = doc?.configuration?.nodeTypes || []
+      updateConfiguration({ nodeTypes: currentTypes.filter((t) => t.type !== typeId) })
+    },
+    [doc?.configuration?.nodeTypes, updateConfiguration]
+  )
 
   // Apply theme
   const theme = doc?.theme
@@ -390,7 +438,9 @@ export function Shell() {
     }
 
     // Fit viewport to new content after a brief delay for render
-    setTimeout(() => fitView({ duration: 300 }), 100)
+    setTimeout(() => {
+      void fitView({ duration: 300 })
+    }, 100)
   }, [
     purgeAndReset,
     setLinkMode,
@@ -465,7 +515,7 @@ export function Shell() {
           unsavedCount={doc.events.length}
           selectionCount={selectionCount}
           showMinimap={showMinimap}
-          onToggleMinimap={() => setShowMinimap((s) => !s)}
+          onToggleMinimap={() => updatePrefs({ showMinimap: !showMinimap })}
           availableTypes={doc.configuration?.nodeTypes || []}
           exportPlugins={pluginRegistry.getAllExportPlugins()}
           importPlugins={pluginRegistry.getAllImportPlugins()}
@@ -475,8 +525,7 @@ export function Shell() {
           onThemeChange={handleThemeChange}
           background={doc.configuration?.appearance?.background || 'dots'}
           onBackgroundChange={handleBackgroundChange}
-          mermaidTheme={doc.configuration?.appearance?.mermaidTheme || 'default'}
-          onMermaidThemeChange={handleMermaidThemeChange}
+          // Mermaid theme is now synced with global theme
           layoutAlgorithm={doc.configuration?.layout?.algorithm || 'layered'}
           onLayoutAlgorithmChange={(algo) => handleConfigChange('algorithm', algo)}
           layoutDirection={doc.configuration?.layout?.direction || 'DOWN'}
@@ -582,8 +631,8 @@ export function Shell() {
         onPanelModeChange={setMobilePanelMode}
         desktopPanelMode={desktopPanelMode}
         onDesktopPanelModeChange={setDesktopPanelMode}
-        onAddType={() => {}}
-        onDeleteType={() => {}}
+        onAddType={handleAddNodeType}
+        onDeleteType={handleDeleteNodeType}
         lineageMode={lineageMode}
         onShowLineage={setLineageMode}
         onExitLineage={handleExitLineageMode}

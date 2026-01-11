@@ -1,6 +1,6 @@
 import { renderHook, act } from '@testing-library/react'
 import { Node } from '@xyflow/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 import { useDragGrouping } from '../useDragGrouping'
 
@@ -26,6 +26,11 @@ vi.mock('@xyflow/react', async () => {
 describe('Group Reparenting Scenario (A -> B -> A)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   const runScenario = () => {
@@ -132,8 +137,25 @@ describe('Group Reparenting Scenario (A -> B -> A)', () => {
       result.current.onNodeDragStart({} as any, groupB, [groupA, groupB])
     })
 
+    // First drag event - starts the fatigue timer (because we are "escaping" to 400,400)
     act(() => {
-      result.current.onNodeDrag({} as any, draggedB_Out, [groupA, draggedB_Out])
+      result.current.onNodeDrag({ clientX: 0, clientY: 0 } as any, draggedB_Out, [
+        groupA,
+        draggedB_Out,
+      ])
+    })
+
+    // Advance time beyond 800ms fatigue threshold
+    act(() => {
+      vi.advanceTimersByTime(850)
+    })
+
+    // Second drag event - triggers detachment now that timer expired
+    act(() => {
+      result.current.onNodeDrag({ clientX: 0, clientY: 0 } as any, draggedB_Out, [
+        groupA,
+        draggedB_Out,
+      ])
     })
 
     expect(result.current.dragLeavingGroupId).toBe('groupA')

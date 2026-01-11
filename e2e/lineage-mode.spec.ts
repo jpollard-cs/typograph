@@ -11,6 +11,13 @@ test.describe('Node Lineage Mode', () => {
     await page.reload()
     // Wait for the diagram to load
     await expect(page.locator('.react-flow__renderer')).toBeVisible()
+    await page.waitForSelector('.react-flow__node', { timeout: 5000 })
+    // Trigger fitView to ensure all nodes are in viewport
+    await page.evaluate(() => {
+      const fitBtn = document.querySelector('.react-flow__controls-fitview') as HTMLButtonElement
+      if (fitBtn) fitBtn.click()
+    })
+    await page.waitForTimeout(300)
   })
 
   test('shows lineage buttons in node editor when node is selected', async () => {

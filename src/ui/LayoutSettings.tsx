@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 
 import { MenuToggle } from './components/MenuToggle'
 import { SettingSelect } from './components/SettingSelect'
+import { preferencesService, type UserPreferences } from '../services/preferences'
 
 import type { TLayoutAlgorithm, TLayoutDirection, TEdgeRouting } from '../core/graphSchema'
 
@@ -73,30 +74,15 @@ const ALGORITHM_INFO: Record<
   },
 }
 
-// Per-algorithm settings stored in localStorage
-interface AlgorithmSettings {
-  direction?: TLayoutDirection
-  edgeRouting?: TEdgeRouting
-  nodeSpacing?: number
-  layerSpacing?: number
-  repulsion?: number
-}
+type AllAlgorithmSettings = UserPreferences['layoutDefaults']
 
-type AllAlgorithmSettings = Partial<Record<TLayoutAlgorithm, AlgorithmSettings>>
-
-const STORAGE_KEY = 'diagram-manager.layoutSettings'
-
-function loadSettings(): AllAlgorithmSettings {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY)
-    return saved ? (JSON.parse(saved) as AllAlgorithmSettings) : {}
-  } catch {
-    return {}
-  }
+async function loadSettings(): Promise<AllAlgorithmSettings> {
+  const prefs = await preferencesService.load()
+  return prefs.layoutDefaults
 }
 
 function saveSettings(settings: AllAlgorithmSettings) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))
+  void preferencesService.save({ layoutDefaults: settings })
 }
 
 interface Props {
@@ -134,8 +120,13 @@ export function LayoutSettings({
   onApplyLayout,
   compact = false,
 }: Props) {
-  const [savedSettings, setSavedSettings] = useState<AllAlgorithmSettings>(loadSettings)
+  const [savedSettings, setSavedSettings] = useState<AllAlgorithmSettings>({})
   const [showAdvanced, setShowAdvanced] = useState(false)
+
+  // Load saved settings on mount
+  useEffect(() => {
+    void loadSettings().then(setSavedSettings)
+  }, [])
 
   const info = ALGORITHM_INFO[algorithm]
 
@@ -327,7 +318,7 @@ export function LayoutSettings({
       </button>
 
       <style>{`
-        .layout-settings {
+
           display: flex;
           flex-direction: column;
           gap: 16px;
@@ -349,13 +340,13 @@ export function LayoutSettings({
         .setting-label {
           font-size: 13px;
           font-weight: 600;
-          color: #374151;
+          color: var(--ink, #374151);
           letter-spacing: -0.1px;
         }
 
         .setting-description {
           font-size: 12px;
-          color: #6b7280;
+          color: var(--muted, #6b7280);
           margin: 0;
           line-height: 1.5;
         }
@@ -371,7 +362,7 @@ export function LayoutSettings({
         .advanced-toggle {
           background: none;
           border: none;
-          color: #6b7280;
+          color: var(--muted, #6b7280);
           font-size: 13px;
           font-weight: 500;
           cursor: pointer;
@@ -384,7 +375,7 @@ export function LayoutSettings({
         }
         
         .advanced-toggle:hover {
-          color: #374151;
+          color: var(--ink, #374151);
         }
         
         .advanced-settings {
@@ -392,42 +383,9 @@ export function LayoutSettings({
           flex-direction: column;
           gap: 14px;
           padding: 14px;
-          background: linear-gradient(to bottom, #f9fafb, #f3f4f6);
+          background: var(--bg-subtle, #f9fafb);
           border-radius: 12px;
-          border: 1px solid rgba(0,0,0,0.04);
-        }
-        
-        .apply-layout-btn {
-          padding: 10px 18px;
-          background: #18181b;
-          color: white;
-          border: none;
-          border-radius: 8px;
-          font-size: 13px;
-          font-weight: 500;
-          cursor: pointer;
-          transition: all 0.15s ease;
-          box-shadow: 0 1px 2px rgba(0,0,0,0.1);
-          letter-spacing: 0.01em;
-        }
-        
-        .apply-layout-btn:hover {
-          background: #27272a;
-          box-shadow: 0 2px 8px rgba(0,0,0,0.15);
-        }
-        
-        .apply-layout-btn:active {
-          transform: scale(0.98);
-          box-shadow: 0 1px 2px rgba(0,0,0,0.1);
-        }
-        
-        .apply-layout-btn.disabled,
-        .apply-layout-btn:disabled {
-          background: #d4d4d8;
-          color: #a1a1aa;
-          cursor: not-allowed;
-          box-shadow: none;
-          transform: none;
+          border: 1px solid var(--border, rgba(0,0,0,0.04));
         }
         
         .setting-warning {
@@ -450,6 +408,38 @@ export function LayoutSettings({
           background: linear-gradient(to right, #fef3c7, #fde68a);
           border: 1px solid #fbbf24;
           font-weight: 500;
+        }
+        
+        .apply-layout-btn {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          width: 100%;
+          padding: 12px 16px;
+          background: var(--accent, #16a34a);
+          color: white;
+          border: none;
+          border-radius: 10px;
+          font-size: 14px;
+          font-weight: 600;
+          cursor: pointer;
+          transition: all 0.15s ease;
+          box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .apply-layout-btn:hover {
+          filter: brightness(1.1);
+          box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+        
+        .apply-layout-btn:active {
+          transform: scale(0.98);
+        }
+        
+        .apply-layout-btn.disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
         }
         
         @media (max-width: 768px) {

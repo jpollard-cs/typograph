@@ -16,40 +16,40 @@ test.describe('User Preferences', () => {
   })
 
   test('minimap preference persists across reloads', async () => {
-    // 1. Verify minimap is visible by default
+    // 1. Verify minimap is VISIBLE by default (from DEFAULT_PREFERENCES)
     await expect(page.locator('.react-flow__minimap')).toBeVisible()
 
-    // 2. Toggle minimap off via the View menu (hover to open on desktop)
+    // 2. Toggle minimap OFF via the View menu
     await page.getByRole('button', { name: 'View', exact: true }).hover()
     await expect(page.locator('.view-dropdown')).toBeVisible()
     await page.locator('label[for="toggle-minimap"]').click()
 
-    // 3. Verify minimap is now hidden
+    // 3. Verify minimap is now HIDDEN
     await expect(page.locator('.react-flow__minimap')).not.toBeVisible()
 
     // 4. Reload the page
     await page.reload()
     await expect(page.locator('.react-flow__renderer')).toBeVisible()
 
-    // 5. Verify minimap is still hidden after reload
+    // 5. Verify minimap is still HIDDEN after reload
     await expect(page.locator('.react-flow__minimap')).not.toBeVisible()
 
-    // 6. Turn minimap back on
+    // 6. Turn minimap back ON
     await page.getByRole('button', { name: 'View', exact: true }).hover()
     await expect(page.locator('.view-dropdown')).toBeVisible()
     await page.locator('label[for="toggle-minimap"]').click()
 
-    // 7. Verify minimap is visible again
+    // 7. Verify minimap is VISIBLE again
     await expect(page.locator('.react-flow__minimap')).toBeVisible()
 
-    // 8. Reload and verify persistence
+    // 8. Reload and verify persistence (visible)
     await page.reload()
     await expect(page.locator('.react-flow__renderer')).toBeVisible()
     await expect(page.locator('.react-flow__minimap')).toBeVisible()
   })
 
   test('preferences are consolidated in new storage key', async () => {
-    // 1. Toggle minimap to trigger a save
+    // 1. Toggle minimap OFF to trigger a save (since default is ON)
     await page.getByRole('button', { name: 'View', exact: true }).hover()
     await expect(page.locator('.view-dropdown')).toBeVisible()
     await page.locator('label[for="toggle-minimap"]').click()
@@ -63,7 +63,7 @@ test.describe('User Preferences', () => {
     })
     expect(hasNewKey).toBe(true)
 
-    // 4. Verify the stored preferences contain showMinimap
+    // 4. Verify the stored preferences contain showMinimap as FALSE
     const prefsJson = await page.evaluate(() => {
       return localStorage.getItem('diagram-manager.preferences')
     })
@@ -76,6 +76,7 @@ test.describe('User Preferences', () => {
     // 1. Manually set old legacy keys
     await page.evaluate(() => {
       localStorage.clear()
+      // Set to FALSE to verify it overrides the default (true)
       localStorage.setItem('diagram-manager.showMinimap', 'false')
       localStorage.setItem('diagram-manager.theme', 'dark')
       localStorage.setItem(
@@ -88,7 +89,7 @@ test.describe('User Preferences', () => {
     await page.reload()
     await expect(page.locator('.react-flow__renderer')).toBeVisible()
 
-    // 3. Verify minimap is still off (migrated correctly)
+    // 3. Verify minimap is OFF (migrated correctly)
     await expect(page.locator('.react-flow__minimap')).not.toBeVisible()
 
     // 4. Check that legacy keys are removed and new key exists

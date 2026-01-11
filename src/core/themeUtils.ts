@@ -2,6 +2,9 @@ import { BackgroundVariant } from '@xyflow/react'
 
 import type { TTheme, TBackgroundPattern } from './graphSchema'
 
+/** Mermaid theme options */
+export type TMermaidTheme = 'default' | 'dark' | 'neutral' | 'forest' | 'base'
+
 // Import BackgroundVariant enum from @xyflow/react
 // This provides the enum values (Dots, Lines, Cross) for background pattern configuration
 
@@ -11,12 +14,16 @@ import type { TTheme, TBackgroundPattern } from './graphSchema'
 export interface ThemeColors {
   /** Background color for the canvas */
   bg: string
+  /** Subtle background for hover states */
+  bgSubtle: string
   /** Panel background color */
   panel: string
   /** Primary text color */
   ink: string
   /** Muted/secondary text color */
   muted: string
+  /** Border color */
+  border: string
   /** Accent color for interactive elements */
   accent: string
   /** Soft accent for backgrounds */
@@ -27,6 +34,8 @@ export interface ThemeColors {
   nodeInk: string
   /** Node muted text color */
   nodeMuted: string
+  /** Node background color fallback */
+  nodeBg: string
 
   // Node type colors (always light/pastel for readability)
   agent: string
@@ -37,6 +46,10 @@ export interface ThemeColors {
   storage: string
   domain: string
   eventbus: string
+
+  // Button colors
+  buttonBg: string
+  buttonInk: string
 }
 
 /**
@@ -70,40 +83,53 @@ const NODE_TEXT_COLORS = {
 export const THEME_COLORS: Record<TTheme, ThemeColors> = {
   light: {
     bg: '#fcfbfa',
+    bgSubtle: '#f4f4f5',
     panel: '#ffffff',
     ink: '#202124',
     muted: '#667085',
+    border: '#e4e4e7',
     accent: '#16a34a',
     accentSoft: '#d1fae5',
     // Node text - always dark
     nodeInk: NODE_TEXT_COLORS.ink,
     nodeMuted: NODE_TEXT_COLORS.muted,
+    nodeBg: '#ffffff', // White base
     // Light theme node colors (pastels)
     ...LIGHT_NODE_COLORS,
+    buttonBg: '#ffffff',
+    buttonInk: '#202124',
   },
   dark: {
     bg: '#1a1a1a',
+    bgSubtle: '#3a3a3a',
     panel: '#2a2a2a',
     ink: '#e4e4e7',
     muted: '#a1a1aa',
+    border: '#52525b',
     accent: '#22c55e',
     accentSoft: '#14532d',
     // Node text - always dark (nodes stay light even in dark mode)
     nodeInk: NODE_TEXT_COLORS.ink,
     nodeMuted: NODE_TEXT_COLORS.muted,
+    nodeBg: '#1e293b', // Dark slate base
     // Dark theme still uses light node colors for contrast on dark canvas
     ...LIGHT_NODE_COLORS,
+    buttonBg: '#e4e4e7',
+    buttonInk: '#18181b',
   },
   neutral: {
     bg: '#f5f5f5',
+    bgSubtle: '#e5e5e5',
     panel: '#fafafa',
     ink: '#333333',
     muted: '#737373',
+    border: '#d4d4d4',
     accent: '#525252',
     accentSoft: '#e5e5e5',
     // Node text - always dark
     nodeInk: NODE_TEXT_COLORS.ink,
     nodeMuted: NODE_TEXT_COLORS.muted,
+    nodeBg: '#ffffff', // Clean white
     // Neutral theme - subtle grays with slight tints
     agent: '#f0f4f8',
     service: '#f8f4f0',
@@ -113,17 +139,22 @@ export const THEME_COLORS: Record<TTheme, ThemeColors> = {
     storage: '#f4f0f8',
     domain: '#f8f0f6',
     eventbus: '#f0f6f8',
+    buttonBg: '#ffffff',
+    buttonInk: '#333333',
   },
   blueprint: {
     bg: '#0f172a', // Slate 900 - deep blue canvas
+    bgSubtle: '#1e293b', // Slate 800
     panel: '#1e293b', // Slate 800
     ink: '#f8fafc', // Slate 50 - light for panels
     muted: '#94a3b8', // Slate 400
+    border: '#475569', // Slate 600
     accent: '#38bdf8', // Sky 400
     accentSoft: '#0c4a6e', // Sky 900
     // Node text - always dark (blueprint nodes are light cards on dark canvas)
     nodeInk: NODE_TEXT_COLORS.ink,
     nodeMuted: NODE_TEXT_COLORS.muted,
+    nodeBg: '#334155', // Slate 700 - Lighter than canvas (#0f172a) and panel (#1e293b) for depth
     // Blueprint theme - light nodes that pop on dark canvas
     agent: '#e0f2fe', // Sky 100
     service: '#fef3c7', // Amber 100
@@ -133,17 +164,22 @@ export const THEME_COLORS: Record<TTheme, ThemeColors> = {
     storage: '#ede9fe', // Violet 100
     domain: '#f5f3ff', // Purple 50
     eventbus: '#ecfeff', // Cyan 50
+    buttonBg: '#334155', // Slate 700
+    buttonInk: '#f8fafc', // Slate 50
   },
   pastel: {
     bg: '#fef3f2',
+    bgSubtle: '#fce8e6',
     panel: '#fef8f7',
     ink: '#44403c',
     muted: '#78716c',
+    border: '#e7e5e4',
     accent: '#fb7185',
     accentSoft: '#fce7f3',
     // Node text - always dark
     nodeInk: NODE_TEXT_COLORS.ink,
     nodeMuted: NODE_TEXT_COLORS.muted,
+    nodeBg: '#ffffff', // Matches light implementation
     // Pastel theme - softer pastels
     agent: '#dbeafe',
     service: '#fecaca',
@@ -153,6 +189,8 @@ export const THEME_COLORS: Record<TTheme, ThemeColors> = {
     storage: '#ddd6fe',
     domain: '#fbcfe8',
     eventbus: '#bae6fd',
+    buttonBg: '#ffffff',
+    buttonInk: '#44403c',
   },
 }
 
@@ -217,15 +255,20 @@ export function applyThemeToDOM(theme: TTheme): void {
 
   // Update CSS custom properties for UI
   root.style.setProperty('--bg', colors.bg)
+  root.style.setProperty('--bg-subtle', colors.bgSubtle)
   root.style.setProperty('--panel', colors.panel)
   root.style.setProperty('--ink', colors.ink)
   root.style.setProperty('--muted', colors.muted)
+  root.style.setProperty('--border', colors.border)
   root.style.setProperty('--accent', colors.accent)
   root.style.setProperty('--accent-soft', colors.accentSoft)
+  root.style.setProperty('--btn-bg', colors.buttonBg)
+  root.style.setProperty('--btn-ink', colors.buttonInk)
 
   // Update node-specific text colors (always dark for readability)
   root.style.setProperty('--node-ink', colors.nodeInk)
   root.style.setProperty('--node-muted', colors.nodeMuted)
+  root.style.setProperty('--node-bg', colors.nodeBg)
 
   // Update node type background colors (always light for contrast)
   root.style.setProperty('--agent', colors.agent)
@@ -236,13 +279,9 @@ export function applyThemeToDOM(theme: TTheme): void {
   root.style.setProperty('--storage', colors.storage)
   root.style.setProperty('--domain', colors.domain)
   root.style.setProperty('--eventbus', colors.eventbus)
-
-  // Store in localStorage for persistence across sessions
-  try {
-    localStorage.setItem('diagram-manager.theme', theme)
-  } catch {
-    // Ignore localStorage errors
-  }
+  // Note: Theme is NOT persisted to localStorage here.
+  // Document theme is stored in the document JSON itself.
+  // User app theme preference ('light'/'dark'/'system') is handled by UserPreferencesService.
 }
 
 /**
@@ -299,4 +338,68 @@ function getBrightness(hexColor: string): number {
 
   // Calculate perceived brightness using standard formula
   return (r * 299 + g * 587 + b * 114) / 1000
+}
+
+/**
+ * Get Mermaid theme configuration based on the global app theme
+ * @param appTheme - The current application theme
+ * @returns Mermaid theme config object
+ */
+export function getMermaidThemeConfig(appTheme: TTheme): {
+  theme: TMermaidTheme
+  themeVariables?: Record<string, string>
+} {
+  switch (appTheme) {
+    case 'dark':
+      return { theme: 'dark' }
+    case 'blueprint':
+      return {
+        theme: 'base',
+        themeVariables: {
+          darkMode: 'true',
+          background: '#1e293b', // Match panel color
+          primaryColor: '#334155', // Match nodeBg
+          lineColor: '#94a3b8', // Slate 400
+          textColor: '#f8fafc', // Slate 50
+          mainBkg: '#1e293b',
+          nodeBorder: '#10b981', // Teal border
+        },
+      }
+    case 'neutral':
+      return { theme: 'neutral' }
+    case 'pastel':
+      return {
+        theme: 'base',
+        themeVariables: {
+          darkMode: 'false',
+          background: '#ffffff',
+          mainBkg: '#ffffff',
+          primaryColor: '#e3f2fd',
+          primaryTextColor: '#44403c', // Critical: Text inside nodes
+          secondaryColor: '#fecaca',
+          secondaryTextColor: '#44403c',
+          tertiaryColor: '#fff',
+          tertiaryTextColor: '#44403c',
+          textColor: '#44403c',
+          lineColor: '#78716c',
+          // Explicit Actor/Signal Overrides (Sequence Diagrams)
+          actorBkg: '#e3f2fd',
+          actorBorder: '#78716c',
+          actorTextColor: '#44403c',
+          actorLineColor: '#78716c',
+          signalColor: '#78716c',
+          signalTextColor: '#44403c',
+          labelBoxBkgColor: '#ffffff',
+          labelBoxBorderColor: '#78716c',
+          labelTextColor: '#44403c',
+          loopTextColor: '#44403c',
+          noteBkgColor: '#fff0d4',
+          noteTextColor: '#44403c',
+          noteBorderColor: '#78716c',
+        },
+      } // Light tweaks
+    case 'light':
+    default:
+      return { theme: 'default' }
+  }
 }

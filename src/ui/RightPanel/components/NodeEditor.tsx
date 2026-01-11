@@ -18,6 +18,7 @@ interface EditorNodeData {
   customTextColor?: string
   borderColor?: string
   contentBgColor?: string
+  bgOpacity?: number
 }
 
 /**
@@ -121,6 +122,10 @@ export function NodeEditor({
         ...node.data,
         bgColor: undefined,
         textColor: undefined,
+        // Also reset group-specific styling
+        contentBgColor: undefined,
+        bgOpacity: undefined,
+        borderColor: undefined,
       },
     })
   }, [node.id, node.data, onChange])
@@ -158,42 +163,66 @@ export function NodeEditor({
         doc={doc}
       />
 
-      <div className="row color-row">
-        <ColorPicker
-          label="Background"
-          value={bg}
-          onChange={handleBgColorChange}
-          showCustomIndicator={hasCustomBg}
-          customIndicatorTitle="Custom color (overrides type)"
-        />
-        <ColorPicker
-          label="Text Color"
-          value={tc}
-          onChange={handleTextColorChange}
-          showCustomIndicator={hasCustomText}
-          customIndicatorTitle="Custom color (overrides type)"
-        />
+      {/* Node/Header Colors */}
+      <div className="color-section">
+        {node.type === 'group' && <div className="color-section-label">Header</div>}
+        <div className="row color-row">
+          <ColorPicker
+            label="Background"
+            value={bg}
+            onChange={handleBgColorChange}
+            showCustomIndicator={hasCustomBg}
+            customIndicatorTitle="Custom color (overrides type)"
+          />
+          <ColorPicker
+            label="Font Color"
+            value={tc}
+            onChange={handleTextColorChange}
+            showCustomIndicator={hasCustomText}
+            customIndicatorTitle="Custom color (overrides type)"
+          />
+        </div>
       </div>
+
+      {/* Group-specific styling options */}
       {node.type === 'group' && (
-        <>
-          <div className="row color-row" style={{ marginTop: '8px' }}>
+        <div className="color-section">
+          <div className="color-section-label">Group</div>
+          <div className="row color-row">
             <ColorPicker
-              label="Border"
-              value={node.data.borderColor || bg}
-              onChange={(val) => onChange(node.id, { data: { ...node.data, borderColor: val } })}
-              showCustomIndicator={!!node.data.borderColor}
-              customIndicatorTitle="Custom border color"
-            />
-            <ColorPicker
-              label="Content BG"
+              label="Background"
               value={node.data.contentBgColor || 'transparent'}
               onChange={(val) => onChange(node.id, { data: { ...node.data, contentBgColor: val } })}
               showCustomIndicator={!!node.data.contentBgColor}
-              customIndicatorTitle="Content area background"
+              customIndicatorTitle="Group content area background"
             />
+            <div className="col form-group">
+              <label>
+                Transparency
+                <span className="opacity-value">
+                  {Math.round((node.data.bgOpacity ?? 0.5) * 100)}%
+                </span>
+              </label>
+              <div style={{ height: '44px', display: 'flex', alignItems: 'center' }}>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="5"
+                  value={Math.round((node.data.bgOpacity ?? 0.5) * 100)}
+                  onChange={(e) =>
+                    onChange(node.id, {
+                      data: { ...node.data, bgOpacity: Number(e.target.value) / 100 },
+                    })
+                  }
+                  className="setting-slider"
+                />
+              </div>
+            </div>
           </div>
-        </>
+        </div>
       )}
+
       {hasCustomColors && (
         <button
           className="btn-reset-colors"
@@ -204,8 +233,8 @@ export function NodeEditor({
         </button>
       )}
 
-      {/* Lineage Actions */}
-      {(onShowUpstream || onShowDownstream) && (
+      {/* Lineage Actions - only for non-group nodes */}
+      {(onShowUpstream || onShowDownstream) && node.type !== 'group' && (
         <div className="lineage-actions">
           <div className="lineage-label">Lineage</div>
           <div className="lineage-buttons">
@@ -260,7 +289,7 @@ export function NodeEditor({
           background: var(--bg, #f5f5f5);
           border: 1px solid var(--border, #ddd);
           border-radius: 4px;
-          color: var(--text, #333);
+          color: var(--ink, #333);
           font-size: 14px;
         }
         .custom-indicator {
@@ -284,9 +313,39 @@ export function NodeEditor({
         .btn-reset-colors:hover {
           background: var(--panel);
           border-style: solid;
-          color: var(--text);
+          color: var(--ink);
         }
         
+        /* Color Section Headers */
+        .color-section {
+          margin-top: 12px;
+        }
+        .color-section:first-of-type {
+          margin-top: 0;
+        }
+        .color-section-label {
+          font-size: 11px;
+          font-weight: 600;
+          color: var(--text-muted, #666);
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+          margin-bottom: 6px;
+        }
+        
+        /* Slider styling - matches LayoutSettings */
+        .setting-slider {
+          width: 100%;
+          height: 6px;
+          cursor: pointer;
+          accent-color: #16a34a;
+          border-radius: 3px;
+        }
+        .opacity-value {
+          margin-left: 4px;
+          font-size: 11px;
+          font-weight: 600;
+          color: var(--ink, #333);
+        }
         /* Lineage Actions */
         .lineage-actions {
           margin-top: 16px;
@@ -313,7 +372,7 @@ export function NodeEditor({
           background: var(--panel, #fff);
           border: 1px solid var(--border, #ddd);
           border-radius: 6px;
-          color: var(--text, #333);
+          color: var(--ink, #333);
           cursor: pointer;
           transition: all 0.15s ease;
           display: flex;

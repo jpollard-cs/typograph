@@ -86,18 +86,10 @@ export function useGroupAutoResize({ updateNode, getRFNodes, nodes }: UseGroupAu
       const parentData = parent.data as Record<string, unknown> | undefined
       if (parentData && parentData.expanded === false) return
 
-      const children = Array.from(allNodesMap.values()).filter((n) => n.parentId === parentNodeId)
-
-      // Skip if any children are not yet initialized (no dimensions)
-      // This prevents issues with unmeasured nodes, but we use getNodeDimensions
-      // to accept explicit width/height as valid initialization
-      const hasUninitializedChildren = children.some((child) => {
-        const dims = getNodeDimensions(child)
-        return !dims.width || !dims.height
+      const children = Array.from(allNodesMap.values()).filter((n) => {
+        const data = n.data as { isEscaping?: boolean }
+        return n.parentId === parentNodeId && !data?.isEscaping
       })
-      if (hasUninitializedChildren) {
-        return // Wait for React Flow to initialize nodes
-      }
 
       // Get current group dimensions
       const groupDims = getNodeDimensions(parent)
@@ -293,38 +285,80 @@ export function useGroupAutoResize({ updateNode, getRFNodes, nodes }: UseGroupAu
       // Use the dragged node's current position
       allNodesMap.set(node.id, node)
 
-      // During drag: allow dimension changes but NOT position shifts (prevents anchor drift)
-      checkGroupResize(
-        node.parentId,
-        allNodesMap,
-        { allowShrink: true, skipPositionShifts: true },
-        node.id
-      )
+      // During drag: allow dimension changes AND position shifts to support Left/Up expansion
+      // We MUST include the dragged node (undefined for excludeNodeId) so its position triggers the resize/shift
+      checkGroupResize(node.parentId, allNodesMap, { allowShrink: true, skipPositionShifts: false })
     },
     [checkGroupResize, getRFNodes]
   )
 
   /**
-   * Watch for parentId changes to trigger resize
+   * ============================================================================
+   * REACTIVE RESIZE TRIGGER
+   * ============================================================================
+   *
+   * This effect watches for changes that should trigger group resize:
+   *
+   * 1. PARENT CHANGES: When a node's parentId changes (reparenting/detachment)
+   *    - The old parent may need to shrink
+   *    - The new parent may need to expand
+   *
+   * 2. DIMENSION CHANGES: When a child node's size changes (expand/collapse)
+   *    - If a BoxNode inside a group expands, the group should grow to contain it
+   *    - If it collapses, the group should shrink-wrap back
+   *
+   * We track both parentId AND dimensions for each node. When either changes,
+   * we mark that node's parent as needing a resize check.
+   *
+   * The resize is debounced via requestAnimationFrame + setTimeout to allow
+   * React Flow to complete its measurement cycle before we calculate new bounds.
+   * ============================================================================
    */
-  const prevNodesRef = React.useRef<Map<string, string | undefined>>(new Map())
+  interface NodeState {
+    parentId: string | undefined
+    width: number
+    height: number
+  }
+
+  const prevNodesRef = React.useRef<Map<string, NodeState>>(new Map())
 
   React.useEffect(() => {
-    const newMap = new Map<string, string | undefined>()
+    const newMap = new Map<string, NodeState>()
     const changedParents = new Set<string>()
 
     nodes.forEach((n) => {
-      newMap.set(n.id, n.parentId)
-      const prevParent = prevNodesRef.current.get(n.id)
-      if (prevParent !== n.parentId) {
-        if (prevParent) changedParents.add(prevParent)
+      const dims = getNodeDimensions(n)
+      const newState: NodeState = {
+        parentId: n.parentId,
+        width: dims.width,
+        height: dims.height,
+      }
+      newMap.set(n.id, newState)
+
+      const prevState = prevNodesRef.current.get(n.id)
+
+      // Case 1: parentId changed (reparenting)
+      if (prevState?.parentId !== n.parentId) {
+        if (prevState?.parentId) changedParents.add(prevState.parentId)
         if (n.parentId) changedParents.add(n.parentId)
+      }
+
+      // Case 2: Dimensions changed while inside a group (child expanded/collapsed)
+      // Only trigger if the node has a parent AND dimensions changed significantly
+      if (
+        n.parentId &&
+        prevState &&
+        prevState.parentId === n.parentId && // Same parent (not a reparent)
+        (Math.abs(prevState.width - dims.width) > 5 || Math.abs(prevState.height - dims.height) > 5)
+      ) {
+        changedParents.add(n.parentId)
       }
     })
 
-    prevNodesRef.current.forEach((pid, id) => {
-      if (!newMap.has(id) && pid) {
-        changedParents.add(pid)
+    // Case 3: Node was deleted - its old parent may need to shrink
+    prevNodesRef.current.forEach((state, id) => {
+      if (!newMap.has(id) && state.parentId) {
+        changedParents.add(state.parentId)
       }
     })
 

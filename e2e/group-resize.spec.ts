@@ -29,6 +29,14 @@ test.describe('Group Creation and Auto-Resize', () => {
     await page.goto('/')
     // Wait for React Flow canvas to be ready
     await page.waitForSelector('.react-flow__renderer', { timeout: 10000 })
+    // Wait for at least one node to appear
+    await page.waitForSelector('.react-flow__node', { timeout: 5000 })
+    // Trigger fitView to ensure all nodes are in viewport
+    await page.evaluate(() => {
+      const fitBtn = document.querySelector('.react-flow__controls-fitview') as HTMLButtonElement
+      if (fitBtn) fitBtn.click()
+    })
+    await page.waitForTimeout(300) // Allow viewport adjustment
   })
 
   test('canvas loads with nodes', async ({ page }) => {
@@ -218,6 +226,13 @@ test.describe('Group Drag Resize', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/')
     await page.waitForSelector('.react-flow__renderer', { timeout: 10000 })
+    await page.waitForSelector('.react-flow__node', { timeout: 5000 })
+    // Trigger fitView to ensure all nodes are in viewport
+    await page.evaluate(() => {
+      const fitBtn = document.querySelector('.react-flow__controls-fitview') as HTMLButtonElement
+      if (fitBtn) fitBtn.click()
+    })
+    await page.waitForTimeout(300)
   })
 
   test('dragging child to edge expands group', async ({ page }) => {

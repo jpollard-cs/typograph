@@ -63,6 +63,7 @@ export const GraphNode = z.object({
         })
         .optional(),
       bgColor: z.string().optional(),
+      bgOpacity: z.number().optional(),
       textColor: z.string().optional(),
       borderColor: z.string().optional(),
       /** HINT: Node shape variant - overrides default for this node */
@@ -319,7 +320,7 @@ export const DEFAULT_DOC: TGraphDoc = {
   kind: 'orchestrator.graph',
   version: '1.0.0',
   title: 'AI Agent Orchestration Demo',
-  theme: 'light',
+  theme: 'pastel',
   snapshot: {
     nodes: [
       {

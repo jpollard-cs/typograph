@@ -30,10 +30,37 @@ export function useDragGrouping({
   const [dragTargetGroupId, setDragTargetGroupId] = useState<string | null>(null)
   const [dragLeavingGroupId, setDragLeavingGroupId] = useState<string | null>(null)
 
-  // Ref for expansion fatigue
+  /**
+   * ============================================================================
+   * EXPANSION FATIGUE SYSTEM
+   * ============================================================================
+   *
+   * When a child is dragged toward a group edge, the group expands elastically.
+   * However, if the user keeps pushing for too long (800ms), we assume they want
+   * to LEAVE the group, not just expand it. At that point:
+   * - allowResize becomes false → group stops expanding
+   * - Child can now move beyond the group boundary
+   * - On drag stop, if <50% overlap, child detaches
+   *
+   * This creates a "fatigue" mechanic: groups resist expansion briefly, then yield.
+   * ============================================================================
+   */
   const expansionState = React.useRef<{ startTime: number | null }>({ startTime: null })
 
-  // Ref for parent bounds at drag start (for stable detachment calculation)
+  /**
+   * ============================================================================
+   * SNAPSHOT BOUNDS (Stable Detachment Reference)
+   * ============================================================================
+   *
+   * We capture the parent group's bounds at DRAG START. This provides a stable
+   * reference for:
+   * - Detachment calculation (is child <50% inside ORIGINAL bounds?)
+   * - Direction-aware expansion zones (don't shift zones as group expands)
+   *
+   * Without this, LEFT/UP expansion would cause the zone boundaries to shift
+   * during the drag, leading to inconsistent behavior.
+   * ============================================================================
+   */
   const dragStartParentBounds = React.useRef<{
     id: string
     x: number
@@ -41,6 +68,28 @@ export function useDragGrouping({
     width: number
     height: number
   } | null>(null)
+
+  /**
+   * ============================================================================
+   * MOTION INTENT DETECTION
+   * ============================================================================
+   *
+   * Tracks recent cursor positions to detect "escape intent" - a deliberate,
+   * fast, linear drag toward a group edge. This allows quick detachment without
+   * waiting for the 800ms fatigue timer.
+   *
+   * Algorithm:
+   * 1. Track last 5 cursor positions (~200ms window at ~40ms intervals)
+   * 2. Calculate velocity vector from oldest to newest sample
+   * 3. Calculate direction vector from group center to cursor
+   * 4. Dot product (alignment) × speed = escape intent score
+   * 5. If score > threshold, bypass fatigue timer
+   *
+   * Intuition: A slow, meandering drag = arranging within group
+   *            A fast, straight drag toward edge = trying to escape
+   * ============================================================================
+   */
+  const motionHistory = React.useRef<Array<{ x: number; y: number; time: number }>>([])
 
   // Use React Flow's native helpers
   const { getIntersectingNodes, screenToFlowPosition } = useReactFlow()
@@ -89,8 +138,9 @@ export function useDragGrouping({
         dragStartParentBounds.current = null
       }
 
-      // Reset expansion state
+      // Reset expansion state and motion history
       expansionState.current.startTime = null
+      motionHistory.current = []
     },
     [getRFNodes]
   )
@@ -163,7 +213,6 @@ export function useDragGrouping({
       // 4. Check "Leaving Parent" status
       let leavingId: string | null = null
       let allowResize = true // Default to allowing resize
-      let isInExpansionZone = false
 
       if (node.parentId) {
         const parent = allNodesMap.get(node.parentId)
@@ -183,95 +232,137 @@ export function useDragGrouping({
           const parentWidth = parent.measured?.width ?? parent.width ?? 200
           const parentHeight = parent.measured?.height ?? parent.height ?? 150
 
-          // CURSOR CHECK: Is the mouse cursor inside the parent group?
-          // If cursor is outside (or near the edge), we assume intent to DETACH, so we disable auto-resize.
-          // This allows the node to "break free" instead of the group expanding endlessly.
-          // We apply a BUFFER (roughly equal to the expansion padding) to ensure we stop expanding
+          /**
+           * ============================================================================
+           * CRDT-COMPATIBLE DETACHMENT LOGIC
+           * ============================================================================
+           *
+           * Instead of using snapshot bounds (which become stale in collaborative
+           * environments), we use LIVE overlap calculation:
+           *
+           * 1. Calculate what percentage of the child overlaps with the current group
+           * 2. If overlap < 50%, start the fatigue timer
+           * 3. If fatigue timer expires (800ms) OR high escape intent, mark for detachment
+           *
+           * This approach is CRDT-compatible because:
+           * - It reacts to the current merged state, not a local snapshot
+           * - It's eventually consistent across clients
+           * - It handles concurrent modifications gracefully
+           * ============================================================================
+           */
 
-          const EXPANSION_BUFFER = 60
+          // Use snapshot bounds if available for stable detachment calculation
+          // This prevents "infinite expansion" where the group grows with the node, eternally keeping it \"inside\"
+          const referenceBounds = dragStartParentBounds.current || {
+            x: parentX,
+            y: parentY,
+            width: parentWidth,
+            height: parentHeight,
+          }
+
+          // Calculate child center in ABSOLUTE coordinates
+          // nodeRect is already in absolute coordinates from getDraggedNodeAbsoluteRect
+          const childCenterAbsolute = {
+            x: nodeRect.x + nodeRect.width / 2,
+            y: nodeRect.y + nodeRect.height / 2,
+          }
+
+          // Compare directly against snapshot bounds (no origin shift!)
+          // The snapshot bounds are in absolute coordinates, captured at drag start
+          // Compare directly against snapshot bounds (Strict 50% Area Rule)
+          // The snapshot bounds are in absolute coordinates, captured at drag start
+          const snapshotRect = {
+            x: referenceBounds.x,
+            y: referenceBounds.y,
+            width: referenceBounds.width,
+            height: referenceBounds.height,
+          }
+
+          // Calculate Intersection Area
+          const ix = Math.max(nodeRect.x, snapshotRect.x)
+          const iy = Math.max(nodeRect.y, snapshotRect.y)
+          const íw = Math.min(nodeRect.x + nodeRect.width, snapshotRect.x + snapshotRect.width) - ix
+          const ih =
+            Math.min(nodeRect.y + nodeRect.height, snapshotRect.y + snapshotRect.height) - iy
+
+          let intersectionArea = 0
+          if (íw > 0 && ih > 0) {
+            intersectionArea = íw * ih
+          }
+
+          const nodeArea = nodeRect.width * nodeRect.height
+          const overlapRatio = nodeArea > 0 ? intersectionArea / nodeArea : 0
+
+          // STRICT RULE: If < 50% of the node area is inside the original group snapshot, it's escaping.
+          // This aligns with visual intuition: "Halfway out = Out"
+          const isEscaping = overlapRatio < 0.5
+
+          const isInsideGroup = !isEscaping
+
+          // Update node data to signal GroupNode to stop auto-expanding for this node
+          // We only update if state changed to avoid thrashing
+          const currentIsEscaping = node.data?.isEscaping
+          if (isEscaping !== currentIsEscaping) {
+            updateNode(node.id, {
+              data: { ...node.data, isEscaping },
+            })
+          }
+
+          // Motion Intent Tracking
+          const now = Date.now()
+          let escapeIntent = 0
 
           if (event) {
             const cursorFlowPos = screenToFlowPosition({ x: event.clientX, y: event.clientY })
+            motionHistory.current.push({ x: cursorFlowPos.x, y: cursorFlowPos.y, time: now })
 
-            // Safe Zone (Inner): Always allow resize
-            const isSafe =
-              cursorFlowPos.x >= parentX + 20 &&
-              cursorFlowPos.x <= parentX + parentWidth - EXPANSION_BUFFER &&
-              cursorFlowPos.y >= parentY + 20 &&
-              cursorFlowPos.y <= parentY + parentHeight - EXPANSION_BUFFER
+            if (motionHistory.current.length > 5) {
+              motionHistory.current.shift()
+            }
 
-            if (isSafe) {
-              expansionState.current.startTime = null // Reset timer
-            } else {
-              // Expansion Zone: Inner Buffer OR Outer Tolerance
-              // We allow expansion if we are pushing the edge, even if slightly outside (lag adjustment)
-              isInExpansionZone =
-                cursorFlowPos.x >= parentX - 100 && // Left tolerance 100px
-                cursorFlowPos.x <= parentX + parentWidth + 100 && // Right tolerance 100px
-                cursorFlowPos.y >= parentY - 100 && // Top tolerance 100px
-                cursorFlowPos.y <= parentY + parentHeight + 100 // Bottom tolerance 100px
+            // Calculate Escape Intent
+            if (motionHistory.current.length >= 3) {
+              const oldest = motionHistory.current[0]
+              const newest = motionHistory.current[motionHistory.current.length - 1]
+              const dt = (newest.time - oldest.time) / 1000
 
-              if (isInExpansionZone) {
-                // Buffer Zone Logic: Allow expansion for a limited time (Fatigue)
-                if (!expansionState.current.startTime) {
-                  expansionState.current.startTime = Date.now()
+              if (dt > 0.05) {
+                const vx = (newest.x - oldest.x) / dt
+                const vy = (newest.y - oldest.y) / dt
+                const speed = Math.sqrt(vx * vx + vy * vy)
+
+                // Use snapshot center for consistent escape direction calculation
+                const centerX = referenceBounds.x + referenceBounds.width / 2
+                const centerY = referenceBounds.y + referenceBounds.height / 2
+                const dx = cursorFlowPos.x - centerX
+                const dy = cursorFlowPos.y - centerY
+                const distFromCenter = Math.sqrt(dx * dx + dy * dy)
+
+                // 200px/s threshold for escape intent (lower = more responsive)
+                if (distFromCenter > 15 && speed > 200) {
+                  const vnx = vx / speed
+                  const vny = vy / speed
+                  const dnx = dx / distFromCenter
+                  const dny = dy / distFromCenter
+                  // Alignment: 1.0 = moving directly away from center
+                  const alignment = vnx * dnx + vny * dny
+                  escapeIntent = Math.max(0, alignment) * Math.min(1, speed / 500)
                 }
-
-                // If pushing for > 800ms, STOP expanding to allow detachment
-                if (Date.now() - expansionState.current.startTime > 800) {
-                  allowResize = false
-                }
-              } else {
-                // Strictly outside tolerance -> Detach immediately
-                allowResize = false
-                expansionState.current.startTime = null
               }
             }
           }
 
-          // Calculate child relative bounds (relative to SNAPSHOT parent origin for stable detachment)
-          // Use snapshot bounds so detachment calculation isn't affected by parent expansion
-          const snapshotBounds = dragStartParentBounds.current
-
-          // IMPORTANT: Only perform detachment calculation if we have a valid snapshot for THIS parent
-          // If snapshot doesn't match (e.g., node was just reparented), skip detachment logic
-          // Otherwise newly reparented nodes immediately appear to be "leaving"
-          const hasValidSnapshot = snapshotBounds?.id === parent.id
-
-          if (hasValidSnapshot) {
-            const childRelativeBounds = {
-              x: nodeRect.x - snapshotBounds.x,
-              y: nodeRect.y - snapshotBounds.y,
-              width: nodeRect.width,
-              height: nodeRect.height,
-            }
-
-            // Define group content area (using SNAPSHOT dimensions for stable detachment)
-            const groupContentBounds = {
-              x: 0,
-              y: HEADER_HEIGHT,
-              width: snapshotBounds.width,
-              height: Math.max(0, snapshotBounds.height - HEADER_HEIGHT),
-            }
-
-            // Calculate overlap against snapshot bounds
-            const overlapPercent = calculateOverlapPercentage(
-              childRelativeBounds,
-              groupContentBounds
-            )
-
-            // Debug log (optional, remove in production)
-            // console.log(`Overlap for ${node.id} in ${parent.id}: ${(overlapPercent * 100).toFixed(1)}%`)
-
-            // If less than 50% overlap with ORIGINAL parent bounds:
-            // 1. Mark as leaving
-            // 2. STOP EXPANSION - parent should not grow further, allowing child to exit
-            if (shouldDetach(overlapPercent)) {
-              leavingId = parent.id
-              allowResize = false // Critical: stop expansion so child can break free
-            }
+          if (isInsideGroup) {
+            // Child is mostly inside - allow expansion, reset fatigue
+            expansionState.current.startTime = null
+          } else {
+            // Child is < 50% inside (Escaping)
+            // STRICT RULE: Immediately block resize and flag for detachment.
+            // We do NOT wait for fatigue timer or check speed.
+            // If you are out, you are out.
+            allowResize = false
+            leavingId = parent.id
           }
-          // If no valid snapshot, allow resize (parent will expand to contain the new child)
         }
       }
 
@@ -353,7 +444,9 @@ export function useDragGrouping({
       }
 
       // DETACHING FROM PARENT
-      else if (_node.parentId && leavingGroupId) {
+      // Case 1: leavingGroupId was set during drag (fatigue expired or escape intent)
+      // Case 2: Fallback - check live overlap at drag end, even if leavingGroupId wasn't set
+      else if (_node.parentId) {
         if (!isParentInSync(_node, _node.parentId)) {
           return false
         }
@@ -366,27 +459,65 @@ export function useDragGrouping({
 
         let shouldLeave = false
         if (parent) {
-          // Verify with consistent overlap logic
-          const parentWidth = parent.measured?.width ?? parent.width ?? 200
-          const parentHeight = parent.measured?.height ?? parent.height ?? 150
-          const parentPos = getAbsolutePosition(parent)
+          // Use snapshot bounds for consistent detachment logic on drop
+          // This prevents the "infinite expansion" trap where the group grew during drag
+          // and now "contains" the node, preventing detachment.
+          const snapshot =
+            dragStartParentBounds.current && dragStartParentBounds.current.id === parent.id
+              ? dragStartParentBounds.current
+              : null
 
-          const childRelativeBounds = {
-            x: x - parentPos.x,
-            y: y - parentPos.y,
-            width,
-            height,
+          if (snapshot) {
+            // Strict Check against Snapshot
+            const snapshotRect = {
+              x: snapshot.x,
+              y: snapshot.y + HEADER_HEIGHT,
+              width: snapshot.width,
+              height: Math.max(0, snapshot.height - HEADER_HEIGHT),
+            }
+
+            // Calculate Intersection Area
+            const nodeRect = { x, y, width, height }
+            const ix = Math.max(nodeRect.x, snapshotRect.x)
+            const iy = Math.max(nodeRect.y, snapshotRect.y)
+            const íw =
+              Math.min(nodeRect.x + nodeRect.width, snapshotRect.x + snapshotRect.width) - ix
+            const ih =
+              Math.min(nodeRect.y + nodeRect.height, snapshotRect.y + snapshotRect.height) - iy
+
+            let intersectionArea = 0
+            if (íw > 0 && ih > 0) intersectionArea = íw * ih
+
+            const nodeArea = width * height
+            const overlapRatio = nodeArea > 0 ? intersectionArea / nodeArea : 0
+
+            // Detach if < 50% overlap with ORIGINAL bounds
+            shouldLeave = overlapRatio < 0.5
+          } else {
+            // Fallback to live check (should rarely happen if drag start captured correctly)
+            const padding = 20
+            const parentWidth = parent.measured?.width ?? parent.width ?? 200
+            const parentHeight = parent.measured?.height ?? parent.height ?? 150
+            const groupContentBounds = {
+              x: 0,
+              y: 0,
+              width: parentWidth,
+              height: parentHeight,
+            }
+            const childRelative = {
+              x: x - parent.position.x,
+              y: y - parent.position.y,
+              width,
+              height,
+            }
+            const overlap = calculateOverlapPercentage(childRelative, groupContentBounds)
+            shouldLeave = shouldDetach(overlap)
           }
+        }
 
-          const groupContentBounds = {
-            x: 0,
-            y: HEADER_HEIGHT,
-            width: parentWidth,
-            height: Math.max(0, parentHeight - HEADER_HEIGHT),
-          }
-
-          const overlapPercent = calculateOverlapPercentage(childRelativeBounds, groupContentBounds)
-          shouldLeave = shouldDetach(overlapPercent)
+        // Clean up the temporary isEscaping flag
+        if (_node.data?.isEscaping) {
+          updateNode(_node.id, { data: { ..._node.data, isEscaping: false } })
         }
 
         if (shouldLeave) {

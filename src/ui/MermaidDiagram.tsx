@@ -63,6 +63,8 @@ export const MermaidDiagram = memo(function MermaidDiagram({
 
   // Track the last rendered code to avoid re-rendering the same diagram
   const lastRenderedCodeRef = useRef<string>('')
+  const lastRenderedThemeRef = useRef<string>('')
+  const lastRenderedVariablesRef = useRef<string>('')
 
   useEffect(() => {
     let cancelled = false
@@ -94,8 +96,15 @@ export const MermaidDiagram = memo(function MermaidDiagram({
         }
       }
 
-      // Skip re-rendering if the code hasn't changed and we already have a valid SVG
-      if (processedCode === lastRenderedCodeRef.current && svg && !error) {
+      // Skip re-rendering if NO inputs have changed (code, theme, or variables)
+      const variablesJson = JSON.stringify(themeVariables || {})
+      if (
+        processedCode === lastRenderedCodeRef.current &&
+        theme === lastRenderedThemeRef.current &&
+        variablesJson === lastRenderedVariablesRef.current &&
+        svg &&
+        !error
+      ) {
         return
       }
 
@@ -114,6 +123,8 @@ export const MermaidDiagram = memo(function MermaidDiagram({
         if (cancelled) return
 
         lastRenderedCodeRef.current = processedCode
+        lastRenderedThemeRef.current = theme
+        lastRenderedVariablesRef.current = JSON.stringify(themeVariables || {})
         setSvg(renderedSvg)
         setError(null)
         hasRenderedRef.current = true
