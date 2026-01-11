@@ -161,8 +161,39 @@ async function verifyElasticity(
   direction: 'LEFT' | 'RIGHT' | 'UP' | 'DOWN',
   nodeIndex: number = 1
 ) {
-  // 1. Create Group with 2 nodes
+  // 1. Position nodes explicitly to ensure predictable Left/Right relationship
+  // Node 0 at (100, 300), Node 1 at (300, 300).
   const nodes = page.locator('.react-flow__node:not(.react-flow__node-group)')
+  const n0 = nodes.nth(0)
+  const n1 = nodes.nth(1)
+
+  const box0 = await n0.boundingBox()
+  const box1 = await n1.boundingBox()
+
+  if (box0 && box1) {
+    // Drag Node 0 to ~100,300
+    const dx0 = 100 - box0.x
+    const dy0 = 300 - box0.y
+    await dragByOffset(page, box0.x + box0.width / 2, box0.y + box0.height / 2, dx0, dy0)
+
+    // Drag Node 1 to ~350,300 (ensure separate)
+    // We drag n1 after n0 to avoid potential z-index/overlap selection issues
+    // Re-measure n1 as it might have moved if connected (unlikely but safe)
+    const newBox1 = (await n1.boundingBox()) || box1
+    const dx1 = 350 - newBox1.x
+    const dy1 = 300 - newBox1.y
+    await dragByOffset(
+      page,
+      newBox1.x + newBox1.width / 2,
+      newBox1.y + newBox1.height / 2,
+      dx1,
+      dy1
+    )
+  }
+
+  await page.waitForTimeout(500)
+
+  // 2. Create Group with 2 nodes
   await createGroupFromNodes(page, [0, 1])
   await page.waitForTimeout(500)
 
