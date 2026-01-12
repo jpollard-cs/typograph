@@ -218,26 +218,40 @@ export function detectDeviceThemePreference(): 'dark' | 'light' {
  * @param docTheme - Theme from the document/chart JSON
  * @returns Theme to apply
  */
-export function getEffectiveTheme(docTheme?: TTheme): TTheme {
+export function getEffectiveTheme(
+  docTheme?: TTheme,
+  userThemeOverride?: TTheme | 'system'
+): TTheme {
   // 1. Use document theme if specified
   if (docTheme) {
     return docTheme
   }
 
-  // 2. Check localStorage for user override
-  try {
-    const stored = localStorage.getItem('diagram-manager.theme') as TTheme | null
-    if (stored && stored in THEME_COLORS) {
-      return stored
-    }
-  } catch {
-    // localStorage might be disabled or unavailable
+  // 2. Use user override (from new Preferences system)
+  if (userThemeOverride && userThemeOverride !== 'system' && userThemeOverride in THEME_COLORS) {
+    return userThemeOverride
   }
 
-  // 3. Detect device preference
+  // 3. Fallback: Check localStorage (Legacy/Direct access)
+  // Only if no override provided (or system) - but if system is explicitly passed, arguably we should skip localStorage?
+  // Copilot goal is to STOP using localStorage.
+  // If we pass 'system', we should fall through to device pref.
+  // So if override is provided (even 'system'), skip localStorage.
+  if (!userThemeOverride) {
+    try {
+      const stored = localStorage.getItem('diagram-manager.theme') as TTheme | null
+      if (stored && stored in THEME_COLORS) {
+        return stored
+      }
+    } catch {
+      // localStorage might be disabled or unavailable
+    }
+  }
+
+  // 4. Detect device preference
   const devicePref = detectDeviceThemePreference()
 
-  // 4. Fallback to light theme
+  // 5. Fallback to light theme
   return devicePref
 }
 

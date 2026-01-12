@@ -343,10 +343,10 @@ export function Shell() {
   const hasDoc = !!doc
   useEffect(() => {
     if (hasDoc) {
-      const effectiveTheme = getEffectiveTheme(theme)
+      const effectiveTheme = getEffectiveTheme(theme, userPrefs.theme)
       applyThemeToDOM(effectiveTheme)
     }
-  }, [hasDoc, theme])
+  }, [hasDoc, theme, userPrefs.theme])
 
   const onOpenDetails = useCallback(
     (nodeId: string) => {

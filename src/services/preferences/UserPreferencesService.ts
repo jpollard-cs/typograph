@@ -32,7 +32,19 @@ export class UserPreferencesService {
       try {
         const stored = await this.storage.load()
         if (stored) {
-          this.currentPrefs = { ...DEFAULT_PREFERENCES, ...stored }
+          const merged: UserPreferences = {
+            ...DEFAULT_PREFERENCES,
+            ...stored,
+          }
+
+          if (stored.layoutDefaults) {
+            merged.layoutDefaults = {
+              ...DEFAULT_PREFERENCES.layoutDefaults,
+              ...stored.layoutDefaults,
+            }
+          }
+
+          this.currentPrefs = merged
         }
       } catch {
         // Use defaults on error
@@ -66,9 +78,18 @@ export class UserPreferencesService {
     }
 
     if (patch.layoutDefaults) {
-      newPrefs.layoutDefaults = {
-        ...this.currentPrefs.layoutDefaults,
-        ...patch.layoutDefaults,
+      const currentLayoutDefaults = (this.currentPrefs.layoutDefaults ?? {}) as any
+      const patchLayoutDefaults = patch.layoutDefaults as any
+
+      newPrefs.layoutDefaults = { ...currentLayoutDefaults }
+
+      for (const [algo, settings] of Object.entries(patchLayoutDefaults)) {
+        if (settings && typeof settings === 'object') {
+          ;(newPrefs.layoutDefaults as any)[algo] = {
+            ...(currentLayoutDefaults[algo] ?? {}),
+            ...settings,
+          }
+        }
       }
     }
 

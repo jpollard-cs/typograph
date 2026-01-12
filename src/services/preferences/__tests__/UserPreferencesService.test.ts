@@ -57,6 +57,19 @@ describe('UserPreferencesService', () => {
       expect(result.showMinimap).toBe(false)
       expect(result.theme).toBe('system') // default
     })
+
+    it('deep merges layoutDefaults from storage with defaults', async () => {
+      mockStorage.data = {
+        showMinimap: true,
+        theme: 'dark',
+        layoutDefaults: { layered: { direction: 'DOWN', nodeSpacing: 120 } },
+      }
+      service = new UserPreferencesService(mockStorage)
+
+      const result = await service.load()
+      expect(result.layoutDefaults.layered?.direction).toBe('DOWN')
+      expect(result.layoutDefaults.layered?.nodeSpacing).toBe(120)
+    })
   })
 
   describe('save', () => {
@@ -77,6 +90,23 @@ describe('UserPreferencesService', () => {
       const result = await service.load()
       expect(result.layoutDefaults.layered?.direction).toBe('DOWN')
       expect(result.layoutDefaults.tree?.nodeSpacing).toBe(100)
+    })
+
+    it('preserves existing properties when updating layoutDefaults for same algorithm', async () => {
+      // Set multiple properties for layered algorithm
+      await service.save({
+        layoutDefaults: {
+          layered: { direction: 'DOWN', nodeSpacing: 80, edgeRouting: 'ORTHOGONAL' },
+        },
+      })
+
+      // Update only one property - should preserve the others
+      await service.save({ layoutDefaults: { layered: { direction: 'RIGHT' } } })
+
+      const result = await service.load()
+      expect(result.layoutDefaults.layered?.direction).toBe('RIGHT')
+      expect(result.layoutDefaults.layered?.nodeSpacing).toBe(80)
+      expect(result.layoutDefaults.layered?.edgeRouting).toBe('ORTHOGONAL')
     })
   })
 

@@ -152,7 +152,7 @@ export function useNodeHandlers({
       // If we hit the root without finding a stable ancestor, parentId remains undefined (Root)
       targetParentId = currentParentId
 
-      let newPos = { x: 0, y: 0 }
+      let newPos
       if (!targetParentId) {
         // Moving node to Root (World Space)
         newPos = absPos
