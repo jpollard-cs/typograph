@@ -34,7 +34,7 @@ export function SettingSelect({
         .setting-label {
           font-size: 13px;
           font-weight: 600;
-          color: #374151;
+          color: var(--muted, #374151);
           letter-spacing: -0.1px;
         }
         .select-wrapper {
@@ -45,10 +45,10 @@ export function SettingSelect({
           width: 100%;
           padding: 10px 14px;
           padding-right: 36px;
-          border: 1px solid #e5e7eb;
+          border: 1px solid var(--border, #e5e7eb);
           border-radius: 10px;
-          background-color: white;
-          color: #374151;
+          background-color: var(--panel, white);
+          color: var(--ink, #374151);
           font-size: 14px;
           font-weight: 500;
           cursor: pointer;
@@ -63,7 +63,7 @@ export function SettingSelect({
         }
         .setting-select:focus {
           outline: none;
-          border-color: #16a34a;
+          border-color: var(--accent, #16a34a);
           box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
         }
         .setting-select.over-limit {

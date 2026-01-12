@@ -15,6 +15,7 @@ interface GroupNodeData extends Record<string, unknown> {
   customBgColor?: string
   customTextColor?: string
   contentBgColor?: string
+  bgOpacity?: number
   width?: number
   height?: number
 }
@@ -36,7 +37,12 @@ function getNodesBounds(nodes: Node[]) {
     const y = node.position.y
     // CRITICAL: Trust explicit width/height if available (for Groups), fallback to measured (for auto-sized nodes)
     // We also check data.width/height as 'width' prop might be undefined in some store states
-    const data = node.data as GroupNodeData
+    const data = node.data as GroupNodeData & { isEscaping?: boolean }
+
+    // Skip nodes that are currently escaping (detaching)
+    // This prevents the group from visually expanding to follow them, enabling detachment
+    if (data.isEscaping) continue
+
     const w = Math.max(node.measured?.width ?? 0, node.width ?? 0, data.width ?? 0)
     const h = Math.max(node.measured?.height ?? 0, node.height ?? 0, data.height ?? 0)
 
@@ -139,7 +145,7 @@ export const GroupNode = memo(({ id, data: rawData, selected }: NodeProps) => {
         className={`${styles.header} group-drag-handle`}
         style={{
           backgroundColor: data.customBgColor
-            ? `color-mix(in srgb, ${data.customBgColor}, transparent 50%)`
+            ? `color-mix(in srgb, ${data.customBgColor}, transparent ${100 - Math.round((data.bgOpacity ?? 0.5) * 100)}%)`
             : undefined,
           color: data.customTextColor || undefined,
         }}
@@ -166,7 +172,7 @@ export const GroupNode = memo(({ id, data: rawData, selected }: NodeProps) => {
       <div
         className={styles.content}
         style={{
-          backgroundColor: data.contentBgColor || undefined,
+          backgroundColor: `color-mix(in srgb, ${data.contentBgColor || 'var(--node-bg, rgba(255, 255, 255, 0.5))'}, transparent ${100 - Math.round((data.bgOpacity ?? 0.5) * 100)}%)`,
         }}
       >
         {/* Child nodes render here via React Flow absolute positioning */}

@@ -1,0 +1,37 @@
+import type { TLayoutAlgorithm, TLayoutDirection, TEdgeRouting } from '../../core/graphSchema'
+
+/**
+ * User preferences that persist across sessions.
+ * These are app-level settings that stay local, NOT document-level settings.
+ */
+export interface UserPreferences {
+  /** Whether the minimap is visible */
+  showMinimap: boolean
+  /** App-level theme preference: explicit choice or follow system */
+  theme: 'light' | 'dark' | 'system'
+  /** Per-algorithm layout defaults (remembered across sessions) */
+  layoutDefaults: Partial<
+    Record<
+      TLayoutAlgorithm,
+      {
+        direction?: TLayoutDirection
+        edgeRouting?: TEdgeRouting
+        nodeSpacing?: number
+        layerSpacing?: number
+      }
+    >
+  >
+}
+
+/**
+ * Abstract storage backend for user preferences.
+ * Allows swapping localStorage for cloud storage in the future.
+ */
+export interface IPreferencesStorage {
+  /** Load preferences from storage, returns null if not found */
+  load(): Promise<UserPreferences | null>
+  /** Save preferences to storage */
+  save(prefs: UserPreferences): Promise<void>
+  /** Clear all preferences from storage */
+  clear(): Promise<void>
+}

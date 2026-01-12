@@ -1,6 +1,6 @@
 import { renderHook, act } from '@testing-library/react'
 import { Node } from '@xyflow/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 import { useDragGrouping } from '../useDragGrouping'
 
@@ -26,6 +26,11 @@ vi.mock('@xyflow/react', async () => {
 describe('Group Reparenting Scenario (A -> B -> A)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   const runScenario = () => {
@@ -74,19 +79,19 @@ describe('Group Reparenting Scenario (A -> B -> A)', () => {
 
     // 1.1 Start Drag
     act(() => {
-      result.current.onNodeDragStart({} as any, groupB, [groupA, groupB])
+      result.current.onNodeDragStart({} as any, groupB, [groupB])
     })
 
     // 1.2 Dragging
     act(() => {
-      result.current.onNodeDrag({} as any, groupB, [groupA, groupB])
+      result.current.onNodeDrag({} as any, groupB, [groupB])
     })
 
     expect(result.current.dragTargetGroupId).toBe('groupA')
 
     // 1.3 Drop B into A
     act(() => {
-      const handled = result.current.onNodeDragStop({} as any, groupB, [groupA, groupB])
+      const handled = result.current.onNodeDragStop({} as any, groupB, [groupB])
       expect(handled).toBe(true)
     })
 
@@ -129,11 +134,22 @@ describe('Group Reparenting Scenario (A -> B -> A)', () => {
 
     // Need to start a new drag to capture parent snapshot for detachment detection
     act(() => {
-      result.current.onNodeDragStart({} as any, groupB, [groupA, groupB])
+      result.current.onNodeDragStart({} as any, groupB, [groupB])
     })
 
+    // First drag event - starts the fatigue timer (because we are "escaping" to 400,400)
     act(() => {
-      result.current.onNodeDrag({} as any, draggedB_Out, [groupA, draggedB_Out])
+      result.current.onNodeDrag({ clientX: 0, clientY: 0 } as any, draggedB_Out, [draggedB_Out])
+    })
+
+    // Advance time beyond 800ms fatigue threshold
+    act(() => {
+      vi.advanceTimersByTime(850)
+    })
+
+    // Second drag event - triggers detachment now that timer expired
+    act(() => {
+      result.current.onNodeDrag({ clientX: 0, clientY: 0 } as any, draggedB_Out, [draggedB_Out])
     })
 
     expect(result.current.dragLeavingGroupId).toBe('groupA')
@@ -141,7 +157,7 @@ describe('Group Reparenting Scenario (A -> B -> A)', () => {
 
     // 2.2 Drop (Detach)
     act(() => {
-      const handled = result.current.onNodeDragStop({} as any, draggedB_Out, [groupA, draggedB_Out])
+      const handled = result.current.onNodeDragStop({} as any, draggedB_Out, [draggedB_Out])
       expect(handled).toBe(true)
     })
 
@@ -175,16 +191,19 @@ describe('Group Reparenting Scenario (A -> B -> A)', () => {
     mockIsNodeIntersecting.mockReturnValue(false)
 
     act(() => {
-      result.current.onNodeDrag({} as any, draggedB_InAgain, [groupA, draggedB_InAgain])
+      // Must start a NEW drag operation to reset dragStartParentBounds
+      // otherwise it remembers 'groupA' from the previous drag-out.
+      result.current.onNodeDragStart({} as any, draggedB_InAgain, [draggedB_InAgain])
+    })
+
+    act(() => {
+      result.current.onNodeDrag({} as any, draggedB_InAgain, [draggedB_InAgain])
     })
     expect(result.current.dragTargetGroupId).toBe('groupA')
 
     // 3.1 Drop
     act(() => {
-      const handled = result.current.onNodeDragStop({} as any, draggedB_InAgain, [
-        groupA,
-        draggedB_InAgain,
-      ])
+      const handled = result.current.onNodeDragStop({} as any, draggedB_InAgain, [draggedB_InAgain])
       expect(handled).toBe(true)
     })
 

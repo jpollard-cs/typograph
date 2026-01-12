@@ -67,12 +67,12 @@ describe('useDragGrouping', () => {
 
     // Start drag
     act(() => {
-      result.current.onNodeDragStart({} as any, draggedNode as any, [])
+      result.current.onNodeDragStart({} as any, draggedNode as any, [draggedNode as any])
     })
 
     // Drag
     act(() => {
-      result.current.onNodeDrag({} as any, draggedNode as any, [])
+      result.current.onNodeDrag({} as any, draggedNode as any, [draggedNode as any])
     })
 
     // We now pass an absolute RECT, not the node object

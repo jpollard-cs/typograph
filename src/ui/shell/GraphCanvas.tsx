@@ -63,8 +63,10 @@ export function GraphCanvas({
       }}
       minZoom={0.1}
       maxZoom={4}
-      fitView
-      fitViewOptions={{ padding: 0.2 }}
+      // Start zoomed out so user sees the graph while fitView calculates
+      defaultViewport={{ x: 0, y: 0, zoom: 0.5 }}
+      // Note: We don't use fitView prop here because nodes load asynchronously.
+      // Instead, Shell.tsx handles fitView via useEffect after nodes are available.
       proOptions={{ hideAttribution: true }}
     >
       <Background

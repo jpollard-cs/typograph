@@ -18,6 +18,7 @@ export interface UseNodeHandlersOptions {
   }) => boolean
   removeNode: (nodeId: string) => void
   removeNodes: (nodeIds: string[]) => void
+  updateNode: (id: string, data: any) => void
   addEdge: (sourceId: string, targetId: string) => void
   rfNodes: Node[]
 }
@@ -39,6 +40,7 @@ export function useNodeHandlers({
   addNode,
   removeNode,
   removeNodes,
+  updateNode,
   addEdge,
   rfNodes,
 }: UseNodeHandlersOptions): UseNodeHandlersReturn {
@@ -96,9 +98,82 @@ export function useNodeHandlers({
   )
 
   const handleDeleteSelection = useCallback(() => {
-    const selected = rfNodes.filter((n) => n.selected).map((n) => n.id)
-    if (selected.length > 0) removeNodes(selected)
-  }, [rfNodes, removeNodes])
+    const selectedNodes = rfNodes.filter((n) => n.selected)
+    const selectedIds = selectedNodes.map((n) => n.id)
+    const selectedIdSet = new Set(selectedIds)
+
+    if (selectedIds.length === 0) return
+
+    // Helper: Map for fast node lookups by ID
+    const rfNodesMap = new Map(rfNodes.map((n) => [n.id, n]))
+
+    // Helper: Calculate absolute position of a node (recursive)
+    const getAbsolutePosition = (nodeId: string): { x: number; y: number } => {
+      let x = 0
+      let y = 0
+      let currentId: string | undefined = nodeId
+
+      while (currentId) {
+        const node = rfNodesMap.get(currentId)
+        if (!node) break
+        x += node.position.x
+        y += node.position.y
+        currentId = node.parentId
+      }
+      return { x, y }
+    }
+
+    /**
+     * UNGROUP / RESCUE LOGIC
+     *
+     * We must "rescue" any node that satisfies TWO conditions:
+     * 1. It is NOT being deleted (not in selectedIdSet).
+     * 2. Its parent IS being deleted (parentId in selectedIdSet).
+     *
+     * We reparent such nodes to the NEAREST ancestor that is NOT being deleted.
+     */
+    const nodesToRescue = rfNodes.filter(
+      (n) => !selectedIdSet.has(n.id) && n.parentId && selectedIdSet.has(n.parentId)
+    )
+
+    nodesToRescue.forEach((node) => {
+      const absPos = getAbsolutePosition(node.id)
+
+      // Find the nearest ancestor that is NOT being deleted
+      let targetParentId: string | undefined = undefined
+      let currentParentId = node.parentId
+
+      while (currentParentId && selectedIdSet.has(currentParentId)) {
+        const gp = rfNodesMap.get(currentParentId)
+        currentParentId = gp?.parentId
+      }
+
+      // If we found a stable ancestor, that's our new parentId
+      // If we hit the root without finding a stable ancestor, parentId remains undefined (Root)
+      targetParentId = currentParentId
+
+      let newPos
+      if (!targetParentId) {
+        // Moving node to Root (World Space)
+        newPos = absPos
+      } else {
+        // Moving node to Grandparent+ (Relative Space)
+        const gpAbs = getAbsolutePosition(targetParentId)
+        newPos = { x: absPos.x - gpAbs.x, y: absPos.y - gpAbs.y }
+      }
+
+      // Update the node in the domain
+      // We do this before removeNodes to ensure the parentId change is recorded
+      // before the parent object is destroyed in the repository.
+      updateNode(node.id, {
+        parentId: targetParentId || null,
+        position: newPos,
+      })
+    })
+
+    // Finally, delete the selected nodes (and their implied edges)
+    removeNodes(selectedIds)
+  }, [rfNodes, removeNodes, updateNode])
 
   const selectionCount = rfNodes.filter((n) => n.selected).length
 

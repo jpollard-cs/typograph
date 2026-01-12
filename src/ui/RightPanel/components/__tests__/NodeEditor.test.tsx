@@ -41,8 +41,9 @@ describe('NodeEditor', () => {
 
     renderEditor(groupNode)
 
-    // Check for "Group" text (read-only label)
-    expect(screen.getByText('Group')).toBeInTheDocument()
+    // Check for "Group" text (read-only label) - may have multiple matches
+    const groupTexts = screen.getAllByText('Group')
+    expect(groupTexts.length).toBeGreaterThan(0)
 
     // Ensure select is NOT present
     const selects = screen.queryAllByRole('combobox')

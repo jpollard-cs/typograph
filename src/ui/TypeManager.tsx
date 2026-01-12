@@ -1,4 +1,3 @@
-import * as React from 'react'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -373,121 +372,203 @@ export function TypeManager({ doc, onClose, onAddType, onDeleteType }: Props) {
                     background: rgba(0,0,0,0.5);
                     display: flex; align-items: center; justify-content: center;
                     z-index: 10000; /* Must be above MobileBottomSheet (9999) */
+                    backdrop-filter: blur(2px);
                 }
                 .modal-content {
-                    background: white; width: 500px; max-height: 80vh;
-                    border-radius: 8px; display: flex; flex-direction: column;
-                    box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+                    background: var(--panel);
+                    width: 500px; max-height: 80vh;
+                    border-radius: 12px; display: flex; flex-direction: column;
+                    box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+                    border: 1px solid var(--border);
                 }
                 .modal-header {
-                    padding: 16px; border-bottom: 1px solid #eee;
+                    padding: 16px 20px;
+                    border-bottom: 1px solid var(--border);
                     display: flex; justify-content: space-between; align-items: center;
                 }
-                .modal-header h3 { margin: 0; font-size: 16px; }
-                .close-btn { background: none; border: none; font-size: 24px; cursor: pointer; color: #666; }
-                .modal-body { padding: 16px; overflow-y: auto; }
+                .modal-header h3 { margin: 0; font-size: 16px; color: var(--ink); font-weight: 600; }
+                .close-btn { 
+                    background: transparent; border: 1px solid var(--border); 
+                    width: 28px; height: 28px; border-radius: 50%;
+                    font-size: 18px; line-height: 1; cursor: pointer; color: var(--muted);
+                    display: flex; align-items: center; justify-content: center;
+                    transition: all 0.2s;
+                }
+                .close-btn:hover { background: var(--bg-subtle); color: var(--ink); }
+                
+                .modal-body { padding: 20px; overflow-y: auto; color: var(--ink); }
+                
                 .type-grid {
                     display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-                    gap: 8px; margin-top: 8px;
+                    gap: 12px; margin-top: 12px;
                 }
                 .type-card {
-                    padding: 8px; border-radius: 4px; font-size: 12px;
-                    display: flex; flex-direction: column; align-items: center; gap: 4px;
+                    padding: 12px; border-radius: 8px; font-size: 12px;
+                    display: flex; flex-direction: column; align-items: center; gap: 8px;
                     text-align: center;
-                    box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+                    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
                     position: relative;
                     cursor: pointer;
                     border: 2px solid transparent;
-                    transition: transform 0.1s;
+                    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
                 }
                 .type-card:hover {
-                    transform: translateY(-1px);
-                    box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+                    transform: translateY(-2px);
+                    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
                 }
-                .type-card.custom {
-                    /* specific styles for custom types if needed */
+                .type-card.theme-default {
+                    background: var(--bg-subtle);
+                    color: var(--ink);
+                    border: 1px dashed var(--border);
                 }
+                
                 .delete-type-btn {
                     position: absolute;
-                    top: -4px;
-                    right: -4px;
-                    width: 16px;
-                    height: 16px;
+                    top: -6px;
+                    right: -6px;
+                    width: 20px;
+                    height: 20px;
                     border-radius: 50%;
                     background: #ff5252;
                     color: white;
-                    border: none;
+                    border: 2px solid var(--panel);
                     font-size: 10px;
                     display: flex;
                     align-items: center;
                     justify-content: center;
                     cursor: pointer;
                     opacity: 0;
-                    transition: opacity 0.2s;
+                    transform: scale(0.8);
+                    transition: all 0.2s;
+                    z-index: 10;
                 }
                 .type-card:hover .delete-type-btn {
                     opacity: 1;
+                    transform: scale(1);
                 }
-                .type-icon { font-size: 16px; }
-                .divider { height: 1px; background: #eee; margin: 20px 0; }
-                .add-type-form { display: flex; flex-direction: column; gap: 12px; }
-                .form-header-row { display: flex; justify-content: space-between; align-items: center; }
-                .form-header-row h4 { margin: 0; }
-                .btn-link { background: none; border: none; color: #0d47a1; cursor: pointer; font-size: 12px; text-decoration: underline; }
-                .form-group { display: flex; flex-direction: column; gap: 6px; }
-                .form-group label { font-size: 13px; font-weight: 500; color: #333; }
-                .sub-label { font-size: 11px; color: #666; margin-top: 4px; }
+                
+                .type-icon { font-size: 20px; margin-bottom: 2px; }
+                .divider { height: 1px; background: var(--border); margin: 24px 0; }
+                
+                .add-type-form { display: flex; flex-direction: column; gap: 16px; }
+                .form-header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+                .form-header-row h4 { margin: 0; color: var(--ink); font-size: 14px; }
+                .btn-link { background: none; border: none; color: #3b82f6; cursor: pointer; font-size: 12px; font-weight: 500; }
+                .btn-link:hover { text-decoration: underline; }
+                
+                .form-group { display: flex; flex-direction: column; gap: 8px; }
+                .form-group label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+                .sub-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; display: block; }
+                
                 .input-field {
-                    padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;
+                    padding: 10px 12px; 
+                    border: 1px solid var(--border); 
+                    background: var(--bg);
+                    color: var(--ink);
+                    border-radius: 8px; 
+                    font-size: 14px;
+                    transition: border-color 0.2s;
                 }
-                .icon-input-wrapper { display: flex; gap: 8px; align-items: center; }
+                .input-field:focus { 
+                    border-color: var(--accent, #333); 
+                    outline: none; 
+                    box-shadow: 0 0 0 2px var(--accent-soft, rgba(0,0,0,0.05));
+                }
+                
+                .icon-input-wrapper { display: flex; gap: 10px; align-items: center; }
                 .icon-input-wrapper .input-field { flex: 1; }
                 .icon-preview { 
-                    width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
-                    background: #f5f5f5; border-radius: 4px; font-size: 16px;
+                    width: 42px; height: 42px; 
+                    display: flex; align-items: center; justify-content: center;
+                    background: var(--bg-subtle); 
+                    border: 1px solid var(--border);
+                    border-radius: 8px; font-size: 18px;
+                    color: var(--ink);
                 }
+                
                 .icon-picker {
-                    background: #f9f9f9; padding: 8px; border-radius: 4px; border: 1px solid #eee;
+                    background: var(--bg-subtle); 
+                    padding: 12px; 
+                    border-radius: 8px; 
+                    border: 1px solid var(--border);
                 }
                 .icon-search-row {
                     display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;
                 }
                 .search-input-wrapper {
-                    position: relative; width: 180px;
+                    position: relative; width: 220px;
                 }
                 .search-icon {
-                    position: absolute; left: 8px; top: 50%; transform: translateY(-50%);
-                    color: #999; font-size: 12px; pointer-events: none;
+                    position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+                    color: var(--muted); font-size: 12px; pointer-events: none;
                 }
                 .icon-search-input {
-                    padding: 6px 8px 6px 26px; border: 1px solid #ddd; border-radius: 16px;
+                    padding: 6px 10px 6px 30px; 
+                    border: 1px solid var(--border); 
+                    background: var(--panel);
+                    color: var(--ink);
+                    border-radius: 16px;
                     font-size: 12px; width: 100%; box-sizing: border-box; transition: all 0.2s;
                 }
                 .icon-search-input:focus {
-                    border-color: #0d47a1; box-shadow: 0 0 0 2px rgba(13, 71, 161, 0.1); outline: none;
+                    border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1); outline: none;
                 }
+                
                 .icon-grid {
-                    display: grid; grid-template-columns: repeat(auto-fill, minmax(32px, 1fr));
-                    gap: 4px; max-height: 160px; overflow-y: auto; padding-right: 4px;
+                    display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+                    gap: 6px; max-height: 160px; overflow-y: auto; padding-right: 4px;
                 }
                 .icon-option {
-                    width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
-                    background: white; border: 1px solid #ddd; border-radius: 4px;
-                    cursor: pointer; font-size: 14px; color: #555; flex-shrink: 0;
+                    width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+                    background: var(--panel); 
+                    border: 1px solid var(--border); 
+                    border-radius: 6px;
+                    cursor: pointer; font-size: 14px; 
+                    color: var(--muted); 
+                    flex-shrink: 0;
+                    transition: all 0.15s;
                 }
-                .icon-option:hover { background: #e3f2fd; border-color: #bbdefb; color: #0d47a1; }
-                .icon-option.selected { background: #0d47a1; border-color: #0d47a1; color: white; }
-                .no-icons { grid-column: 1 / -1; text-align: center; color: #999; font-size: 12px; padding: 12px; }
-                .color-input { height: 36px; padding: 2px; width: 100%; cursor: pointer; }
-                .row { display: flex; gap: 12px; }
+                .icon-option:hover { 
+                    background: var(--bg); 
+                    border-color: var(--accent); 
+                    color: var(--ink); 
+                    transform: scale(1.1);
+                }
+                .icon-option.selected { 
+                    background: var(--ink); 
+                    border-color: var(--ink); 
+                    color: var(--bg); 
+                }
+                
+                .no-icons { grid-column: 1 / -1; text-align: center; color: var(--muted); font-size: 12px; padding: 12px; }
+                
+                .color-input { height: 42px; padding: 2px; width: 100%; cursor: pointer; background: var(--panel); }
+                
+                .row { display: flex; gap: 16px; }
                 .col { flex: 1; }
-                .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+                
+                .form-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 12px; padding-top: 16px; border-top: 1px solid var(--border); }
                 .btn {
-                    padding: 8px 16px; border-radius: 4px; border: 1px solid #ddd;
-                    background: white; cursor: pointer; font-size: 14px;
+                    padding: 10px 18px; border-radius: 8px; border: 1px solid var(--border);
+                    background: var(--panel); color: var(--ink);
+                    cursor: pointer; font-size: 13px; font-weight: 500;
+                    transition: all 0.2s;
                 }
-                .btn.primary { background: #0d47a1; color: white; border: none; }
-                .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+                .btn:hover { background: var(--bg-subtle); }
+                
+                .btn.primary { 
+                    background: var(--ink); 
+                    color: var(--bg); 
+                    border-color: var(--ink); 
+                }
+                .btn.primary:hover {
+                    opacity: 0.9;
+                    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+                }
+                .btn:disabled { 
+                    opacity: 0.5; cursor: not-allowed; 
+                    background: var(--bg-subtle); color: var(--muted); border-color: var(--border);
+                }
                 
                 @media (max-width: 768px) {
                     .modal-content {
@@ -496,6 +577,7 @@ export function TypeManager({ doc, onClose, onAddType, onDeleteType }: Props) {
                         max-width: 100%;
                         max-height: 100%;
                         border-radius: 0;
+                        border: none;
                     }
                     .modal-body {
                         padding-bottom: 100px;
@@ -504,6 +586,7 @@ export function TypeManager({ doc, onClose, onAddType, onDeleteType }: Props) {
                         width: 44px;
                         height: 44px;
                         font-size: 20px;
+                        border: none;
                     }
                     .form-actions {
                         position: fixed;
@@ -511,9 +594,10 @@ export function TypeManager({ doc, onClose, onAddType, onDeleteType }: Props) {
                         left: 0;
                         right: 0;
                         padding: 16px;
-                        background: white;
-                        border-top: 1px solid #eee;
-                        box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+                        background: var(--panel);
+                        border-top: 1px solid var(--border);
+                        box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+                        z-index: 10;
                     }
                     .form-actions .btn {
                         min-height: 44px;

@@ -60,47 +60,52 @@ export function EventLogViewer({ events, onClose, onRestore: _onRestore, current
           z-index: 10000;
         }
         .event-log-modal {
-          background: white;
+          background: var(--panel);
           width: 600px;
           height: 80vh;
           border-radius: 8px;
           display: flex;
           flex-direction: column;
           box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+          border: 1px solid var(--border);
+          color: var(--ink);
         }
         /* ... styles ... */
         .log-entry.future {
             opacity: 0.5;
-            background: #fdfdfd;
+            background: var(--bg-subtle);
         }
         .log-entry.active {
-            border-left: 3px solid #4CAF50;
+            border-left: 3px solid var(--accent, #4CAF50);
         }
         /* Keep existing styles */
         .header {
           padding: 16px;
-          border-bottom: 1px solid #eee;
+          border-bottom: 1px solid var(--border);
           display: flex;
           justify-content: space-between;
           align-items: center;
         }
-        .header h3 { margin: 0; font-size: 16px; }
+        .header h3 { margin: 0; font-size: 16px; color: var(--ink); }
         .close-btn {
           background: none;
           border: none;
           font-size: 24px;
           cursor: pointer;
-          color: #666;
+          color: var(--muted);
+        }
+        .close-btn:hover {
+          color: var(--ink);
         }
         .log-list {
           flex: 1;
           overflow-y: auto;
           padding: 16px;
-          background: #f9f9f9;
+          background: var(--bg);
         }
         .log-entry {
-          background: white;
-          border: 1px solid #eee;
+          background: var(--panel);
+          border: 1px solid var(--border);
           border-radius: 4px;
           margin-bottom: 8px;
           padding: 8px;
@@ -114,16 +119,16 @@ export function EventLogViewer({ events, onClose, onRestore: _onRestore, current
         }
         .index {
           font-weight: bold;
-          color: #888;
+          color: var(--muted);
           min-width: 30px;
         }
         .type {
           font-weight: 600;
-          color: #0d47a1;
+          color: var(--accent);
           flex: 1;
         }
         .time {
-          color: #999;
+          color: var(--muted);
           font-size: 11px;
         }
         .restore-btn {
@@ -131,18 +136,19 @@ export function EventLogViewer({ events, onClose, onRestore: _onRestore, current
         }
         .payload {
           font-family: monospace;
-          color: #444;
+          color: var(--ink);
           white-space: pre-wrap;
           font-size: 11px;
-          background: #f5f5f5;
+          background: var(--bg-subtle);
           padding: 4px;
           border-radius: 2px;
           max-height: 100px;
           overflow-y: auto;
+          border: 1px solid var(--border);
         }
         .empty {
           text-align: center;
-          color: #888;
+          color: var(--muted);
           padding: 40px;
         }
       `}</style>

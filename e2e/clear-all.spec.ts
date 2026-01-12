@@ -11,6 +11,13 @@ test.describe('Clear All Functionality', () => {
     await page.reload()
     // Wait for the diagram to load
     await expect(page.locator('.react-flow__renderer')).toBeVisible()
+    await page.waitForSelector('.react-flow__node', { timeout: 5000 })
+    // Trigger fitView to ensure all nodes are in viewport
+    await page.evaluate(() => {
+      const fitBtn = document.querySelector('.react-flow__controls-fitview') as HTMLButtonElement
+      if (fitBtn) fitBtn.click()
+    })
+    await page.waitForTimeout(300)
   })
 
   test.afterEach(async () => {
@@ -145,5 +152,56 @@ test.describe('Clear All Functionality', () => {
     // Nodes should still be there
     const finalNodeCount = await page.locator('.react-flow__node').count()
     expect(finalNodeCount).toEqual(initialNodeCount)
+  })
+
+  test('Clear All refocuses viewport to fit demo graph', async () => {
+    // First, pan viewport away from center to some offset
+    const canvas = page.locator('.react-flow__viewport')
+    await expect(canvas).toBeVisible()
+
+    // Get initial viewport transform
+    const initialTransform = await canvas.evaluate((el) => {
+      return window.getComputedStyle(el).transform
+    })
+
+    // Pan the canvas away (drag in empty area)
+    const pane = page.locator('.react-flow__pane')
+    await pane.dragTo(pane, {
+      sourcePosition: { x: 200, y: 200 },
+      targetPosition: { x: 50, y: 50 },
+    })
+
+    // Verify transform changed
+    const panedTransform = await canvas.evaluate((el) => {
+      return window.getComputedStyle(el).transform
+    })
+    expect(panedTransform).not.toEqual(initialTransform)
+
+    // Set up dialog handler
+    page.once('dialog', (dialog) => dialog.accept())
+
+    // Clear all
+    await page.getByRole('button', { name: 'File', exact: true }).click()
+    await page.getByRole('button', { name: 'Clear All' }).click()
+
+    // Wait for the fitView animation to complete (300ms animation + 200ms delay)
+    await page.waitForTimeout(600)
+
+    // The demo graph should be loaded and viewport should encompass nodes
+    // We verify by checking that nodes are visible in the visible viewport
+    const firstNode = page.locator('.react-flow__node').first()
+    await expect(firstNode).toBeVisible()
+
+    // Additionally, check the node is reasonably centered (not at edge of viewport)
+    const nodeBounds = await firstNode.boundingBox()
+    const viewportSize = await page.viewportSize()
+    expect(nodeBounds).toBeTruthy()
+    if (nodeBounds && viewportSize) {
+      // Node should be within the visible area (not panned way off)
+      expect(nodeBounds.x).toBeGreaterThan(-50)
+      expect(nodeBounds.y).toBeGreaterThan(-50)
+      expect(nodeBounds.x).toBeLessThan(viewportSize.width + 50)
+      expect(nodeBounds.y).toBeLessThan(viewportSize.height + 50)
+    }
   })
 })

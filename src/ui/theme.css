@@ -1,5 +1,5 @@
+/* UI colors (can vary by theme - light or dark) */
 :root {
-  /* UI colors (can vary by theme - light or dark) */
   --bg: #fcfbfa;
   --bg-subtle: #f4f4f5;
   --panel: #ffffff;
@@ -175,6 +175,99 @@ body {
 .code-editor {
   min-height: 100%;
   font-family: 'Fira Code', 'Fira Mono', monospace;
+}
+
+/**
+ * Prism.js Syntax Highlighting - Themed Overrides
+ * These override the default prism.css to use theme-aware colors
+ */
+/* Force Prism container to use theme ink color (Fix for Dark Mode) */
+.code-editor pre[class*='language-'],
+.code-editor code[class*='language-'] {
+  color: var(--ink, #202124) !important;
+  text-shadow: none !important;
+}
+
+.code-editor .token.comment,
+.code-editor .token.prolog,
+.code-editor .token.doctype,
+.code-editor .token.cdata {
+  color: var(--muted, #708090) !important;
+}
+
+.code-editor .token.punctuation {
+  color: var(--ink, #999999) !important;
+  opacity: 0.7;
+}
+
+.code-editor .token.property,
+.code-editor .token.tag,
+.code-editor .token.boolean,
+.code-editor .token.number,
+.code-editor .token.constant,
+.code-editor .token.symbol,
+.code-editor .token.deleted {
+  color: var(--accent, #905) !important;
+}
+
+.code-editor .token.selector,
+.code-editor .token.attr-name,
+.code-editor .token.string,
+.code-editor .token.char,
+.code-editor .token.builtin,
+.code-editor .token.inserted {
+  color: #16a34a !important;
+  /* Green for strings - works in both modes */
+}
+
+/* In Dark Mode, lighten the green */
+.dark .code-editor .token.string {
+  color: #4ade80 !important;
+}
+
+/* Enable Ligatures and set Font Stack */
+.code-editor,
+.code-editor textarea,
+.code-editor pre,
+.code-editor code {
+  font-family: 'Fira Code', 'Fira Mono', monospace !important;
+  font-variant-ligatures: common-ligatures !important;
+  font-feature-settings:
+    'liga' 1,
+    'calt' 1 !important;
+}
+
+.code-editor .token.operator,
+.code-editor .token.entity,
+.code-editor .token.url,
+.language-css .code-editor .token.string,
+.style .code-editor .token.string {
+  color: var(--muted, #9a6e3a) !important;
+  background: none !important;
+  /* Fix: Remove Prism's default background on operators */
+}
+
+.code-editor .token.atrule,
+.code-editor .token.attr-value,
+.code-editor .token.keyword {
+  color: #3b82f6 !important;
+  /* Blue for keywords - visible in both modes */
+}
+
+/* In Dark Mode, lighten the blue */
+.dark .code-editor .token.keyword {
+  color: #60a5fa !important;
+}
+
+.code-editor .token.function,
+.code-editor .token.class-name {
+  color: #dd4a68 !important;
+}
+
+.code-editor .token.regex,
+.code-editor .token.important,
+.code-editor .token.variable {
+  color: #e90 !important;
 }
 
 /* Form Groups */
@@ -390,6 +483,8 @@ select.input-field {
 .btn-secondary:hover {
   background: var(--bg-subtle, #f4f4f5);
   border-color: var(--border-hover, #a1a1aa);
+  color: var(--ink, #18181b);
+  /* Invert text color on hover for dark mode readability */
 }
 
 .btn-secondary:active {
@@ -649,14 +744,6 @@ textarea {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
-/* Green theme accent */
-:root {
-  --accent: #16a34a;
-  /* emerald-600 */
-  --accent-ink: #0a2e14;
-  --accent-soft: #d1fae5;
-}
-
 .react-flow__node-toolbar {
   /* Reset default styles if needed, or leave empty to let component styles take over */
   background: transparent;
@@ -687,7 +774,7 @@ textarea {
 }
 
 .modal-content {
-  background: white;
+  background: var(--panel, white);
   width: 800px;
   max-width: 90vw;
   max-height: 85vh;
@@ -697,6 +784,7 @@ textarea {
   flex-direction: column;
   overflow: hidden;
   animation: modalSlideIn 0.2s ease-out;
+  border: 1px solid var(--border, #e4e4e7);
 }
 
 @keyframes modalSlideIn {
@@ -713,23 +801,23 @@ textarea {
 
 .modal-header {
   padding: 16px 24px;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--border, #eee);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #fcfcfc;
+  background: var(--bg-subtle, #fcfcfc);
 }
 
 .modal-header h2 {
   margin: 0;
   font-size: 18px;
   font-weight: 600;
-  color: #333;
+  color: var(--ink, #333);
 }
 
 .close-btn {
-  background: white;
-  border: 1px solid #eee;
+  background: var(--panel, white);
+  border: 1px solid var(--border, #eee);
   border-radius: 50%;
   width: 32px;
   height: 32px;
@@ -737,7 +825,7 @@ textarea {
   align-items: center;
   justify-content: center;
   font-size: 16px;
-  color: #666;
+  color: var(--muted, #666);
   cursor: pointer;
   padding: 0;
   transition: all 0.2s;
@@ -745,8 +833,8 @@ textarea {
 }
 
 .close-btn:hover {
-  color: #333;
-  background: #f5f5f5;
+  color: var(--ink, #333);
+  background: var(--bg-subtle, #f5f5f5);
   transform: scale(1.05);
 }
 
@@ -755,7 +843,7 @@ textarea {
   overflow-y: auto;
   font-size: 15px;
   line-height: 1.6;
-  color: #333;
+  color: var(--ink, #333);
 }
 
 /* Markdown Styles */
@@ -834,8 +922,9 @@ textarea {
   display: flex;
   justify-content: center;
   margin: 20px 0;
-  background: #fff;
+  background: var(--panel, #fff);
   padding: 10px;
+  border-radius: 8px;
 }
 
 .mermaid-error {
@@ -853,7 +942,7 @@ textarea {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid #ddd;
+  border: 1px solid var(--border, #ddd);
   border-radius: 4px;
   min-height: 0;
   /* Crucial for nested flex scrolling */
@@ -877,12 +966,16 @@ textarea {
   border-radius: 0;
 }
 
+/**
+ * ReactFlow MiniMap - Themed
+ * Uses CSS variables from themeUtils.ts for consistent theming
+ */
 .canvas-container .react-flow__minimap {
-  background: white !important;
-  border-radius: var(--node-radius) !important;
-  box-shadow: var(--shadow) !important;
+  background: var(--panel, white) !important;
+  border-radius: var(--node-radius, 12px) !important;
+  box-shadow: var(--shadow, 0 2px 10px rgba(0, 0, 0, 0.05)) !important;
   overflow: hidden !important;
-  border: 1px solid #e0e0e0 !important;
+  border: 1px solid var(--border, #e4e4e7) !important;
   position: absolute !important;
   bottom: 12px !important;
   right: 12px !important;
@@ -898,12 +991,57 @@ textarea {
 }
 
 .canvas-container .react-flow__minimap .react-flow__minimap-mask {
-  fill: rgba(240, 240, 240, 0.6) !important;
+  fill: var(--bg-subtle, rgba(240, 240, 240, 0.6)) !important;
+  fill-opacity: 0.6 !important;
 }
 
 .canvas-container .react-flow__minimap .react-flow__minimap-node {
-  fill: #e0e0e0 !important;
+  fill: var(--border, #e0e0e0) !important;
   stroke: none !important;
+}
+
+/**
+ * ReactFlow Controls - Themed
+ * Positioned bottom-left, styled to match the current theme
+ */
+.canvas-container .react-flow__controls {
+  background: var(--panel, #ffffff);
+  border: 1px solid var(--border, #e4e4e7);
+  border-radius: var(--node-radius, 12px);
+  box-shadow: var(--shadow, 0 2px 10px rgba(0, 0, 0, 0.05));
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.canvas-container .react-flow__controls-button {
+  background: var(--panel, #ffffff);
+  border: 1px solid var(--border, #e4e4e7);
+  border-radius: 6px;
+  color: var(--ink, #202124);
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.canvas-container .react-flow__controls-button:hover {
+  background: var(--bg-subtle, #f4f4f5);
+  border-color: var(--border-hover, #a1a1aa);
+}
+
+.canvas-container .react-flow__controls-button:active {
+  transform: scale(0.95);
+}
+
+.canvas-container .react-flow__controls-button svg {
+  fill: var(--ink, #202124);
+  width: 14px;
+  height: 14px;
 }
 
 /* Linking mode - visual indicator when connecting nodes */

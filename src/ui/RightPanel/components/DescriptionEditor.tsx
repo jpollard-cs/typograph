@@ -6,6 +6,7 @@ import 'prismjs/components/prism-markdown'
 import 'prismjs/components/prism-mermaid' // Enable Mermaid syntax highlighting
 import 'prismjs/themes/prism.css'
 
+import { getMermaidThemeConfig } from '../../../core/themeUtils'
 import { MermaidDiagram } from '../../MermaidDiagram'
 
 import type { TGraphDoc } from '../../../core/graphSchema'
@@ -110,9 +111,10 @@ export function DescriptionEditor({ value, onChange, doc }: DescriptionEditorPro
           style={{
             fontFamily: '"Fira Code", "Fira Mono", monospace',
             fontSize: 12,
-            backgroundColor: '#f8f9fa',
+            backgroundColor: 'var(--bg, #f8f9fa)',
+            color: 'var(--ink, #202124)',
             borderRadius: 4,
-            border: '1px solid #ddd',
+            border: '1px solid var(--border, #ddd)',
             minHeight: '100px',
           }}
         />
@@ -128,8 +130,8 @@ export function DescriptionEditor({ value, onChange, doc }: DescriptionEditorPro
           <MermaidDiagram
             code={activeMermaidCode}
             className="mermaid-render-area"
-            theme={doc.configuration?.appearance?.mermaidTheme || 'default'}
-            themeVariables={doc.configuration?.appearance?.mermaidThemeVariables}
+            theme={getMermaidThemeConfig(doc.theme).theme}
+            themeVariables={getMermaidThemeConfig(doc.theme).themeVariables}
           />
         </div>
       )}

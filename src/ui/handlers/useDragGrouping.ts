@@ -1,9 +1,8 @@
-import { Node, XYPosition, useReactFlow } from '@xyflow/react'
+import { Node, useReactFlow } from '@xyflow/react'
 import React, { useState, useCallback } from 'react'
 
 import { wouldCreateContainmentCycle } from '../../core/dagUtils'
 import { NodeUpdatePatch } from '../hooks/useGroupAutoResize'
-import { calculateOverlapPercentage, shouldDetach } from '../utils/groupContainmentUtils'
 
 import type { Node as DomainNode } from '../../modules/diagram/domain/models/Node'
 
@@ -30,114 +29,178 @@ export function useDragGrouping({
   const [dragTargetGroupId, setDragTargetGroupId] = useState<string | null>(null)
   const [dragLeavingGroupId, setDragLeavingGroupId] = useState<string | null>(null)
 
-  // Ref for expansion fatigue
+  /**
+   * ============================================================================
+   * EXPANSION FATIGUE SYSTEM
+   * ============================================================================
+   *
+   * When a child is dragged toward a group edge, the group expands elastically.
+   * However, if the user keeps pushing for too long (800ms), we assume they want
+   * to LEAVE the group, not just expand it. At that point:
+   * - allowResize becomes false → group stops expanding
+   * - Child can now move beyond the group boundary
+   * - On drag stop, if <50% overlap, child detaches
+   *
+   * This creates a "fatigue" mechanic: groups resist expansion briefly, then yield.
+   * ============================================================================
+   */
   const expansionState = React.useRef<{ startTime: number | null }>({ startTime: null })
 
-  // Ref for parent bounds at drag start (for stable detachment calculation)
-  const dragStartParentBounds = React.useRef<{
-    id: string
-    x: number
-    y: number
-    width: number
-    height: number
-  } | null>(null)
+  /**
+   * ============================================================================
+   * SNAPSHOT BOUNDS (Stable Detachment Reference)
+   * ============================================================================
+   *
+   * We capture the parent group's bounds at DRAG START. This provides a stable
+   * reference for:
+   * - Detachment calculation (is child <50% inside ORIGINAL bounds?)
+   * - Direction-aware expansion zones (don't shift zones as group expands)
+   *
+   * Without this, LEFT/UP expansion would cause the zone boundaries to shift
+   * during the drag, leading to inconsistent behavior.
+   * ============================================================================
+   */
+  // Map of ParentID -> Initial Bounds (for stable detachment checks)
+  const dragStartParentBounds = React.useRef<
+    Map<
+      string,
+      {
+        id: string
+        x: number
+        y: number
+        width: number
+        height: number
+      }
+    >
+  >(new Map())
 
   // Use React Flow's native helpers
-  const { getIntersectingNodes, screenToFlowPosition } = useReactFlow()
+  const { getIntersectingNodes } = useReactFlow()
 
-  // Helper: Validates if the React Flow internal state matches the expected parent
-  const isParentInSync = useCallback(
-    (node: Node, expectedParentId: string | undefined): boolean => {
-      const rfNodes = getRFNodes()
-      const rfNode = rfNodes.find((n) => n.id === node.id)
-      return rfNode?.parentId === expectedParentId
-    },
-    [getRFNodes]
-  )
+  /**
+   * ============================================================================
+   * MOTION INTENT DETECTION
+   * ============================================================================
+   */
+  const motionHistory = React.useRef<Array<{ x: number; y: number; time: number }>>([])
+
+  // Helper: Get absolute position (recursive)
+  const getAbsolutePosition = useCallback((node: Node, nodeMap: Map<string, Node>) => {
+    let x = node.position.x
+    let y = node.position.y
+    let current: Node | undefined = node
+
+    while (current?.parentId) {
+      const parent = nodeMap.get(current.parentId)
+      if (!parent) break
+      x += parent.position.x
+      y += parent.position.y
+      current = parent
+    }
+    return { x, y }
+  }, [])
 
   const onNodeDragStart = useCallback(
-    (_: React.MouseEvent, node: Node, _nodes: Node[]) => {
-      // Snapshot parent bounds at drag start for stable detachment calculation
-      if (node.parentId) {
-        const allNodes = getRFNodes()
-        const allNodesMap = new Map(allNodes.map((n) => [n.id, n]))
-        const parent = allNodesMap.get(node.parentId)
+    (_: React.MouseEvent, _primaryNode: Node, nodes: Node[]) => {
+      // Clear previous bounds
+      dragStartParentBounds.current.clear()
+      const allNodes = getRFNodes()
+      const allNodesMap = new Map(allNodes.map((n) => [n.id, n]))
 
+      // Snapshot bounds for ALL involved parents
+      // We process all dragged nodes to find their parents
+      const uniqueParents = new Set<string>()
+
+      nodes.forEach((node) => {
+        if (node.parentId) uniqueParents.add(node.parentId)
+      })
+
+      uniqueParents.forEach((parentId) => {
+        const parent = allNodesMap.get(parentId)
         if (parent) {
-          // Calculate parent absolute position
           let parentX = parent.position.x
           let parentY = parent.position.y
-          let currentParentId = parent.parentId
-          while (currentParentId) {
-            const gp = allNodesMap.get(currentParentId)
+          let current = parent.parentId
+          while (current) {
+            const gp = allNodesMap.get(current)
             if (!gp) break
             parentX += gp.position.x
             parentY += gp.position.y
-            currentParentId = gp.parentId
+            current = gp.parentId
           }
 
           const parentData = parent.data as { width?: number; height?: number } | undefined
-          dragStartParentBounds.current = {
+          dragStartParentBounds.current.set(parentId, {
             id: parent.id,
             x: parentX,
             y: parentY,
             width: parent.measured?.width ?? parentData?.width ?? parent.width ?? 200,
             height: parent.measured?.height ?? parentData?.height ?? parent.height ?? 150,
-          }
+          })
         }
-      } else {
-        dragStartParentBounds.current = null
-      }
+      })
 
-      // Reset expansion state
+      // Reset expansion state and motion history
       expansionState.current.startTime = null
+      motionHistory.current = []
     },
-    [getRFNodes]
+    [getRFNodes, setDragTargetGroupId, setDragLeavingGroupId, updateNode]
   )
 
   const onNodeDrag = useCallback(
-    (event: React.MouseEvent, node: Node, _nodes: Node[]) => {
+    (event: React.MouseEvent, _node: Node, nodes: Node[]) => {
       const allNodes = getRFNodes()
+      // Source of truth for structure (parentId)
       const allNodesMap = new Map(allNodes.map((n) => [n.id, n]))
 
-      // Helper to get absolute position for the dragged node
-      const getDraggedNodeAbsoluteRect = (n: Node) => {
-        let x = n.position.x
-        let y = n.position.y
-        let currentParentId = n.parentId
+      // Map of all nodes + currently dragged nodes overlay (for position)
+      const activeNodesMap = new Map(allNodesMap)
+      nodes.forEach((n) => activeNodesMap.set(n.id, n))
 
-        while (currentParentId) {
-          const parent = allNodesMap.get(currentParentId)
-          if (!parent) break
-          x += parent.position.x
-          y += parent.position.y
-          currentParentId = parent.parentId
-        }
-
+      // Helper to get absolute rect
+      const getAbsoluteRect = (n: Node) => {
+        const absPos = getAbsolutePosition(n, activeNodesMap)
         const nodeData = n.data as { width?: number; height?: number } | undefined
         const width = n.measured?.width ?? nodeData?.width ?? n.width ?? 200
         const height = n.measured?.height ?? nodeData?.height ?? n.height ?? 150
 
-        return { x, y, width, height }
+        return { ...absPos, width, height }
       }
 
-      // Guard: Skip processing for uninitialized nodes (prevents React Flow error #015)
-      // A node is uninitialized if it doesn't have measured dimensions yet
-      // Return undefined to BLOCK resize (false = was handled, true = proceed with resize)
-      if (!node.measured?.width || !node.measured?.height) {
-        return undefined // Block all processing including resize until initialized
+      // 0. Compute Collective Rect (The "Virtual Node")
+      // Only include nodes that are already initialized (have measured dimensions)
+      const initializedNodes = nodes.filter((n) => n.measured?.width && n.measured?.height)
+      if (initializedNodes.length === 0) return undefined
+
+      const rects = initializedNodes.map(getAbsoluteRect)
+      const minX = Math.min(...rects.map((r) => r.x))
+      const minY = Math.min(...rects.map((r) => r.y))
+      const maxX = Math.max(...rects.map((r) => r.x + r.width))
+      const maxY = Math.max(...rects.map((r) => r.y + r.height))
+
+      const virtualRect = {
+        x: minX,
+        y: minY,
+        width: maxX - minX,
+        height: maxY - minY,
       }
 
-      const nodeRect = getDraggedNodeAbsoluteRect(node)
-
-      // 1. Find Potential Target Groups (excluding self and current parent)
-      const intersections = getIntersectingNodes(nodeRect, true).filter(
-        (n) => n.type === 'group' && n.id !== node.id && n.parentId !== node.id
+      // 1. Find Potential Target Groups based on the Virtual Rect
+      // Exclude all nodes currently being dragged from being potential targets
+      const draggedIds = new Set(nodes.map((n) => n.id))
+      const intersections = getIntersectingNodes(virtualRect, true).filter(
+        (n) => n.type === 'group' && !draggedIds.has(n.id)
       )
 
       // 2. Filter candidates (DAG Cycle Check)
+      // CRITICAL: Look up from allNodesMap to ensure parentId exists for checks
+      const primaryNode = allNodesMap.get(nodes[0].id)
+      if (!primaryNode) return undefined
+
       const candidates = intersections.filter((n) => {
-        if (wouldCreateContainmentCycle(node.id, n.id, allNodes as unknown as DomainNode[])) {
+        if (
+          wouldCreateContainmentCycle(primaryNode.id, n.id, allNodes as unknown as DomainNode[])
+        ) {
           return false
         }
         return true
@@ -155,124 +218,66 @@ export function useDragGrouping({
         bestTarget = candidates[0].id
       }
 
-      // Don't target the current parent
-      if (bestTarget === node.parentId) {
+      // Don't target ANY of the current parents of the dragged selection
+      // This prevents the "Blue Outline" on the group we are already inside
+      if (bestTarget && dragStartParentBounds.current.has(bestTarget)) {
         bestTarget = null
       }
 
       // 4. Check "Leaving Parent" status
+      // We check if the collective selection is escaping ANY of its original parents
+      // This handles cases where the leader is an orphan but a follower is escaping a group
       let leavingId: string | null = null
-      let allowResize = true // Default to allowing resize
-      let isInExpansionZone = false
+      let allowResize = true
+      let isEscapingAny = false
 
-      if (node.parentId) {
-        const parent = allNodesMap.get(node.parentId)
-        if (parent) {
-          // Calculate parent absolute position
-          let parentX = parent.position.x
-          let parentY = parent.position.y
-          let currentParentId = parent.parentId
-          while (currentParentId) {
-            const gp = allNodesMap.get(currentParentId)
-            if (!gp) break
-            parentX += gp.position.x
-            parentY += gp.position.y
-            currentParentId = gp.parentId
-          }
-
-          const parentWidth = parent.measured?.width ?? parent.width ?? 200
-          const parentHeight = parent.measured?.height ?? parent.height ?? 150
-
-          // CURSOR CHECK: Is the mouse cursor inside the parent group?
-          // If cursor is outside (or near the edge), we assume intent to DETACH, so we disable auto-resize.
-          // This allows the node to "break free" instead of the group expanding endlessly.
-          // We apply a BUFFER (roughly equal to the expansion padding) to ensure we stop expanding
-
-          const EXPANSION_BUFFER = 60
-
-          if (event) {
-            const cursorFlowPos = screenToFlowPosition({ x: event.clientX, y: event.clientY })
-
-            // Safe Zone (Inner): Always allow resize
-            const isSafe =
-              cursorFlowPos.x >= parentX + 20 &&
-              cursorFlowPos.x <= parentX + parentWidth - EXPANSION_BUFFER &&
-              cursorFlowPos.y >= parentY + 20 &&
-              cursorFlowPos.y <= parentY + parentHeight - EXPANSION_BUFFER
-
-            if (isSafe) {
-              expansionState.current.startTime = null // Reset timer
-            } else {
-              // Expansion Zone: Inner Buffer OR Outer Tolerance
-              // We allow expansion if we are pushing the edge, even if slightly outside (lag adjustment)
-              isInExpansionZone =
-                cursorFlowPos.x >= parentX - 100 && // Left tolerance 100px
-                cursorFlowPos.x <= parentX + parentWidth + 100 && // Right tolerance 100px
-                cursorFlowPos.y >= parentY - 100 && // Top tolerance 100px
-                cursorFlowPos.y <= parentY + parentHeight + 100 // Bottom tolerance 100px
-
-              if (isInExpansionZone) {
-                // Buffer Zone Logic: Allow expansion for a limited time (Fatigue)
-                if (!expansionState.current.startTime) {
-                  expansionState.current.startTime = Date.now()
-                }
-
-                // If pushing for > 800ms, STOP expanding to allow detachment
-                if (Date.now() - expansionState.current.startTime > 800) {
-                  allowResize = false
-                }
-              } else {
-                // Strictly outside tolerance -> Detach immediately
-                allowResize = false
-                expansionState.current.startTime = null
-              }
-            }
-          }
-
-          // Calculate child relative bounds (relative to SNAPSHOT parent origin for stable detachment)
-          // Use snapshot bounds so detachment calculation isn't affected by parent expansion
-          const snapshotBounds = dragStartParentBounds.current
-
-          // IMPORTANT: Only perform detachment calculation if we have a valid snapshot for THIS parent
-          // If snapshot doesn't match (e.g., node was just reparented), skip detachment logic
-          // Otherwise newly reparented nodes immediately appear to be "leaving"
-          const hasValidSnapshot = snapshotBounds?.id === parent.id
-
-          if (hasValidSnapshot) {
-            const childRelativeBounds = {
-              x: nodeRect.x - snapshotBounds.x,
-              y: nodeRect.y - snapshotBounds.y,
-              width: nodeRect.width,
-              height: nodeRect.height,
-            }
-
-            // Define group content area (using SNAPSHOT dimensions for stable detachment)
-            const groupContentBounds = {
-              x: 0,
-              y: HEADER_HEIGHT,
-              width: snapshotBounds.width,
-              height: Math.max(0, snapshotBounds.height - HEADER_HEIGHT),
-            }
-
-            // Calculate overlap against snapshot bounds
-            const overlapPercent = calculateOverlapPercentage(
-              childRelativeBounds,
-              groupContentBounds
-            )
-
-            // Debug log (optional, remove in production)
-            // console.log(`Overlap for ${node.id} in ${parent.id}: ${(overlapPercent * 100).toFixed(1)}%`)
-
-            // If less than 50% overlap with ORIGINAL parent bounds:
-            // 1. Mark as leaving
-            // 2. STOP EXPANSION - parent should not grow further, allowing child to exit
-            if (shouldDetach(overlapPercent)) {
-              leavingId = parent.id
-              allowResize = false // Critical: stop expansion so child can break free
-            }
-          }
-          // If no valid snapshot, allow resize (parent will expand to contain the new child)
+      for (const [parentId, snapshot] of dragStartParentBounds.current.entries()) {
+        // Compare against FULL group bounds (including header) to ensure consistent 50% overlap logic
+        const snapshotRect = {
+          x: snapshot.x,
+          y: snapshot.y,
+          width: snapshot.width,
+          height: snapshot.height,
         }
+
+        // Use VIRTUAL RECT for overlap checking
+        const ix = Math.max(virtualRect.x, snapshotRect.x)
+        const iy = Math.max(virtualRect.y, snapshotRect.y)
+        const iw =
+          Math.min(virtualRect.x + virtualRect.width, snapshotRect.x + snapshotRect.width) - ix
+        const ih =
+          Math.min(virtualRect.y + virtualRect.height, snapshotRect.y + snapshotRect.height) - iy
+
+        let intersectionArea = 0
+        if (iw > 0 && ih > 0) intersectionArea = iw * ih
+
+        const virtualArea = virtualRect.width * virtualRect.height
+        const overlapRatio = virtualArea > 0 ? intersectionArea / virtualArea : 0
+
+        // Check strict overlap (same as detachment logic)
+        if (overlapRatio < 0.5) {
+          leavingId = parentId
+          // CRITICAL: We MUST allow resize even when escaping to maintain the "Rubber Band" effect.
+          // The user wants the group to visually follow the nodes until the drop occurs.
+          // The "Red" feedback handles the "Detachment" signal.
+          allowResize = true
+          isEscapingAny = true
+          // If we found a group we are escaping, we shouldn't trigger resize on others
+          break
+        } else {
+          // We are staying in this group (or at least overlapping significantly)
+          // Explicitly allow resize (elasticity)
+          allowResize = true
+          // If we are inside one group, we probably aren't inside others (unless nested)
+          // We continue loop just in case, but priority usually goes to the "Escaping" one if any
+        }
+      }
+
+      // Signal escape state (for leader) - Visual Feedback only
+      if (primaryNode && isEscapingAny !== primaryNode.data?.isEscaping) {
+        updateNode(primaryNode.id, {
+          data: { ...primaryNode.data, isEscaping: isEscapingAny },
+        })
       }
 
       setDragTargetGroupId(bestTarget)
@@ -280,128 +285,142 @@ export function useDragGrouping({
 
       return allowResize
     },
-    [getRFNodes, getIntersectingNodes, screenToFlowPosition]
+    [getRFNodes, getIntersectingNodes, setDragTargetGroupId, setDragLeavingGroupId, updateNode]
   )
 
   const onNodeDragStop = useCallback(
-    (_: React.MouseEvent, _node: Node, _nodes: Node[]) => {
-      const targetGroupId = dragTargetGroupId
-      const leavingGroupId = dragLeavingGroupId
+    (_: React.MouseEvent, _primaryNode: Node, nodes: Node[]) => {
+      // ITERATE OVER ALL DRAGGED NODES
+      // Each node decides its own fate (Reparent or Detach)
+      let handledAny = false
 
+      const allNodes = getRFNodes()
+      const activeNodesMap = new Map(allNodes.map((n) => [n.id, n]))
+      nodes.forEach((n) => activeNodesMap.set(n.id, n))
+
+      nodes.forEach((node) => {
+        // Logic is applied Per-Node
+        const nodeAbsPos = getAbsolutePosition(node, activeNodesMap)
+        const nodeRect = {
+          ...nodeAbsPos,
+          width: node.measured?.width ?? node.width ?? 200,
+          height: node.measured?.height ?? node.height ?? 150,
+        }
+
+        // Find target for THIS node
+        const intersections = getIntersectingNodes(nodeRect, true).filter(
+          (n) => n.type === 'group' && n.id !== node.id && n.parentId !== node.id
+        )
+
+        // Cycle check
+        const candidates = intersections.filter((n) => {
+          return !wouldCreateContainmentCycle(node.id, n.id, allNodes as unknown as DomainNode[])
+        })
+        candidates.sort(
+          (a, b) =>
+            (a.measured?.width ?? 0) * (a.measured?.height ?? 0) -
+            (b.measured?.width ?? 0) * (b.measured?.height ?? 0)
+        )
+
+        let targetId = candidates.length > 0 ? candidates[0].id : null
+        if (targetId === node.parentId) targetId = null
+
+        // REPARENTING
+        if (targetId) {
+          const group = activeNodesMap.get(targetId)
+          if (group) {
+            const groupAbs = getAbsolutePosition(group, activeNodesMap)
+            const relX = nodeAbsPos.x - groupAbs.x
+            const relY = nodeAbsPos.y - groupAbs.y
+
+            updateNode(node.id, {
+              parentId: targetId,
+              position: { x: relX, y: relY },
+              data: {
+                ...(node.data || {}),
+                nestingDepth: ((group.data?.nestingDepth as number) || 0) + 1,
+              },
+            })
+            handledAny = true
+          }
+        }
+        // DETACHING
+        else if (node.parentId) {
+          // Check detachment against snapshot
+          const snapshot = dragStartParentBounds.current.get(node.parentId)
+
+          let shouldLeave = false
+          if (snapshot) {
+            const snapshotRect = {
+              x: snapshot.x,
+              y: snapshot.y + HEADER_HEIGHT,
+              width: snapshot.width,
+              height: Math.max(0, snapshot.height - HEADER_HEIGHT),
+            }
+            const ix = Math.max(nodeRect.x, snapshotRect.x)
+            const iy = Math.max(nodeRect.y, snapshotRect.y)
+            const iw =
+              Math.min(nodeRect.x + nodeRect.width, snapshotRect.x + snapshotRect.width) - ix
+            const ih =
+              Math.min(nodeRect.y + nodeRect.height, snapshotRect.y + snapshotRect.height) - iy
+            let area = 0
+            if (iw > 0 && ih > 0) area = iw * ih
+            const nodeArea = nodeRect.width * nodeRect.height
+            if (nodeArea > 0 && area / nodeArea < 0.5) shouldLeave = true
+          } else {
+            // Fallback live check
+            const parent = activeNodesMap.get(node.parentId)
+            if (parent) {
+              const pAbs = getAbsolutePosition(parent, activeNodesMap)
+              const pRect = {
+                x: pAbs.x,
+                y: pAbs.y + HEADER_HEIGHT,
+                width: parent.measured?.width ?? 200,
+                height: (parent.measured?.height ?? 150) - HEADER_HEIGHT,
+              }
+              const ix = Math.max(nodeRect.x, pRect.x)
+              const iy = Math.max(nodeRect.y, pRect.y)
+              const iw = Math.min(nodeRect.x + nodeRect.width, pRect.x + pRect.width) - ix
+              const ih = Math.min(nodeRect.y + nodeRect.height, pRect.y + pRect.height) - iy
+              if (iw > 0 && ih > 0) {
+                const ratio = (iw * ih) / (nodeRect.width * nodeRect.height)
+                if (ratio < 0.5) shouldLeave = true
+              } else {
+                shouldLeave = true // Completely out
+              }
+            }
+          }
+
+          if (shouldLeave) {
+            updateNode(node.id, {
+              parentId: null,
+              position: nodeAbsPos, // Absolute
+              data: { ...(node.data || {}), nestingDepth: 0 },
+            })
+            handledAny = true
+          } else {
+            // STAYING: Update position relative to current parent
+            updateNode(node.id, { position: node.position })
+            handledAny = true
+          }
+        } else {
+          // ORPHAN MOVING: Update absolute position
+          updateNode(node.id, { position: node.position })
+          handledAny = true
+        }
+
+        if (node.data?.isEscaping) {
+          updateNode(node.id, { data: { ...node.data, isEscaping: false } })
+        }
+      })
+
+      // Reset
       setDragTargetGroupId(null)
       setDragLeavingGroupId(null)
 
-      if (targetGroupId === null && leavingGroupId === null) {
-        return false
-      }
-
-      const allNodes = getRFNodes()
-      const allNodesMap = new Map(allNodes.map((n) => [n.id, n]))
-
-      const getAbsolutePosition = (n: Node): XYPosition => {
-        let x = n.position.x
-        let y = n.position.y
-        let current = n
-        while (current.parentId) {
-          const parent = allNodesMap.get(current.parentId)
-          if (!parent) break
-          x += parent.position.x
-          y += parent.position.y
-          current = parent
-        }
-        return { x, y }
-      }
-
-      // REPARENTING TO GROUP
-      if (targetGroupId) {
-        if (targetGroupId === _node.parentId) return false
-
-        const domainNodes: DomainNode[] = allNodes.map(
-          (n) =>
-            ({
-              id: n.id,
-              type: n.type || 'box',
-              label: n.data?.label || '',
-              position: n.position,
-              parentId: n.parentId,
-            }) as unknown as DomainNode
-        )
-
-        if (wouldCreateContainmentCycle(_node.id, targetGroupId, domainNodes)) {
-          return true
-        }
-
-        const group = allNodesMap.get(targetGroupId)
-        if (!group) return false
-
-        const absPos = getAbsolutePosition(_node)
-        const groupAbsPos = getAbsolutePosition(group)
-
-        const relX = absPos.x - groupAbsPos.x
-        const relY = absPos.y - groupAbsPos.y
-
-        updateNode(_node.id, {
-          parentId: targetGroupId,
-          position: { x: relX, y: relY },
-          data: { nestingDepth: ((group.data?.nestingDepth as number) || 0) + 1 },
-        })
-
-        // Note: resizeGroup is triggered automatically by useEffect in useGroupAutoResize
-        // watching for parentId changes - no need to call it explicitly here
-
-        return true
-      }
-
-      // DETACHING FROM PARENT
-      else if (_node.parentId && leavingGroupId) {
-        if (!isParentInSync(_node, _node.parentId)) {
-          return false
-        }
-
-        const parent = allNodesMap.get(_node.parentId)
-        const nodeData = _node.data as { width?: number; height?: number } | undefined
-        const width = _node.measured?.width ?? nodeData?.width ?? _node.width ?? 200
-        const height = _node.measured?.height ?? nodeData?.height ?? _node.height ?? 150
-        const { x, y } = getAbsolutePosition(_node)
-
-        let shouldLeave = false
-        if (parent) {
-          // Verify with consistent overlap logic
-          const parentWidth = parent.measured?.width ?? parent.width ?? 200
-          const parentHeight = parent.measured?.height ?? parent.height ?? 150
-          const parentPos = getAbsolutePosition(parent)
-
-          const childRelativeBounds = {
-            x: x - parentPos.x,
-            y: y - parentPos.y,
-            width,
-            height,
-          }
-
-          const groupContentBounds = {
-            x: 0,
-            y: HEADER_HEIGHT,
-            width: parentWidth,
-            height: Math.max(0, parentHeight - HEADER_HEIGHT),
-          }
-
-          const overlapPercent = calculateOverlapPercentage(childRelativeBounds, groupContentBounds)
-          shouldLeave = shouldDetach(overlapPercent)
-        }
-
-        if (shouldLeave) {
-          updateNode(_node.id, {
-            parentId: null,
-            position: { x, y },
-            data: { nestingDepth: 0 },
-          })
-          return true
-        }
-      }
-
-      return false
+      return handledAny
     },
-    [dragTargetGroupId, dragLeavingGroupId, isParentInSync, getRFNodes, updateNode]
+    [getRFNodes, updateNode, getIntersectingNodes, getAbsolutePosition]
   )
 
   return {

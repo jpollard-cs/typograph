@@ -1,5 +1,12 @@
-import { Handle, Position, NodeToolbar, useStore, useReactFlow } from '@xyflow/react'
-import { memo, useState, useRef, useCallback } from 'react'
+import {
+  Handle,
+  Position,
+  NodeToolbar,
+  useStore,
+  useReactFlow,
+  useUpdateNodeInternals,
+} from '@xyflow/react'
+import { memo, useState, useRef, useCallback, useEffect } from 'react'
 import React from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -95,13 +102,17 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   // Use ReactFlow's store to get selection count without causing re-renders of all nodes
   const selectionCount = useStore(selectionCountSelector)
   const { setNodes } = useReactFlow()
+  const updateNodeInternals = useUpdateNodeInternals()
 
-  const bg = data.bgColor
-  // Only apply custom text color if user has explicitly set one
+  // Handle 'THEME_DEFAULT' or undefined by letting CSS class handle the background
+  const useCustomBg = data.bgColor && data.bgColor !== 'THEME_DEFAULT'
+  const bg = useCustomBg ? data.bgColor : undefined
+
+  // Only apply custom text color if user has explicitly set one AND it's not default
   // Otherwise, let CSS handle it with --node-ink for proper contrast
-  const hasCustomTextColor = !!data.textColor
+  const hasCustomTextColor = !!data.textColor && data.textColor !== 'THEME_DEFAULT'
   const style: React.CSSProperties = {
-    background: bg,
+    ...(useCustomBg ? { background: bg } : {}),
     // If user set a custom color, apply it to the whole node
     ...(hasCustomTextColor ? { color: data.textColor } : {}),
   }
@@ -120,6 +131,11 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   // Use prop state if available, fall back to local
   const [localExpanded, setLocalExpanded] = useState(false)
   const expanded = data.expanded !== undefined ? data.expanded : localExpanded
+
+  // Force update handles when expanded state changes to ensure edges stay connected properly
+  useEffect(() => {
+    updateNodeInternals(id)
+  }, [expanded, id, updateNodeInternals])
 
   const handleToggleExpand = useCallback(
     (e: React.MouseEvent) => {

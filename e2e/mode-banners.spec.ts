@@ -7,6 +7,13 @@ test.describe('Mode Banners', () => {
     page = await browser.newPage()
     await page.goto('/')
     await expect(page.locator('.react-flow__renderer')).toBeVisible()
+    await page.waitForSelector('.react-flow__node', { timeout: 5000 })
+    // Trigger fitView to ensure all nodes are in viewport
+    await page.evaluate(() => {
+      const fitBtn = document.querySelector('.react-flow__controls-fitview') as HTMLButtonElement
+      if (fitBtn) fitBtn.click()
+    })
+    await page.waitForTimeout(300)
   })
 
   test('Link mode banner appears and can be dismissed', async () => {

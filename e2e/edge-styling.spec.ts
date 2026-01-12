@@ -3,11 +3,19 @@ import { test, expect } from '@playwright/test'
 test.describe('Edge Styling', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/')
+    await page.waitForSelector('.react-flow__renderer', { timeout: 10000 })
+    await page.waitForSelector('.react-flow__node', { timeout: 5000 })
     // Dismiss banner if present
     const bannerClose = page.locator('.post-group-close')
     if (await bannerClose.isVisible().catch(() => false)) {
       await bannerClose.click()
     }
+    // Trigger fitView to ensure all nodes are in viewport
+    await page.evaluate(() => {
+      const fitBtn = document.querySelector('.react-flow__controls-fitview') as HTMLButtonElement
+      if (fitBtn) fitBtn.click()
+    })
+    await page.waitForTimeout(300)
   })
 
   test('Update Edge Animation and Type', async ({ page }) => {
