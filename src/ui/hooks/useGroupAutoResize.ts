@@ -74,10 +74,14 @@ export function useGroupAutoResize({ updateNode, getRFNodes, nodes }: UseGroupAu
     (
       parentNodeId: string,
       allNodesMap: Map<string, Node>,
-      options: { allowShrink?: boolean; skipPositionShifts?: boolean } = {},
+      options: {
+        allowShrink?: boolean
+        skipPositionShifts?: boolean
+        ignoreIds?: Set<string>
+      } = {},
       _draggedNodeId?: string
     ) => {
-      const { allowShrink = true, skipPositionShifts = false } = options
+      const { allowShrink = true, skipPositionShifts = false, ignoreIds } = options
 
       const parent = allNodesMap.get(parentNodeId)
       if (!parent || parent.type !== 'group') return
@@ -87,6 +91,7 @@ export function useGroupAutoResize({ updateNode, getRFNodes, nodes }: UseGroupAu
       if (parentData && parentData.expanded === false) return
 
       const children = Array.from(allNodesMap.values()).filter((n) => {
+        if (ignoreIds && ignoreIds.has(n.id)) return false
         const data = n.data as { isEscaping?: boolean }
         return n.parentId === parentNodeId && !data?.isEscaping
       })
@@ -277,7 +282,7 @@ export function useGroupAutoResize({ updateNode, getRFNodes, nodes }: UseGroupAu
    * Called during node drag to expand group if needed
    */
   const onNodeDrag = useCallback(
-    (_: React.MouseEvent, node: Node, _nodes: Node[]) => {
+    (_: React.MouseEvent, node: Node, nodes: Node[], isEscaping = false) => {
       if (!node.parentId) return
 
       const allNodes = getRFNodes()
@@ -285,9 +290,17 @@ export function useGroupAutoResize({ updateNode, getRFNodes, nodes }: UseGroupAu
       // Use the dragged node's current position
       allNodesMap.set(node.id, node)
 
+      // If escaping, we should IGNORE all currently dragged nodes from the bounds calculation
+      // This ensures the group stops expanding to contain them, allowing detachment.
+      const ignoreIds = isEscaping ? new Set(nodes.map((n) => n.id)) : undefined
+
       // During drag: allow dimension changes AND position shifts to support Left/Up expansion
       // We MUST include the dragged node (undefined for excludeNodeId) so its position triggers the resize/shift
-      checkGroupResize(node.parentId, allNodesMap, { allowShrink: true, skipPositionShifts: false })
+      checkGroupResize(node.parentId, allNodesMap, {
+        allowShrink: true,
+        skipPositionShifts: false,
+        ignoreIds,
+      })
     },
     [checkGroupResize, getRFNodes]
   )

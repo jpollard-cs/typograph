@@ -139,6 +139,7 @@ export function Shell() {
     addNode,
     removeNode,
     removeNodes,
+    updateNode,
     addEdge,
     rfNodes,
   })
@@ -275,7 +276,7 @@ export function Shell() {
       // If allowResize is false (detaching), we STILL call auto-resize to allow the group
       // to "shrink back" (ignore the escaping node).
       if (allowResize !== undefined) {
-        onAutoResizeDrag(event, node, nodes)
+        onAutoResizeDrag(event, node, nodes, allowResize === false)
       }
     },
     [onDragGroupingDrag, onAutoResizeDrag]

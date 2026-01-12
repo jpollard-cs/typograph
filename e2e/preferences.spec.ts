@@ -27,7 +27,8 @@ test.describe('User Preferences', () => {
     // 3. Verify minimap is now HIDDEN
     await expect(page.locator('.react-flow__minimap')).not.toBeVisible()
 
-    // 4. Reload the page
+    // 4. Reload the page (wait for persistence)
+    await page.waitForTimeout(500)
     await page.reload()
     await expect(page.locator('.react-flow__renderer')).toBeVisible()
 

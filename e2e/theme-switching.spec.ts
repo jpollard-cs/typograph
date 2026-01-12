@@ -98,7 +98,7 @@ test.describe('Theme Switching', () => {
     // Ensure we are in Light mode for the assertion
     const themeSelect = page.locator('.dropdown select').filter({ hasText: 'Light' }).first()
     await themeSelect.selectOption('light')
-    await page.waitForTimeout(100)
+    await page.waitForTimeout(500)
 
     // 3. Verify dropdown has theme-aware styling (uses var(--panel))
     const initialDropdownBg = await page.locator('.dropdown').evaluate((el) => {
@@ -117,7 +117,7 @@ test.describe('Theme Switching', () => {
     } else {
       await page.keyboard.press('Escape')
     }
-    await page.waitForTimeout(200)
+    await page.waitForTimeout(500)
 
     // 6. Reopen dropdown
     await page.getByRole('button', { name: 'View', exact: true }).click()
@@ -157,7 +157,7 @@ test.describe('Theme Switching', () => {
     await page.mouse.move(600, 400)
     await page.waitForTimeout(150)
     await page.mouse.click(600, 400)
-    await page.waitForTimeout(100)
+    await page.waitForTimeout(500)
 
     // 6. Re-select nodes after theme change
     await nodes.first().click()
