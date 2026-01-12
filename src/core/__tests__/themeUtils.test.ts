@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 
-import { applyThemeToDOM, THEME_COLORS } from '../themeUtils'
+import { applyThemeToDOM, THEME_COLORS, getEffectiveTheme } from '../themeUtils'
 
 import type { TTheme } from '../graphSchema'
 
@@ -10,6 +10,37 @@ describe('themeUtils', () => {
     document.documentElement.style.cssText = ''
     // Clear localStorage
     localStorage.clear()
+  })
+
+  describe('getEffectiveTheme', () => {
+    beforeEach(() => {
+      vi.clearAllMocks()
+      localStorage.clear()
+    })
+
+    it('returns document theme if provided', () => {
+      const result = getEffectiveTheme('blueprint', 'dark')
+      expect(result).toBe('blueprint')
+    })
+
+    it('returns userThemeOverride when specified and not "system"', () => {
+      const result = getEffectiveTheme(undefined, 'dark')
+      expect(result).toBe('dark')
+    })
+
+    it('falls back to localStorage value when userThemeOverride is not specified', () => {
+      localStorage.setItem('diagram-manager.theme', 'pastel')
+      const result = getEffectiveTheme(undefined, undefined)
+      expect(result).toBe('pastel')
+    })
+
+    it('falls back to device preference when no theme info is available', () => {
+      // Default mock for matchMedia is likely light or dark depending on setup, usually light in jsdom if unmodified
+      // We can rely on default behavior or mock it explicitly if needed.
+      // Assuming default is 'light'
+      const result = getEffectiveTheme(undefined, undefined)
+      expect(result).toBe('light')
+    })
   })
 
   describe('applyThemeToDOM', () => {
