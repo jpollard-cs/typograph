@@ -41,21 +41,28 @@ export function LandingPage({ onLaunch }: Props) {
 
       <section className="features">
         <div className="feature-card">
-          <div className="feature-icon">⚡️</div>
+          <div className="feature-icon">
+            <i className="fa-solid fa-bolt"></i>
+          </div>
           <h3>Local First</h3>
           <p>
             Everything runs in your browser. Your data can stay on your machine, persisted automatically.
           </p>
         </div>
         <div className="feature-card">
-          <div className="feature-icon">🤝</div>
-          <h3>Collaborative to the core.</h3>
+          <div className="feature-icon">
+            <i className="fa-solid fa-users"></i>
+          </div>
+          <h3>Collaborative</h3>
           <p>
-            The CRDT-based data model handles conflicts automatically, paving the way for seamless real-time collaboration.
+            Work together in real-time with built-in collaboration features powered by CRDT
+            technology.
           </p>
         </div>
         <div className="feature-card">
-          <div className="feature-icon">📝</div>
+          <div className="feature-icon">
+            <i className="fa-solid fa-file-lines"></i>
+          </div>
           <h3>Rich Documentation</h3>
           <p>
             Embed Mermaid diagrams, Markdown, and code snippets directly into your nodes.
@@ -63,7 +70,9 @@ export function LandingPage({ onLaunch }: Props) {
           </p>
         </div>
         <div className="feature-card">
-          <div className="feature-icon">🧩</div>
+          <div className="feature-icon">
+            <i className="fa-solid fa-puzzle-piece"></i>
+          </div>
           <h3>Extensible Plugin Architecture</h3>
           <p>
             Create your own node types, export formats, etc.. Hook into various events and add
@@ -71,26 +80,34 @@ export function LandingPage({ onLaunch }: Props) {
           </p>
         </div>
         <div className="feature-card">
-          <div className="feature-icon">🎨</div>
+          <div className="feature-icon">
+            <i className="fa-solid fa-palette"></i>
+          </div>
           <h3>Themes</h3>
           <p>
-            Yes there's a dark mode!
+            Customize the appearance with theme support. Choose from built-in themes or create your
+            own.
           </p>
         </div>
         <div className="feature-card">
-          <div className="feature-icon">⚙️</div>
+          <div className="feature-icon">
+            <i className="fa-solid fa-sliders"></i>
+          </div>
           <h3>Customizable</h3>
           <p>
-            Create and edit Typograph types right in the UI. 
+            Tailor the editor to your needs with extensive customization options and configurable
+            settings.
           </p>
         </div>
         <div className="feature-card">
-          <div className="feature-icon">🛵</div>
+          <div className="feature-icon">
+            <i className="fa-solid fa-file-export"></i>
+          </div>
           <h3>Portable</h3>
           <p>
-            Easily export the graph to a lightweight JSON file with nodes, edges and custom types.
-            Use the CLI to load those files back into an editable Typograph.
-            Alternatively eject into a fully self-contained HTML file.
+            Export to JSON with nodes, edges, and custom types. Run{' '}
+            <code>npx typograph open my-diagram.json</code> to launch a local editor. Alternatively,
+            eject into a standalone HTML file.
           </p>
         </div>
       </section>
