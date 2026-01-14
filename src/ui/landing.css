@@ -9,61 +9,88 @@
   overflow-x: hidden;
 }
 
-.landing-page::before,
-.landing-page::after {
-  content: '';
+/* Background Container */
+.landing-background {
   position: fixed;
-  border-radius: 50%;
-  filter: blur(100px);
-  opacity: 0.6;
-  pointer-events: none;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
   z-index: 0;
+  pointer-events: none; /* Let clicks pass through */
+  overflow: hidden;
+  background: #fcfbfa;
 }
 
-.landing-page::before {
-  width: 700px;
-  height: 700px;
-  background: radial-gradient(circle, rgba(22, 163, 74, 0.25) 0%, transparent 70%);
-  top: -250px;
-  right: -150px;
-  animation: float-orb-1 25s ease-in-out infinite;
+/* Constellation Canvas */
+.constellation-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2; /* Above blobs */
 }
 
-.landing-page::after {
-  width: 600px;
-  height: 600px;
-  background: radial-gradient(circle, rgba(37, 99, 235, 0.2) 0%, transparent 70%);
-  bottom: -200px;
-  left: -150px;
-  animation: float-orb-2 30s ease-in-out infinite;
+/* Mesh Gradient Blobs */
+.mesh-gradient {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  filter: blur(80px);
+  opacity: 0.6;
 }
 
-@keyframes float-orb-1 {
-  0%,
-  100% {
-    transform: translate(0, 0) scale(1);
-  }
-  25% {
-    transform: translate(-60px, 100px) scale(1.1);
-  }
-  50% {
-    transform: translate(-120px, 50px) scale(0.95);
-  }
-  75% {
-    transform: translate(-40px, 120px) scale(1.08);
-  }
+.blob {
+  position: absolute;
+  border-radius: 50%;
+  animation: float-blob 20s infinite ease-in-out;
 }
 
-@keyframes float-orb-2 {
+.blob-1 {
+  top: -10%;
+  right: -10%;
+  width: 50vw;
+  height: 50vw;
+  background: radial-gradient(circle, rgba(22, 163, 74, 0.3) 0%, rgba(22, 163, 74, 0) 70%);
+  animation-delay: 0s;
+}
+
+.blob-2 {
+  bottom: -10%;
+  left: -10%;
+  width: 60vw;
+  height: 60vw;
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.25) 0%, rgba(37, 99, 235, 0) 70%);
+  animation-delay: -5s;
+}
+
+.blob-3 {
+  top: 40%;
+  left: 30%;
+  width: 40vw;
+  height: 40vw;
+  background: radial-gradient(
+    circle,
+    rgba(236, 72, 153, 0.15) 0%,
+    rgba(236, 72, 153, 0) 70%
+  ); /* Pink hint */
+  animation-delay: -10s;
+}
+
+@keyframes float-blob {
   0%,
   100% {
     transform: translate(0, 0) scale(1);
   }
   33% {
-    transform: translate(100px, -80px) scale(1.12);
+    transform: translate(30px, -50px) scale(1.1);
   }
   66% {
-    transform: translate(50px, -120px) scale(0.92);
+    transform: translate(-20px, 20px) scale(0.9);
   }
 }
 

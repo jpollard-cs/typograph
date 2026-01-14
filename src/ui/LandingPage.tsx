@@ -1,4 +1,4 @@
-import React from 'react'
+import { LandingBackground } from './LandingBackground'
 import './landing.css'
 
 type Props = {
@@ -8,6 +8,7 @@ type Props = {
 export function LandingPage({ onLaunch }: Props) {
   return (
     <div className="landing-page">
+      <LandingBackground />
       <header className="landing-header">
         <div className="logo">Typograph</div>
         <a
@@ -27,7 +28,8 @@ export function LandingPage({ onLaunch }: Props) {
           <span>Without Lock-In</span>
         </h1>
         <p>
-          An open source, easily accessible diagram editor with a local-first approach. No servers, no lock-in.
+          An open source, easily accessible diagram editor with a local-first approach. No servers,
+          no lock-in.
         </p>
         <div className="cta-group">
           <button className="btn-primary" onClick={onLaunch}>
@@ -46,7 +48,8 @@ export function LandingPage({ onLaunch }: Props) {
           </div>
           <h3>Local First</h3>
           <p>
-            Everything runs in your browser. Your data can stay on your machine, persisted automatically.
+            Everything runs in your browser. Your data can stay on your machine, persisted
+            automatically.
           </p>
         </div>
         <div className="feature-card">
@@ -65,8 +68,8 @@ export function LandingPage({ onLaunch }: Props) {
           </div>
           <h3>Rich Documentation</h3>
           <p>
-            Embed Mermaid diagrams, Markdown, and code snippets directly into your nodes.
-            Coming soon - embed local and remote Typographs in your nodes.
+            Embed Mermaid diagrams, Markdown, and code snippets directly into your nodes. Coming
+            soon - embed local and remote Typographs in your nodes.
           </p>
         </div>
         <div className="feature-card">
