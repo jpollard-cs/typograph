@@ -51,7 +51,7 @@ export function LandingPage({ onLaunch }: Props) {
           <div className="feature-icon">🤝</div>
           <h3>Collaborative to the core.</h3>
           <p>
-            The underlying data model is built on CRDTs simplifying the path to future real-time collaboration capabilities.
+            The CRDT-based data model handles conflicts automatically, paving the way for seamless real-time collaboration.
           </p>
         </div>
         <div className="feature-card">
