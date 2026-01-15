@@ -1,3 +1,5 @@
+import { useState, useEffect, useRef, useCallback } from 'react'
+
 import { ColorPicker } from '../../components/ColorPicker'
 
 import type { TGraphEdge } from '../../../core/graphSchema'
@@ -59,6 +61,42 @@ export interface EdgeEditorProps {
  * Editor for edge properties (label, color, width, style)
  */
 export function EdgeEditor({ edge, onChange }: EdgeEditorProps) {
+  // Local state for label input to prevent cursor jumping
+  const [localLabel, setLocalLabel] = useState(typeof edge.label === 'string' ? edge.label : '')
+  const [isLabelEditing, setIsLabelEditing] = useState(false)
+  const labelTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+
+  // Sync label from props when not editing
+  useEffect(() => {
+    if (!isLabelEditing) {
+      setLocalLabel(typeof edge.label === 'string' ? edge.label : '')
+    }
+  }, [edge.label, isLabelEditing])
+
+  // Cleanup label timeout
+  useEffect(() => {
+    return () => {
+      if (labelTimeoutRef.current) clearTimeout(labelTimeoutRef.current)
+    }
+  }, [])
+
+  // Handle label change with debounce
+  const handleLabelChange = useCallback(
+    (ev: React.ChangeEvent<HTMLInputElement>) => {
+      const val = ev.target.value
+      setLocalLabel(val)
+      setIsLabelEditing(true)
+
+      if (labelTimeoutRef.current) clearTimeout(labelTimeoutRef.current)
+
+      labelTimeoutRef.current = setTimeout(() => {
+        onChange(edge.id, { label: val })
+        setIsLabelEditing(false)
+      }, 300)
+    },
+    [edge.id, onChange]
+  )
+
   // Edge comes from ReactFlow format (stroke/strokeWidth) but we need to map to domain format (color/width)
   // Arrow direction is stored in edge.data.arrowDirection for SmartEdge
   const color = edge.style?.stroke || edge.style?.color || '#667085'
@@ -106,8 +144,8 @@ export function EdgeEditor({ edge, onChange }: EdgeEditorProps) {
         <label>Label</label>
         <input
           className="input-field"
-          value={typeof edge.label === 'string' ? edge.label : ''}
-          onChange={(ev) => onChange(edge.id, { label: ev.target.value })}
+          value={localLabel}
+          onChange={handleLabelChange}
           placeholder="Edge label..."
         />
       </div>

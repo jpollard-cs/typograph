@@ -1,5 +1,5 @@
 import './styles.css'
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import * as React from 'react'
 
 import { CycleDetectionPanel } from '../CycleDetectionPanel'
@@ -74,6 +74,42 @@ export function RightPanel({
   const [isMobile, setIsMobile] = useState(false)
   const [windowWidth, setWindowWidth] = useState(
     typeof window !== 'undefined' ? window.innerWidth : 1200
+  )
+
+  // Local state for title input to prevent cursor jumping
+  const [localTitle, setLocalTitle] = useState(doc.title)
+  const [isTitleEditing, setIsTitleEditing] = useState(false)
+  const titleTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+
+  // Sync title from props when not editing
+  useEffect(() => {
+    if (!isTitleEditing) {
+      setLocalTitle(doc.title)
+    }
+  }, [doc.title, isTitleEditing])
+
+  // Cleanup title timeout
+  useEffect(() => {
+    return () => {
+      if (titleTimeoutRef.current) clearTimeout(titleTimeoutRef.current)
+    }
+  }, [])
+
+  // Handle title change with debounce
+  const handleTitleChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const val = e.target.value
+      setLocalTitle(val)
+      setIsTitleEditing(true)
+
+      if (titleTimeoutRef.current) clearTimeout(titleTimeoutRef.current)
+
+      titleTimeoutRef.current = setTimeout(() => {
+        onTitleChange(val)
+        setIsTitleEditing(false)
+      }, 300)
+    },
+    [onTitleChange]
   )
 
   // Internal panel state for when not controlled externally
@@ -198,8 +234,8 @@ export function RightPanel({
             <label>Title</label>
             <input
               className="input-field"
-              value={doc.title}
-              onChange={(e) => onTitleChange(e.target.value)}
+              value={localTitle}
+              onChange={handleTitleChange}
               placeholder="Untitled Diagram"
             />
           </div>
@@ -393,8 +429,8 @@ export function RightPanel({
               <label>Title</label>
               <input
                 className="input-field"
-                value={doc.title}
-                onChange={(e) => onTitleChange(e.target.value)}
+                value={localTitle}
+                onChange={handleTitleChange}
                 placeholder="Untitled Diagram"
               />
             </div>
