@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 
+import { INPUT_DEBOUNCE_DELAY } from './constants'
 import { ColorPicker } from '../../components/ColorPicker'
 
 import type { TGraphEdge } from '../../../core/graphSchema'
@@ -92,7 +93,7 @@ export function EdgeEditor({ edge, onChange }: EdgeEditorProps) {
       labelTimeoutRef.current = setTimeout(() => {
         onChange(edge.id, { label: val })
         setIsLabelEditing(false)
-      }, 300)
+      }, INPUT_DEBOUNCE_DELAY)
     },
     [edge.id, onChange]
   )

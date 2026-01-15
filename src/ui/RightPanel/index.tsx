@@ -5,6 +5,7 @@ import * as React from 'react'
 import { CycleDetectionPanel } from '../CycleDetectionPanel'
 import { GraphConstraintsPanel } from '../GraphConstraintsPanel'
 import { TypeManager } from '../TypeManager'
+import { INPUT_DEBOUNCE_DELAY } from './components/constants'
 import { EdgeEditor } from './components/EdgeEditor'
 import { NodeEditor } from './components/NodeEditor'
 import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
@@ -107,7 +108,7 @@ export function RightPanel({
       titleTimeoutRef.current = setTimeout(() => {
         onTitleChange(val)
         setIsTitleEditing(false)
-      }, 300)
+      }, INPUT_DEBOUNCE_DELAY)
     },
     [onTitleChange]
   )

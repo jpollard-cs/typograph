@@ -6,6 +6,7 @@ import 'prismjs/components/prism-markdown'
 import 'prismjs/components/prism-mermaid' // Enable Mermaid syntax highlighting
 import 'prismjs/themes/prism.css'
 
+import { INPUT_DEBOUNCE_DELAY } from './constants'
 import { getMermaidThemeConfig } from '../../../core/themeUtils'
 import { MermaidDiagram } from '../../MermaidDiagram'
 
@@ -18,7 +19,7 @@ export interface DescriptionEditorProps {
 }
 
 // Export constant for testing
-export const DEBOUNCE_DELAY = 300
+export const DEBOUNCE_DELAY = INPUT_DEBOUNCE_DELAY
 
 /**
  * Markdown editor with live Mermaid diagram preview

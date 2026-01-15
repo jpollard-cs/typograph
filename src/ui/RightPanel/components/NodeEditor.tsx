@@ -1,5 +1,6 @@
 import { useCallback, useRef, useEffect, useState } from 'react'
 
+import { INPUT_DEBOUNCE_DELAY } from './constants'
 import { DescriptionEditor } from './DescriptionEditor'
 import { ColorPicker } from '../../components'
 
@@ -124,7 +125,7 @@ export function NodeEditor({
           data: { ...nodeDataRef.current, label: val },
         })
         setIsLabelEditing(false)
-      }, 300)
+      }, INPUT_DEBOUNCE_DELAY)
     },
     [node.id, onChange]
   )
