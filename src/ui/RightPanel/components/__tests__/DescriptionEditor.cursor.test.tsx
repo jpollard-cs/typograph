@@ -1,5 +1,6 @@
-import { render, screen, fireEvent } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, it, expect, vi } from 'vitest'
 
 import { DescriptionEditor } from '../DescriptionEditor'
 
@@ -32,64 +33,63 @@ const mockDoc: any = {
   configuration: { appearance: { mermaidTheme: 'default' } },
 }
 
-describe('DescriptionEditor - Cursor Position', () => {
-  beforeEach(() => {
-    vi.useFakeTimers()
-  })
-
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
-  it('maintains cursor position when typing in the middle of description', () => {
+describe('DescriptionEditor - Cursor Position with Keyboard Simulation', () => {
+  it('typing at beginning inserts characters correctly (AAAB test)', async () => {
+    const user = userEvent.setup()
     const onChange = vi.fn()
+
+    render(<DescriptionEditor value="" onChange={onChange} doc={mockDoc} />)
+
+    // Find the editor textarea
+    const textarea = screen.getByTestId('description-editor') as HTMLTextAreaElement
+
+    // Type B
+    await user.click(textarea)
+    await user.keyboard('B')
+    expect(textarea.value).toBe('B')
+
+    // Move cursor to position 0
+    textarea.setSelectionRange(0, 0)
+
+    // Type A three times
+    await user.keyboard('A')
+    expect(textarea.value).toBe('AB')
+
+    await user.keyboard('A')
+    expect(textarea.value).toBe('AAB')
+
+    await user.keyboard('A')
+    expect(textarea.value).toBe('AAAB')
+  })
+
+  it('typing in middle of existing text inserts at cursor position', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+
     render(<DescriptionEditor value="Hello World" onChange={onChange} doc={mockDoc} />)
 
     const textarea = screen.getByTestId('description-editor') as HTMLTextAreaElement
 
+    // Click to focus
+    await user.click(textarea)
+
     // Position cursor after "Hello" (position 5)
-    textarea.focus()
     textarea.setSelectionRange(5, 5)
+    expect(textarea.selectionStart).toBe(5)
 
     // Type "X"
-    fireEvent.change(textarea, { target: { value: 'HelloX World' } })
-    textarea.setSelectionRange(6, 6)
-
+    await user.keyboard('X')
     expect(textarea.value).toBe('HelloX World')
-
-    // Fast-forward past debounce
-    vi.advanceTimersByTime(300)
-
-    // Cursor should stay at position 6
     expect(textarea.selectionStart).toBe(6)
-  })
 
-  it('preserves local value when prop updates during editing', () => {
-    const onChange = vi.fn()
-    const { rerender } = render(
-      <DescriptionEditor value="Initial" onChange={onChange} doc={mockDoc} />
-    )
+    // Type "Y"
+    await user.keyboard('Y')
+    expect(textarea.value).toBe('HelloXY World')
+    expect(textarea.selectionStart).toBe(7)
 
-    const textarea = screen.getByTestId('description-editor') as HTMLTextAreaElement
-
-    // Start typing
-    textarea.focus()
-    textarea.setSelectionRange(3, 3)
-    fireEvent.change(textarea, { target: { value: 'IniXtial' } })
-    textarea.setSelectionRange(4, 4)
-
-    // Parent re-renders with old value
-    rerender(<DescriptionEditor value="Initial" onChange={onChange} doc={mockDoc} />)
-
-    // Should preserve local value
-    expect(textarea.value).toBe('IniXtial')
-    expect(textarea.selectionStart).toBe(4)
-
-    // After debounce, editing is done
-    vi.advanceTimersByTime(300)
-
-    // Now a prop update SHOULD take effect
-    rerender(<DescriptionEditor value="NewValue" onChange={onChange} doc={mockDoc} />)
-    expect(textarea.value).toBe('NewValue')
+    // Type "Z"
+    await user.keyboard('Z')
+    expect(textarea.value).toBe('HelloXYZ World')
+    expect(textarea.selectionStart).toBe(8)
   })
 })

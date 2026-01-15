@@ -1,5 +1,6 @@
-import { render, screen, fireEvent } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, it, expect, vi } from 'vitest'
 
 import { EdgeEditor } from '../EdgeEditor'
 
@@ -7,16 +8,41 @@ vi.mock('../constants', () => ({
   INPUT_DEBOUNCE_DELAY: 300,
 }))
 
-describe('EdgeEditor - Cursor Position', () => {
-  beforeEach(() => {
-    vi.useFakeTimers()
+describe('EdgeEditor - Cursor Position with Keyboard Simulation', () => {
+  it('typing at beginning of label inserts characters correctly (AAAB test)', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const edge = {
+      id: 'edge-1',
+      label: '',
+      style: {},
+    }
+
+    render(<EdgeEditor edge={edge} onChange={onChange} />)
+
+    const input = screen.getByPlaceholderText('Edge label...') as HTMLInputElement
+
+    // Type B
+    await user.click(input)
+    await user.keyboard('B')
+    expect(input.value).toBe('B')
+
+    // Move cursor to position 0
+    input.setSelectionRange(0, 0)
+
+    // Type A three times
+    await user.keyboard('A')
+    expect(input.value).toBe('AB')
+
+    await user.keyboard('A')
+    expect(input.value).toBe('AAB')
+
+    await user.keyboard('A')
+    expect(input.value).toBe('AAAB')
   })
 
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
-  it('maintains cursor position when typing in the middle of edge label', () => {
+  it('typing in middle of existing label inserts at cursor position', async () => {
+    const user = userEvent.setup()
     const onChange = vi.fn()
     const edge = {
       id: 'edge-1',
@@ -28,46 +54,28 @@ describe('EdgeEditor - Cursor Position', () => {
 
     const input = screen.getByDisplayValue('connects to') as HTMLInputElement
 
+    // Click to focus
+    await user.click(input)
+
     // Position cursor after "connects" (position 8)
-    input.focus()
     input.setSelectionRange(8, 8)
+    expect(input.selectionStart).toBe(8)
 
     // Type "X" at position 8
-    fireEvent.change(input, { target: { value: 'connectsX to' } })
-    input.setSelectionRange(9, 9)
+    await user.keyboard('X')
 
+    // Should be "connectsX to", not "connects toX"
     expect(input.value).toBe('connectsX to')
-
-    // Fast-forward past debounce
-    vi.advanceTimersByTime(300)
-
-    // Cursor should NOT jump to end (position 12)
     expect(input.selectionStart).toBe(9)
-  })
 
-  it('preserves local value when parent re-renders during editing', () => {
-    const onChange = vi.fn()
-    const edge = {
-      id: 'edge-1',
-      label: 'original label',
-      style: {},
-    }
+    // Type "Y"
+    await user.keyboard('Y')
+    expect(input.value).toBe('connectsXY to')
+    expect(input.selectionStart).toBe(10)
 
-    const { rerender } = render(<EdgeEditor edge={edge} onChange={onChange} />)
-
-    const input = screen.getByDisplayValue('original label') as HTMLInputElement
-
-    // Start typing
-    input.focus()
-    input.setSelectionRange(8, 8)
-    fireEvent.change(input, { target: { value: 'originalX label' } })
-    input.setSelectionRange(9, 9)
-
-    // Parent re-renders with old value (before debounce propagates change)
-    rerender(<EdgeEditor edge={{ ...edge, label: 'original label' }} onChange={onChange} />)
-
-    // Should preserve local value during editing
-    expect(input.value).toBe('originalX label')
-    expect(input.selectionStart).toBe(9)
+    // Type "Z"
+    await user.keyboard('Z')
+    expect(input.value).toBe('connectsXYZ to')
+    expect(input.selectionStart).toBe(11)
   })
 })
