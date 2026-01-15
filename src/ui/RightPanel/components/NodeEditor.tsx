@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useRef, useEffect } from 'react'
 
 import { DescriptionEditor } from './DescriptionEditor'
 import { ColorPicker } from '../../components'
@@ -55,6 +55,12 @@ export function NodeEditor({
   onShowDownstream,
   onExitLineage,
 }: NodeEditorProps) {
+  // Use ref to access current node.data without triggering callback recreation
+  const nodeDataRef = useRef(node.data)
+  useEffect(() => {
+    nodeDataRef.current = node.data
+  }, [node.data])
+
   const allTypes = doc.configuration?.nodeTypes || []
   const typeDef = allTypes.find((t) => t.type === node.data.kind)
 
@@ -74,7 +80,7 @@ export function NodeEditor({
       onChange(node.id, {
         type: newType,
         data: {
-          ...node.data,
+          ...nodeDataRef.current,
           kind: newType,
           // Reset overrides to inherit from new type
           bgColor: undefined,
@@ -82,44 +88,44 @@ export function NodeEditor({
         },
       })
     },
-    [node.id, node.data, onChange]
+    [node.id, onChange]
   )
 
   const handleLabelChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       onChange(node.id, {
         label: e.target.value,
-        data: { ...node.data, label: e.target.value },
+        data: { ...nodeDataRef.current, label: e.target.value },
       })
     },
-    [node.id, node.data, onChange]
+    [node.id, onChange]
   )
 
   const handleDescriptionChange = useCallback(
     (val: string) => {
-      onChange(node.id, { data: { ...node.data, description: val } })
+      onChange(node.id, { data: { ...nodeDataRef.current, description: val } })
     },
-    [node.id, node.data, onChange]
+    [node.id, onChange]
   )
 
   const handleBgColorChange = useCallback(
     (val: string) => {
-      onChange(node.id, { data: { ...node.data, bgColor: val } })
+      onChange(node.id, { data: { ...nodeDataRef.current, bgColor: val } })
     },
-    [node.id, node.data, onChange]
+    [node.id, onChange]
   )
 
   const handleTextColorChange = useCallback(
     (val: string) => {
-      onChange(node.id, { data: { ...node.data, textColor: val } })
+      onChange(node.id, { data: { ...nodeDataRef.current, textColor: val } })
     },
-    [node.id, node.data, onChange]
+    [node.id, onChange]
   )
 
   const resetToTypeDefaults = useCallback(() => {
     onChange(node.id, {
       data: {
-        ...node.data,
+        ...nodeDataRef.current,
         bgColor: undefined,
         textColor: undefined,
         // Also reset group-specific styling
@@ -128,7 +134,7 @@ export function NodeEditor({
         borderColor: undefined,
       },
     })
-  }, [node.id, node.data, onChange])
+  }, [node.id, onChange])
 
   return (
     <div className="editor">
@@ -192,7 +198,9 @@ export function NodeEditor({
             <ColorPicker
               label="Background"
               value={node.data.contentBgColor || 'transparent'}
-              onChange={(val) => onChange(node.id, { data: { ...node.data, contentBgColor: val } })}
+              onChange={(val) =>
+                onChange(node.id, { data: { ...nodeDataRef.current, contentBgColor: val } })
+              }
               showCustomIndicator={!!node.data.contentBgColor}
               customIndicatorTitle="Group content area background"
             />
@@ -212,7 +220,7 @@ export function NodeEditor({
                   value={Math.round((node.data.bgOpacity ?? 0.5) * 100)}
                   onChange={(e) =>
                     onChange(node.id, {
-                      data: { ...node.data, bgOpacity: Number(e.target.value) / 100 },
+                      data: { ...nodeDataRef.current, bgOpacity: Number(e.target.value) / 100 },
                     })
                   }
                   className="setting-slider"
