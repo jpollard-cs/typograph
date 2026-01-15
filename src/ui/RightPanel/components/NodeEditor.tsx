@@ -124,11 +124,29 @@ export function NodeEditor({
           label: val,
           data: { ...nodeDataRef.current, label: val },
         })
-        setIsLabelEditing(false)
+        // Don't set isLabelEditing = false here anymore
       }, INPUT_DEBOUNCE_DELAY)
     },
     [node.id, onChange]
   )
+
+  const handleLabelFocus = useCallback(() => {
+    setIsLabelEditing(true)
+  }, [])
+
+  const handleLabelBlur = useCallback(() => {
+    // Clear any pending debounce
+    if (labelTimeoutRef.current) {
+      clearTimeout(labelTimeoutRef.current)
+      labelTimeoutRef.current = null
+    }
+    // Flush current value to parent
+    onChange(node.id, {
+      label: localLabel,
+      data: { ...nodeDataRef.current, label: localLabel },
+    })
+    setIsLabelEditing(false)
+  }, [localLabel, node.id, onChange])
 
   const handleDescriptionChange = useCallback(
     (val: string) => {
@@ -189,7 +207,13 @@ export function NodeEditor({
 
       <div className="form-group">
         <label>Label</label>
-        <input className="input-field" value={localLabel} onChange={handleLabelChange} />
+        <input
+          className="input-field"
+          value={localLabel}
+          onChange={handleLabelChange}
+          onFocus={handleLabelFocus}
+          onBlur={handleLabelBlur}
+        />
       </div>
 
       <DescriptionEditor
