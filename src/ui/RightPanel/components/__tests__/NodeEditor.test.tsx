@@ -72,7 +72,7 @@ describe('NodeEditor', () => {
     )
   })
 
-  it('maintains stable callback references when node.data changes', () => {
+  it('maintains stable callback references when node.data changes', async () => {
     // This test verifies the fix for cursor jumping in the Description field.
     // The issue was that handleDescriptionChange (and other handlers) had node.data
     // in their dependency arrays, causing them to be recreated on every keystroke.
@@ -105,6 +105,9 @@ describe('NodeEditor', () => {
     // that the component still functions correctly after the prop update
     const labelInput = screen.getByDisplayValue('Test Node')
     fireEvent.change(labelInput, { target: { value: 'New Label' } })
+
+    // Wait for debounce (300ms)
+    await new Promise((resolve) => setTimeout(resolve, 350))
 
     // Verify that onChange was called correctly with the updated node.data
     expect(mockOnChange).toHaveBeenCalledWith(

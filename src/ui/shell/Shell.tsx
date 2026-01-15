@@ -52,6 +52,7 @@ export function Shell() {
     redo,
     jumpTo,
     updateNode,
+    updateTitle,
     updateConfiguration,
     updateTheme,
     applyLayout,
@@ -398,9 +399,12 @@ export function Shell() {
     [removeNode, onNodesChangeRF]
   )
 
-  const handleTitleChange = useCallback((_t: string) => {
-    /* setDoc(d => ({ ...d, title: t })) */
-  }, [])
+  const handleTitleChange = useCallback(
+    (t: string) => {
+      updateTitle(t)
+    },
+    [updateTitle]
+  )
   const handleEdgeChange = useCallback(
     (id: string, patch: unknown) => {
       updateEdge(id, patch as Partial<import('../../modules/diagram/domain/models/Edge').Edge>)

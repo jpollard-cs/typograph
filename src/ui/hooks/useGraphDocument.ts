@@ -257,6 +257,14 @@ export function useGraphDocument() {
     [service, handleResult]
   )
 
+  const updateTitle = useCallback(
+    (title: string): void => {
+      if (!service) return
+      service.updateTitle(title)
+    },
+    [service]
+  )
+
   const save = useCallback(async () => {
     // With CRDT/IndexedDB, data is auto-persisted
     // This is kept for UI feedback (e.g., showing "saved" indicator)
@@ -447,6 +455,7 @@ export function useGraphDocument() {
     removeNode,
     removeNodes,
     updateNode,
+    updateTitle,
     updateConfiguration,
     updateTheme,
     applyLayout,

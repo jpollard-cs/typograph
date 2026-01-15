@@ -1,5 +1,6 @@
-import { useCallback, useRef, useEffect } from 'react'
+import { useCallback, useRef, useEffect, useState } from 'react'
 
+import { INPUT_DEBOUNCE_DELAY } from './constants'
 import { DescriptionEditor } from './DescriptionEditor'
 import { ColorPicker } from '../../components'
 
@@ -61,6 +62,25 @@ export function NodeEditor({
     nodeDataRef.current = node.data
   }, [node.data])
 
+  // Local state for label input to prevent cursor jumping
+  const [localLabel, setLocalLabel] = useState(node.data.label || '')
+  const [isLabelEditing, setIsLabelEditing] = useState(false)
+  const labelTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+
+  // Sync label from props when not editing
+  useEffect(() => {
+    if (!isLabelEditing) {
+      setLocalLabel(node.data.label || '')
+    }
+  }, [node.data.label, isLabelEditing])
+
+  // Cleanup label timeout
+  useEffect(() => {
+    return () => {
+      if (labelTimeoutRef.current) clearTimeout(labelTimeoutRef.current)
+    }
+  }, [])
+
   const allTypes = doc.configuration?.nodeTypes || []
   const typeDef = allTypes.find((t) => t.type === node.data.kind)
 
@@ -93,10 +113,19 @@ export function NodeEditor({
 
   const handleLabelChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
-      onChange(node.id, {
-        label: e.target.value,
-        data: { ...nodeDataRef.current, label: e.target.value },
-      })
+      const val = e.target.value
+      setLocalLabel(val)
+      setIsLabelEditing(true)
+
+      if (labelTimeoutRef.current) clearTimeout(labelTimeoutRef.current)
+
+      labelTimeoutRef.current = setTimeout(() => {
+        onChange(node.id, {
+          label: val,
+          data: { ...nodeDataRef.current, label: val },
+        })
+        setIsLabelEditing(false)
+      }, INPUT_DEBOUNCE_DELAY)
     },
     [node.id, onChange]
   )
@@ -160,7 +189,7 @@ export function NodeEditor({
 
       <div className="form-group">
         <label>Label</label>
-        <input className="input-field" value={node.data.label} onChange={handleLabelChange} />
+        <input className="input-field" value={localLabel} onChange={handleLabelChange} />
       </div>
 
       <DescriptionEditor
