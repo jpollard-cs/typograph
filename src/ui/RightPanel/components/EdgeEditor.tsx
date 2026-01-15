@@ -92,11 +92,26 @@ export function EdgeEditor({ edge, onChange }: EdgeEditorProps) {
 
       labelTimeoutRef.current = setTimeout(() => {
         onChange(edge.id, { label: val })
-        setIsLabelEditing(false)
+        // Don't set isLabelEditing = false here anymore
       }, INPUT_DEBOUNCE_DELAY)
     },
     [edge.id, onChange]
   )
+
+  const handleLabelFocus = useCallback(() => {
+    setIsLabelEditing(true)
+  }, [])
+
+  const handleLabelBlur = useCallback(() => {
+    // Clear any pending debounce
+    if (labelTimeoutRef.current) {
+      clearTimeout(labelTimeoutRef.current)
+      labelTimeoutRef.current = null
+    }
+    // Flush current value to parent
+    onChange(edge.id, { label: localLabel })
+    setIsLabelEditing(false)
+  }, [localLabel, edge.id, onChange])
 
   // Edge comes from ReactFlow format (stroke/strokeWidth) but we need to map to domain format (color/width)
   // Arrow direction is stored in edge.data.arrowDirection for SmartEdge
@@ -147,6 +162,8 @@ export function EdgeEditor({ edge, onChange }: EdgeEditorProps) {
           className="input-field"
           value={localLabel}
           onChange={handleLabelChange}
+          onFocus={handleLabelFocus}
+          onBlur={handleLabelBlur}
           placeholder="Edge label..."
         />
       </div>

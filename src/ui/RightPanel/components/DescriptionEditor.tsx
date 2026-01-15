@@ -52,11 +52,26 @@ export function DescriptionEditor({ value, onChange, doc }: DescriptionEditorPro
       // Debounce the onChange call
       timeoutRef.current = setTimeout(() => {
         onChange(newValue)
-        setIsEditing(false)
+        // Don't set isEditing = false here anymore
       }, DEBOUNCE_DELAY)
     },
     [onChange]
   )
+
+  const handleFocus = useCallback(() => {
+    setIsEditing(true)
+  }, [])
+
+  const handleBlur = useCallback(() => {
+    // Clear any pending debounce
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current)
+      timeoutRef.current = null
+    }
+    // Flush current value to parent
+    onChange(localValue)
+    setIsEditing(false)
+  }, [localValue, onChange])
 
   // Cleanup timeout on unmount
   useEffect(() => {
@@ -99,6 +114,8 @@ export function DescriptionEditor({ value, onChange, doc }: DescriptionEditorPro
           padding={10}
           className="code-editor"
           textareaClassName="code-editor-textarea"
+          onFocus={handleFocus}
+          onBlur={handleBlur}
           onKeyUp={(e) => {
             // Update cursor position state
             const target = e.target as HTMLTextAreaElement

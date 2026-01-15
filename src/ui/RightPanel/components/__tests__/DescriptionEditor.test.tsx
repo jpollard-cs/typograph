@@ -24,12 +24,22 @@ vi.mock('../../../MermaidDiagram', () => ({
 
 // Mock Editor to expose underlying interactions
 vi.mock('react-simple-code-editor', () => ({
-  default: ({ value, onValueChange, onKeyUp, onClick, textareaClassName }: any) => (
+  default: ({
+    value,
+    onValueChange,
+    onFocus,
+    onBlur,
+    onKeyUp,
+    onClick,
+    textareaClassName,
+  }: any) => (
     <textarea
       data-testid="code-editor"
       className={textareaClassName}
       value={value}
       onChange={(e) => onValueChange(e.target.value)}
+      onFocus={onFocus}
+      onBlur={onBlur}
       onKeyUp={onKeyUp}
       onClick={onClick}
     />
@@ -167,6 +177,7 @@ Text outside
     expect(textarea).toHaveValue('External Update')
 
     // 2. Start editing (sets isEditing = true)
+    fireEvent.focus(textarea) // Trigger focus to set isEditing
     fireEvent.change(textarea, { target: { value: 'User Typing' } })
     expect(textarea).toHaveValue('User Typing') // Local update matches
 
@@ -174,9 +185,9 @@ Text outside
     rerender(<DescriptionEditor value="External Conflict" onChange={onChange} doc={mockDoc} />)
     expect(textarea).toHaveValue('User Typing') // Should NOT be 'External Conflict'
 
-    // 4. Finish editing (wait for debounce)
-    vi.advanceTimersByTime(DEBOUNCE_DELAY)
-    // isEditing should now be false (onChange called)
+    // 4. Finish editing (blur the input)
+    fireEvent.blur(textarea)
+    // isEditing should now be false (onChange called immediately on blur)
     expect(onChange).toHaveBeenCalledWith('User Typing')
 
     // 5. External update AFTER editing -> should update again
