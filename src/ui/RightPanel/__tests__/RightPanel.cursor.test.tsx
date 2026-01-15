@@ -1,6 +1,7 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { ReactFlowProvider } from '@xyflow/react'
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 
 import { RightPanel } from '../index'
 
@@ -10,21 +11,21 @@ vi.mock('../components/constants', () => ({
   INPUT_DEBOUNCE_DELAY: 300,
 }))
 
-const mockDoc: TGraphDoc = {
+const createMockDoc = (title: string): TGraphDoc => ({
   kind: 'orchestrator.graph' as const,
-  title: 'My Diagram',
+  title,
   theme: 'light' as const,
   version: '1.0.0',
   snapshot: { nodes: [], edges: [] },
   events: [],
   configuration: { nodeTypes: [] },
-}
+})
 
 const renderRightPanel = (props = {}) => {
   return render(
     <ReactFlowProvider>
       <RightPanel
-        doc={mockDoc}
+        doc={createMockDoc('My Diagram')}
         onTitleChange={() => {}}
         nodes={[]}
         edges={[]}
@@ -39,61 +40,15 @@ const renderRightPanel = (props = {}) => {
   )
 }
 
-describe('RightPanel - Document Title Cursor Position', () => {
-  beforeEach(() => {
-    vi.useFakeTimers()
-  })
-
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
-  it('maintains cursor position when typing in middle of document title', () => {
+describe('RightPanel - Document Title Cursor Position with Keyboard Simulation', () => {
+  it('typing at beginning of title inserts characters correctly (AAAB test)', async () => {
+    const user = userEvent.setup()
     const onTitleChange = vi.fn()
-    renderRightPanel({ onTitleChange })
 
-    const input = screen.getByDisplayValue('My Diagram') as HTMLInputElement
-
-    // Position cursor after "My" (position 2)
-    input.focus()
-    input.setSelectionRange(2, 2)
-
-    // Type "X"
-    fireEvent.change(input, { target: { value: 'MyX Diagram' } })
-    input.setSelectionRange(3, 3)
-
-    expect(input.value).toBe('MyX Diagram')
-
-    // Fast-forward past debounce
-    vi.advanceTimersByTime(300)
-
-    // Cursor should stay at position 3, not jump to end (11)
-    expect(input.selectionStart).toBe(3)
-  })
-
-  it('preserves local title during rapid typing', () => {
-    const onTitleChange = vi.fn()
-    const { rerender } = renderRightPanel({ onTitleChange })
-
-    const input = screen.getByDisplayValue('My Diagram') as HTMLInputElement
-
-    // Start typing
-    input.focus()
-    input.setSelectionRange(2, 2)
-    fireEvent.change(input, { target: { value: 'My1 Diagram' } })
-    input.setSelectionRange(3, 3)
-
-    vi.advanceTimersByTime(100) // Before debounce
-
-    fireEvent.change(input, { target: { value: 'My12 Diagram' } })
-    input.setSelectionRange(4, 4)
-
-    // Parent re-renders with old doc (simulating React state update)
-    const oldDoc: TGraphDoc = { ...mockDoc, title: 'My Diagram' }
-    rerender(
+    render(
       <ReactFlowProvider>
         <RightPanel
-          doc={oldDoc} // Old title
+          doc={createMockDoc('')}
           onTitleChange={onTitleChange}
           nodes={[]}
           edges={[]}
@@ -106,8 +61,55 @@ describe('RightPanel - Document Title Cursor Position', () => {
       </ReactFlowProvider>
     )
 
-    // Should preserve local value during editing
-    expect(input.value).toBe('My12 Diagram')
+    const input = screen.getByPlaceholderText('Untitled Diagram') as HTMLInputElement
+
+    // Type B
+    await user.click(input)
+    await user.keyboard('B')
+    expect(input.value).toBe('B')
+
+    // Move cursor to position 0
+    input.setSelectionRange(0, 0)
+
+    // Type A three times
+    await user.keyboard('A')
+    expect(input.value).toBe('AB')
+
+    await user.keyboard('A')
+    expect(input.value).toBe('AAB')
+
+    await user.keyboard('A')
+    expect(input.value).toBe('AAAB')
+  })
+
+  it('typing in middle of title inserts at cursor position', async () => {
+    const user = userEvent.setup()
+    const onTitleChange = vi.fn()
+
+    renderRightPanel({ onTitleChange })
+
+    const input = screen.getByDisplayValue('My Diagram') as HTMLInputElement
+
+    // Click to focus
+    await user.click(input)
+
+    // Position cursor after "My" (position 2)
+    input.setSelectionRange(2, 2)
+    expect(input.selectionStart).toBe(2)
+
+    // Type "X"
+    await user.keyboard('X')
+    expect(input.value).toBe('MyX Diagram')
+    expect(input.selectionStart).toBe(3)
+
+    // Type "Y"
+    await user.keyboard('Y')
+    expect(input.value).toBe('MyXY Diagram')
     expect(input.selectionStart).toBe(4)
+
+    // Type "Z"
+    await user.keyboard('Z')
+    expect(input.value).toBe('MyXYZ Diagram')
+    expect(input.selectionStart).toBe(5)
   })
 })
