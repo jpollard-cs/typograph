@@ -48,7 +48,19 @@ export function LandingBackground() {
 
       draw() {
         if (!ctx) return
-        ctx.fillStyle = 'rgba(100, 116, 139, 0.5)' // Slate-500 equivalent
+
+        // Create a radial gradient for glow effect
+        const gradient = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.size * 3)
+        gradient.addColorStop(0, 'rgba(34, 197, 94, 0.8)')
+        gradient.addColorStop(0.5, 'rgba(34, 197, 94, 0.3)')
+        gradient.addColorStop(1, 'rgba(34, 197, 94, 0)')
+        ctx.fillStyle = gradient
+        ctx.beginPath()
+        ctx.arc(this.x, this.y, this.size * 3, 0, Math.PI * 2)
+        ctx.fill()
+
+        // Draw the core particle
+        ctx.fillStyle = 'rgba(74, 222, 128, 1)'
         ctx.beginPath()
         ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2)
         ctx.fill()
@@ -89,8 +101,11 @@ export function LandingBackground() {
 
           if (distance < connectionDistance) {
             const opacity = 1 - distance / connectionDistance
-            ctx.strokeStyle = `rgba(100, 116, 139, ${opacity * 0.2})`
+            // Use a brighter green with glow
+            ctx.strokeStyle = `rgba(34, 197, 94, ${opacity * 0.6})`
             ctx.lineWidth = 1
+            ctx.shadowColor = 'rgba(34, 197, 94, 0.5)'
+            ctx.shadowBlur = 10
             ctx.beginPath()
             ctx.moveTo(particles[i].x, particles[i].y)
             ctx.lineTo(particles[j].x, particles[j].y)
@@ -105,14 +120,19 @@ export function LandingBackground() {
 
         if (distance < mouseDistance) {
           const opacity = 1 - distance / mouseDistance
-          ctx.strokeStyle = `rgba(22, 163, 74, ${opacity * 0.4})` // Green accent
+          ctx.strokeStyle = `rgba(34, 197, 94, ${opacity * 0.6})`
           ctx.lineWidth = 1
+          ctx.shadowColor = 'rgba(34, 197, 94, 0.5)'
+          ctx.shadowBlur = 10
           ctx.beginPath()
           ctx.moveTo(particles[i].x, particles[i].y)
           ctx.lineTo(mouse.x, mouse.y)
           ctx.stroke()
         }
       }
+
+      // Reset shadow after drawing lines
+      ctx.shadowBlur = 0
     }
 
     function handleResize() {
@@ -146,6 +166,7 @@ export function LandingBackground() {
         <div className="blob blob-1"></div>
         <div className="blob blob-2"></div>
         <div className="blob blob-3"></div>
+        <div className="blob blob-4"></div>
       </div>
       <canvas ref={canvasRef} className="constellation-canvas" />
     </div>

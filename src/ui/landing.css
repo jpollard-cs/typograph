@@ -1,7 +1,7 @@
 .landing-page {
   min-height: 100vh;
-  background: linear-gradient(135deg, #fcfbfa 0%, #f0f4f8 100%);
-  color: #1a1a1a;
+  background: linear-gradient(135deg, #0a0a0f 0%, #0d1117 100%);
+  color: #e6edf3;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   display: flex;
   flex-direction: column;
@@ -19,7 +19,7 @@
   z-index: 0;
   pointer-events: none; /* Let clicks pass through */
   overflow: hidden;
-  background: #fcfbfa;
+  background: #0a0a0f;
 }
 
 /* Constellation Canvas */
@@ -55,7 +55,7 @@
   right: -10%;
   width: 50vw;
   height: 50vw;
-  background: radial-gradient(circle, rgba(22, 163, 74, 0.3) 0%, rgba(22, 163, 74, 0) 70%);
+  background: radial-gradient(circle, rgba(34, 197, 94, 0.4) 0%, rgba(34, 197, 94, 0) 70%);
   animation-delay: 0s;
 }
 
@@ -64,7 +64,7 @@
   left: -10%;
   width: 60vw;
   height: 60vw;
-  background: radial-gradient(circle, rgba(37, 99, 235, 0.25) 0%, rgba(37, 99, 235, 0) 70%);
+  background: radial-gradient(circle, rgba(96, 165, 250, 0.35) 0%, rgba(96, 165, 250, 0) 70%);
   animation-delay: -5s;
 }
 
@@ -75,10 +75,19 @@
   height: 40vw;
   background: radial-gradient(
     circle,
-    rgba(236, 72, 153, 0.15) 0%,
-    rgba(236, 72, 153, 0) 70%
+    rgba(244, 114, 182, 0.3) 0%,
+    rgba(244, 114, 182, 0) 70%
   ); /* Pink hint */
   animation-delay: -10s;
+}
+
+.blob-4 {
+  top: 60%;
+  right: 20%;
+  width: 35vw;
+  height: 35vw;
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.25) 0%, rgba(168, 85, 247, 0) 70%);
+  animation-delay: -15s;
 }
 
 @keyframes float-blob {
@@ -115,23 +124,24 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: white;
-  border: 1px solid #e2e8f0;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 20px;
-  color: #475569;
+  color: #94a3b8;
   text-decoration: none;
   transition: all 0.2s ease;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 0 20px rgba(34, 197, 94, 0.1);
 }
 
 .github-icon-link:hover {
-  background: #f8fafc;
-  border-color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(34, 197, 94, 0.3);
   transform: scale(1.05);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+  color: #22c55e;
+  box-shadow: 0 0 30px rgba(34, 197, 94, 0.2);
 }
 
 .github-icon-link:active {
@@ -169,7 +179,7 @@
 
 .hero p {
   font-size: 20px;
-  color: #64748b;
+  color: #94a3b8;
   max-width: 600px;
   margin-bottom: 40px;
   line-height: 1.6;
@@ -181,7 +191,7 @@
 }
 
 .btn-primary {
-  background: #16a34a;
+  background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
   color: white;
   padding: 16px 32px;
   border-radius: 12px;
@@ -192,22 +202,30 @@
   transition:
     transform 0.2s,
     box-shadow 0.2s;
-  box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3);
+  box-shadow:
+    0 4px 15px rgba(34, 197, 94, 0.4),
+    0 0 40px rgba(34, 197, 94, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  animation: glow-pulse 3s ease-in-out infinite;
 }
 
 .btn-primary:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 16px rgba(22, 163, 74, 0.4);
+  box-shadow:
+    0 8px 25px rgba(34, 197, 94, 0.5),
+    0 0 60px rgba(34, 197, 94, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  animation: none; /* Stop pulse on hover, use the static enhanced glow instead */
 }
 
 .btn-outline {
   background: transparent;
-  color: #475569;
+  color: #94a3b8;
   padding: 16px 32px;
   border-radius: 12px;
   font-size: 18px;
   font-weight: 600;
-  border: 2px solid #e2e8f0;
+  border: 2px solid rgba(255, 255, 255, 0.15);
   cursor: pointer;
   transition: all 0.2s;
   text-decoration: none;
@@ -215,9 +233,10 @@
 }
 
 .btn-outline:hover {
-  border-color: #cbd5e1;
-  color: #1e293b;
-  background: white;
+  border-color: rgba(34, 197, 94, 0.5);
+  color: #22c55e;
+  background: rgba(34, 197, 94, 0.1);
+  box-shadow: 0 0 20px rgba(34, 197, 94, 0.15);
 }
 
 .features {
@@ -236,19 +255,23 @@
 .feature-card {
   flex: 0 1 340px;
   max-width: 380px;
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(10px);
+  background: rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(20px);
   padding: 30px;
   border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 4px 20px rgba(0, 0, 0, 0.3),
+    0 0 40px rgba(34, 197, 94, 0.03);
   transition: all 0.3s ease;
 }
 
 .feature-card:hover {
   transform: translateY(-8px);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.08);
-  border-color: rgba(22, 163, 74, 0.2);
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.4),
+    0 0 60px rgba(34, 197, 94, 0.1);
+  border-color: rgba(34, 197, 94, 0.3);
 }
 
 .feature-icon {
@@ -256,7 +279,8 @@
   margin-bottom: 20px;
   display: inline-block;
   padding: 12px;
-  background: #f0fdf4;
+  background: rgba(34, 197, 94, 0.1);
+  box-shadow: 0 0 20px rgba(34, 197, 94, 0.15);
   border-radius: 12px;
 }
 
@@ -271,21 +295,22 @@
 .feature-card h3 {
   font-size: 20px;
   margin-bottom: 12px;
-  color: #1e293b;
+  color: #f1f5f9;
 }
 
 .feature-card p {
-  color: #64748b;
+  color: #94a3b8;
   line-height: 1.5;
 }
 
 .feature-card code {
-  background: rgba(22, 163, 74, 0.1);
-  color: #16a34a;
+  background: rgba(34, 197, 94, 0.15);
+  color: #4ade80;
   padding: 2px 6px;
   border-radius: 4px;
   font-family: 'Courier New', monospace;
   font-size: 0.9em;
+  box-shadow: 0 0 10px rgba(34, 197, 94, 0.1);
 }
 
 .footer {
@@ -295,6 +320,36 @@
   font-size: 14px;
   position: relative;
   z-index: 1;
+}
+
+/* Artistic Glow Effects */
+.glow-text {
+  text-shadow:
+    0 0 10px rgba(34, 197, 94, 0.5),
+    0 0 20px rgba(34, 197, 94, 0.3),
+    0 0 40px rgba(34, 197, 94, 0.1);
+}
+
+.glow-border {
+  box-shadow:
+    0 0 5px rgba(34, 197, 94, 0.3),
+    0 0 10px rgba(34, 197, 94, 0.2),
+    0 0 20px rgba(34, 197, 94, 0.1);
+}
+
+/* Subtle animated glow pulse for primary button */
+@keyframes glow-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 4px 15px rgba(34, 197, 94, 0.4),
+      0 0 40px rgba(34, 197, 94, 0.2);
+  }
+  50% {
+    box-shadow:
+      0 4px 20px rgba(34, 197, 94, 0.5),
+      0 0 60px rgba(34, 197, 94, 0.3);
+  }
 }
 
 /* Mobile Responsive Styles */
