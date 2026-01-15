@@ -107,11 +107,26 @@ export function RightPanel({
 
       titleTimeoutRef.current = setTimeout(() => {
         onTitleChange(val)
-        setIsTitleEditing(false)
+        // Don't set isTitleEditing = false here anymore
       }, INPUT_DEBOUNCE_DELAY)
     },
     [onTitleChange]
   )
+
+  const handleTitleFocus = useCallback(() => {
+    setIsTitleEditing(true)
+  }, [])
+
+  const handleTitleBlur = useCallback(() => {
+    // Clear any pending debounce
+    if (titleTimeoutRef.current) {
+      clearTimeout(titleTimeoutRef.current)
+      titleTimeoutRef.current = null
+    }
+    // Flush current value to parent
+    onTitleChange(localTitle)
+    setIsTitleEditing(false)
+  }, [localTitle, onTitleChange])
 
   // Internal panel state for when not controlled externally
   const [internalMode, setInternalMode] = useState<PanelMode>('hidden')
@@ -237,6 +252,8 @@ export function RightPanel({
               className="input-field"
               value={localTitle}
               onChange={handleTitleChange}
+              onFocus={handleTitleFocus}
+              onBlur={handleTitleBlur}
               placeholder="Untitled Diagram"
             />
           </div>
@@ -432,6 +449,8 @@ export function RightPanel({
                 className="input-field"
                 value={localTitle}
                 onChange={handleTitleChange}
+                onFocus={handleTitleFocus}
+                onBlur={handleTitleBlur}
                 placeholder="Untitled Diagram"
               />
             </div>
