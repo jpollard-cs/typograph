@@ -1,8 +1,6 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
 
@@ -171,13 +169,13 @@ jobs:
       - run: pnpm run test:ci
 
   e2e:
-    name: E2E Tests (Shard ${{ matrix.shardIndex }}/${{ strategy.job-total }})
+    name: E2E Tests (Shard ${{ matrix.shardIndex }}/5)
     runs-on: ubuntu-latest
     needs: [install]
     strategy:
       fail-fast: false
       matrix:
-        shardIndex: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+        shardIndex: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
       
@@ -198,7 +196,7 @@ jobs:
         run: pnpm exec playwright install --with-deps
       
       - name: Run Playwright tests
-        run: pnpm exec playwright test --shard=${{ matrix.shardIndex }}/${{ strategy.job-total }}
+        run: pnpm exec playwright test --shard=${{ matrix.shardIndex }}/5
       
       - uses: actions/upload-artifact@v4
         if: always()
