@@ -115,8 +115,13 @@ export function LandingPage({ onLaunch }: Props) {
         </div>
       </section>
 
-      <footer className="footer">
-        <p>Built with React Flow, Vite, Mermaid and ❤️.</p>
+      <footer className="tron-footer">
+        <div className="tron-grid"></div>
+        <div className="tron-horizon"></div>
+        <div className="tron-scanline"></div>
+        <div className="footer-content">
+          <p>Built with React Flow, Vite, Mermaid and ❤️.</p>
+        </div>
       </footer>
     </div>
   )
