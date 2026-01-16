@@ -14,6 +14,14 @@ export function LandingBackground() {
     let height = window.innerHeight
     let animationFrameId: number
 
+    // Detect if device can handle enhanced effects
+    // Use desktop, high DPR, and not a mobile device as indicators
+    const isHighPerformanceDevice = width >= 1024 && window.devicePixelRatio >= 1.5
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+      navigator.userAgent
+    )
+    const useEnhancedEffects = isHighPerformanceDevice && !isMobile
+
     // Configuration - reduce particles on smaller screens for better performance
     const particleCount = width < 768 ? 40 : 60
     const connectionDistance = 150
@@ -50,7 +58,26 @@ export function LandingBackground() {
       draw() {
         if (!ctx) return
 
-        // Draw just the core particle - much faster than gradients
+        // On high-performance devices, use gradient glow for beautiful effect
+        if (useEnhancedEffects) {
+          const gradient = ctx.createRadialGradient(
+            this.x,
+            this.y,
+            0,
+            this.x,
+            this.y,
+            this.size * 3
+          )
+          gradient.addColorStop(0, 'rgba(34, 197, 94, 0.8)')
+          gradient.addColorStop(0.5, 'rgba(34, 197, 94, 0.3)')
+          gradient.addColorStop(1, 'rgba(34, 197, 94, 0)')
+          ctx.fillStyle = gradient
+          ctx.beginPath()
+          ctx.arc(this.x, this.y, this.size * 3, 0, Math.PI * 2)
+          ctx.fill()
+        }
+
+        // Draw the core particle
         ctx.fillStyle = 'rgba(74, 222, 128, 0.8)'
         ctx.beginPath()
         ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2)
@@ -84,8 +111,13 @@ export function LandingBackground() {
     function connectParticles() {
       if (!ctx) return
 
-      // Remove expensive shadow effects for better performance
       ctx.lineWidth = 1
+
+      // On high-performance devices, add subtle glow to lines
+      if (useEnhancedEffects) {
+        ctx.shadowColor = 'rgba(34, 197, 94, 0.4)'
+        ctx.shadowBlur = 8
+      }
 
       for (let i = 0; i < particles.length; i++) {
         for (let j = i + 1; j < particles.length; j++) {
@@ -118,6 +150,12 @@ export function LandingBackground() {
             ctx.stroke()
           }
         }
+      }
+
+      // Reset shadow after drawing
+      if (useEnhancedEffects) {
+        ctx.shadowBlur = 0
+        ctx.shadowColor = 'transparent'
       }
     }
 
