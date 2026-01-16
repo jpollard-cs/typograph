@@ -1,11 +1,39 @@
 import { LandingBackground } from './LandingBackground'
 import './landing.css'
+import { useEffect } from 'react'
 
 type Props = {
   onLaunch: () => void
 }
 
 export function LandingPage({ onLaunch }: Props) {
+  useEffect(() => {
+    const handleScroll = () => {
+      const scrollY = window.scrollY
+      const background = document.querySelector('.landing-background') as HTMLElement
+      const tronGrid = document.querySelector('.tron-grid') as HTMLElement
+      const tronHorizon = document.querySelector('.tron-horizon') as HTMLElement
+
+      if (background) {
+        // Parallax: background moves slower (30% of scroll speed)
+        background.style.transform = `translateY(${scrollY * 0.3}px)`
+      }
+
+      if (tronGrid) {
+        // Tron grid moves slightly faster to enhance depth
+        tronGrid.style.transform = `perspective(800px) rotateX(75deg) translateY(${-scrollY * 0.15}px)`
+      }
+
+      if (tronHorizon) {
+        // Horizon glow also moves slightly
+        tronHorizon.style.transform = `translateY(${-scrollY * 0.1}px)`
+      }
+    }
+
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [])
+
   return (
     <div className="landing-page">
       <LandingBackground />
