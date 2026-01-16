@@ -387,7 +387,7 @@ function SceneController() {
     <>
       <TronGrid />
       <Scanline waveformActive={waveformActive} />
-      <FloatingParticles count={100} />
+      <FloatingParticles count={200} />
     </>
   )
 }
