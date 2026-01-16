@@ -1,6 +1,6 @@
 .landing-page {
   min-height: 100vh;
-  background: transparent;
+  background: #0a0a0f; /* Match body background to prevent white space when scrolling */
   color: #e6edf3;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   display: flex;
@@ -15,7 +15,6 @@ body {
   background: #0a0a0f;
   overflow-x: hidden;
   overscroll-behavior: none; /* Prevent bounce/over-scroll */
-  height: 100%;
   margin: 0;
   padding: 0;
 }
