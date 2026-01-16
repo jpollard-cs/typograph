@@ -133,6 +133,7 @@ export function LandingBackground() {
 
       // Reset shadow after drawing lines
       ctx.shadowBlur = 0
+      ctx.shadowColor = 'transparent'
     }
 
     function handleResize() {
