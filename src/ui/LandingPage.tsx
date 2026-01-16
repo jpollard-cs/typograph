@@ -28,7 +28,7 @@ export function LandingPage({ onLaunch }: Props) {
       window.innerWidth < 768 ||
       /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
 
-    // Reduce parallax intensity by 20% on mobile for more subtle effect
+    // Mobile parallax is 20% less intense than 0.8, resulting in 0.64 (0.8 * 0.8)
     const parallaxScale = isMobile ? 0.64 : 1.0
 
     const handleScroll = () => {
