@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 
 import { LandingBackground } from './LandingBackground'
 import './landing.css'
@@ -7,27 +7,37 @@ type Props = {
   onLaunch: () => void
 }
 
+// Constants for parallax and perspective to match CSS
+const TRON_PERSPECTIVE_PX = 800
+const TRON_ROTATION_DEG = 75
+
 export function LandingPage({ onLaunch }: Props) {
+  const backgroundRef = useRef<HTMLElement | null>(null)
+  const tronGridRef = useRef<HTMLElement | null>(null)
+  const tronHorizonRef = useRef<HTMLElement | null>(null)
+
   useEffect(() => {
+    // Cache DOM queries once
+    backgroundRef.current = document.querySelector('.landing-background')
+    tronGridRef.current = document.querySelector('.tron-grid')
+    tronHorizonRef.current = document.querySelector('.tron-horizon')
+
     const handleScroll = () => {
       const scrollY = window.scrollY
-      const background = document.querySelector('.landing-background') as HTMLElement
-      const tronGrid = document.querySelector('.tron-grid') as HTMLElement
-      const tronHorizon = document.querySelector('.tron-horizon') as HTMLElement
 
-      if (background) {
+      if (backgroundRef.current) {
         // Parallax: background moves slower (30% of scroll speed)
-        background.style.transform = `translateY(${scrollY * 0.3}px)`
+        backgroundRef.current.style.transform = `translateY(${scrollY * 0.3}px)`
       }
 
-      if (tronGrid) {
+      if (tronGridRef.current) {
         // Tron grid moves slightly faster to enhance depth
-        tronGrid.style.transform = `perspective(800px) rotateX(75deg) translateY(${-scrollY * 0.15}px)`
+        tronGridRef.current.style.transform = `perspective(${TRON_PERSPECTIVE_PX}px) rotateX(${TRON_ROTATION_DEG}deg) translateY(${-scrollY * 0.15}px)`
       }
 
-      if (tronHorizon) {
+      if (tronHorizonRef.current) {
         // Horizon glow also moves slightly
-        tronHorizon.style.transform = `translateY(${-scrollY * 0.1}px)`
+        tronHorizonRef.current.style.transform = `translateY(${-scrollY * 0.1}px)`
       }
     }
 
