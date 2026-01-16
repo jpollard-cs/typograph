@@ -851,6 +851,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 top: 0;
                 left: 0;
                 right: 0;
+                z-index: 3000;
             }
             
             .menu-overlay {
