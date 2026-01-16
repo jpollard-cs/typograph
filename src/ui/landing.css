@@ -335,7 +335,7 @@ body {
   bottom: 0;
   left: -50%;
   width: 200%;
-  height: 300px; /* Much smaller, contained in footer */
+  height: 600px; /* Contained in footer with depth */
   background:
     repeating-linear-gradient(
       to bottom,
@@ -404,7 +404,7 @@ body {
     opacity: 1;
   }
   100% {
-    bottom: 200px;
+    bottom: 400px;
     opacity: 0;
   }
 }
@@ -519,7 +519,7 @@ body {
   }
 
   .tron-grid {
-    height: 200px; /* Smaller on mobile */
+    height: 400px; /* Smaller on mobile */
   }
 
   .tron-horizon {
