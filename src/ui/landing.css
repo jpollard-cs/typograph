@@ -12,7 +12,7 @@
 /* Ensure no white space shows on over-scroll */
 html,
 body {
-  background: #0a0a0f;
+  background: #0a0a0f !important; /* Override theme.css for landing page */
   overflow-x: hidden;
   overscroll-behavior: none; /* Prevent bounce/over-scroll */
   margin: 0;
