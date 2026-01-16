@@ -1,6 +1,7 @@
+import { useEffect } from 'react'
+
 import { LandingBackground } from './LandingBackground'
 import './landing.css'
-import { useEffect } from 'react'
 
 type Props = {
   onLaunch: () => void
