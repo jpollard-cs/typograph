@@ -342,6 +342,7 @@ function SceneController() {
   const [waveformActive, setWaveformActive] = useState(false)
   const lastCycleStart = useRef(0)
   const currentCycleHasWaveform = useRef(false)
+  const cameraInitialized = useRef(false)
 
   // Track cycle and decide waveform on/off at cycle start
   useFrame((state) => {
@@ -359,8 +360,11 @@ function SceneController() {
       setWaveformActive(shouldHaveWaveform)
     }
     
-    // Make camera look toward the horizon
-    state.camera.lookAt(0, 0, -50)
+    // Set camera look-at once on initialization
+    if (!cameraInitialized.current) {
+      state.camera.lookAt(0, 0, -50)
+      cameraInitialized.current = true
+    }
   })
 
   return (
