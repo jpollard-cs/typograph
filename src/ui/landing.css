@@ -7,6 +7,7 @@
   flex-direction: column;
   position: relative;
   overflow-x: hidden;
+  overflow-y: auto;
 }
 
 /* Background Container */
@@ -319,7 +320,7 @@
   position: relative;
   min-height: 200px;
   background: linear-gradient(to bottom, #0a0a0f 0%, #0d1117 100%);
-  overflow: visible; /* Allow grid to extend beyond footer */
+  overflow: hidden; /* Prevent grid from extending beyond footer */
 }
 
 /* The perspective grid floor - improved depth and visibility */

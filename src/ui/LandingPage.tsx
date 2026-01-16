@@ -22,24 +22,36 @@ export function LandingPage({ onLaunch }: Props) {
     tronGridRef.current = document.querySelector('.tron-grid')
     tronHorizonRef.current = document.querySelector('.tron-horizon')
 
+    // Detect mobile devices - use viewport width as primary indicator
+    // User agent check is a fallback for edge cases
+    const isMobile =
+      window.innerWidth < 768 ||
+      /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
+
+    // Reduce parallax intensity by 20% on mobile for more subtle effect
+    const parallaxScale = isMobile ? 0.8 : 1.0
+
     const handleScroll = () => {
       const scrollY = window.scrollY
 
       if (backgroundRef.current) {
-        // Parallax: background moves slower (30% of scroll speed)
-        backgroundRef.current.style.transform = `translateY(${scrollY * 0.3}px)`
+        // Parallax: background moves slower (30% of scroll speed, 24% on mobile)
+        backgroundRef.current.style.transform = `translateY(${scrollY * 0.3 * parallaxScale}px)`
       }
 
       if (tronGridRef.current) {
-        // Tron grid moves slightly faster to enhance depth
-        tronGridRef.current.style.transform = `perspective(${TRON_PERSPECTIVE_PX}px) rotateX(${TRON_ROTATION_DEG}deg) translateY(${-scrollY * 0.15}px)`
+        // Tron grid moves slightly faster to enhance depth (15% on desktop, 12% on mobile)
+        tronGridRef.current.style.transform = `perspective(${TRON_PERSPECTIVE_PX}px) rotateX(${TRON_ROTATION_DEG}deg) translateY(${-scrollY * 0.15 * parallaxScale}px)`
       }
 
       if (tronHorizonRef.current) {
-        // Horizon glow also moves slightly
-        tronHorizonRef.current.style.transform = `translateY(${-scrollY * 0.1}px)`
+        // Horizon glow also moves slightly (10% on desktop, 8% on mobile)
+        tronHorizonRef.current.style.transform = `translateY(${-scrollY * 0.1 * parallaxScale}px)`
       }
     }
+
+    // Initial call to set up parallax after elements are available
+    requestAnimationFrame(handleScroll)
 
     window.addEventListener('scroll', handleScroll, { passive: true })
     return () => window.removeEventListener('scroll', handleScroll)
