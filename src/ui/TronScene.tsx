@@ -71,33 +71,9 @@ function Scanline({
   waveformActive: boolean
 }) {
   const lineRef = useRef<THREE.Line>(null)
-  const [waveformData, setWaveformData] = useState<number[]>([])
 
   // Number of points along the scanline
   const NUM_POINTS = 128
-
-  // Generate random waveform when activated
-  useEffect(() => {
-    if (waveformActive) {
-      const newWaveform: number[] = []
-      // Random frequency and phase for variety
-      const freq1 = 0.1 + Math.random() * 0.2
-      const freq2 = 0.3 + Math.random() * 0.3
-      const phase = Math.random() * Math.PI * 2
-
-      for (let i = 0; i < NUM_POINTS; i++) {
-        const t = i / NUM_POINTS
-        const baseWave = Math.sin(t * Math.PI * 8 * freq1 + phase) * 0.8
-        const harmonic = Math.sin(t * Math.PI * 16 * freq2) * 0.3
-        const noise = (Math.random() - 0.5) * 0.2
-        newWaveform.push(baseWave + harmonic + noise)
-      }
-      setWaveformData(newWaveform)
-    } else {
-      // Clear waveform when deactivated - line becomes straight
-      setWaveformData([])
-    }
-  }, [waveformActive])
 
   // Create/update line geometry
   const lineGeometry = useMemo(() => {
@@ -117,20 +93,6 @@ function Scanline({
     geometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3))
     return geometry
   }, [])
-
-  // Update geometry when waveform changes
-  useEffect(() => {
-    if (!lineGeometry) return
-
-    const positions = lineGeometry.attributes.position.array as Float32Array
-
-    for (let i = 0; i < NUM_POINTS; i++) {
-      // Y position: 0 if no waveform, otherwise use waveform data
-      positions[i * 3 + 1] = waveformData.length > 0 ? waveformData[i] : 0
-    }
-
-    lineGeometry.attributes.position.needsUpdate = true
-  }, [waveformData, lineGeometry])
 
   const lineMaterial = useMemo(() => {
     return new THREE.LineBasicMaterial({
@@ -160,11 +122,32 @@ function Scanline({
     const opacity = 1 - Math.pow(t, 1.5) * 0.8
     ;(lineRef.current.material as THREE.LineBasicMaterial).opacity = opacity
 
-    // Pulse effect when waveform is active
+    // Update waveform animation in real-time
+    const positions = lineGeometry.attributes.position.array as Float32Array
+    
     if (waveformActive) {
+      // Evolving waveform - phase shifts over time for "alive" scanning effect
+      const time = state.clock.elapsedTime
+      for (let i = 0; i < NUM_POINTS; i++) {
+        const normalizedPos = i / NUM_POINTS
+        // Multiple sine waves with evolving phases create complex, animated waveform
+        const wave1 = Math.sin(normalizedPos * Math.PI * 8 + time * 2) * 0.6
+        const wave2 = Math.sin(normalizedPos * Math.PI * 16 + time * 3) * 0.3
+        const wave3 = Math.sin(normalizedPos * Math.PI * 12 + time * 1.5) * 0.2
+        positions[i * 3 + 1] = wave1 + wave2 + wave3
+      }
+      
+      // Pulse effect when waveform is active
       const pulse = Math.sin(state.clock.elapsedTime * 15) * 0.15 + 0.85
       ;(lineRef.current.material as THREE.LineBasicMaterial).opacity = opacity * pulse
+    } else {
+      // Straight line - reset all Y positions to 0
+      for (let i = 0; i < NUM_POINTS; i++) {
+        positions[i * 3 + 1] = 0
+      }
     }
+    
+    lineGeometry.attributes.position.needsUpdate = true
   })
 
   // Create the Line object
@@ -350,18 +333,23 @@ function HorizonGlow() {
 // ============================================
 function SceneController() {
   const [waveformActive, setWaveformActive] = useState(false)
-  const lastTriggerTime = useRef(0)
+  const lastCycleStart = useRef(0)
+  const currentCycleHasWaveform = useRef(false)
 
-  // Randomly trigger waveform every 10-18 seconds
+  // Track cycle and decide waveform on/off at cycle start
   useFrame((state) => {
-    const elapsed = state.clock.elapsedTime
-
-    if (!waveformActive && elapsed - lastTriggerTime.current > 10 + Math.random() * 8) {
-      setWaveformActive(true)
-      lastTriggerTime.current = elapsed
-
-      // Deactivate after 2.5 seconds
-      setTimeout(() => setWaveformActive(false), 2500)
+    const cycleTime = 8
+    const currentCycleStart = Math.floor(state.clock.elapsedTime / cycleTime) * cycleTime
+    
+    // Check if we're starting a new cycle
+    if (currentCycleStart !== lastCycleStart.current) {
+      lastCycleStart.current = currentCycleStart
+      
+      // Randomly decide if this cycle has a waveform (~1 in 15 seconds average)
+      // With 8-second cycles, this means roughly every 2nd cycle
+      const shouldHaveWaveform = Math.random() < 0.5
+      currentCycleHasWaveform.current = shouldHaveWaveform
+      setWaveformActive(shouldHaveWaveform)
     }
   })
 
