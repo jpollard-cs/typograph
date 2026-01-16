@@ -29,7 +29,7 @@
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.2.4",
-    "@react-three/drei": "^9.92.7",
+    "@react-three/drei": "10.7.7",
     "@react-three/fiber": "^9.5.0",
     "@xyflow/react": "^12.8.4",
     "class-variance-authority": "^0.7.1",
@@ -46,7 +46,7 @@
     "react-simple-code-editor": "^0.14.1",
     "remark-gfm": "^4.0.1",
     "tailwind-merge": "^3.4.0",
-    "three": "^0.160.0",
+    "three": "0.182.0",
     "y-indexeddb": "^9.0.12",
     "yjs": "^13.6.28",
     "zod": "^4.1.8"
@@ -63,7 +63,7 @@
     "@types/prismjs": "^1.26.5",
     "@types/react": "^19.1.13",
     "@types/react-dom": "^19.1.9",
-    "@types/three": "^0.160.0",
+    "@types/three": "0.182.0",
     "@vitejs/plugin-react": "^5.0.2",
     "autoprefixer": "^10.4.23",
     "commander": "^14.0.2",
