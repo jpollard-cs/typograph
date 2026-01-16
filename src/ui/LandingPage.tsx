@@ -22,10 +22,11 @@ export function LandingPage({ onLaunch }: Props) {
     tronGridRef.current = document.querySelector('.tron-grid')
     tronHorizonRef.current = document.querySelector('.tron-horizon')
 
-    // Detect mobile devices
+    // Detect mobile devices - use viewport width as primary indicator
+    // User agent check is a fallback for edge cases
     const isMobile =
-      /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
-      window.innerWidth < 768
+      window.innerWidth < 768 ||
+      /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
 
     // Reduce parallax intensity by 20% on mobile for more subtle effect
     const parallaxScale = isMobile ? 0.8 : 1.0
@@ -49,8 +50,8 @@ export function LandingPage({ onLaunch }: Props) {
       }
     }
 
-    // Initial call to set up parallax
-    handleScroll()
+    // Initial call to set up parallax after elements are available
+    requestAnimationFrame(handleScroll)
 
     window.addEventListener('scroll', handleScroll, { passive: true })
     return () => window.removeEventListener('scroll', handleScroll)
