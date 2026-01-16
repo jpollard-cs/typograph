@@ -325,64 +325,61 @@ body {
 .tron-footer {
   position: relative;
   min-height: 200px;
-  background: linear-gradient(to bottom, transparent 0%, #0a0a0f 30%, #0d1117 100%);
-  overflow: visible; /* Allow grid to extend beyond footer */
+  background: transparent; /* Allow particles to show through */
+  overflow: hidden; /* Keep grid contained within footer */
 }
 
 /* The perspective grid floor - improved depth and visibility */
 .tron-grid {
   position: absolute;
   bottom: 0;
-  left: -100%;
-  width: 300%; /* Wider for better perspective */
-  height: 800px; /* Taller to extend into distance */
-  background: 
-    /* Horizontal lines */
+  left: -50%;
+  width: 200%;
+  height: 300px; /* Much smaller, contained in footer */
+  background:
     repeating-linear-gradient(
       to bottom,
       transparent,
-      transparent 40px,
-      rgba(20, 184, 166, 0.4) 40px,
-      rgba(20, 184, 166, 0.4) 41px
+      transparent 30px,
+      rgba(20, 184, 166, 0.3) 30px,
+      rgba(20, 184, 166, 0.3) 31px
     ),
-    /* Vertical lines */
     repeating-linear-gradient(
-        to right,
-        transparent,
-        transparent 80px,
-        rgba(20, 184, 166, 0.3) 80px,
-        rgba(20, 184, 166, 0.3) 81px
-      );
-  transform: perspective(800px) rotateX(75deg); /* Steeper angle for better vanishing point */
+      to right,
+      transparent,
+      transparent 60px,
+      rgba(20, 184, 166, 0.2) 60px,
+      rgba(20, 184, 166, 0.2) 61px
+    );
+  transform: perspective(500px) rotateX(60deg);
   transform-origin: center top;
-  /* Improved fade: strong at bottom, fades toward vanishing point */
-  mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 60%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, black 20%, black 80%, transparent 100%);
   -webkit-mask-image: linear-gradient(
     to bottom,
     transparent 0%,
-    black 15%,
-    black 60%,
+    black 20%,
+    black 80%,
     transparent 100%
   );
-  filter: drop-shadow(0 0 4px rgba(20, 184, 166, 0.7));
-  z-index: 1; /* Above footer background, below footer content */
+  filter: drop-shadow(0 0 2px rgba(20, 184, 166, 0.5));
+  z-index: 1;
   pointer-events: none;
 }
 
 /* Horizon glow */
 .tron-horizon {
   position: absolute;
-  bottom: 200px; /* Position above the grid base */
+  bottom: 150px;
   left: 0;
   right: 0;
-  height: 150px;
+  height: 100px;
   background: radial-gradient(
-    ellipse 90% 60% at 50% 100%,
-    rgba(168, 85, 247, 0.5) 0%,
-    rgba(139, 92, 246, 0.25) 35%,
-    transparent 65%
+    ellipse 80% 50% at 50% 100%,
+    rgba(168, 85, 247, 0.4) 0%,
+    rgba(139, 92, 246, 0.2) 40%,
+    transparent 70%
   );
-  filter: blur(30px);
+  filter: blur(20px);
   z-index: 0;
 }
 
@@ -390,26 +387,25 @@ body {
 .tron-scanline {
   position: absolute;
   bottom: 0;
-  left: -100%;
-  width: 300%;
-  height: 3px;
-  background: linear-gradient(90deg, transparent 20%, #2dd4bf 50%, transparent 80%);
+  left: -50%;
+  width: 200%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #2dd4bf, transparent);
+  transform: perspective(500px) rotateX(60deg); /* STATIC transform matching grid */
   transform-origin: center top;
   animation: scanline 4s linear infinite;
-  filter: drop-shadow(0 0 8px #2dd4bf) drop-shadow(0 0 15px #2dd4bf);
-  z-index: 2; /* Above the grid */
+  filter: drop-shadow(0 0 4px #2dd4bf);
+  z-index: 2;
 }
 
 @keyframes scanline {
   0% {
     bottom: 0;
     opacity: 1;
-    transform: perspective(800px) rotateX(75deg) translateZ(0);
   }
   100% {
-    bottom: 600px; /* Travel further into "distance" */
+    bottom: 200px;
     opacity: 0;
-    transform: perspective(800px) rotateX(75deg) translateZ(-200px); /* Move into distance */
   }
 }
 
@@ -523,7 +519,7 @@ body {
   }
 
   .tron-grid {
-    height: 600px; /* Shorter on mobile but still extends into distance */
+    height: 200px; /* Smaller on mobile */
   }
 
   .tron-horizon {
