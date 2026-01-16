@@ -40,16 +40,6 @@ html {
   will-change: transform; /* Optimize for parallax */
 }
 
-/* Constellation Canvas */
-.constellation-canvas {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 2; /* Above blobs */
-}
-
 /* Mesh Gradient Blobs */
 .mesh-gradient {
   position: absolute;
@@ -334,109 +324,10 @@ html {
 /* Tron-style Footer */
 .tron-footer {
   position: relative;
-  height: 200px; /* Fixed height instead of min-height to prevent expansion */
-  background: transparent; /* Allow particles to show through */
-  overflow: hidden; /* Contain the grid effects within footer bounds */
-  margin-bottom: 0; /* Ensure no margin extends page */
-  flex-shrink: 0; /* Prevent footer from shrinking */
-}
-
-/* The perspective grid floor - improved depth and visibility */
-.tron-grid {
-  position: absolute;
-  bottom: 0;
-  left: -100%;
-  width: 300%;
-  height: 300px; /* Reduced from 800px - perspective makes it appear to extend into distance */
-  background:
-    repeating-linear-gradient(
-      to bottom,
-      transparent,
-      transparent 80px,
-      rgba(20, 184, 166, 0.3) 80px,
-      rgba(20, 184, 166, 0.3) 81px
-    ),
-    repeating-linear-gradient(
-      to right,
-      transparent,
-      transparent 40px,
-      rgba(20, 184, 166, 0.2) 40px,
-      rgba(20, 184, 166, 0.2) 41px
-    );
-  transform: perspective(800px) rotateX(75deg);
-  transform-origin: center top;
-  mask-image: linear-gradient(to bottom, transparent 0%, black 20%, black 80%, transparent 100%);
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    transparent 0%,
-    black 20%,
-    black 80%,
-    transparent 100%
-  );
-  filter: drop-shadow(0 0 2px rgba(20, 184, 166, 0.5));
-  z-index: 1;
-  pointer-events: none; /* Don't interfere with scrolling/clicking */
-}
-
-/* Horizon glow */
-.tron-horizon {
-  position: absolute;
-  bottom: 150px;
-  left: 0;
-  right: 0;
-  height: 100px;
-  background: radial-gradient(
-    ellipse 80% 50% at 50% 100%,
-    rgba(168, 85, 247, 0.4) 0%,
-    rgba(139, 92, 246, 0.2) 40%,
-    transparent 70%
-  );
-  filter: blur(20px);
-  z-index: 0;
-  pointer-events: none; /* Don't interfere with scrolling/clicking */
-}
-
-/* Animated scanline effect - GPU-accelerated for smooth mobile performance */
-.tron-scanline {
-  position: absolute;
-  bottom: 0;
-  left: -100%;
-  width: 300%;
-  height: 3px; /* Slightly thicker for better visibility */
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    transparent 20%,
-    rgba(45, 212, 191, 0.3) 35%,
-    #2dd4bf 50%,
-    rgba(45, 212, 191, 0.3) 65%,
-    transparent 80%,
-    transparent 100%
-  );
-  transform: perspective(800px) rotateX(75deg) translateY(0);
-  transform-origin: center top;
-  animation: scanline 5s ease-in-out infinite;
-  filter: drop-shadow(0 0 6px #2dd4bf) drop-shadow(0 0 12px rgba(45, 212, 191, 0.5));
-  z-index: 2;
-  will-change: transform, opacity; /* Hint for GPU acceleration */
-  pointer-events: none; /* Don't interfere with scrolling/clicking */
-}
-
-@keyframes scanline {
-  0% {
-    transform: perspective(800px) rotateX(75deg) translateY(0);
-    opacity: 0;
-  }
-  5% {
-    opacity: 1;
-  }
-  80% {
-    opacity: 1;
-  }
-  100% {
-    transform: perspective(800px) rotateX(75deg) translateY(-280px); /* Adjusted for 300px grid */
-    opacity: 0;
-  }
+  min-height: 120px;
+  background: transparent;
+  margin-bottom: 0;
+  flex-shrink: 0;
 }
 
 /* Footer content floats above */
@@ -542,42 +433,6 @@ html {
 
   .footer {
     padding: 32px 20px;
-  }
-
-  .tron-footer {
-    min-height: 150px;
-  }
-
-  .tron-grid {
-    height: 250px; /* Reduced for mobile */
-  }
-
-  .tron-horizon {
-    bottom: 150px;
-    height: 100px;
-  }
-
-  .tron-scanline {
-    animation: scanline-mobile 4s ease-in-out infinite;
-    height: 2px;
-    filter: drop-shadow(0 0 4px #2dd4bf);
-  }
-
-  @keyframes scanline-mobile {
-    0% {
-      transform: perspective(800px) rotateX(75deg) translateY(0);
-      opacity: 0;
-    }
-    10% {
-      opacity: 1;
-    }
-    80% {
-      opacity: 1;
-    }
-    100% {
-      transform: perspective(800px) rotateX(75deg) translateY(-230px); /* Adjusted for 250px grid */
-      opacity: 0;
-    }
   }
 
   .footer-content {
