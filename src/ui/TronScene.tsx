@@ -318,20 +318,8 @@ function FloatingParticles({ count = 80 }: { count?: number }) {
         <sphereGeometry args={[0.08, 8, 8]} />
         <meshBasicMaterial color={0x4ade80} transparent opacity={0.8} />
       </instancedMesh>
-      <ParticleConnections particles={particlesRef.current} connectionDistance={4} />
+      <ParticleConnections particles={particlesRef.current} connectionDistance={6} />
     </>
-  )
-}
-
-// ============================================
-// HORIZON GLOW (shader-based gradient)
-// ============================================
-function HorizonGlow() {
-  return (
-    <mesh position={[0, 0, -60]} rotation={[-Math.PI / 2, 0, 0]}>
-      <planeGeometry args={[GRID_SIZE * 3, 30]} />
-      <meshBasicMaterial color={0xa855f7} transparent opacity={0.25} side={THREE.DoubleSide} />
-    </mesh>
   )
 }
 
@@ -371,8 +359,7 @@ function SceneController() {
     <>
       <TronGrid />
       <Scanline waveformActive={waveformActive} />
-      <HorizonGlow />
-      <FloatingParticles count={60} />
+      <FloatingParticles count={100} />
     </>
   )
 }
