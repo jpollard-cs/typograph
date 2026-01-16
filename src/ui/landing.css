@@ -1,6 +1,6 @@
 .landing-page {
   min-height: 100vh;
-  background: linear-gradient(135deg, #0a0a0f 0%, #0d1117 100%);
+  background: transparent;
   color: #e6edf3;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   display: flex;
@@ -26,7 +26,7 @@ body {
   z-index: 0;
   pointer-events: none; /* Let clicks pass through */
   overflow: hidden;
-  background: #0a0a0f;
+  background: linear-gradient(135deg, #0a0a0f 0%, #0d1117 100%);
   will-change: transform; /* Optimize for parallax */
 }
 
@@ -117,7 +117,7 @@ body {
   justify-content: space-between;
   align-items: center;
   position: relative;
-  z-index: 1;
+  z-index: 10;
 }
 
 .logo {
@@ -167,7 +167,7 @@ body {
   max-width: 1200px;
   margin: 0 auto;
   position: relative;
-  z-index: 1;
+  z-index: 10;
 }
 
 .hero h1 {
@@ -257,7 +257,7 @@ body {
   margin: 0 auto;
   width: 100%;
   position: relative;
-  z-index: 1;
+  z-index: 10;
 }
 
 .feature-card {
@@ -325,8 +325,8 @@ body {
 .tron-footer {
   position: relative;
   min-height: 200px;
-  background: linear-gradient(to bottom, transparent 0%, #0a0a0f 30%, #0d1117 100%);
-  overflow: visible; /* Allow grid to extend beyond footer */
+  background: transparent; /* Allow particles to show through */
+  overflow: visible; /* Keep this - allow grid to extend */
 }
 
 /* The perspective grid floor - improved depth and visibility */
@@ -334,55 +334,52 @@ body {
   position: absolute;
   bottom: 0;
   left: -100%;
-  width: 300%; /* Wider for better perspective */
-  height: 800px; /* Taller to extend into distance */
-  background: 
-    /* Horizontal lines */
+  width: 300%;
+  height: 800px;
+  background:
     repeating-linear-gradient(
       to bottom,
       transparent,
-      transparent 40px,
-      rgba(20, 184, 166, 0.4) 40px,
-      rgba(20, 184, 166, 0.4) 41px
+      transparent 80px,
+      rgba(20, 184, 166, 0.3) 80px,
+      rgba(20, 184, 166, 0.3) 81px
     ),
-    /* Vertical lines */
     repeating-linear-gradient(
-        to right,
-        transparent,
-        transparent 80px,
-        rgba(20, 184, 166, 0.3) 80px,
-        rgba(20, 184, 166, 0.3) 81px
-      );
-  transform: perspective(800px) rotateX(75deg); /* Steeper angle for better vanishing point */
+      to right,
+      transparent,
+      transparent 40px,
+      rgba(20, 184, 166, 0.2) 40px,
+      rgba(20, 184, 166, 0.2) 41px
+    );
+  transform: perspective(800px) rotateX(75deg);
   transform-origin: center top;
-  /* Improved fade: strong at bottom, fades toward vanishing point */
-  mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 60%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, black 20%, black 80%, transparent 100%);
   -webkit-mask-image: linear-gradient(
     to bottom,
     transparent 0%,
-    black 15%,
-    black 60%,
+    black 20%,
+    black 80%,
     transparent 100%
   );
-  filter: drop-shadow(0 0 4px rgba(20, 184, 166, 0.7));
-  z-index: 1; /* Above footer background, below footer content */
+  filter: drop-shadow(0 0 2px rgba(20, 184, 166, 0.5));
+  z-index: 1;
   pointer-events: none;
 }
 
 /* Horizon glow */
 .tron-horizon {
   position: absolute;
-  bottom: 200px; /* Position above the grid base */
+  bottom: 150px;
   left: 0;
   right: 0;
-  height: 150px;
+  height: 100px;
   background: radial-gradient(
-    ellipse 90% 60% at 50% 100%,
-    rgba(168, 85, 247, 0.5) 0%,
-    rgba(139, 92, 246, 0.25) 35%,
-    transparent 65%
+    ellipse 80% 50% at 50% 100%,
+    rgba(168, 85, 247, 0.4) 0%,
+    rgba(139, 92, 246, 0.2) 40%,
+    transparent 70%
   );
-  filter: blur(30px);
+  filter: blur(20px);
   z-index: 0;
 }
 
@@ -392,24 +389,23 @@ body {
   bottom: 0;
   left: -100%;
   width: 300%;
-  height: 3px;
-  background: linear-gradient(90deg, transparent 20%, #2dd4bf 50%, transparent 80%);
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #2dd4bf, transparent);
+  transform: perspective(800px) rotateX(75deg); /* STATIC - matches grid */
   transform-origin: center top;
   animation: scanline 4s linear infinite;
-  filter: drop-shadow(0 0 8px #2dd4bf) drop-shadow(0 0 15px #2dd4bf);
-  z-index: 2; /* Above the grid */
+  filter: drop-shadow(0 0 4px #2dd4bf);
+  z-index: 2;
 }
 
 @keyframes scanline {
   0% {
     bottom: 0;
     opacity: 1;
-    transform: perspective(800px) rotateX(75deg) translateZ(0);
   }
   100% {
-    bottom: 600px; /* Travel further into "distance" */
+    bottom: 400px;
     opacity: 0;
-    transform: perspective(800px) rotateX(75deg) translateZ(-200px); /* Move into distance */
   }
 }
 
@@ -523,7 +519,7 @@ body {
   }
 
   .tron-grid {
-    height: 600px; /* Shorter on mobile but still extends into distance */
+    height: 600px;
   }
 
   .tron-horizon {
