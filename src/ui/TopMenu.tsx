@@ -168,7 +168,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
   )
 
   return (
-    <div className="top-menu" ref={menuRef}>
+    <div className={`top-menu ${isMobile && activeMenu ? 'menu-open' : ''}`} ref={menuRef}>
       {/* Mobile overlay for tap-outside dismiss */}
       {isMobile && activeMenu && <div className="menu-overlay" onClick={closeMenu} />}
 
@@ -844,6 +844,14 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
         @media (max-width: 768px) {
             .top-menu {
                 overflow-x: auto;
+            }
+            
+            .top-menu.menu-open {
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                z-index: 3000;
             }
             
             .menu-overlay {
