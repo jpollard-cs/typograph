@@ -326,32 +326,32 @@ body {
   position: relative;
   min-height: 200px;
   background: transparent; /* Allow particles to show through */
-  overflow: hidden; /* Keep grid contained within footer */
+  overflow: visible; /* Keep this - allow grid to extend */
 }
 
 /* The perspective grid floor - improved depth and visibility */
 .tron-grid {
   position: absolute;
   bottom: 0;
-  left: -50%;
-  width: 200%;
-  height: 600px; /* Contained in footer with depth */
+  left: -100%;
+  width: 300%;
+  height: 800px;
   background:
     repeating-linear-gradient(
       to bottom,
       transparent,
-      transparent 30px,
-      rgba(20, 184, 166, 0.3) 30px,
-      rgba(20, 184, 166, 0.3) 31px
+      transparent 80px,
+      rgba(20, 184, 166, 0.3) 80px,
+      rgba(20, 184, 166, 0.3) 81px
     ),
     repeating-linear-gradient(
       to right,
       transparent,
-      transparent 60px,
-      rgba(20, 184, 166, 0.2) 60px,
-      rgba(20, 184, 166, 0.2) 61px
+      transparent 40px,
+      rgba(20, 184, 166, 0.2) 40px,
+      rgba(20, 184, 166, 0.2) 41px
     );
-  transform: perspective(500px) rotateX(60deg);
+  transform: perspective(800px) rotateX(75deg);
   transform-origin: center top;
   mask-image: linear-gradient(to bottom, transparent 0%, black 20%, black 80%, transparent 100%);
   -webkit-mask-image: linear-gradient(
@@ -362,7 +362,7 @@ body {
     transparent 100%
   );
   filter: drop-shadow(0 0 2px rgba(20, 184, 166, 0.5));
-  z-index: 1;
+  z-index: -1;
   pointer-events: none;
 }
 
@@ -387,15 +387,15 @@ body {
 .tron-scanline {
   position: absolute;
   bottom: 0;
-  left: -50%;
-  width: 200%;
+  left: -100%;
+  width: 300%;
   height: 2px;
   background: linear-gradient(90deg, transparent, #2dd4bf, transparent);
-  transform: perspective(500px) rotateX(60deg); /* STATIC transform matching grid */
+  transform: perspective(800px) rotateX(75deg); /* STATIC - matches grid */
   transform-origin: center top;
   animation: scanline 4s linear infinite;
   filter: drop-shadow(0 0 4px #2dd4bf);
-  z-index: 2;
+  z-index: 0;
 }
 
 @keyframes scanline {
@@ -519,7 +519,7 @@ body {
   }
 
   .tron-grid {
-    height: 400px; /* Smaller on mobile */
+    height: 600px;
   }
 
   .tron-horizon {
