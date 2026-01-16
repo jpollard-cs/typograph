@@ -54,7 +54,7 @@ function TronGrid() {
   }, [])
 
   return (
-    <group ref={gridRef} position={[0, -8, -20]} rotation={[-Math.PI / 2.5, 0, 0]}>
+    <group ref={gridRef} position={[0, 0, 0]}>
       <lineSegments geometry={gridGeometry} material={gridMaterial} />
     </group>
   )
@@ -110,9 +110,9 @@ function Scanline({
     const cycleTime = 8
     const t = (state.clock.elapsedTime % cycleTime) / cycleTime
 
-    // Move from near camera to far (toward horizon)
-    const startZ = 30 // Near camera
-    const endZ = -60 // Far into distance (toward horizon)
+    // Move from near (close to camera) to far (toward horizon)
+    const startZ = 10 // Near camera
+    const endZ = -50 // Far into distance (toward horizon)
     const currentZ = startZ + (endZ - startZ) * t
 
     lineRef.current.position.z = currentZ
@@ -126,15 +126,23 @@ function Scanline({
     const positions = lineGeometry.attributes.position.array as Float32Array
     
     if (waveformActive) {
-      // Evolving waveform - phase shifts over time for "alive" scanning effect
+      // Evolving waveform - dramatic, jagged, energetic like an oscilloscope
       const time = state.clock.elapsedTime
       for (let i = 0; i < NUM_POINTS; i++) {
-        const normalizedPos = i / NUM_POINTS
-        // Multiple sine waves with evolving phases create complex, animated waveform
-        const wave1 = Math.sin(normalizedPos * Math.PI * 8 + time * 2) * 0.6
-        const wave2 = Math.sin(normalizedPos * Math.PI * 16 + time * 3) * 0.3
-        const wave3 = Math.sin(normalizedPos * Math.PI * 12 + time * 1.5) * 0.2
-        positions[i * 3 + 1] = wave1 + wave2 + wave3
+        const t = i / NUM_POINTS
+        
+        // Base sine waves with LARGER amplitude
+        const baseWave = Math.sin(t * Math.PI * 6 + time * 2) * 2.0   // Was 0.6, now 2.0
+        const harmonic = Math.sin(t * Math.PI * 14 + time * 3) * 1.0  // Was 0.3, now 1.0
+        
+        // Add JAGGED noise - random spikes
+        const spike = (Math.random() > 0.92) ? (Math.random() - 0.5) * 4 : 0  // Occasional big spikes
+        const noise = (Math.random() - 0.5) * 0.8  // More noise
+        
+        // Sharp square-ish wave component for more edge
+        const square = Math.sign(Math.sin(t * Math.PI * 10 + time)) * 0.5
+        
+        positions[i * 3 + 1] = baseWave + harmonic + spike + noise + square
       }
       
       // Pulse effect when waveform is active
@@ -153,10 +161,9 @@ function Scanline({
   // Create the Line object
   const lineObject = useMemo(() => {
     const line = new THREE.Line(lineGeometry, lineMaterial)
-    // Position slightly above grid (y=-7.9) to prevent z-fighting, match grid's z-offset (-8)
-    line.position.set(0, -7.9, 0)
-    // Match grid rotation for proper alignment on tilted plane
-    line.rotation.set(-Math.PI / 2.5, 0, 0)
+    // Position slightly above grid to prevent z-fighting
+    line.position.set(0, 0.1, 0)
+    // No rotation - grid is already flat on XZ plane
     return line
   }, [lineGeometry, lineMaterial])
 
@@ -265,14 +272,14 @@ function FloatingParticles({ count = 80 }: { count?: number }) {
     for (let i = 0; i < count; i++) {
       particlesRef.current.push({
         position: new THREE.Vector3(
-          (Math.random() - 0.5) * 40,
-          (Math.random() - 0.5) * 30,
-          (Math.random() - 0.5) * 30 - 10
+          (Math.random() - 0.5) * 60,  // Wider X range
+          Math.random() * 40 + 5,      // Higher Y range (above grid)
+          (Math.random() - 0.5) * 60 - 10  // Wider Z range
         ),
         velocity: new THREE.Vector3(
           (Math.random() - 0.5) * 0.03,
-          (Math.random() - 0.5) * 0.03,
-          (Math.random() - 0.5) * 0.02
+          (Math.random() - 0.5) * 0.02,
+          (Math.random() - 0.5) * 0.03
         ),
         scale: Math.random() * 0.4 + 0.15,
       })
@@ -289,12 +296,12 @@ function FloatingParticles({ count = 80 }: { count?: number }) {
       particle.position.add(particle.velocity)
 
       // Wrap around edges
-      if (particle.position.x > 20) particle.position.x = -20
-      if (particle.position.x < -20) particle.position.x = 20
-      if (particle.position.y > 15) particle.position.y = -15
-      if (particle.position.y < -15) particle.position.y = 15
-      if (particle.position.z > 5) particle.position.z = -35
-      if (particle.position.z < -35) particle.position.z = 5
+      if (particle.position.x > 30) particle.position.x = -30
+      if (particle.position.x < -30) particle.position.x = 30
+      if (particle.position.y > 45) particle.position.y = 5
+      if (particle.position.y < 5) particle.position.y = 45
+      if (particle.position.z > 20) particle.position.z = -40
+      if (particle.position.z < -40) particle.position.z = 20
 
       tempObject.position.copy(particle.position)
       tempObject.scale.setScalar(particle.scale)
@@ -321,7 +328,7 @@ function FloatingParticles({ count = 80 }: { count?: number }) {
 // ============================================
 function HorizonGlow() {
   return (
-    <mesh position={[0, -6, -70]} rotation={[-Math.PI / 3, 0, 0]}>
+    <mesh position={[0, 0, -60]} rotation={[-Math.PI / 2, 0, 0]}>
       <planeGeometry args={[GRID_SIZE * 3, 30]} />
       <meshBasicMaterial color={0xa855f7} transparent opacity={0.25} side={THREE.DoubleSide} />
     </mesh>
@@ -351,6 +358,9 @@ function SceneController() {
       currentCycleHasWaveform.current = shouldHaveWaveform
       setWaveformActive(shouldHaveWaveform)
     }
+    
+    // Make camera look toward the horizon
+    state.camera.lookAt(0, 0, -50)
   })
 
   return (
@@ -381,8 +391,8 @@ export function TronScene() {
     >
       <Canvas
         camera={{
-          position: [0, 12, 35], // Higher up and further back
-          fov: 50, // Narrower FOV for less distortion
+          position: [0, 25, 15],  // High up (y=25), slightly in front (z=15)
+          fov: 60,
           near: 0.1,
           far: 300,
         }}
