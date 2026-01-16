@@ -12,6 +12,38 @@ const GRID_SIZE = 100
 const GRID_DIVISIONS = 50
 
 // ============================================
+// NOISE FUNCTIONS FOR ORGANIC WAVEFORMS
+// ============================================
+// Simple 1D noise function
+function noise1D(x: number): number {
+  const xi = Math.floor(x)
+  const xf = x - xi
+  // Smoothstep interpolation
+  const u = xf * xf * (3 - 2 * xf)
+  // Pseudo-random values at integer points
+  const a = (Math.sin(xi * 127.1) * 43758.5453) % 1
+  const b = (Math.sin((xi + 1) * 127.1) * 43758.5453) % 1
+  return a + u * (b - a)
+}
+
+// Fractal Brownian Motion - multiple octaves of noise
+function fbm(x: number, octaves: number = 4): number {
+  let value = 0
+  let amplitude = 1
+  let frequency = 1
+  let maxValue = 0
+  
+  for (let i = 0; i < octaves; i++) {
+    value += amplitude * (noise1D(x * frequency) - 0.5)
+    maxValue += amplitude
+    amplitude *= 0.5   // Each octave has half the amplitude
+    frequency *= 2.0   // Each octave has double the frequency
+  }
+  
+  return value / maxValue
+}
+
+// ============================================
 // TRON GRID COMPONENT
 // ============================================
 function TronGrid() {
@@ -126,23 +158,19 @@ function Scanline({
     const positions = lineGeometry.attributes.position.array as Float32Array
     
     if (waveformActive) {
-      // Evolving waveform - dramatic, jagged, energetic like an oscilloscope
+      // Evolving waveform using fractal Brownian motion for organic, complex patterns
       const time = state.clock.elapsedTime
       for (let i = 0; i < NUM_POINTS; i++) {
         const t = i / NUM_POINTS
         
-        // Base sine waves with LARGER amplitude
-        const baseWave = Math.sin(t * Math.PI * 6 + time * 2) * 2.0   // Was 0.6, now 2.0
-        const harmonic = Math.sin(t * Math.PI * 14 + time * 3) * 1.0  // Was 0.3, now 1.0
+        // Fractal noise creates organic, complex patterns at multiple scales
+        const fractalWave = fbm(t * 8 + time * 0.5, 5) * 3.0
         
-        // Add JAGGED noise - random spikes
-        const spike = (Math.random() > 0.92) ? (Math.random() - 0.5) * 4 : 0  // Occasional big spikes
-        const noise = (Math.random() - 0.5) * 0.8  // More noise
+        // Add a smooth sine wave base for structure
+        const baseWave = Math.sin(t * Math.PI * 4 + time * 1.5) * 1.0
         
-        // Sharp square-ish wave component for more edge
-        const square = Math.sign(Math.sin(t * Math.PI * 10 + time)) * 0.5
-        
-        positions[i * 3 + 1] = baseWave + harmonic + spike + noise + square
+        // Combine for rich, organic waveform
+        positions[i * 3 + 1] = fractalWave + baseWave
       }
       
       // Pulse effect when waveform is active
