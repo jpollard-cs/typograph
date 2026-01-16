@@ -29,24 +29,28 @@ export function LandingPage({ onLaunch }: Props) {
       /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
 
     // Reduce parallax intensity by 20% on mobile for more subtle effect
-    const parallaxScale = isMobile ? 0.8 : 1.0
+    const parallaxScale = isMobile ? 0.64 : 1.0
 
     const handleScroll = () => {
       const scrollY = window.scrollY
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight
+
+      // Clamp scroll position to prevent over-translation
+      const clampedScroll = Math.min(scrollY, maxScroll)
 
       if (backgroundRef.current) {
-        // Parallax: background moves slower (30% of scroll speed, 24% on mobile)
-        backgroundRef.current.style.transform = `translateY(${scrollY * 0.3 * parallaxScale}px)`
+        // Parallax: background moves slower (40% of scroll speed, 25.6% on mobile)
+        backgroundRef.current.style.transform = `translateY(${clampedScroll * 0.4 * parallaxScale}px)`
       }
 
       if (tronGridRef.current) {
-        // Tron grid moves slightly faster to enhance depth (15% on desktop, 12% on mobile)
-        tronGridRef.current.style.transform = `perspective(${TRON_PERSPECTIVE_PX}px) rotateX(${TRON_ROTATION_DEG}deg) translateY(${-scrollY * 0.15 * parallaxScale}px)`
+        // Tron grid moves slightly faster to enhance depth (15% on desktop, 9.6% on mobile)
+        tronGridRef.current.style.transform = `perspective(${TRON_PERSPECTIVE_PX}px) rotateX(${TRON_ROTATION_DEG}deg) translateY(${-clampedScroll * 0.15 * parallaxScale}px)`
       }
 
       if (tronHorizonRef.current) {
-        // Horizon glow also moves slightly (10% on desktop, 8% on mobile)
-        tronHorizonRef.current.style.transform = `translateY(${-scrollY * 0.1 * parallaxScale}px)`
+        // Horizon glow also moves slightly (10% on desktop, 6.4% on mobile)
+        tronHorizonRef.current.style.transform = `translateY(${-clampedScroll * 0.1 * parallaxScale}px)`
       }
     }
 

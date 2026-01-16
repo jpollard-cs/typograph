@@ -7,7 +7,13 @@
   flex-direction: column;
   position: relative;
   overflow-x: hidden;
-  overflow-y: auto;
+}
+
+/* Ensure no white space shows on over-scroll */
+html,
+body {
+  background: #0a0a0f;
+  overflow-x: hidden;
 }
 
 /* Background Container */
@@ -319,8 +325,8 @@
 .tron-footer {
   position: relative;
   min-height: 200px;
-  background: linear-gradient(to bottom, #0a0a0f 0%, #0d1117 100%);
-  overflow: hidden; /* Prevent grid from extending beyond footer */
+  background: linear-gradient(to bottom, transparent 0%, #0a0a0f 30%, #0d1117 100%);
+  overflow: visible; /* Allow grid to extend beyond footer */
 }
 
 /* The perspective grid floor - improved depth and visibility */
@@ -359,7 +365,7 @@
     transparent 100%
   );
   filter: drop-shadow(0 0 4px rgba(20, 184, 166, 0.7));
-  z-index: 0; /* Behind particles (z-index 2), in front of blobs (z-index 1) */
+  z-index: 1; /* Above footer background, below footer content */
   pointer-events: none;
 }
 
@@ -386,23 +392,24 @@
   bottom: 0;
   left: -100%;
   width: 300%;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, #2dd4bf, transparent);
-  transform: perspective(800px) rotateX(75deg); /* Match grid transform */
+  height: 3px;
+  background: linear-gradient(90deg, transparent 20%, #2dd4bf 50%, transparent 80%);
   transform-origin: center top;
-  animation: scanline 6s linear infinite;
-  filter: drop-shadow(0 0 5px #2dd4bf);
-  z-index: 1;
+  animation: scanline 4s linear infinite;
+  filter: drop-shadow(0 0 8px #2dd4bf) drop-shadow(0 0 15px #2dd4bf);
+  z-index: 2; /* Above the grid */
 }
 
 @keyframes scanline {
   0% {
     bottom: 0;
     opacity: 1;
+    transform: perspective(800px) rotateX(75deg) translateZ(0);
   }
   100% {
-    bottom: 400px;
+    bottom: 600px; /* Travel further into "distance" */
     opacity: 0;
+    transform: perspective(800px) rotateX(75deg) translateZ(-200px); /* Move into distance */
   }
 }
 
