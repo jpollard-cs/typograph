@@ -1,62 +1,36 @@
 import { useEffect, useRef } from 'react'
 
 import { LandingBackground } from './LandingBackground'
+import { TronScene } from './TronScene'
 import './landing.css'
 
 type Props = {
   onLaunch: () => void
 }
 
-// Constants for parallax and perspective to match CSS
-const TRON_PERSPECTIVE_PX = 800
-const TRON_ROTATION_DEG = 75
-
 export function LandingPage({ onLaunch }: Props) {
   const backgroundRef = useRef<HTMLElement | null>(null)
-  const tronGridRef = useRef<HTMLElement | null>(null)
-  const tronHorizonRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
-    // Cache DOM queries once
     backgroundRef.current = document.querySelector('.landing-background')
-    tronGridRef.current = document.querySelector('.tron-grid')
-    tronHorizonRef.current = document.querySelector('.tron-horizon')
 
-    // Detect mobile devices - use viewport width as primary indicator
-    // User agent check is a fallback for edge cases
     const isMobile =
       window.innerWidth < 768 ||
       /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
 
-    // Mobile parallax is 10% less intense, resulting in 0.72 (was too subtle at 0.64)
     const parallaxScale = isMobile ? 0.72 : 1.0
 
     const handleScroll = () => {
       const scrollY = window.scrollY
       const maxScroll = document.documentElement.scrollHeight - window.innerHeight
-
-      // Clamp scroll position to prevent over-translation
       const clampedScroll = Math.min(scrollY, maxScroll)
 
       if (backgroundRef.current) {
-        // Parallax: background moves slower (40% of scroll speed, 28.8% on mobile)
         backgroundRef.current.style.transform = `translateY(${clampedScroll * 0.4 * parallaxScale}px)`
-      }
-
-      if (tronGridRef.current) {
-        // Tron grid moves slightly faster to enhance depth (15% on desktop, 10.8% on mobile)
-        tronGridRef.current.style.transform = `perspective(${TRON_PERSPECTIVE_PX}px) rotateX(${TRON_ROTATION_DEG}deg) translateY(${-clampedScroll * 0.15 * parallaxScale}px)`
-      }
-
-      if (tronHorizonRef.current) {
-        // Horizon glow also moves slightly (10% on desktop, 7.2% on mobile)
-        tronHorizonRef.current.style.transform = `translateY(${-clampedScroll * 0.1 * parallaxScale}px)`
       }
     }
 
-    // Initial call to set up parallax after elements are available
     requestAnimationFrame(handleScroll)
-
     window.addEventListener('scroll', handleScroll, { passive: true })
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
@@ -64,6 +38,7 @@ export function LandingPage({ onLaunch }: Props) {
   return (
     <div className="landing-page">
       <LandingBackground />
+      <TronScene />
       <header className="landing-header">
         <div className="logo">Typograph</div>
         <a
@@ -171,9 +146,6 @@ export function LandingPage({ onLaunch }: Props) {
       </section>
 
       <footer className="tron-footer">
-        <div className="tron-grid"></div>
-        <div className="tron-horizon"></div>
-        <div className="tron-scanline"></div>
         <div className="footer-content">
           <p>Built with React Flow, Vite, Mermaid and ❤️.</p>
         </div>
