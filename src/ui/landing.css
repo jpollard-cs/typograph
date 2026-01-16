@@ -325,33 +325,39 @@
 /* The perspective grid floor - improved depth and visibility */
 .tron-grid {
   position: absolute;
-  bottom: -400px; /* Start lower to create more depth */
+  bottom: 0;
   left: -100%;
   width: 300%; /* Wider for better perspective */
-  height: 1200px; /* Much taller to extend into distance */
+  height: 800px; /* Taller to extend into distance */
   background: 
     /* Horizontal lines */
     repeating-linear-gradient(
       to bottom,
       transparent,
       transparent 40px,
-      rgba(20, 184, 166, 0.35) 40px,
-      rgba(20, 184, 166, 0.35) 41px
+      rgba(20, 184, 166, 0.4) 40px,
+      rgba(20, 184, 166, 0.4) 41px
     ),
     /* Vertical lines */
     repeating-linear-gradient(
         to right,
         transparent,
         transparent 80px,
-        rgba(20, 184, 166, 0.25) 80px,
-        rgba(20, 184, 166, 0.25) 81px
+        rgba(20, 184, 166, 0.3) 80px,
+        rgba(20, 184, 166, 0.3) 81px
       );
   transform: perspective(800px) rotateX(75deg); /* Steeper angle for better vanishing point */
-  transform-origin: center bottom;
-  /* Improved fade: gradual from bottom, strong fade at vanishing point */
-  mask-image: linear-gradient(to bottom, black 0%, black 30%, transparent 85%);
-  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 30%, transparent 85%);
-  filter: drop-shadow(0 0 3px rgba(20, 184, 166, 0.6));
+  transform-origin: center top;
+  /* Improved fade: strong at bottom, fades toward vanishing point */
+  mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 60%, transparent 100%);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    black 15%,
+    black 60%,
+    transparent 100%
+  );
+  filter: drop-shadow(0 0 4px rgba(20, 184, 166, 0.7));
   z-index: 0; /* Behind particles (z-index 2), in front of blobs (z-index 1) */
   pointer-events: none;
 }
@@ -359,7 +365,7 @@
 /* Horizon glow */
 .tron-horizon {
   position: absolute;
-  bottom: 250px; /* Raised higher to match extended grid */
+  bottom: 200px; /* Position above the grid base */
   left: 0;
   right: 0;
   height: 150px;
@@ -376,13 +382,13 @@
 /* Animated scanline effect */
 .tron-scanline {
   position: absolute;
-  bottom: -400px; /* Match grid starting position */
+  bottom: 0;
   left: -100%;
   width: 300%;
   height: 2px;
   background: linear-gradient(90deg, transparent, #2dd4bf, transparent);
   transform: perspective(800px) rotateX(75deg); /* Match grid transform */
-  transform-origin: center bottom;
+  transform-origin: center top;
   animation: scanline 6s linear infinite;
   filter: drop-shadow(0 0 5px #2dd4bf);
   z-index: 1;
@@ -390,7 +396,7 @@
 
 @keyframes scanline {
   0% {
-    bottom: -400px;
+    bottom: 0;
     opacity: 1;
   }
   100% {
@@ -509,12 +515,11 @@
   }
 
   .tron-grid {
-    height: 800px; /* Shorter on mobile but still extends into distance */
-    bottom: -300px;
+    height: 600px; /* Shorter on mobile but still extends into distance */
   }
 
   .tron-horizon {
-    bottom: 180px;
+    bottom: 150px;
     height: 100px;
   }
 
