@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Canvas, useFrame } from '@react-three/fiber'
 import { useRef, useMemo, useState, useEffect } from 'react'
 import * as THREE from 'three'
 
@@ -8,9 +8,40 @@ import * as THREE from 'three'
 // ============================================
 const GRID_COLOR = new THREE.Color(0x14b8a6) // Teal - matches #14b8a6
 const SCANLINE_COLOR = new THREE.Color(0x2dd4bf) // Bright teal
-const WAVEFORM_COLOR = new THREE.Color(0x2dd4bf)
 const GRID_SIZE = 100
 const GRID_DIVISIONS = 50
+
+// ============================================
+// NOISE FUNCTIONS FOR ORGANIC WAVEFORMS
+// ============================================
+// Simple 1D noise function
+function noise1D(x: number): number {
+  const xi = Math.floor(x)
+  const xf = x - xi
+  // Smoothstep interpolation
+  const u = xf * xf * (3 - 2 * xf)
+  // Pseudo-random values at integer points
+  const a = (Math.sin(xi * 127.1) * 43758.5453) % 1
+  const b = (Math.sin((xi + 1) * 127.1) * 43758.5453) % 1
+  return a + u * (b - a)
+}
+
+// Fractal Brownian Motion - multiple octaves of noise
+function fbm(x: number, octaves: number = 4): number {
+  let value = 0
+  let amplitude = 1
+  let frequency = 1
+  let maxValue = 0
+  
+  for (let i = 0; i < octaves; i++) {
+    value += amplitude * (noise1D(x * frequency) - 0.5)
+    maxValue += amplitude
+    amplitude *= 0.5   // Each octave has half the amplitude
+    frequency *= 2.0   // Each octave has double the frequency
+  }
+  
+  return value / maxValue
+}
 
 // ============================================
 // TRON GRID COMPONENT
@@ -55,7 +86,7 @@ function TronGrid() {
   }, [])
 
   return (
-    <group ref={gridRef} position={[0, -2, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+    <group ref={gridRef} position={[0, 0, 0]}>
       <lineSegments geometry={gridGeometry} material={gridMaterial} />
     </group>
   )
@@ -64,13 +95,33 @@ function TronGrid() {
 // ============================================
 // ANIMATED SCANLINE COMPONENT
 // ============================================
-function Scanline({ onScanlinePosition }: { onScanlinePosition: (z: number) => void }) {
+function Scanline({
+  onScanlinePosition,
+  waveformActive,
+}: {
+  onScanlinePosition?: (z: number) => void
+  waveformActive: boolean
+}) {
   const lineRef = useRef<THREE.Line>(null)
 
-  // Create a horizontal line that spans the grid width
+  // Number of points along the scanline
+  const NUM_POINTS = 128
+
+  // Create/update line geometry
   const lineGeometry = useMemo(() => {
     const geometry = new THREE.BufferGeometry()
-    const vertices = new Float32Array([-GRID_SIZE / 2, 0, 0, GRID_SIZE / 2, 0, 0])
+    const vertices = new Float32Array(NUM_POINTS * 3)
+
+    const width = GRID_SIZE
+    const step = width / (NUM_POINTS - 1)
+    const startX = -width / 2
+
+    for (let i = 0; i < NUM_POINTS; i++) {
+      vertices[i * 3] = startX + i * step // x
+      vertices[i * 3 + 1] = 0 // y (will be modified for waveform)
+      vertices[i * 3 + 2] = 0 // z
+    }
+
     geometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3))
     return geometry
   }, [])
@@ -80,152 +131,205 @@ function Scanline({ onScanlinePosition }: { onScanlinePosition: (z: number) => v
       color: SCANLINE_COLOR,
       transparent: true,
       opacity: 1,
-      linewidth: 2, // Note: linewidth > 1 only works on some systems
+      linewidth: 2,
     })
   }, [])
 
   useFrame((state) => {
     if (!lineRef.current) return
 
-    // Animate from front to back over 6 seconds, then reset
-    const cycleTime = 6
+    // Animate from front to back over 8 seconds
+    const cycleTime = 8
     const t = (state.clock.elapsedTime % cycleTime) / cycleTime
 
-    // Move from near camera to far
-    const startZ = GRID_SIZE / 2 - 5
-    const endZ = -GRID_SIZE / 2 + 10
+    // Move from near (close to camera) to far (toward horizon)
+    const startZ = 10 // Near camera
+    const endZ = -50 // Far into distance (toward horizon)
     const currentZ = startZ + (endZ - startZ) * t
 
     lineRef.current.position.z = currentZ
-    onScanlinePosition(currentZ)
+    onScanlinePosition?.(currentZ)
 
     // Fade out as it goes into distance
-    const opacity = 1 - Math.pow(t, 2) * 0.7
+    const opacity = 1 - Math.pow(t, 1.5) * 0.8
     ;(lineRef.current.material as THREE.LineBasicMaterial).opacity = opacity
+
+    // Update waveform animation in real-time
+    const positions = lineGeometry.attributes.position.array as Float32Array
+    
+    if (waveformActive) {
+      // Evolving waveform using fractal Brownian motion for organic, complex patterns
+      const time = state.clock.elapsedTime
+      for (let i = 0; i < NUM_POINTS; i++) {
+        const t = i / NUM_POINTS
+        
+        // Fractal noise creates organic, complex patterns at multiple scales
+        const fractalWave = fbm(t * 8 + time * 0.5, 5) * 3.0
+        
+        // Add a smooth sine wave base for structure
+        const baseWave = Math.sin(t * Math.PI * 4 + time * 1.5) * 1.0
+        
+        // Combine for rich, organic waveform
+        positions[i * 3 + 1] = fractalWave + baseWave
+      }
+      
+      // Pulse effect when waveform is active
+      const pulse = Math.sin(state.clock.elapsedTime * 15) * 0.15 + 0.85
+      ;(lineRef.current.material as THREE.LineBasicMaterial).opacity = opacity * pulse
+    } else {
+      // Straight line - reset all Y positions to 0
+      for (let i = 0; i < NUM_POINTS; i++) {
+        positions[i * 3 + 1] = 0
+      }
+    }
+    
+    lineGeometry.attributes.position.needsUpdate = true
   })
 
-  return (
-    // @ts-ignore - React Three Fiber JSX types
-    <line ref={lineRef} geometry={lineGeometry} material={lineMaterial} position={[0, -1.99, 0]} />
-  )
+  // Create the Line object
+  const lineObject = useMemo(() => {
+    const line = new THREE.Line(lineGeometry, lineMaterial)
+    // Position slightly above grid to prevent z-fighting
+    line.position.set(0, 0.1, 0)
+    // No rotation - grid is already flat on XZ plane
+    return line
+  }, [lineGeometry, lineMaterial])
+
+  return <primitive ref={lineRef} object={lineObject} />
 }
 
 // ============================================
-// WAVEFORM DETECTION EFFECT
+// PARTICLE CONNECTIONS (CONSTELLATION EFFECT)
 // ============================================
-function WaveformDetection({ scanlineZ, isActive }: { scanlineZ: number; isActive: boolean }) {
-  const meshRef = useRef<THREE.Mesh>(null)
-  const [waveformData, setWaveformData] = useState<number[]>([])
+function ParticleConnections({
+  particles,
+  connectionDistance = 3,
+}: {
+  particles: Array<{ position: THREE.Vector3 }>
+  connectionDistance?: number
+}) {
+  const linesRef = useRef<THREE.LineSegments>(null)
 
-  // Generate random waveform when activated
-  useEffect(() => {
-    if (isActive) {
-      const numPoints = 64
-      const newWaveform: number[] = []
-      for (let i = 0; i < numPoints; i++) {
-        // Create interesting waveform shape - combination of sine waves + noise
-        const baseWave = Math.sin(i * 0.3) * 0.5
-        const harmonic = Math.sin(i * 0.7) * 0.25
-        const noise = (Math.random() - 0.5) * 0.3
-        newWaveform.push(baseWave + harmonic + noise)
-      }
-      setWaveformData(newWaveform)
-    }
-  }, [isActive])
+  const { geometry, material } = useMemo(() => {
+    // Pre-allocate for maximum possible connections
+    // Using particles.length * 10 as a practical upper bound estimate
+    // (actual max is n*(n-1)/2, but most particles won't be within connection distance)
+    const maxConnections = particles.length * 10
+    const positions = new Float32Array(maxConnections * 6) // 2 points per line, 3 coords each
+    const colors = new Float32Array(maxConnections * 6) // RGB for each vertex
 
-  // Create waveform geometry from data
-  const waveformGeometry = useMemo(() => {
-    if (waveformData.length === 0) return null
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+    geo.setDrawRange(0, 0) // Start with nothing drawn
 
-    const geometry = new THREE.BufferGeometry()
-    const vertices: number[] = []
-
-    const width = GRID_SIZE * 0.6
-    const step = width / waveformData.length
-    const startX = -width / 2
-
-    for (let i = 0; i < waveformData.length - 1; i++) {
-      // Current point
-      vertices.push(startX + i * step, waveformData[i] * 2, 0)
-      // Next point
-      vertices.push(startX + (i + 1) * step, waveformData[i + 1] * 2, 0)
-    }
-
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3))
-    return geometry
-  }, [waveformData])
-
-  const waveformMaterial = useMemo(() => {
-    return new THREE.LineBasicMaterial({
-      color: WAVEFORM_COLOR,
+    const mat = new THREE.LineBasicMaterial({
+      vertexColors: true,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.5,
     })
-  }, [])
 
-  useFrame((state) => {
-    if (!meshRef.current || !isActive) return
+    return { geometry: geo, material: mat }
+  }, [particles.length])
 
-    // Pulse/glow effect
-    const pulse = Math.sin(state.clock.elapsedTime * 10) * 0.2 + 0.8
-    ;(meshRef.current.material as THREE.LineBasicMaterial).opacity = pulse
+  useFrame(() => {
+    if (!linesRef.current) return
+
+    const positions = geometry.attributes.position.array as Float32Array
+    const colors = geometry.attributes.color.array as Float32Array
+    let lineIndex = 0
+
+    // Check all particle pairs for connections
+    for (let i = 0; i < particles.length; i++) {
+      for (let j = i + 1; j < particles.length; j++) {
+        const dist = particles[i].position.distanceTo(particles[j].position)
+
+        if (dist < connectionDistance) {
+          const opacity = 1 - dist / connectionDistance
+
+          // First vertex
+          positions[lineIndex * 6 + 0] = particles[i].position.x
+          positions[lineIndex * 6 + 1] = particles[i].position.y
+          positions[lineIndex * 6 + 2] = particles[i].position.z
+
+          // Second vertex
+          positions[lineIndex * 6 + 3] = particles[j].position.x
+          positions[lineIndex * 6 + 4] = particles[j].position.y
+          positions[lineIndex * 6 + 5] = particles[j].position.z
+
+          // Color (green, fading with distance)
+          const green = 0.77 * opacity // #22c55e green channel
+          colors[lineIndex * 6 + 0] = 0.13 * opacity // R
+          colors[lineIndex * 6 + 1] = green // G
+          colors[lineIndex * 6 + 2] = 0.37 * opacity // B
+          colors[lineIndex * 6 + 3] = 0.13 * opacity
+          colors[lineIndex * 6 + 4] = green
+          colors[lineIndex * 6 + 5] = 0.37 * opacity
+
+          lineIndex++
+        }
+      }
+    }
+
+    geometry.setDrawRange(0, lineIndex * 2) // 2 vertices per line
+    geometry.attributes.position.needsUpdate = true
+    geometry.attributes.color.needsUpdate = true
   })
 
-  if (!isActive || !waveformGeometry) return null
-
-  return (
-    // @ts-ignore - React Three Fiber JSX types
-    <lineSegments
-      ref={meshRef}
-      geometry={waveformGeometry}
-      material={waveformMaterial}
-      position={[0, -1.95, scanlineZ]}
-    />
-  )
+  return <lineSegments ref={linesRef} geometry={geometry} material={material} />
 }
 
 // ============================================
 // FLOATING PARTICLES (replaces Canvas 2D constellation)
 // ============================================
-function FloatingParticles({ count = 100 }: { count?: number }) {
+function FloatingParticles({ count = 80 }: { count?: number }) {
   const meshRef = useRef<THREE.InstancedMesh>(null)
-  const { viewport } = useThree()
 
-  // Generate random positions and velocities
-  const particles = useMemo(() => {
-    const temp = []
+  // Generate random positions and velocities - store in ref so connections can access
+  const particlesRef = useRef<
+    Array<{
+      position: THREE.Vector3
+      velocity: THREE.Vector3
+      scale: number
+    }>
+  >([])
+
+  // Initialize particles
+  useMemo(() => {
+    particlesRef.current = []
     for (let i = 0; i < count; i++) {
-      temp.push({
+      particlesRef.current.push({
         position: new THREE.Vector3(
-          (Math.random() - 0.5) * viewport.width * 2,
-          (Math.random() - 0.5) * viewport.height * 2,
-          (Math.random() - 0.5) * 20 - 5
+          (Math.random() - 0.5) * 60,  // Wider X range
+          Math.random() * 40 + 5,      // Higher Y range (above grid)
+          (Math.random() - 0.5) * 60 - 10  // Wider Z range
         ),
         velocity: new THREE.Vector3(
+          (Math.random() - 0.5) * 0.03,
           (Math.random() - 0.5) * 0.02,
-          (Math.random() - 0.5) * 0.02,
-          (Math.random() - 0.5) * 0.01
+          (Math.random() - 0.5) * 0.03
         ),
-        scale: Math.random() * 0.5 + 0.2,
+        scale: Math.random() * 0.4 + 0.15,
       })
     }
-    return temp
-  }, [count, viewport])
+  }, [count])
 
   const tempObject = useMemo(() => new THREE.Object3D(), [])
 
   useFrame(() => {
     if (!meshRef.current) return
 
-    particles.forEach((particle, i) => {
+    particlesRef.current.forEach((particle, i) => {
       // Update position
       particle.position.add(particle.velocity)
 
       // Wrap around edges
-      if (particle.position.x > viewport.width) particle.position.x = -viewport.width
-      if (particle.position.x < -viewport.width) particle.position.x = viewport.width
-      if (particle.position.y > viewport.height) particle.position.y = -viewport.height
-      if (particle.position.y < -viewport.height) particle.position.y = viewport.height
+      if (particle.position.x > 30) particle.position.x = -30
+      if (particle.position.x < -30) particle.position.x = 30
+      if (particle.position.y > 45) particle.position.y = 5
+      if (particle.position.y < 5) particle.position.y = 45
+      if (particle.position.z > 20) particle.position.z = -40
+      if (particle.position.z < -40) particle.position.z = 20
 
       tempObject.position.copy(particle.position)
       tempObject.scale.setScalar(particle.scale)
@@ -237,24 +341,13 @@ function FloatingParticles({ count = 100 }: { count?: number }) {
   })
 
   return (
-    <instancedMesh ref={meshRef} args={[undefined, undefined, count]}>
-      <sphereGeometry args={[0.1, 8, 8]} />
-      <meshBasicMaterial color={0x22c55e} transparent opacity={0.6} />
-    </instancedMesh>
-  )
-}
-
-// ============================================
-// HORIZON GLOW (shader-based gradient)
-// ============================================
-function HorizonGlow() {
-  const meshRef = useRef<THREE.Mesh>(null)
-
-  return (
-    <mesh ref={meshRef} position={[0, -2, -GRID_SIZE / 2 + 10]} rotation={[-Math.PI / 4, 0, 0]}>
-      <planeGeometry args={[GRID_SIZE * 2, 20]} />
-      <meshBasicMaterial color={0xa855f7} transparent opacity={0.3} side={THREE.DoubleSide} />
-    </mesh>
+    <>
+      <instancedMesh ref={meshRef} args={[undefined, undefined, count]}>
+        <sphereGeometry args={[0.08, 8, 8]} />
+        <meshBasicMaterial color={0x4ade80} transparent opacity={0.8} />
+      </instancedMesh>
+      <ParticleConnections particles={particlesRef.current} connectionDistance={6} />
+    </>
   )
 }
 
@@ -262,30 +355,39 @@ function HorizonGlow() {
 // SCENE CONTROLLER - manages waveform triggers
 // ============================================
 function SceneController() {
-  const [scanlineZ, setScanlineZ] = useState(0)
   const [waveformActive, setWaveformActive] = useState(false)
-  const lastTriggerTime = useRef(0)
+  const lastCycleStart = useRef(0)
+  const currentCycleHasWaveform = useRef(false)
+  const cameraInitialized = useRef(false)
 
-  // Randomly trigger waveform every 8-15 seconds
+  // Track cycle and decide waveform on/off at cycle start
   useFrame((state) => {
-    const elapsed = state.clock.elapsedTime
-
-    if (!waveformActive && elapsed - lastTriggerTime.current > 8 + Math.random() * 7) {
-      setWaveformActive(true)
-      lastTriggerTime.current = elapsed
-
-      // Deactivate after 2 seconds
-      setTimeout(() => setWaveformActive(false), 2000)
+    const cycleTime = 8
+    const currentCycleStart = Math.floor(state.clock.elapsedTime / cycleTime) * cycleTime
+    
+    // Check if we're starting a new cycle
+    if (currentCycleStart !== lastCycleStart.current) {
+      lastCycleStart.current = currentCycleStart
+      
+      // Randomly decide if this cycle has a waveform (~1 in 15 seconds average)
+      // With 8-second cycles, this means roughly every 2nd cycle
+      const shouldHaveWaveform = Math.random() < 0.5
+      currentCycleHasWaveform.current = shouldHaveWaveform
+      setWaveformActive(shouldHaveWaveform)
+    }
+    
+    // Set camera look-at once on initialization
+    if (!cameraInitialized.current) {
+      state.camera.lookAt(0, 0, -50)
+      cameraInitialized.current = true
     }
   })
 
   return (
     <>
       <TronGrid />
-      <Scanline onScanlinePosition={setScanlineZ} />
-      <WaveformDetection scanlineZ={scanlineZ} isActive={waveformActive} />
-      <HorizonGlow />
-      <FloatingParticles count={80} />
+      <Scanline waveformActive={waveformActive} />
+      <FloatingParticles count={200} />
     </>
   )
 }
@@ -308,10 +410,10 @@ export function TronScene() {
     >
       <Canvas
         camera={{
-          position: [0, 8, 25],
+          position: [0, 25, 15],  // High up (y=25), slightly in front (z=15)
           fov: 60,
           near: 0.1,
-          far: 200,
+          far: 300,
         }}
         gl={{
           antialias: true,
@@ -329,7 +431,7 @@ export function TronScene() {
 
         {/* Fog for depth */}
         {/* @ts-ignore - React Three Fiber JSX types */}
-        <fog attach="fog" args={['#0a0a0f', 20, 80]} />
+        <fog attach="fog" args={['#0a0a0f', 30, 120]} />
       </Canvas>
     </div>
   )
