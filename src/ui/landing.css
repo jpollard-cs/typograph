@@ -255,7 +255,7 @@
 .feature-card {
   flex: 0 1 340px;
   max-width: 380px;
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(255, 255, 255, 0.06);
   backdrop-filter: blur(20px);
   padding: 30px;
   border-radius: 20px;
