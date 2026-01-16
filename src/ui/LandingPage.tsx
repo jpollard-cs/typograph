@@ -8,8 +8,8 @@ type Props = {
 }
 
 // Constants for parallax and perspective to match CSS
-const TRON_PERSPECTIVE_PX = 500
-const TRON_ROTATION_DEG = 60
+const TRON_PERSPECTIVE_PX = 800
+const TRON_ROTATION_DEG = 75
 
 export function LandingPage({ onLaunch }: Props) {
   const backgroundRef = useRef<HTMLElement | null>(null)
