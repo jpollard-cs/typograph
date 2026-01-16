@@ -1,0 +1,1 @@
+import{s as t,b as r,a,S as s}from"./chunk-DI55MBZ5-voLZQ3Sa.js";import{_ as i}from"./index-BEV4asPO.js";import"./chunk-55IACEB6-D4vXUu-1.js";import"./chunk-QN33PNHL-CBYxUnBb.js";var l={parser:a,get db(){return new s(2)},renderer:r,styles:t,init:i(e=>{e.state||(e.state={}),e.state.arrowMarkerAbsolute=e.arrowMarkerAbsolute},"init")};export{l as diagram};
