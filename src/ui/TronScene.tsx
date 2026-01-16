@@ -170,7 +170,9 @@ function Scanline({
   // Create the Line object
   const lineObject = useMemo(() => {
     const line = new THREE.Line(lineGeometry, lineMaterial)
+    // Position slightly above grid (y=-7.9) to prevent z-fighting, match grid's z-offset (-8)
     line.position.set(0, -7.9, 0)
+    // Match grid rotation for proper alignment on tilted plane
     line.rotation.set(-Math.PI / 2.5, 0, 0)
     return line
   }, [lineGeometry, lineMaterial])
@@ -192,6 +194,8 @@ function ParticleConnections({
 
   const { geometry, material } = useMemo(() => {
     // Pre-allocate for maximum possible connections
+    // Using particles.length * 10 as a practical upper bound estimate
+    // (actual max is n*(n-1)/2, but most particles won't be within connection distance)
     const maxConnections = particles.length * 10
     const positions = new Float32Array(maxConnections * 6) // 2 points per line, 3 coords each
     const colors = new Float32Array(maxConnections * 6) // RGB for each vertex
