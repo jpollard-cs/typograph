@@ -55,11 +55,8 @@ function TronGrid() {
   }, [])
 
   return (
-    // @ts-expect-error - React Three Fiber JSX types compatibility issue with React 19
     <group ref={gridRef} position={[0, -2, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-      {/* @ts-expect-error - React Three Fiber JSX types compatibility issue with React 19 */}
       <lineSegments geometry={gridGeometry} material={gridMaterial} />
-      {/* @ts-expect-error - React Three Fiber JSX types compatibility issue with React 19 */}
     </group>
   )
 }
@@ -240,13 +237,9 @@ function FloatingParticles({ count = 100 }: { count?: number }) {
   })
 
   return (
-    // @ts-expect-error - React Three Fiber JSX types compatibility issue with React 19
     <instancedMesh ref={meshRef} args={[undefined, undefined, count]}>
-      {/* @ts-expect-error - React Three Fiber JSX types compatibility issue with React 19 */}
       <sphereGeometry args={[0.1, 8, 8]} />
-      {/* @ts-expect-error - React Three Fiber JSX types compatibility issue with React 19 */}
       <meshBasicMaterial color={0x22c55e} transparent opacity={0.6} />
-      {/* @ts-expect-error - React Three Fiber JSX types compatibility issue with React 19 */}
     </instancedMesh>
   )
 }
@@ -258,13 +251,9 @@ function HorizonGlow() {
   const meshRef = useRef<THREE.Mesh>(null)
 
   return (
-    // @ts-expect-error - React Three Fiber JSX types compatibility issue with React 19
     <mesh ref={meshRef} position={[0, -2, -GRID_SIZE / 2 + 10]} rotation={[-Math.PI / 4, 0, 0]}>
-      {/* @ts-expect-error - React Three Fiber JSX types compatibility issue with React 19 */}
       <planeGeometry args={[GRID_SIZE * 2, 20]} />
-      {/* @ts-expect-error - React Three Fiber JSX types compatibility issue with React 19 */}
       <meshBasicMaterial color={0xa855f7} transparent opacity={0.3} side={THREE.DoubleSide} />
-      {/* @ts-expect-error - React Three Fiber JSX types compatibility issue with React 19 */}
     </mesh>
   )
 }
