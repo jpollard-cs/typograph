@@ -67,7 +67,7 @@ function Scanline({
   onScanlinePosition,
   waveformActive,
 }: {
-  onScanlinePosition: (z: number) => void
+  onScanlinePosition?: (z: number) => void
   waveformActive: boolean
 }) {
   const lineRef = useRef<THREE.Line>(null)
@@ -154,7 +154,7 @@ function Scanline({
     const currentZ = startZ + (endZ - startZ) * t
 
     lineRef.current.position.z = currentZ
-    onScanlinePosition(currentZ)
+    onScanlinePosition?.(currentZ)
 
     // Fade out as it goes into distance
     const opacity = 1 - Math.pow(t, 1.5) * 0.8
@@ -364,7 +364,7 @@ function SceneController() {
   return (
     <>
       <TronGrid />
-      <Scanline onScanlinePosition={() => {}} waveformActive={waveformActive} />
+      <Scanline waveformActive={waveformActive} />
       <HorizonGlow />
       <FloatingParticles count={60} />
     </>
