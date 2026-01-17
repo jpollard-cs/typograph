@@ -1,0 +1,222 @@
+/* ================================
+   TRON GLOW THEME
+   ================================ */
+
+.tron-theme {
+  --tron-primary: #14b8a6;
+  --tron-primary-bright: #2dd4bf;
+  --tron-secondary: #a855f7;
+  --tron-bg: #0a0a0f;
+  --tron-surface: rgba(10, 10, 15, 0.9);
+  --tron-glow: rgba(20, 184, 166, 0.5);
+}
+
+/* Canvas container with Tron background */
+.tron-theme .canvas-container {
+  background: var(--tron-bg);
+}
+
+/* Nodes - glowing borders */
+.tron-theme .react-flow__node {
+  background: var(--tron-surface);
+  border: 1px solid rgba(20, 184, 166, 0.5);
+  border-radius: 8px;
+  box-shadow:
+    0 0 10px rgba(20, 184, 166, 0.2),
+    0 0 20px rgba(20, 184, 166, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: all 0.2s ease;
+}
+
+.tron-theme .react-flow__node:hover {
+  border-color: rgba(20, 184, 166, 0.7);
+  box-shadow:
+    0 0 15px rgba(20, 184, 166, 0.3),
+    0 0 30px rgba(20, 184, 166, 0.15);
+}
+
+.tron-theme .react-flow__node.selected {
+  border-color: var(--tron-primary-bright);
+  box-shadow:
+    0 0 20px rgba(45, 212, 191, 0.5),
+    0 0 40px rgba(45, 212, 191, 0.2),
+    0 0 60px rgba(45, 212, 191, 0.1);
+}
+
+/* Node text */
+.tron-theme .react-flow__node .node-label {
+  color: #e2e8f0;
+  text-shadow: 0 0 10px rgba(20, 184, 166, 0.3);
+}
+
+/* Handles (connection points) */
+.tron-theme .react-flow__handle {
+  background: var(--tron-primary);
+  border: 2px solid var(--tron-bg);
+  box-shadow: 0 0 8px var(--tron-glow);
+}
+
+.tron-theme .react-flow__handle:hover {
+  background: var(--tron-primary-bright);
+  box-shadow: 0 0 12px rgba(45, 212, 191, 0.7);
+}
+
+/* Edges - glowing lines */
+.tron-theme .react-flow__edge path {
+  stroke: var(--tron-primary);
+  stroke-width: 2;
+  filter: drop-shadow(0 0 3px rgba(20, 184, 166, 0.6));
+}
+
+.tron-theme .react-flow__edge.selected path {
+  stroke: var(--tron-primary-bright);
+  stroke-width: 3;
+  filter: drop-shadow(0 0 6px rgba(45, 212, 191, 0.8));
+}
+
+/* Animated edge (for data flow visualization) */
+.tron-theme .react-flow__edge.animated path {
+  stroke-dasharray: 5;
+  animation: tron-flow 0.5s linear infinite;
+}
+
+@keyframes tron-flow {
+  to {
+    stroke-dashoffset: -10;
+  }
+}
+
+/* Edge labels */
+.tron-theme .react-flow__edge-text {
+  fill: #94a3b8;
+}
+
+/* Selection box */
+.tron-theme .react-flow__selection {
+  background: rgba(20, 184, 166, 0.1);
+  border: 1px solid var(--tron-primary);
+}
+
+/* Minimap */
+.tron-theme .react-flow__minimap {
+  background: rgba(10, 10, 15, 0.8);
+  border: 1px solid rgba(20, 184, 166, 0.3);
+}
+
+.tron-theme .react-flow__minimap-mask {
+  fill: rgba(20, 184, 166, 0.1);
+}
+
+/* Controls */
+.tron-theme .react-flow__controls {
+  background: var(--tron-surface);
+  border: 1px solid rgba(20, 184, 166, 0.3);
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+}
+
+.tron-theme .react-flow__controls-button {
+  background: transparent;
+  border-bottom: 1px solid rgba(20, 184, 166, 0.2);
+  color: var(--tron-primary);
+}
+
+.tron-theme .react-flow__controls-button:hover {
+  background: rgba(20, 184, 166, 0.1);
+}
+
+/* Attribution (hide or style) */
+.tron-theme .react-flow__attribution {
+  background: rgba(10, 10, 15, 0.8);
+  color: rgba(148, 163, 184, 0.5);
+}
+
+/* Purple accent for secondary elements */
+.tron-theme .react-flow__node[data-type='agent'],
+.tron-theme .react-flow__node[data-kind='agent'] {
+  border-color: rgba(168, 85, 247, 0.5);
+  box-shadow:
+    0 0 10px rgba(168, 85, 247, 0.2),
+    0 0 20px rgba(168, 85, 247, 0.1);
+}
+
+.tron-theme .react-flow__node[data-type='agent'].selected,
+.tron-theme .react-flow__node[data-kind='agent'].selected {
+  border-color: #a855f7;
+  box-shadow:
+    0 0 20px rgba(168, 85, 247, 0.5),
+    0 0 40px rgba(168, 85, 247, 0.2);
+}
+
+/* ================================
+   SCANLINE → NODE INTERACTION
+   Glass Glow Sweep Effect
+   ================================ */
+
+/* Glass sweep effect on node during scan */
+.tron-theme .react-flow__node.scanning {
+  position: relative;
+  overflow: visible;
+}
+
+/* Sweeping light bar across the node */
+.tron-theme .react-flow__node.scanning::before {
+  content: '';
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: -2px;
+  right: -2px;
+  border-radius: inherit;
+  pointer-events: none;
+
+  /* Glass sweep gradient - positioned based on scan progress */
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    transparent calc(var(--scan-progress, 0) * 100% - 15%),
+    rgba(45, 212, 191, 0.1) calc(var(--scan-progress, 0) * 100% - 10%),
+    rgba(45, 212, 191, 0.3) calc(var(--scan-progress, 0) * 100% - 5%),
+    rgba(255, 255, 255, 0.5) calc(var(--scan-progress, 0) * 100%),
+    rgba(45, 212, 191, 0.3) calc(var(--scan-progress, 0) * 100% + 5%),
+    rgba(45, 212, 191, 0.1) calc(var(--scan-progress, 0) * 100% + 10%),
+    transparent calc(var(--scan-progress, 0) * 100% + 15%),
+    transparent 100%
+  );
+}
+
+/* Border intensifies during scan */
+.tron-theme .react-flow__node.scanning {
+  border-color: rgba(45, 212, 191, 0.9) !important;
+  box-shadow:
+    0 0 15px rgba(45, 212, 191, 0.5),
+    0 0 30px rgba(45, 212, 191, 0.3),
+    0 0 45px rgba(45, 212, 191, 0.15),
+    inset 0 0 15px rgba(45, 212, 191, 0.1) !important;
+}
+
+/* After scan passes - brief "detected" pulse */
+.tron-theme .react-flow__node.scan-detected {
+  animation: tron-detected-pulse 0.6s ease-out;
+}
+
+@keyframes tron-detected-pulse {
+  0% {
+    box-shadow:
+      0 0 20px rgba(45, 212, 191, 0.7),
+      0 0 40px rgba(45, 212, 191, 0.4),
+      0 0 60px rgba(45, 212, 191, 0.2);
+  }
+  100% {
+    box-shadow:
+      0 0 10px rgba(20, 184, 166, 0.2),
+      0 0 20px rgba(20, 184, 166, 0.1);
+  }
+}
+
+/* Edge glow when connected nodes are scanned */
+.tron-theme .react-flow__edge.source-scanning path,
+.tron-theme .react-flow__edge.target-scanning path {
+  stroke: var(--tron-primary-bright);
+  filter: drop-shadow(0 0 6px rgba(45, 212, 191, 0.8));
+  stroke-width: 3;
+}
