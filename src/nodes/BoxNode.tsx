@@ -14,6 +14,7 @@ import remarkGfm from 'remark-gfm'
 import { useLongPress } from '../hooks/useLongPress'
 import { useOverflow } from '../hooks/useOverflow'
 import { useToolbarState } from '../hooks/useToolbarState'
+import { useNodeScanState } from '../ui/hooks/useNodeScanState'
 import { MermaidDiagram } from '../ui/MermaidDiagram'
 import nodeStyles from './BoxNode/styles/node.module.css'
 import toolbarStyles from './BoxNode/styles/toolbar.module.css'
@@ -104,6 +105,9 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   const { setNodes } = useReactFlow()
   const updateNodeInternals = useUpdateNodeInternals()
 
+  // Tron scanline interaction
+  const scanState = useNodeScanState(id)
+
   // Handle 'THEME_DEFAULT' or undefined by letting CSS class handle the background
   const useCustomBg = data.bgColor && data.bgColor !== 'THEME_DEFAULT'
   const bg = useCustomBg ? data.bgColor : undefined
@@ -115,6 +119,10 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
     ...(useCustomBg ? { background: bg } : {}),
     // If user set a custom color, apply it to the whole node
     ...(hasCustomTextColor ? { color: data.textColor } : {}),
+    // Apply scan progress as CSS variable for glass sweep effect
+    ...(scanState.isScanning
+      ? { ['--scan-progress' as string]: scanState.progress.toFixed(3) }
+      : {}),
   }
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -235,7 +243,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
 
   return (
     <div
-      className={`node-box kind-${data.kind} ${expanded ? 'expanded' : ''} ${isLongPressing ? 'long-pressing' : ''} ${data.isLinkModeFirstNode ? 'link-mode-first-node' : ''} ${selected || data.isGroupSelected ? nodeStyles['group-selected'] : ''}`}
+      className={`node-box kind-${data.kind} ${expanded ? 'expanded' : ''} ${isLongPressing ? 'long-pressing' : ''} ${data.isLinkModeFirstNode ? 'link-mode-first-node' : ''} ${selected || data.isGroupSelected ? nodeStyles['group-selected'] : ''} ${scanState.isScanning ? 'scanning' : ''} ${scanState.wasScanned ? 'scan-detected' : ''}`}
       style={style}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
