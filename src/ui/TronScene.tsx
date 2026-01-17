@@ -389,9 +389,69 @@ function ParallaxController() {
 }
 
 // ============================================
+// HORIZON GLOW - using a gradient that fades to transparent
+// ============================================
+function HorizonGlow() {
+  // Create a custom shader material for smooth gradient
+  const gradientMaterial = useMemo(() => {
+    return new THREE.ShaderMaterial({
+      transparent: true,
+      side: THREE.DoubleSide,
+      uniforms: {
+        color1: { value: new THREE.Color(0xa855f7) }, // Purple
+        color2: { value: new THREE.Color(0x6366f1) }, // Indigo
+        opacity: { value: 0.4 },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 color1;
+        uniform vec3 color2;
+        uniform float opacity;
+        varying vec2 vUv;
+        void main() {
+          // Gradient from bottom (visible) to top (transparent)
+          float alpha = (1.0 - vUv.y) * opacity;
+          // Also fade at the horizontal edges
+          float edgeFade = smoothstep(0.0, 0.3, vUv.x) * smoothstep(1.0, 0.7, vUv.x);
+          alpha *= edgeFade;
+          // Mix colors
+          vec3 color = mix(color1, color2, vUv.x);
+          gl_FragColor = vec4(color, alpha);
+        }
+      `,
+    })
+  }, [])
+
+  return (
+    <mesh position={[0, 2, -180]} rotation={[-Math.PI / 6, 0, 0]}>
+      <planeGeometry args={[GRID_SIZE * 3, 60]} />
+      <primitive object={gradientMaterial} attach="material" />
+    </mesh>
+  )
+}
+
+// ============================================
 // SCENE CONTROLLER - manages waveform triggers
 // ============================================
-function SceneController() {
+interface SceneControllerProps {
+  particleCount?: number
+  showScanline?: boolean
+  showHorizonGlow?: boolean
+  reducedMotion?: boolean
+}
+
+function SceneController({
+  particleCount = 200,
+  showScanline = true,
+  showHorizonGlow = true,
+  reducedMotion = false,
+}: SceneControllerProps) {
   const [waveformActive, setWaveformActive] = useState(false)
   const prevT = useRef(0)
   const cameraInitialized = useRef(false)
@@ -404,7 +464,8 @@ function SceneController() {
     // Detect cycle reset (t wrapped from ~1 back to ~0)
     if (t < prevT.current - 0.5) {
       // New cycle started - 65% chance of waveform (up from ~50%)
-      setWaveformActive(Math.random() < 0.65)
+      // Disable waveform if reduced motion is enabled
+      setWaveformActive(!reducedMotion && Math.random() < 0.65)
     }
     prevT.current = t
 
@@ -419,8 +480,9 @@ function SceneController() {
     <>
       <ParallaxController />
       <TronGrid />
-      <Scanline waveformActive={waveformActive} />
-      <FloatingParticles count={200} />
+      {showHorizonGlow && <HorizonGlow />}
+      {showScanline && <Scanline waveformActive={waveformActive} />}
+      <FloatingParticles count={particleCount} />
     </>
   )
 }
@@ -428,7 +490,23 @@ function SceneController() {
 // ============================================
 // MAIN CANVAS EXPORT
 // ============================================
-export function TronScene() {
+export interface TronSceneProps {
+  /** Number of floating particles */
+  particleCount?: number
+  /** Whether to show the scanning line effect */
+  showScanline?: boolean
+  /** Whether to show the horizon glow */
+  showHorizonGlow?: boolean
+  /** Reduced motion mode for accessibility/performance */
+  reducedMotion?: boolean
+}
+
+export function TronScene({
+  particleCount = 200,
+  showScanline = true,
+  showHorizonGlow = true,
+  reducedMotion = false,
+}: TronSceneProps = {}) {
   return (
     <div
       style={{
@@ -460,7 +538,12 @@ export function TronScene() {
         <ambientLight intensity={0.5} />
 
         {/* Scene content */}
-        <SceneController />
+        <SceneController
+          particleCount={particleCount}
+          showScanline={showScanline}
+          showHorizonGlow={showHorizonGlow}
+          reducedMotion={reducedMotion}
+        />
 
         {/* Fog for depth */}
         {/* @ts-ignore - React Three Fiber JSX types */}
