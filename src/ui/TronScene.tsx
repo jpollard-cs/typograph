@@ -29,8 +29,8 @@ function noise1D(x: number): number {
 // Fractal Brownian Motion - multiple octaves of noise
 function fbm(x: number, octaves: number = 4): number {
   let value = 0
-  let amplitude = 1
-  let frequency = 1
+  let amplitude = 200
+  let frequency = 10
   let maxValue = 0
 
   for (let i = 0; i < octaves; i++) {
@@ -164,10 +164,10 @@ function Scanline({
         const t = i / NUM_POINTS
 
         // Fractal noise creates organic, complex patterns at multiple scales
-        const fractalWave = fbm(t * 8 + time * 0.5, 5) * 3.0
+        const fractalWave = fbm(t * 8 + time * 0.5, 5) * 5.0
 
         // Add a smooth sine wave base for structure
-        const baseWave = Math.sin(t * Math.PI * 4 + time * 1.5) * 1.0
+        const baseWave = Math.sin(t * Math.PI * 4 + time * 1.5) * 2.0
 
         // Combine for rich, organic waveform
         positions[i * 3 + 1] = fractalWave + baseWave
