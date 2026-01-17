@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useRef, useMemo, useState, useEffect } from 'react'
 import * as THREE from 'three'
 
@@ -8,8 +8,8 @@ import * as THREE from 'three'
 // ============================================
 const GRID_COLOR = new THREE.Color(0x14b8a6) // Teal - matches #14b8a6
 const SCANLINE_COLOR = new THREE.Color(0x2dd4bf) // Bright teal
-const GRID_SIZE = 100
-const GRID_DIVISIONS = 50
+const GRID_SIZE = 400
+const GRID_DIVISIONS = 100
 
 // ============================================
 // NOISE FUNCTIONS FOR ORGANIC WAVEFORMS
@@ -32,14 +32,14 @@ function fbm(x: number, octaves: number = 4): number {
   let amplitude = 1
   let frequency = 1
   let maxValue = 0
-  
+
   for (let i = 0; i < octaves; i++) {
     value += amplitude * (noise1D(x * frequency) - 0.5)
     maxValue += amplitude
-    amplitude *= 0.5   // Each octave has half the amplitude
-    frequency *= 2.0   // Each octave has double the frequency
+    amplitude *= 0.5 // Each octave has half the amplitude
+    frequency *= 2.0 // Each octave has double the frequency
   }
-  
+
   return value / maxValue
 }
 
@@ -86,7 +86,7 @@ function TronGrid() {
   }, [])
 
   return (
-    <group ref={gridRef} position={[0, 0, 0]}>
+    <group ref={gridRef} position={[0, 0, -100]}>
       <lineSegments geometry={gridGeometry} material={gridMaterial} />
     </group>
   )
@@ -143,8 +143,8 @@ function Scanline({
     const t = (state.clock.elapsedTime % cycleTime) / cycleTime
 
     // Move from near (close to camera) to far (toward horizon)
-    const startZ = 10 // Near camera
-    const endZ = -50 // Far into distance (toward horizon)
+    const startZ = 50 // Near camera
+    const endZ = -150 // Far into distance (toward horizon)
     const currentZ = startZ + (endZ - startZ) * t
 
     lineRef.current.position.z = currentZ
@@ -156,23 +156,23 @@ function Scanline({
 
     // Update waveform animation in real-time
     const positions = lineGeometry.attributes.position.array as Float32Array
-    
+
     if (waveformActive) {
       // Evolving waveform using fractal Brownian motion for organic, complex patterns
       const time = state.clock.elapsedTime
       for (let i = 0; i < NUM_POINTS; i++) {
         const t = i / NUM_POINTS
-        
+
         // Fractal noise creates organic, complex patterns at multiple scales
         const fractalWave = fbm(t * 8 + time * 0.5, 5) * 3.0
-        
+
         // Add a smooth sine wave base for structure
         const baseWave = Math.sin(t * Math.PI * 4 + time * 1.5) * 1.0
-        
+
         // Combine for rich, organic waveform
         positions[i * 3 + 1] = fractalWave + baseWave
       }
-      
+
       // Pulse effect when waveform is active
       const pulse = Math.sin(state.clock.elapsedTime * 15) * 0.15 + 0.85
       ;(lineRef.current.material as THREE.LineBasicMaterial).opacity = opacity * pulse
@@ -182,7 +182,7 @@ function Scanline({
         positions[i * 3 + 1] = 0
       }
     }
-    
+
     lineGeometry.attributes.position.needsUpdate = true
   })
 
@@ -300,9 +300,9 @@ function FloatingParticles({ count = 80 }: { count?: number }) {
     for (let i = 0; i < count; i++) {
       particlesRef.current.push({
         position: new THREE.Vector3(
-          (Math.random() - 0.5) * 60,  // Wider X range
-          Math.random() * 40 + 5,      // Higher Y range (above grid)
-          (Math.random() - 0.5) * 60 - 10  // Wider Z range
+          (Math.random() - 0.5) * 60, // Wider X range
+          Math.random() * 40 + 5, // Higher Y range (above grid)
+          (Math.random() - 0.5) * 60 - 10 // Wider Z range
         ),
         velocity: new THREE.Vector3(
           (Math.random() - 0.5) * 0.03,
@@ -352,30 +352,62 @@ function FloatingParticles({ count = 80 }: { count?: number }) {
 }
 
 // ============================================
+// PARALLAX CONTROLLER - responds to page scroll
+// ============================================
+function ParallaxController() {
+  const { camera } = useThree()
+  const scrollY = useRef(0)
+  const targetY = useRef(25)
+  const targetZ = useRef(15)
+
+  useEffect(() => {
+    const handleScroll = () => {
+      scrollY.current = window.scrollY
+    }
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [])
+
+  useFrame(() => {
+    // Calculate scroll-based offset (capped to prevent extreme values)
+    const scrollFactor = Math.min(scrollY.current * 0.01, 10)
+
+    // Target positions based on scroll
+    targetY.current = 25 + scrollFactor * 4 // Rise up as user scrolls
+    targetZ.current = 15 + scrollFactor * 6 // Move back as user scrolls
+
+    // Lerp for smooth motion (don't jump instantly)
+    camera.position.y += (targetY.current - camera.position.y) * 0.05
+    camera.position.z += (targetZ.current - camera.position.z) * 0.05
+
+    // Adjust look-at to keep focus on horizon
+    const lookAtZ = -50 - scrollFactor * 8
+    camera.lookAt(0, -5, lookAtZ)
+  })
+
+  return null
+}
+
+// ============================================
 // SCENE CONTROLLER - manages waveform triggers
 // ============================================
 function SceneController() {
   const [waveformActive, setWaveformActive] = useState(false)
-  const lastCycleStart = useRef(0)
-  const currentCycleHasWaveform = useRef(false)
+  const prevT = useRef(0)
   const cameraInitialized = useRef(false)
 
   // Track cycle and decide waveform on/off at cycle start
   useFrame((state) => {
     const cycleTime = 8
-    const currentCycleStart = Math.floor(state.clock.elapsedTime / cycleTime) * cycleTime
-    
-    // Check if we're starting a new cycle
-    if (currentCycleStart !== lastCycleStart.current) {
-      lastCycleStart.current = currentCycleStart
-      
-      // Randomly decide if this cycle has a waveform (~1 in 15 seconds average)
-      // With 8-second cycles, this means roughly every 2nd cycle
-      const shouldHaveWaveform = Math.random() < 0.5
-      currentCycleHasWaveform.current = shouldHaveWaveform
-      setWaveformActive(shouldHaveWaveform)
+    const t = (state.clock.elapsedTime % cycleTime) / cycleTime
+
+    // Detect cycle reset (t wrapped from ~1 back to ~0)
+    if (t < prevT.current - 0.5) {
+      // New cycle started - 65% chance of waveform (up from ~50%)
+      setWaveformActive(Math.random() < 0.65)
     }
-    
+    prevT.current = t
+
     // Set camera look-at once on initialization
     if (!cameraInitialized.current) {
       state.camera.lookAt(0, 0, -50)
@@ -385,6 +417,7 @@ function SceneController() {
 
   return (
     <>
+      <ParallaxController />
       <TronGrid />
       <Scanline waveformActive={waveformActive} />
       <FloatingParticles count={200} />
@@ -410,10 +443,10 @@ export function TronScene() {
     >
       <Canvas
         camera={{
-          position: [0, 25, 15],  // High up (y=25), slightly in front (z=15)
+          position: [0, 25, 15], // High up (y=25), slightly in front (z=15)
           fov: 60,
           near: 0.1,
-          far: 300,
+          far: 600,
         }}
         gl={{
           antialias: true,
@@ -431,7 +464,7 @@ export function TronScene() {
 
         {/* Fog for depth */}
         {/* @ts-ignore - React Three Fiber JSX types */}
-        <fog attach="fog" args={['#0a0a0f', 30, 120]} />
+        <fog attach="fog" args={['#0a0a0f', 50, 250]} />
       </Canvas>
     </div>
   )
