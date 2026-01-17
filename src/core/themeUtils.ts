@@ -192,6 +192,31 @@ export const THEME_COLORS: Record<TTheme, ThemeColors> = {
     buttonBg: '#ffffff',
     buttonInk: '#44403c',
   },
+  tron: {
+    bg: '#0a0a0f', // Deep dark background
+    bgSubtle: '#1a1a2e', // Slightly lighter dark
+    panel: 'rgba(10, 10, 15, 0.9)', // Semi-transparent panel
+    ink: '#e2e8f0', // Light text for panels
+    muted: '#94a3b8', // Slate 400 for muted text
+    border: '#14b8a6', // Teal border
+    accent: '#14b8a6', // Teal accent
+    accentSoft: 'rgba(20, 184, 166, 0.1)', // Soft teal
+    // Node text - light text for Tron's dark nodes
+    nodeInk: '#e2e8f0',
+    nodeMuted: '#94a3b8',
+    nodeBg: 'rgba(10, 10, 15, 0.9)', // Dark semi-transparent
+    // Tron theme - light pastels that will glow on dark background
+    agent: '#e3f2fd', // Light blue (will have purple glow via CSS)
+    service: '#ffe9e3', // Light coral
+    tool: '#eef7e8', // Light green
+    repo: '#e6f5f5', // Light teal
+    queue: '#fff0d4', // Light amber
+    storage: '#eae8ff', // Light purple
+    domain: '#f5e8f7', // Light magenta
+    eventbus: '#f0f9ff', // Light sky
+    buttonBg: 'rgba(20, 184, 166, 0.2)', // Teal with transparency
+    buttonInk: '#e2e8f0', // Light text
+  },
 }
 
 /**
@@ -412,6 +437,24 @@ export function getMermaidThemeConfig(appTheme: TTheme): {
           noteBorderColor: '#78716c',
         },
       } // Light tweaks
+    case 'tron':
+      return {
+        theme: 'base',
+        themeVariables: {
+          darkMode: 'true',
+          background: '#0a0a0f', // Match Tron background
+          primaryColor: 'rgba(10, 10, 15, 0.9)', // Match nodeBg
+          lineColor: '#14b8a6', // Teal
+          textColor: '#e2e8f0', // Light text
+          mainBkg: '#0a0a0f',
+          nodeBorder: '#14b8a6', // Teal border
+          primaryTextColor: '#e2e8f0',
+          secondaryColor: '#1a1a2e',
+          secondaryTextColor: '#e2e8f0',
+          tertiaryColor: '#0a0a0f',
+          tertiaryTextColor: '#e2e8f0',
+        },
+      }
     case 'light':
     default:
       return { theme: 'default' }

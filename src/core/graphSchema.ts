@@ -173,9 +173,10 @@ export const GraphEvent: z.ZodType<TGraphEvent> = z.lazy(() =>
  * - 'neutral': Balanced neutral tones (good for professional documents)
  * - 'blueprint': Engineering blueprint style (good for technical diagrams)
  * - 'pastel': Soft pastel colors (good for creative/design work)
+ * - 'tron': Futuristic Tron-inspired theme with glowing effects and 3D background
  */
 export const ThemeEnum = z
-  .enum(['light', 'dark', 'neutral', 'blueprint', 'pastel'])
+  .enum(['light', 'dark', 'neutral', 'blueprint', 'pastel', 'tron'])
   .default('light')
 
 /**

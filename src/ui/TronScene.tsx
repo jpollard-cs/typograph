@@ -1,7 +1,21 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { useRef, useMemo, useState, useEffect } from 'react'
+import { useRef, useMemo, useState, useEffect, createContext, useContext } from 'react'
 import * as THREE from 'three'
+
+// ============================================
+// SCANLINE CONTEXT - exposes scanline position to React components
+// ============================================
+export interface ScanlinePosition {
+  z: number
+  screenY: number
+}
+
+const ScanlineContext = createContext<ScanlinePosition>({ z: 0, screenY: 0 })
+
+export function useScanlinePosition() {
+  return useContext(ScanlineContext)
+}
 
 // ============================================
 // CONSTANTS
@@ -390,12 +404,98 @@ function ParallaxController() {
 }
 
 // ============================================
-// SCENE CONTROLLER - manages waveform triggers
+// HORIZON GLOW - using a gradient that fades to transparent
 // ============================================
-function SceneController() {
+function HorizonGlow() {
+  // Create a custom shader material for smooth gradient
+  const gradientMaterial = useMemo(() => {
+    return new THREE.ShaderMaterial({
+      transparent: true,
+      side: THREE.DoubleSide,
+      uniforms: {
+        color1: { value: new THREE.Color(0xa855f7) }, // Purple
+        color2: { value: new THREE.Color(0x6366f1) }, // Indigo
+        opacity: { value: 0.4 },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 color1;
+        uniform vec3 color2;
+        uniform float opacity;
+        varying vec2 vUv;
+        void main() {
+          // Gradient from bottom (visible) to top (transparent)
+          float alpha = (1.0 - vUv.y) * opacity;
+          // Also fade at the horizontal edges
+          float edgeFade = smoothstep(0.0, 0.3, vUv.x) * smoothstep(1.0, 0.7, vUv.x);
+          alpha *= edgeFade;
+          // Mix colors
+          vec3 color = mix(color1, color2, vUv.x);
+          gl_FragColor = vec4(color, alpha);
+        }
+      `,
+    })
+  }, [])
+
+  // Grid is at position [0, 0, -100] with GRID_SIZE = 400
+  // Far edge of grid = -100 - (GRID_SIZE / 2) = -100 - 200 = -300
+  const GRID_Z_POSITION = -100
+  const horizonZ = GRID_Z_POSITION - GRID_SIZE / 2 // -300
+
+  return (
+    <mesh position={[0, 0, horizonZ + 10]} rotation={[-Math.PI / 3, 0, 0]}>
+      <planeGeometry args={[GRID_SIZE * 3, 50]} />
+      <primitive object={gradientMaterial} attach="material" />
+    </mesh>
+  )
+}
+
+// ============================================
+// SCENE CONTROLLER - manages waveform triggers and scanline position
+// ============================================
+interface SceneControllerProps {
+  particleCount?: number
+  showScanline?: boolean
+  showHorizonGlow?: boolean
+  reducedMotion?: boolean
+  onScanlineUpdate?: (position: ScanlinePosition) => void
+}
+
+function SceneController({
+  particleCount = 200,
+  showScanline = true,
+  showHorizonGlow = true,
+  reducedMotion = false,
+  onScanlineUpdate,
+}: SceneControllerProps) {
   const [waveformActive, setWaveformActive] = useState(false)
   const prevT = useRef(0)
   const cameraInitialized = useRef(false)
+  const { camera, size } = useThree()
+
+  // Project 3D Z position to approximate screen Y coordinate
+  const projectToScreenY = (z: number): number => {
+    // Create a point at the scanline's 3D position
+    const vector = new THREE.Vector3(0, 0.1, z) // y=0.1 is where scanline sits
+    vector.project(camera)
+
+    // Convert normalized device coordinates to screen pixels
+    // NDC y is -1 at bottom, +1 at top, so flip it
+    const screenY = ((1 - vector.y) / 2) * size.height
+    return screenY
+  }
+
+  // Track scanline position and notify callback
+  const handleScanlinePosition = (z: number) => {
+    const screenY = projectToScreenY(z)
+    onScanlineUpdate?.({ z, screenY })
+  }
 
   // Track cycle and decide waveform on/off at cycle start
   useFrame((state) => {
@@ -405,7 +505,8 @@ function SceneController() {
     // Detect cycle reset (t wrapped from ~1 back to ~0)
     if (t < prevT.current - 0.5) {
       // New cycle started - 65% chance of waveform (up from ~50%)
-      setWaveformActive(Math.random() < 0.65)
+      // Disable waveform if reduced motion is enabled
+      setWaveformActive(!reducedMotion && Math.random() < 0.65)
     }
     prevT.current = t
 
@@ -420,8 +521,11 @@ function SceneController() {
     <>
       <ParallaxController />
       <TronGrid />
-      <Scanline waveformActive={waveformActive} />
-      <FloatingParticles count={200} />
+      {showHorizonGlow && <HorizonGlow />}
+      {showScanline && (
+        <Scanline waveformActive={waveformActive} onScanlinePosition={handleScanlinePosition} />
+      )}
+      <FloatingParticles count={particleCount} />
     </>
   )
 }
@@ -429,44 +533,78 @@ function SceneController() {
 // ============================================
 // MAIN CANVAS EXPORT
 // ============================================
-export function TronScene() {
+export interface TronSceneProps {
+  /** Number of floating particles */
+  particleCount?: number
+  /** Whether to show the scanning line effect */
+  showScanline?: boolean
+  /** Whether to show the horizon glow */
+  showHorizonGlow?: boolean
+  /** Reduced motion mode for accessibility/performance */
+  reducedMotion?: boolean
+  /** Callback when scanline position updates */
+  onScanlineUpdate?: (position: ScanlinePosition) => void
+}
+
+export function TronScene({
+  particleCount = 200,
+  showScanline = true,
+  showHorizonGlow = true,
+  reducedMotion = false,
+  onScanlineUpdate,
+}: TronSceneProps = {}) {
+  const [scanlinePosition, setScanlinePosition] = useState<ScanlinePosition>({ z: 0, screenY: 0 })
+
+  const handleScanlineUpdate = (position: ScanlinePosition) => {
+    setScanlinePosition(position)
+    onScanlineUpdate?.(position)
+  }
+
   return (
-    <div
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        width: '100vw',
-        height: '100vh',
-        zIndex: 0,
-        pointerEvents: 'none',
-      }}
-    >
-      <Canvas
-        camera={{
-          position: [0, 25, 15], // High up (y=25), slightly in front (z=15)
-          fov: 60,
-          near: 0.1,
-          far: 600,
+    <ScanlineContext.Provider value={scanlinePosition}>
+      <div
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          width: '100vw',
+          height: '100vh',
+          zIndex: 0,
+          pointerEvents: 'none',
         }}
-        gl={{
-          antialias: true,
-          alpha: true,
-          powerPreference: 'high-performance',
-        }}
-        style={{ background: 'transparent' }}
       >
-        {/* Ambient lighting */}
-        {/* @ts-ignore - React Three Fiber JSX types */}
-        <ambientLight intensity={0.5} />
+        <Canvas
+          camera={{
+            position: [0, 25, 15], // High up (y=25), slightly in front (z=15)
+            fov: 60,
+            near: 0.1,
+            far: 600,
+          }}
+          gl={{
+            antialias: true,
+            alpha: true,
+            powerPreference: 'high-performance',
+          }}
+          style={{ background: 'transparent' }}
+        >
+          {/* Ambient lighting */}
+          {/* @ts-ignore - React Three Fiber JSX types */}
+          <ambientLight intensity={0.5} />
 
-        {/* Scene content */}
-        <SceneController />
+          {/* Scene content */}
+          <SceneController
+            particleCount={particleCount}
+            showScanline={showScanline}
+            showHorizonGlow={showHorizonGlow}
+            reducedMotion={reducedMotion}
+            onScanlineUpdate={handleScanlineUpdate}
+          />
 
-        {/* Fog for depth */}
-        {/* @ts-ignore - React Three Fiber JSX types */}
-        <fog attach="fog" args={['#0a0a0f', 50, 250]} />
-      </Canvas>
-    </div>
+          {/* Fog for depth */}
+          {/* @ts-ignore - React Three Fiber JSX types */}
+          <fog attach="fog" args={['#0a0a0f', 50, 250]} />
+        </Canvas>
+      </div>
+    </ScanlineContext.Provider>
   )
 }
