@@ -71,6 +71,14 @@ export function Shell() {
   // Derive showMinimap from preferences
   const showMinimap = userPrefs.showMinimap
 
+  // Check for reduced motion preference (memoized)
+  const prefersReducedMotion = useMemo(
+    () =>
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    []
+  )
+
   const [showEventLog, setShowEventLog] = useState(false)
   const [activeNodeDetails, setActiveNodeDetails] = useState<DomainNode | null>(null)
   const [desktopPanelMode, setDesktopPanelMode] = useState<DesktopPanelMode>('quarter')
@@ -552,10 +560,7 @@ export function Shell() {
               particleCount={100}
               showScanline={true}
               showHorizonGlow={true}
-              reducedMotion={
-                typeof window !== 'undefined' &&
-                window.matchMedia('(prefers-reduced-motion: reduce)').matches
-              }
+              reducedMotion={prefersReducedMotion}
             />
           )}
           <GraphCanvas
