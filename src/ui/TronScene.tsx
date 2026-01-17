@@ -10,6 +10,7 @@ const GRID_COLOR = new THREE.Color(0x14b8a6) // Teal - matches #14b8a6
 const SCANLINE_COLOR = new THREE.Color(0x2dd4bf) // Bright teal
 const GRID_SIZE = 400
 const GRID_DIVISIONS = 100
+const AMPLITUDE_SCALE = GRID_SIZE / 100 // Scale waveform amplitude with grid size
 
 // ============================================
 // NOISE FUNCTIONS FOR ORGANIC WAVEFORMS
@@ -164,10 +165,10 @@ function Scanline({
         const t = i / NUM_POINTS
 
         // Fractal noise creates organic, complex patterns at multiple scales
-        const fractalWave = fbm(t * 8 + time * 0.5, 5) * 3.0
+        const fractalWave = fbm(t * 8 + time * 0.5, 5) * 3.0 * AMPLITUDE_SCALE
 
         // Add a smooth sine wave base for structure
-        const baseWave = Math.sin(t * Math.PI * 4 + time * 1.5) * 1.0
+        const baseWave = Math.sin(t * Math.PI * 4 + time * 1.5) * 1.0 * AMPLITUDE_SCALE
 
         // Combine for rich, organic waveform
         positions[i * 3 + 1] = fractalWave + baseWave
