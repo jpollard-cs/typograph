@@ -6,7 +6,8 @@ test.describe('Audio Controls on Landing Page', () => {
   test.beforeEach(async ({ browser }) => {
     page = await browser.newPage()
     await page.setViewportSize({ width: 1200, height: 800 })
-    await page.goto('/')
+    // Navigate to landing page with landing=true parameter to force landing page display
+    await page.goto('/?landing=true')
     // Wait for landing page to load
     await expect(page.locator('.landing-page')).toBeVisible({ timeout: 5000 })
   })
@@ -109,8 +110,8 @@ test.describe('Audio Controls on Landing Page', () => {
 
     const mutedText = await muteButton.textContent()
 
-    // Reload the page
-    await page.reload()
+    // Reload the page (with landing=true parameter to ensure landing page shows)
+    await page.goto('/?landing=true')
     await expect(page.locator('.landing-page')).toBeVisible({ timeout: 5000 })
     await expect(audioControls).toBeVisible()
 
@@ -156,7 +157,7 @@ test.describe('Audio Controls on Landing Page', () => {
   test('audio controls work on mobile viewport', async () => {
     // Set mobile viewport
     await page.setViewportSize({ width: 375, height: 667 })
-    await page.reload()
+    await page.goto('/?landing=true')
     await expect(page.locator('.landing-page')).toBeVisible({ timeout: 5000 })
 
     const audioControls = page.locator('.tron-audio-controls')
@@ -216,7 +217,7 @@ test.describe('Audio Controls on Landing Page', () => {
   test('audio controls respect prefers-reduced-motion', async () => {
     // Set prefers-reduced-motion
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.reload()
+    await page.goto('/?landing=true')
     await expect(page.locator('.landing-page')).toBeVisible({ timeout: 5000 })
 
     const audioControls = page.locator('.tron-audio-controls')
