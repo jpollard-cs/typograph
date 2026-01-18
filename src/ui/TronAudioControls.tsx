@@ -12,6 +12,17 @@ export function TronAudioControls({ audioSrc, onFrequencyData }: TronAudioContro
   const { isPlaying, isMuted, volume, frequencyData, togglePlay, toggleMute, setVolume } =
     useAudioAnalyser(audioSrc)
   const [showVolumeSlider, setShowVolumeSlider] = useState(false)
+  const [isMobileViewport, setIsMobileViewport] = useState(false)
+
+  // Detect if viewport is mobile-sized
+  useEffect(() => {
+    const checkMobileViewport = () => {
+      setIsMobileViewport(window.innerWidth <= 768)
+    }
+    checkMobileViewport()
+    window.addEventListener('resize', checkMobileViewport)
+    return () => window.removeEventListener('resize', checkMobileViewport)
+  }, [])
 
   // Pass frequency data up to parent
   useEffect(() => {
@@ -20,9 +31,11 @@ export function TronAudioControls({ audioSrc, onFrequencyData }: TronAudioContro
 
   // Toggle volume slider on click (for mobile) or show on hover (for desktop)
   const handleVolumeButtonClick = (e: React.MouseEvent) => {
-    // Only toggle if it's a click (not hover)
+    // Only toggle if it's mobile viewport or touch device
     e.stopPropagation()
-    setShowVolumeSlider((prev) => !prev)
+    if (isMobileViewport) {
+      setShowVolumeSlider((prev) => !prev)
+    }
   }
 
   // Close volume slider when clicking outside
@@ -56,8 +69,8 @@ export function TronAudioControls({ audioSrc, onFrequencyData }: TronAudioContro
             toggleMute()
             handleVolumeButtonClick(e)
           }}
-          onMouseEnter={() => setShowVolumeSlider(true)}
-          onMouseLeave={() => setShowVolumeSlider(false)}
+          onMouseEnter={isMobileViewport ? undefined : () => setShowVolumeSlider(true)}
+          onMouseLeave={isMobileViewport ? undefined : () => setShowVolumeSlider(false)}
           className="tron-audio-btn"
           aria-label={isMuted ? 'Unmute' : 'Mute'}
           title={isMuted ? 'Unmute' : 'Mute'}
@@ -67,8 +80,8 @@ export function TronAudioControls({ audioSrc, onFrequencyData }: TronAudioContro
         {showVolumeSlider && (
           <div
             className="tron-volume-slider-container"
-            onMouseEnter={() => setShowVolumeSlider(true)}
-            onMouseLeave={() => setShowVolumeSlider(false)}
+            onMouseEnter={isMobileViewport ? undefined : () => setShowVolumeSlider(true)}
+            onMouseLeave={isMobileViewport ? undefined : () => setShowVolumeSlider(false)}
           >
             <input
               type="range"
