@@ -23,8 +23,13 @@ export function useAudioAnalyser(audioSrc: string): AudioAnalyserState {
   // Restore mute preference from localStorage after mount (avoids SSR issues)
   useEffect(() => {
     if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
-      const savedMuted = localStorage.getItem('tron-audio-muted') === 'true'
-      setIsMuted(savedMuted)
+      try {
+        const savedMuted = localStorage.getItem('tron-audio-muted') === 'true'
+        setIsMuted(savedMuted)
+      } catch (e) {
+        // Silently fail if localStorage access throws
+        console.warn('Failed to load mute preference:', e)
+      }
     }
   }, [])
 
@@ -103,7 +108,15 @@ export function useAudioAnalyser(audioSrc: string): AudioAnalyserState {
     if (audioRef.current) {
       audioRef.current.muted = newMuted
     }
-    localStorage.setItem('tron-audio-muted', String(newMuted))
+    // Persist mute preference with error handling
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('tron-audio-muted', String(newMuted))
+      }
+    } catch (e) {
+      // Silently fail if localStorage is not available or quota exceeded
+      console.warn('Failed to save mute preference:', e)
+    }
   }, [isMuted])
 
   // Cleanup
