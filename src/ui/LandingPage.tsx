@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { LandingBackground } from './LandingBackground'
+import { TronAudioControls } from './TronAudioControls'
 import { TronScene } from './TronScene'
 import './landing.css'
 
@@ -10,6 +11,7 @@ type Props = {
 
 export function LandingPage({ onLaunch }: Props) {
   const backgroundRef = useRef<HTMLElement | null>(null)
+  const [frequencyData, setFrequencyData] = useState<Uint8Array | null>(null)
 
   useEffect(() => {
     backgroundRef.current = document.querySelector('.landing-background')
@@ -38,7 +40,11 @@ export function LandingPage({ onLaunch }: Props) {
   return (
     <div className="landing-page">
       <LandingBackground />
-      <TronScene />
+      <TronScene frequencyData={frequencyData} />
+
+      {/* Audio controls - pass frequency data up */}
+      <TronAudioControls audioSrc="/tron_theme_audio.mp3" onFrequencyData={setFrequencyData} />
+
       <header className="landing-header">
         <div className="logo">Typograph</div>
         <a

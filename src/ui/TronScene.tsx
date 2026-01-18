@@ -113,9 +113,11 @@ function TronGrid() {
 function Scanline({
   onScanlinePosition,
   waveformActive,
+  frequencyData,
 }: {
   onScanlinePosition?: (z: number) => void
   waveformActive: boolean
+  frequencyData?: Uint8Array | null
 }) {
   const lineRef = useRef<THREE.Line>(null)
 
@@ -172,8 +174,23 @@ function Scanline({
     // Update waveform animation in real-time
     const positions = lineGeometry.attributes.position.array as Float32Array
 
-    if (waveformActive) {
-      // Evolving waveform using fractal Brownian motion for organic, complex patterns
+    // If we have frequency data from audio, use it
+    if (frequencyData && frequencyData.length > 0) {
+      const binCount = frequencyData.length
+
+      for (let i = 0; i < NUM_POINTS; i++) {
+        // Map vertex index to frequency bin
+        const binIndex = Math.floor((i / NUM_POINTS) * binCount)
+
+        // Normalize frequency value (0-255) to amplitude
+        const amplitude = (frequencyData[binIndex] / 255) * AMPLITUDE_SCALE
+
+        // Apply some smoothing with previous frame
+        const currentY = positions[i * 3 + 1]
+        positions[i * 3 + 1] = currentY + (amplitude - currentY) * 0.3
+      }
+    } else if (waveformActive) {
+      // Fall back to fractal noise when no audio
       const time = state.clock.elapsedTime
       for (let i = 0; i < NUM_POINTS; i++) {
         const t = i / NUM_POINTS
@@ -465,6 +482,7 @@ interface SceneControllerProps {
   showHorizonGlow?: boolean
   reducedMotion?: boolean
   onScanlineUpdate?: (position: ScanlinePosition) => void
+  frequencyData?: Uint8Array | null
 }
 
 function SceneController({
@@ -473,6 +491,7 @@ function SceneController({
   showHorizonGlow = true,
   reducedMotion = false,
   onScanlineUpdate,
+  frequencyData,
 }: SceneControllerProps) {
   const [waveformActive, setWaveformActive] = useState(false)
   const prevT = useRef(0)
@@ -523,7 +542,11 @@ function SceneController({
       <TronGrid />
       {showHorizonGlow && <HorizonGlow />}
       {showScanline && (
-        <Scanline waveformActive={waveformActive} onScanlinePosition={handleScanlinePosition} />
+        <Scanline
+          waveformActive={waveformActive}
+          onScanlinePosition={handleScanlinePosition}
+          frequencyData={frequencyData}
+        />
       )}
       <FloatingParticles count={particleCount} />
     </>
@@ -544,6 +567,8 @@ export interface TronSceneProps {
   reducedMotion?: boolean
   /** Callback when scanline position updates */
   onScanlineUpdate?: (position: ScanlinePosition) => void
+  /** Audio frequency data for audio-reactive waveform */
+  frequencyData?: Uint8Array | null
 }
 
 export function TronScene({
@@ -552,6 +577,7 @@ export function TronScene({
   showHorizonGlow = true,
   reducedMotion = false,
   onScanlineUpdate,
+  frequencyData,
 }: TronSceneProps = {}) {
   const [scanlinePosition, setScanlinePosition] = useState<ScanlinePosition>({ z: 0, screenY: 0 })
 
@@ -598,6 +624,7 @@ export function TronScene({
             showHorizonGlow={showHorizonGlow}
             reducedMotion={reducedMotion}
             onScanlineUpdate={handleScanlineUpdate}
+            frequencyData={frequencyData}
           />
 
           {/* Fog for depth */}

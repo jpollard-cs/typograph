@@ -1,0 +1,130 @@
+import { useState, useEffect, useRef, useCallback } from 'react'
+
+interface AudioAnalyserState {
+  isPlaying: boolean
+  isMuted: boolean
+  frequencyData: Uint8Array | null
+  play: () => Promise<void>
+  pause: () => void
+  togglePlay: () => void
+  toggleMute: () => void
+}
+
+export function useAudioAnalyser(audioSrc: string): AudioAnalyserState {
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const audioContextRef = useRef<AudioContext | null>(null)
+  const analyserRef = useRef<AnalyserNode | null>(null)
+  const sourceRef = useRef<MediaElementAudioSourceNode | null>(null)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [isMuted, setIsMuted] = useState(() => {
+    // Restore mute preference from localStorage
+    return localStorage.getItem('tron-audio-muted') === 'true'
+  })
+  const [frequencyData, setFrequencyData] = useState<Uint8Array | null>(null)
+  const animationFrameRef = useRef<number | undefined>(undefined)
+
+  // Initialize audio on first user interaction
+  const initAudio = useCallback(() => {
+    if (audioRef.current) return // Already initialized
+
+    const audio = new Audio(audioSrc)
+    audio.loop = true
+    audio.crossOrigin = 'anonymous'
+    audioRef.current = audio
+
+    // Create audio context and analyser
+    const audioContext = new AudioContext()
+    const analyser = audioContext.createAnalyser()
+    analyser.fftSize = 256 // 128 frequency bins
+    analyser.smoothingTimeConstant = 0.8
+
+    const source = audioContext.createMediaElementSource(audio)
+    source.connect(analyser)
+    analyser.connect(audioContext.destination)
+
+    audioContextRef.current = audioContext
+    analyserRef.current = analyser
+    sourceRef.current = source
+
+    // Apply initial mute state
+    audio.muted = isMuted
+
+    // Start animation loop for frequency data
+    const updateFrequencyData = () => {
+      if (analyserRef.current) {
+        const data = new Uint8Array(analyserRef.current.frequencyBinCount)
+        analyserRef.current.getByteFrequencyData(data)
+        setFrequencyData(data)
+      }
+      animationFrameRef.current = requestAnimationFrame(updateFrequencyData)
+    }
+    updateFrequencyData()
+  }, [audioSrc, isMuted])
+
+  const play = useCallback(async () => {
+    initAudio()
+
+    // Resume audio context if suspended (browser autoplay policy)
+    if (audioContextRef.current?.state === 'suspended') {
+      await audioContextRef.current.resume()
+    }
+
+    try {
+      await audioRef.current?.play()
+      setIsPlaying(true)
+    } catch (e) {
+      console.warn('Audio playback failed:', e)
+    }
+  }, [initAudio])
+
+  const pause = useCallback(() => {
+    audioRef.current?.pause()
+    setIsPlaying(false)
+  }, [])
+
+  const togglePlay = useCallback(() => {
+    if (isPlaying) {
+      pause()
+    } else {
+      void play()
+    }
+  }, [isPlaying, play, pause])
+
+  const toggleMute = useCallback(() => {
+    const newMuted = !isMuted
+    setIsMuted(newMuted)
+    if (audioRef.current) {
+      audioRef.current.muted = newMuted
+    }
+    localStorage.setItem('tron-audio-muted', String(newMuted))
+  }, [isMuted])
+
+  // Cleanup
+  useEffect(() => {
+    return () => {
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(animationFrameRef.current)
+      }
+      audioRef.current?.pause()
+      void audioContextRef.current?.close()
+    }
+  }, [])
+
+  // Respect prefers-reduced-motion
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    if (mediaQuery.matches && isPlaying) {
+      pause()
+    }
+  }, [isPlaying, pause])
+
+  return {
+    isPlaying,
+    isMuted,
+    frequencyData,
+    play,
+    pause,
+    togglePlay,
+    toggleMute,
+  }
+}

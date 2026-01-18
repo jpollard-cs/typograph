@@ -14,6 +14,8 @@ export interface TronBackgroundProps {
   reducedMotion?: boolean
   /** className for the container */
   className?: string
+  /** Audio frequency data for audio-reactive waveform */
+  frequencyData?: Uint8Array | null
 }
 
 export function TronBackground({
@@ -23,6 +25,7 @@ export function TronBackground({
   showHorizonGlow = true,
   reducedMotion = false,
   className = '',
+  frequencyData,
 }: TronBackgroundProps) {
   return (
     <div
@@ -40,6 +43,7 @@ export function TronBackground({
         showScanline={showScanline}
         showHorizonGlow={showHorizonGlow}
         reducedMotion={reducedMotion}
+        frequencyData={frequencyData}
       />
     </div>
   )
