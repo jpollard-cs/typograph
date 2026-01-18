@@ -18,6 +18,28 @@ export function TronAudioControls({ audioSrc, onFrequencyData }: TronAudioContro
     onFrequencyData?.(frequencyData)
   }, [frequencyData, onFrequencyData])
 
+  // Toggle volume slider on click (for mobile) or show on hover (for desktop)
+  const handleVolumeButtonClick = (e: React.MouseEvent) => {
+    // Only toggle if it's a click (not hover)
+    e.stopPropagation()
+    setShowVolumeSlider((prev) => !prev)
+  }
+
+  // Close volume slider when clicking outside
+  useEffect(() => {
+    if (!showVolumeSlider) return
+
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement
+      if (!target.closest('.tron-volume-container')) {
+        setShowVolumeSlider(false)
+      }
+    }
+
+    document.addEventListener('click', handleClickOutside)
+    return () => document.removeEventListener('click', handleClickOutside)
+  }, [showVolumeSlider])
+
   return (
     <div className="tron-audio-controls">
       <button
@@ -30,7 +52,10 @@ export function TronAudioControls({ audioSrc, onFrequencyData }: TronAudioContro
       </button>
       <div className="tron-volume-container">
         <button
-          onClick={toggleMute}
+          onClick={(e) => {
+            toggleMute()
+            handleVolumeButtonClick(e)
+          }}
           onMouseEnter={() => setShowVolumeSlider(true)}
           onMouseLeave={() => setShowVolumeSlider(false)}
           className="tron-audio-btn"

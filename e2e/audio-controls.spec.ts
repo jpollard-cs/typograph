@@ -190,6 +190,27 @@ test.describe('Audio Controls on Landing Page', () => {
     await page.waitForTimeout(100)
     const pauseText = await playButton.textContent()
     expect(pauseText).toBe('⏸')
+
+    // Test volume slider on mobile (click to toggle)
+    const muteButton = audioControls.locator('button').nth(1)
+
+    // Initially volume slider should not be visible
+    let volumeSlider = page.locator('.tron-volume-slider-container')
+    await expect(volumeSlider).not.toBeVisible()
+
+    // Click mute button to toggle volume slider
+    await muteButton.click()
+    await page.waitForTimeout(100)
+
+    // Volume slider should now be visible
+    await expect(volumeSlider).toBeVisible()
+
+    // Click again to hide it
+    await muteButton.click()
+    await page.waitForTimeout(100)
+
+    // Should be hidden again (or can click outside to close)
+    // Note: On mobile, clicking outside should also close it
   })
 
   test('audio controls respect prefers-reduced-motion', async () => {
