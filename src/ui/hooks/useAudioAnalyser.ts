@@ -22,8 +22,10 @@ export function useAudioAnalyser(audioSrc: string): AudioAnalyserState {
 
   // Restore mute preference from localStorage after mount (avoids SSR issues)
   useEffect(() => {
-    const savedMuted = localStorage.getItem('tron-audio-muted') === 'true'
-    setIsMuted(savedMuted)
+    if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+      const savedMuted = localStorage.getItem('tron-audio-muted') === 'true'
+      setIsMuted(savedMuted)
+    }
   }, [])
 
   // Initialize audio on first user interaction
@@ -53,6 +55,8 @@ export function useAudioAnalyser(audioSrc: string): AudioAnalyserState {
     audio.muted = isMuted
 
     // Start animation loop for frequency data
+    // Note: Creating Uint8Array each frame. While this has GC overhead,
+    // it ensures type compatibility and the arrays are small (128 bytes)
     const updateFrequencyData = () => {
       if (analyserRef.current) {
         const data = new Uint8Array(analyserRef.current.frequencyBinCount)
@@ -115,6 +119,9 @@ export function useAudioAnalyser(audioSrc: string): AudioAnalyserState {
 
   // Respect prefers-reduced-motion - listen for changes
   useEffect(() => {
+    // Guard for SSR compatibility
+    if (typeof window === 'undefined') return
+
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
 
     const handleChange = (e: MediaQueryListEvent) => {
