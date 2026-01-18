@@ -3,6 +3,7 @@
 
 /* Import our custom theme (after Tailwind so we can override) */
 @import './ui/theme.css';
+@import './ui/styles/tron-theme.css';
 
 /* Tailwind v4 theme customization */
 @theme {

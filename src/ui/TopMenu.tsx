@@ -391,6 +391,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                   <option value="neutral">Neutral</option>
                   <option value="blueprint">Blueprint</option>
                   <option value="pastel">Pastel</option>
+                  <option value="tron">✨ Tron Glow</option>
                 </SettingSelect>
               </div>
 

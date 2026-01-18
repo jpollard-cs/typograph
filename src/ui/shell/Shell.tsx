@@ -30,6 +30,7 @@ import { NodeDetailsModal } from '../NodeDetailsModal'
 import { QuickActionsFab } from '../QuickActionsFab'
 import { DesktopPanelMode, RightPanel } from '../RightPanel'
 import { TopMenu } from '../TopMenu'
+import { TronBackground } from '../TronBackground'
 import { isDAG } from '../utils/lineageUtils'
 
 export function Shell() {
@@ -69,6 +70,14 @@ export function Shell() {
 
   // Derive showMinimap from preferences
   const showMinimap = userPrefs.showMinimap
+
+  // Check for reduced motion preference (memoized)
+  const prefersReducedMotion = useMemo(
+    () =>
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    []
+  )
 
   const [showEventLog, setShowEventLog] = useState(false)
   const [activeNodeDetails, setActiveNodeDetails] = useState<DomainNode | null>(null)
@@ -545,7 +554,15 @@ export function Shell() {
           onAutoLayoutOnGroupChange={(e) => handleConfigChange('autoLayoutOnGroup', e)}
         />
 
-        <div className="canvas-container">
+        <div className={`canvas-container ${doc.theme === 'tron' ? 'tron-theme' : ''}`}>
+          {doc.theme === 'tron' && (
+            <TronBackground
+              particleCount={100}
+              showScanline={true}
+              showHorizonGlow={true}
+              reducedMotion={prefersReducedMotion}
+            />
+          )}
           <GraphCanvas
             nodes={rfNodes}
             edges={rfEdges}
