@@ -179,13 +179,21 @@ function Scanline({
       const binCount = frequencyData.length
 
       for (let i = 0; i < NUM_POINTS; i++) {
-        // Map vertex index to frequency bin
-        const binIndex = Math.floor((i / NUM_POINTS) * binCount)
+        // Map vertex index to frequency bin with interpolation for smooth mapping
+        const exactBinIndex = (i / NUM_POINTS) * binCount
+        const binIndex = Math.floor(exactBinIndex)
+        const nextBinIndex = Math.min(binIndex + 1, binCount - 1)
+        const t = exactBinIndex - binIndex // Interpolation factor
 
-        // Normalize frequency value (0-255) to amplitude
-        const amplitude = (frequencyData[binIndex] / 255) * AMPLITUDE_SCALE
+        // Interpolate between adjacent frequency bins for smoother visualization
+        const freq1 = frequencyData[binIndex] / 255
+        const freq2 = frequencyData[nextBinIndex] / 255
+        const interpolatedFreq = freq1 + (freq2 - freq1) * t
 
-        // Apply some smoothing with previous frame
+        // Apply amplitude scaling
+        const amplitude = interpolatedFreq * AMPLITUDE_SCALE
+
+        // Smooth with previous frame to prevent jitter
         const currentY = positions[i * 3 + 1]
         positions[i * 3 + 1] = currentY + (amplitude - currentY) * 0.3
       }

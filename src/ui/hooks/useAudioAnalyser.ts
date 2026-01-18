@@ -16,12 +16,15 @@ export function useAudioAnalyser(audioSrc: string): AudioAnalyserState {
   const analyserRef = useRef<AnalyserNode | null>(null)
   const sourceRef = useRef<MediaElementAudioSourceNode | null>(null)
   const [isPlaying, setIsPlaying] = useState(false)
-  const [isMuted, setIsMuted] = useState(() => {
-    // Restore mute preference from localStorage
-    return localStorage.getItem('tron-audio-muted') === 'true'
-  })
+  const [isMuted, setIsMuted] = useState(false)
   const [frequencyData, setFrequencyData] = useState<Uint8Array | null>(null)
   const animationFrameRef = useRef<number | undefined>(undefined)
+
+  // Restore mute preference from localStorage after mount (avoids SSR issues)
+  useEffect(() => {
+    const savedMuted = localStorage.getItem('tron-audio-muted') === 'true'
+    setIsMuted(savedMuted)
+  }, [])
 
   // Initialize audio on first user interaction
   const initAudio = useCallback(() => {
@@ -110,11 +113,26 @@ export function useAudioAnalyser(audioSrc: string): AudioAnalyserState {
     }
   }, [])
 
-  // Respect prefers-reduced-motion
+  // Respect prefers-reduced-motion - listen for changes
   useEffect(() => {
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+    const handleChange = (e: MediaQueryListEvent) => {
+      if (e.matches && isPlaying) {
+        pause()
+      }
+    }
+
+    // Check initial state
     if (mediaQuery.matches && isPlaying) {
       pause()
+    }
+
+    // Listen for changes to motion preference
+    mediaQuery.addEventListener('change', handleChange)
+
+    return () => {
+      mediaQuery.removeEventListener('change', handleChange)
     }
   }, [isPlaying, pause])
 
