@@ -13,6 +13,12 @@
   opacity: 1;
 }
 
+.tron-volume-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
 .tron-audio-btn {
   width: 40px;
   height: 40px;
@@ -40,6 +46,78 @@
   transform: scale(0.95);
 }
 
+.tron-volume-slider-container {
+  position: absolute;
+  right: 48px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: rgba(10, 10, 15, 0.95);
+  border: 1px solid rgba(20, 184, 166, 0.5);
+  border-radius: 20px;
+  padding: 8px 16px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 0 20px rgba(20, 184, 166, 0.3);
+  animation: slideIn 0.2s ease-out;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-50%) translateX(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-50%) translateX(0);
+  }
+}
+
+.tron-volume-slider {
+  width: 100px;
+  height: 4px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: rgba(20, 184, 166, 0.3);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+}
+
+.tron-volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #14b8a6;
+  border: 2px solid #2dd4bf;
+  cursor: pointer;
+  box-shadow: 0 0 8px rgba(20, 184, 166, 0.6);
+  transition: all 0.2s ease;
+}
+
+.tron-volume-slider::-webkit-slider-thumb:hover {
+  background: #2dd4bf;
+  box-shadow: 0 0 12px rgba(45, 212, 191, 0.8);
+  transform: scale(1.1);
+}
+
+.tron-volume-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #14b8a6;
+  border: 2px solid #2dd4bf;
+  cursor: pointer;
+  box-shadow: 0 0 8px rgba(20, 184, 166, 0.6);
+  transition: all 0.2s ease;
+}
+
+.tron-volume-slider::-moz-range-thumb:hover {
+  background: #2dd4bf;
+  box-shadow: 0 0 12px rgba(45, 212, 191, 0.8);
+  transform: scale(1.1);
+}
+
 /* Hide on very small screens if needed */
 @media (max-width: 480px) {
   .tron-audio-controls {
@@ -51,5 +129,13 @@
     width: 36px;
     height: 36px;
     font-size: 14px;
+  }
+
+  .tron-volume-slider-container {
+    right: 44px;
+  }
+
+  .tron-volume-slider {
+    width: 80px;
   }
 }

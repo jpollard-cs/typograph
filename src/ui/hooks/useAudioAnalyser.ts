@@ -3,11 +3,13 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 interface AudioAnalyserState {
   isPlaying: boolean
   isMuted: boolean
+  volume: number
   frequencyData: Uint8Array | null
   play: () => Promise<void>
   pause: () => void
   togglePlay: () => void
   toggleMute: () => void
+  setVolume: (volume: number) => void
 }
 
 export function useAudioAnalyser(audioSrc: string): AudioAnalyserState {
@@ -17,18 +19,26 @@ export function useAudioAnalyser(audioSrc: string): AudioAnalyserState {
   const sourceRef = useRef<MediaElementAudioSourceNode | null>(null)
   const [isPlaying, setIsPlaying] = useState(false)
   const [isMuted, setIsMuted] = useState(false)
+  const [volume, setVolumeState] = useState(1)
   const [frequencyData, setFrequencyData] = useState<Uint8Array | null>(null)
   const animationFrameRef = useRef<number | undefined>(undefined)
 
-  // Restore mute preference from localStorage after mount (avoids SSR issues)
+  // Restore mute and volume preferences from localStorage after mount (avoids SSR issues)
   useEffect(() => {
     if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
       try {
         const savedMuted = localStorage.getItem('tron-audio-muted') === 'true'
         setIsMuted(savedMuted)
+        const savedVolume = localStorage.getItem('tron-audio-volume')
+        if (savedVolume) {
+          const vol = parseFloat(savedVolume)
+          if (!isNaN(vol) && vol >= 0 && vol <= 1) {
+            setVolumeState(vol)
+          }
+        }
       } catch (e) {
         // Silently fail if localStorage access throws
-        console.warn('Failed to load mute preference:', e)
+        console.warn('Failed to load audio preferences:', e)
       }
     }
   }, [])
@@ -56,8 +66,9 @@ export function useAudioAnalyser(audioSrc: string): AudioAnalyserState {
     analyserRef.current = analyser
     sourceRef.current = source
 
-    // Apply initial mute state
+    // Apply initial mute state and volume
     audio.muted = isMuted
+    audio.volume = volume
 
     // Start animation loop for frequency data
     // Note: Creating Uint8Array each frame. While this has GC overhead,
@@ -71,7 +82,7 @@ export function useAudioAnalyser(audioSrc: string): AudioAnalyserState {
       animationFrameRef.current = requestAnimationFrame(updateFrequencyData)
     }
     updateFrequencyData()
-  }, [audioSrc, isMuted])
+  }, [audioSrc, isMuted, volume])
 
   const play = useCallback(async () => {
     initAudio()
@@ -119,6 +130,23 @@ export function useAudioAnalyser(audioSrc: string): AudioAnalyserState {
     }
   }, [isMuted])
 
+  const setVolume = useCallback((newVolume: number) => {
+    const clampedVolume = Math.max(0, Math.min(1, newVolume))
+    setVolumeState(clampedVolume)
+    if (audioRef.current) {
+      audioRef.current.volume = clampedVolume
+    }
+    // Persist volume preference with error handling
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('tron-audio-volume', String(clampedVolume))
+      }
+    } catch (e) {
+      // Silently fail if localStorage is not available or quota exceeded
+      console.warn('Failed to save volume preference:', e)
+    }
+  }, [])
+
   // Cleanup
   useEffect(() => {
     return () => {
@@ -159,10 +187,12 @@ export function useAudioAnalyser(audioSrc: string): AudioAnalyserState {
   return {
     isPlaying,
     isMuted,
+    volume,
     frequencyData,
     play,
     pause,
     togglePlay,
     toggleMute,
+    setVolume,
   }
 }
