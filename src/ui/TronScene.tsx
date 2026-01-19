@@ -3,6 +3,8 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useRef, useMemo, useState, useEffect, createContext, useContext } from 'react'
 import * as THREE from 'three'
 
+import { TRON_THREE_COLORS, TRON_MODE_THREE_COLORS, type TronColorMode } from './styles/tron-colors'
+
 // ============================================
 // SCANLINE CONTEXT - exposes scanline position to React components
 // ============================================
@@ -20,8 +22,6 @@ export function useScanlinePosition() {
 // ============================================
 // CONSTANTS
 // ============================================
-const GRID_COLOR = new THREE.Color(0x14b8a6) // Teal - matches #14b8a6
-const SCANLINE_COLOR = new THREE.Color(0x2dd4bf) // Bright teal
 const GRID_SIZE = 400
 const GRID_DIVISIONS = 100
 const AMPLITUDE_SCALE = GRID_SIZE / 100 // Scale waveform amplitude with grid size
@@ -61,7 +61,7 @@ function fbm(x: number, octaves: number = 4): number {
 // ============================================
 // TRON GRID COMPONENT
 // ============================================
-function TronGrid() {
+function TronGrid({ colorMode = 'safe' }: { colorMode?: TronColorMode }) {
   const gridRef = useRef<THREE.Group>(null)
 
   // Create grid lines using LineSegments for better performance
@@ -94,11 +94,11 @@ function TronGrid() {
 
   const gridMaterial = useMemo(() => {
     return new THREE.LineBasicMaterial({
-      color: GRID_COLOR,
+      color: TRON_MODE_THREE_COLORS[colorMode].secondary,
       transparent: true,
       opacity: 0.6,
     })
-  }, [])
+  }, [colorMode])
 
   return (
     <group ref={gridRef} position={[0, 0, -100]}>
@@ -118,6 +118,7 @@ function Scanline({
   onScanlinePosition?: (z: number) => void
   waveformActive: boolean
   frequencyData?: Uint8Array | null
+  colorMode?: TronColorMode
 }) {
   const lineRef = useRef<THREE.Line>(null)
 
@@ -145,12 +146,12 @@ function Scanline({
 
   const lineMaterial = useMemo(() => {
     return new THREE.LineBasicMaterial({
-      color: SCANLINE_COLOR,
+      color: TRON_MODE_THREE_COLORS[colorMode].glow,
       transparent: true,
       opacity: 1,
       linewidth: 2,
     })
-  }, [])
+  }, [colorMode])
 
   useFrame((state) => {
     if (!lineRef.current) return
@@ -429,18 +430,64 @@ function ParallaxController() {
 }
 
 // ============================================
+// LIGHT BAND OVERLAY - Tron Portal/Plateau Lighting
+// Semi-transparent sweeping light bands across the grid
+// ============================================
+function LightBand() {
+  const meshRef = useRef<THREE.Mesh>(null)
+
+  // Animated sweep across the grid
+  useFrame((state) => {
+    if (!meshRef.current) return
+
+    // Sweep across the grid slowly
+    const time = state.clock.elapsedTime
+    const sweepCycle = 12 // seconds per full sweep
+    const progress = (time % sweepCycle) / sweepCycle
+
+    // Move from left to right across the grid
+    const startX = -GRID_SIZE / 2 - 50
+    const endX = GRID_SIZE / 2 + 50
+    const currentX = startX + (endX - startX) * progress
+
+    meshRef.current.position.x = currentX
+
+    // Fade in/out at edges
+    const material = meshRef.current.material as THREE.MeshBasicMaterial
+    const edgeFade = Math.sin(progress * Math.PI)
+    material.opacity = edgeFade * 0.15
+  })
+
+  const bandMaterial = useMemo(() => {
+    return new THREE.MeshBasicMaterial({
+      color: TRON_THREE_COLORS.blue,
+      transparent: true,
+      opacity: 0.15,
+      side: THREE.DoubleSide,
+    })
+  }, [])
+
+  return (
+    <mesh ref={meshRef} position={[0, 0.2, -100]} rotation={[-Math.PI / 2, 0, 0]}>
+      <planeGeometry args={[80, GRID_SIZE]} />
+      <primitive object={bandMaterial} attach="material" />
+    </mesh>
+  )
+}
+
+// ============================================
 // HORIZON GLOW - using a gradient that fades to transparent
 // ============================================
-function HorizonGlow() {
+function HorizonGlow({ colorMode: _colorMode = 'safe' }: { colorMode?: TronColorMode }) {
   // Create a custom shader material for smooth gradient
   const gradientMaterial = useMemo(() => {
     return new THREE.ShaderMaterial({
       transparent: true,
       side: THREE.DoubleSide,
       uniforms: {
-        color1: { value: new THREE.Color(0xa855f7) }, // Purple
-        color2: { value: new THREE.Color(0x6366f1) }, // Indigo
-        opacity: { value: 0.4 },
+        color1: { value: TRON_THREE_COLORS.purple }, // Purple
+        color2: { value: TRON_THREE_COLORS.blueDark }, // Deep blue
+        opacity: { value: 0.5 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -488,7 +535,9 @@ interface SceneControllerProps {
   particleCount?: number
   showScanline?: boolean
   showHorizonGlow?: boolean
+  showLightBands?: boolean
   reducedMotion?: boolean
+  colorMode?: TronColorMode
   onScanlineUpdate?: (position: ScanlinePosition) => void
   frequencyData?: Uint8Array | null
 }
@@ -497,7 +546,9 @@ function SceneController({
   particleCount = 200,
   showScanline = true,
   showHorizonGlow = true,
+  showLightBands = true,
   reducedMotion = false,
+  colorMode = 'safe',
   onScanlineUpdate,
   frequencyData,
 }: SceneControllerProps) {
@@ -547,13 +598,15 @@ function SceneController({
   return (
     <>
       <ParallaxController />
-      <TronGrid />
-      {showHorizonGlow && <HorizonGlow />}
+      <TronGrid colorMode={colorMode} />
+      {showHorizonGlow && <HorizonGlow colorMode={colorMode} />}
+      {showLightBands && <LightBand />}
       {showScanline && (
         <Scanline
           waveformActive={waveformActive}
           onScanlinePosition={handleScanlinePosition}
           frequencyData={frequencyData}
+          colorMode={colorMode}
         />
       )}
       <FloatingParticles count={particleCount} />
@@ -571,8 +624,12 @@ export interface TronSceneProps {
   showScanline?: boolean
   /** Whether to show the horizon glow */
   showHorizonGlow?: boolean
+  /** Whether to show the light band overlays */
+  showLightBands?: boolean
   /** Reduced motion mode for accessibility/performance */
   reducedMotion?: boolean
+  /** Color mode for theme (safe/alert/danger) */
+  colorMode?: TronColorMode
   /** Callback when scanline position updates */
   onScanlineUpdate?: (position: ScanlinePosition) => void
   /** Audio frequency data for audio-reactive waveform */
@@ -583,7 +640,9 @@ export function TronScene({
   particleCount = 200,
   showScanline = true,
   showHorizonGlow = true,
+  showLightBands = true,
   reducedMotion = false,
+  colorMode = 'safe',
   onScanlineUpdate,
   frequencyData,
 }: TronSceneProps = {}) {
@@ -630,14 +689,16 @@ export function TronScene({
             particleCount={particleCount}
             showScanline={showScanline}
             showHorizonGlow={showHorizonGlow}
+            showLightBands={showLightBands}
             reducedMotion={reducedMotion}
+            colorMode={colorMode}
             onScanlineUpdate={handleScanlineUpdate}
             frequencyData={frequencyData}
           />
 
-          {/* Fog for depth */}
+          {/* Fog for depth - use deep background color */}
           {/* @ts-ignore - React Three Fiber JSX types */}
-          <fog attach="fog" args={['#0a0a0f', 50, 250]} />
+          <fog attach="fog" args={['#090d18', 50, 250]} />
         </Canvas>
       </div>
     </ScanlineContext.Provider>

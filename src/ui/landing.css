@@ -123,7 +123,7 @@ html {
 .logo {
   font-size: 24px;
   font-weight: 700;
-  background: linear-gradient(90deg, #16a34a, #0d9488);
+  background: linear-gradient(90deg, #00eaff, #0091fa);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
@@ -133,7 +133,7 @@ html {
   height: 44px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(0, 234, 255, 0.2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -141,15 +141,17 @@ html {
   color: #94a3b8;
   text-decoration: none;
   transition: all 0.2s ease;
-  box-shadow: 0 0 20px rgba(34, 197, 94, 0.1);
+  box-shadow: 0 0 15px rgba(0, 234, 255, 0.1);
 }
 
 .github-icon-link:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(34, 197, 94, 0.3);
+  background: rgba(0, 234, 255, 0.1);
+  border-color: rgba(0, 234, 255, 0.5);
   transform: scale(1.05);
-  color: #22c55e;
-  box-shadow: 0 0 30px rgba(34, 197, 94, 0.2);
+  color: #00eaff;
+  box-shadow:
+    0 0 20px rgba(0, 234, 255, 0.3),
+    0 0 35px rgba(0, 234, 255, 0.15);
 }
 
 .github-icon-link:active {
@@ -180,7 +182,7 @@ html {
 
 .hero h1 span {
   display: block;
-  background: linear-gradient(90deg, #16a34a, #2563eb);
+  background: linear-gradient(90deg, #00eaff, #0091fa);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
@@ -199,7 +201,7 @@ html {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+  background: linear-gradient(135deg, #00eaff 0%, #0091fa 100%);
   color: white;
   padding: 16px 32px;
   border-radius: 12px;
@@ -211,18 +213,20 @@ html {
     transform 0.2s,
     box-shadow 0.2s;
   box-shadow:
-    0 4px 15px rgba(34, 197, 94, 0.4),
-    0 0 40px rgba(34, 197, 94, 0.2),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  animation: glow-pulse 3s ease-in-out infinite;
+    0 4px 15px rgba(0, 234, 255, 0.5),
+    0 0 30px rgba(0, 234, 255, 0.3),
+    0 0 50px rgba(0, 234, 255, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  animation: tron-glow-pulse 3s ease-in-out infinite;
 }
 
 .btn-primary:hover {
   transform: translateY(-2px);
   box-shadow:
-    0 8px 25px rgba(34, 197, 94, 0.5),
-    0 0 60px rgba(34, 197, 94, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    0 8px 25px rgba(0, 234, 255, 0.6),
+    0 0 40px rgba(0, 234, 255, 0.4),
+    0 0 70px rgba(0, 234, 255, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
   animation-play-state: paused; /* Pause pulse on hover for smoother transition */
 }
 
@@ -233,18 +237,21 @@ html {
   border-radius: 12px;
   font-size: 18px;
   font-weight: 600;
-  border: 2px solid rgba(255, 255, 255, 0.15);
+  border: 2px solid rgba(0, 234, 255, 0.3);
   cursor: pointer;
   transition: all 0.2s;
   text-decoration: none;
   display: inline-block;
+  box-shadow: 0 0 10px rgba(0, 234, 255, 0.1);
 }
 
 .btn-outline:hover {
-  border-color: rgba(34, 197, 94, 0.5);
-  color: #22c55e;
-  background: rgba(34, 197, 94, 0.1);
-  box-shadow: 0 0 20px rgba(34, 197, 94, 0.15);
+  border-color: rgba(0, 234, 255, 0.7);
+  color: #00eaff;
+  background: rgba(0, 234, 255, 0.1);
+  box-shadow:
+    0 0 15px rgba(0, 234, 255, 0.3),
+    0 0 30px rgba(0, 234, 255, 0.15);
 }
 
 .features {
@@ -278,8 +285,9 @@ html {
   transform: translateY(-8px);
   box-shadow:
     0 12px 40px rgba(0, 0, 0, 0.4),
-    0 0 60px rgba(34, 197, 94, 0.1);
-  border-color: rgba(34, 197, 94, 0.3);
+    0 0 40px rgba(0, 234, 255, 0.15),
+    0 0 60px rgba(0, 234, 255, 0.08);
+  border-color: rgba(0, 234, 255, 0.3);
 }
 
 .feature-icon {
@@ -287,14 +295,14 @@ html {
   margin-bottom: 20px;
   display: inline-block;
   padding: 12px;
-  background: rgba(34, 197, 94, 0.1);
-  box-shadow: 0 0 20px rgba(34, 197, 94, 0.15);
+  background: rgba(0, 234, 255, 0.1);
+  box-shadow: 0 0 20px rgba(0, 234, 255, 0.2);
   border-radius: 12px;
 }
 
 .feature-icon i {
   font-size: 28px;
-  background: linear-gradient(135deg, #16a34a 0%, #0d9488 100%);
+  background: linear-gradient(135deg, #00eaff 0%, #0091fa 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -312,13 +320,13 @@ html {
 }
 
 .feature-card code {
-  background: rgba(34, 197, 94, 0.15);
-  color: #4ade80;
+  background: rgba(0, 234, 255, 0.15);
+  color: #00eaff;
   padding: 2px 6px;
   border-radius: 4px;
   font-family: 'Courier New', monospace;
   font-size: 0.9em;
-  box-shadow: 0 0 10px rgba(34, 197, 94, 0.1);
+  box-shadow: 0 0 10px rgba(0, 234, 255, 0.15);
 }
 
 /* Tron-style Footer */
@@ -340,35 +348,37 @@ html {
   font-size: 14px;
 }
 
-/* Artistic Glow Effects */
+/* Artistic Glow Effects with Tron cyan */
 .glow-text {
   text-shadow:
-    0 0 10px rgba(34, 197, 94, 0.5),
-    0 0 20px rgba(34, 197, 94, 0.3),
-    0 0 40px rgba(34, 197, 94, 0.1);
+    0 0 10px rgba(0, 234, 255, 0.6),
+    0 0 20px rgba(0, 234, 255, 0.4),
+    0 0 40px rgba(0, 234, 255, 0.2);
 }
 
 .glow-border {
   box-shadow:
-    0 0 5px rgba(34, 197, 94, 0.3),
-    0 0 10px rgba(34, 197, 94, 0.2),
-    0 0 20px rgba(34, 197, 94, 0.1);
+    0 0 5px rgba(0, 234, 255, 0.4),
+    0 0 10px rgba(0, 234, 255, 0.3),
+    0 0 20px rgba(0, 234, 255, 0.15);
 }
 
-/* Subtle animated glow pulse for primary button */
-@keyframes glow-pulse {
+/* Subtle animated glow pulse for primary button - Tron cyan */
+@keyframes tron-glow-pulse {
   0%,
   100% {
     box-shadow:
-      0 4px 15px rgba(34, 197, 94, 0.4),
-      0 0 40px rgba(34, 197, 94, 0.2),
-      inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      0 4px 15px rgba(0, 234, 255, 0.5),
+      0 0 30px rgba(0, 234, 255, 0.3),
+      0 0 50px rgba(0, 234, 255, 0.15),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
   }
   50% {
     box-shadow:
-      0 4px 20px rgba(34, 197, 94, 0.5),
-      0 0 60px rgba(34, 197, 94, 0.3),
-      inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      0 4px 20px rgba(0, 234, 255, 0.6),
+      0 0 40px rgba(0, 234, 255, 0.4),
+      0 0 70px rgba(0, 234, 255, 0.2),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
   }
 }
 
