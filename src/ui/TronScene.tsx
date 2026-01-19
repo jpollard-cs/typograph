@@ -114,6 +114,7 @@ function Scanline({
   onScanlinePosition,
   waveformActive,
   frequencyData,
+  colorMode = 'safe',
 }: {
   onScanlinePosition?: (z: number) => void
   waveformActive: boolean
