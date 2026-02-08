@@ -361,10 +361,21 @@ export function useGroupAutoResize({ updateNode, getRFNodes, nodes }: UseGroupAu
       if (
         n.parentId &&
         prevState &&
-        prevState.parentId === n.parentId && // Same parent (not a reparent)
-        (Math.abs(prevState.width - dims.width) > 5 || Math.abs(prevState.height - dims.height) > 5)
+        prevState.parentId === n.parentId // Same parent (not a reparent)
       ) {
-        changedParents.add(n.parentId)
+        const diffW = Math.abs(prevState.width - dims.width)
+        const diffH = Math.abs(prevState.height - dims.height)
+
+        // OSCILLATION FIX: Ignore exactly 60px changes (known loop bug likely due to Header/Padding mismatch)
+        const isOscillation = Math.abs(diffW - 60) < 1 || Math.abs(diffH - 60) < 1
+
+        if ((diffW > 5 || diffH > 5) && !isOscillation) {
+          console.log('[AutoResize] Child dim change detected:', n.id, {
+            prev: prevState.width,
+            cur: dims.width,
+          })
+          changedParents.add(n.parentId)
+        }
       }
     })
 

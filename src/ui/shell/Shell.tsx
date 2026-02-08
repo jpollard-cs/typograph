@@ -10,8 +10,10 @@ import { TGraphDoc } from '../../core/graphSchema'
 import { pluginRegistry } from '../../core/plugins'
 import { applyThemeToDOM, getEffectiveTheme } from '../../core/themeUtils'
 import { useUserPreferences, useUpdatePreferences } from '../../hooks/useUserPreferences'
+import { documentRegistry } from '../../modules/diagram/application/services/DocumentRegistryService'
 import { Node as DomainNode } from '../../modules/diagram/domain/models/Node'
 import { AppNode, AppEdge } from '../../types/reactflow'
+import { DocumentManagerModal } from '../DocumentManagerModal'
 import { EventLogViewer } from '../EventLogViewer'
 import { useDragGrouping } from '../handlers/useDragGrouping'
 import { useExportHandlers } from '../handlers/useExportHandlers'
@@ -79,6 +81,8 @@ export function Shell() {
     []
   )
 
+  const [showDocManager, setShowDocManager] = useState(false)
+  const [showDocPicker, setShowDocPicker] = useState(false)
   const [showEventLog, setShowEventLog] = useState(false)
   const [activeNodeDetails, setActiveNodeDetails] = useState<DomainNode | null>(null)
   const [desktopPanelMode, setDesktopPanelMode] = useState<DesktopPanelMode>('quarter')
@@ -154,10 +158,66 @@ export function Shell() {
     rfNodes,
   })
 
+  // Filter State
+  const [hideOrphans, setHideOrphans] = useState(false)
+  const [filterText, setFilterText] = useState('')
+
+  // Compute visible nodes based on filters
+  const visibleNodesData = useMemo(() => {
+    if (!doc) return { nodes: [], nodeIds: new Set<string>() }
+
+    const nodeIds = new Set<string>()
+    const edgeNodeIds = new Set<string>()
+
+    // If hiding orphans, identify nodes with edges
+    if (hideOrphans) {
+      doc.edges.forEach((e) => {
+        edgeNodeIds.add(String(e.source))
+        edgeNodeIds.add(String(e.target))
+      })
+    }
+
+    const filtered = doc.nodes.filter((n) => {
+      // 1. Orphan check
+      if (hideOrphans && !edgeNodeIds.has(String(n.id))) return false
+
+      // 2. Search check
+      if (filterText) {
+        const term = filterText.toLowerCase()
+        const matchLabel = n.label.toLowerCase().includes(term)
+        const matchDesc = n.data.description?.toLowerCase().includes(term)
+        return matchLabel || matchDesc
+      }
+
+      return true
+    })
+
+    filtered.forEach((n) => nodeIds.add(String(n.id)))
+
+    // Debug filtering
+    if (doc.nodes.length > 0 && filtered.length === 0) {
+      console.warn('Filtering hidden all nodes!', {
+        hideOrphans,
+        filterText,
+        total: doc.nodes.length,
+      })
+    } else {
+      console.log('Visible nodes calculated:', {
+        total: doc.nodes.length,
+        visible: filtered.length,
+        hideOrphans,
+        filterText,
+      })
+    }
+
+    return { nodes: filtered, nodeIds }
+  }, [doc, hideOrphans, filterText])
+
   const { handleLayout } = useLayoutHandlers({
     doc,
     applyLayout,
     updateNode,
+    visibleNodeIds: visibleNodesData.nodeIds,
   })
 
   const { handleExportJSON, handleExportSnapshot, handlePluginExport } = useExportHandlers({
@@ -166,8 +226,32 @@ export function Shell() {
     rfEdges,
   })
 
+  // Fit view when filter changes or new doc loaded (if significant change)
+  // Fit view when filter changes or new doc loaded (if significant change)
+  const prevVisibleCount = useRef(0)
+  useEffect(() => {
+    const currentCount = visibleNodesData.nodeIds.size
+
+    // Only trigger if count changed significantly or first load
+    // And ensure we have nodes to fit
+    if (currentCount > 0 && currentCount !== prevVisibleCount.current) {
+      prevVisibleCount.current = currentCount
+
+      // Small timeout to allow nodes to render
+      const timer = setTimeout(() => {
+        void fitView({ padding: 0.2, duration: 500 })
+      }, 100)
+      return () => clearTimeout(timer)
+    }
+  }, [visibleNodesData.nodeIds.size, fitView])
+
   const { handleImportJSON, handlePluginImport } = useImportHandlers({
     replaceDocument,
+    onImportSuccess: () => {
+      setTimeout(() => {
+        void fitView({ padding: 0.2, duration: 300 })
+      }, 100)
+    },
   })
 
   const { handleThemeChange, handleBackgroundChange } = useThemeHandlers({
@@ -396,6 +480,10 @@ export function Shell() {
     (changes: NodeChange[]) => {
       onNodesChangeRF(changes as NodeChange<AppNode>[])
 
+      // Log unique change types to see if we are looping
+      // const types = new Set(changes.map(c => c.type))
+      // console.log('[Shell] onNodesChange', Array.from(types))
+
       changes.forEach((change) => {
         if (change.type === 'remove') {
           removeNode(change.id)
@@ -495,6 +583,32 @@ export function Shell() {
     ]
   )
 
+  // Handle inserting a graph reference
+  const handleInsertGraphRef = useCallback(
+    (docId: string) => {
+      const docInfo = documentRegistry.get(docId)
+      if (!docInfo) return
+
+      const position = {
+        x: -100 + Math.random() * 200, // Near center-ish
+        y: -100 + Math.random() * 200,
+      }
+
+      addNode({
+        type: 'box',
+        label: docInfo.title,
+        position,
+        data: {
+          kind: 'service', // Default to service style for linked graphs
+          graphId: docId,
+          label: docInfo.title,
+          description: `Reference to graph: **${docInfo.title}**`,
+        },
+      })
+    },
+    [addNode]
+  )
+
   if (!doc || isLoading) return <div className="loading">Loading Diagram...</div>
 
   return (
@@ -539,6 +653,11 @@ export function Shell() {
           onThemeChange={handleThemeChange}
           background={doc.configuration?.appearance?.background || 'dots'}
           onBackgroundChange={handleBackgroundChange}
+          // Filter Props
+          hideOrphans={hideOrphans}
+          onToggleHideOrphans={() => setHideOrphans(!hideOrphans)}
+          filterText={filterText}
+          onFilterChange={setFilterText}
           // Mermaid theme is now synced with global theme
           layoutAlgorithm={doc.configuration?.layout?.algorithm || 'layered'}
           onLayoutAlgorithmChange={(algo) => handleConfigChange('algorithm', algo)}
@@ -552,7 +671,29 @@ export function Shell() {
           onLayerSpacingChange={(s) => handleConfigChange('layerSpacing', s)}
           autoLayoutOnGroup={doc.configuration?.layout?.autoLayoutOnGroup || false}
           onAutoLayoutOnGroupChange={(e) => handleConfigChange('autoLayoutOnGroup', e)}
+          onManageDocuments={() => setShowDocManager(true)}
+          onInsertGraph={() => setShowDocPicker(true)}
         />
+
+        {showDocManager && (
+          <DocumentManagerModal
+            onClose={() => setShowDocManager(false)}
+            currentDocId={
+              new URLSearchParams(window.location.search).get('doc') || 'typograph-main'
+            }
+          />
+        )}
+
+        {showDocPicker && (
+          <DocumentManagerModal
+            onClose={() => setShowDocPicker(false)}
+            currentDocId={
+              new URLSearchParams(window.location.search).get('doc') || 'typograph-main'
+            }
+            mode="select"
+            onSelect={handleInsertGraphRef}
+          />
+        )}
 
         <div className={`canvas-container ${doc.theme === 'tron' ? 'tron-theme' : ''}`}>
           {doc.theme === 'tron' && (
@@ -563,18 +704,32 @@ export function Shell() {
               reducedMotion={prefersReducedMotion}
             />
           )}
-          <GraphCanvas
-            nodes={rfNodes}
-            edges={rfEdges}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChangeRF}
-            onNodeDragStart={onNodeDragStart}
-            onNodeDrag={combinedOnNodeDrag}
-            onNodeDragStop={combinedOnNodeDragStop}
-            onNodeClick={onNodeClick}
-            showMinimap={showMinimap}
-            background={doc.configuration?.appearance?.background || 'dots'}
-          />
+          {(() => {
+            const visibleNodes = rfNodes.filter((n) => visibleNodesData.nodeIds.has(n.id))
+            const visibleEdges = rfEdges.filter(
+              (e) =>
+                visibleNodesData.nodeIds.has(e.source) && visibleNodesData.nodeIds.has(e.target)
+            )
+            console.log('GraphCanvas Render:', {
+              rfNodes: rfNodes.length,
+              visibleNodes: visibleNodes.length,
+            })
+
+            return (
+              <GraphCanvas
+                nodes={visibleNodes}
+                edges={visibleEdges}
+                onNodesChange={onNodesChange}
+                onEdgesChange={onEdgesChangeRF}
+                onNodeDragStart={onNodeDragStart}
+                onNodeDrag={combinedOnNodeDrag}
+                onNodeDragStop={combinedOnNodeDragStop}
+                onNodeClick={onNodeClick}
+                showMinimap={showMinimap}
+                background={doc.configuration?.appearance?.background || 'dots'}
+              />
+            )
+          })()}
         </div>
       </div>
 
@@ -599,32 +754,38 @@ export function Shell() {
       </div>
 
       {/* Mobile link mode banner - shows on mobile when desktop FAB is hidden */}
-      {linkMode && (
-        <LinkModeBanner
-          linkModeFirstNode={linkModeFirstNode}
-          onExit={() => {
-            setLinkMode(false)
-            setLinkModeFirstNode(null)
-          }}
-        />
-      )}
+      {
+        linkMode && (
+          <LinkModeBanner
+            linkModeFirstNode={linkModeFirstNode}
+            onExit={() => {
+              setLinkMode(false)
+              setLinkModeFirstNode(null)
+            }}
+          />
+        )
+      }
 
       {/* Post-Group Creation Banner */}
-      {showPostGroupBanner && (
-        <PostGroupBanner
-          onApplyLayout={() => void handleLayout()}
-          onDismiss={() => setShowPostGroupBanner(false)}
-        />
-      )}
+      {
+        showPostGroupBanner && (
+          <PostGroupBanner
+            onApplyLayout={() => void handleLayout()}
+            onDismiss={() => setShowPostGroupBanner(false)}
+          />
+        )
+      }
 
       {/* Mobile group mode banner - shows on mobile when desktop FAB is hidden */}
-      {groupMode && (
-        <GroupModeBanner
-          groupModeNodesCount={groupModeNodes.size}
-          onCancel={handleCancelGroupMode}
-          onConfirm={handleConfirmGroup}
-        />
-      )}
+      {
+        groupMode && (
+          <GroupModeBanner
+            groupModeNodesCount={groupModeNodes.size}
+            onCancel={handleCancelGroupMode}
+            onConfirm={handleConfirmGroup}
+          />
+        )
+      }
 
       {/* Mobile-only unified control bar */}
       <MobileControlBar
@@ -660,14 +821,16 @@ export function Shell() {
         onExitLineage={handleExitLineageMode}
       />
 
-      {showEventLog && doc && (
-        <EventLogViewer
-          events={doc.events}
-          currentIndex={doc.cursor}
-          onClose={() => setShowEventLog(false)}
-          onRestore={jumpTo}
-        />
-      )}
-    </div>
+      {
+        showEventLog && doc && (
+          <EventLogViewer
+            events={doc.events}
+            currentIndex={doc.cursor}
+            onClose={() => setShowEventLog(false)}
+            onRestore={jumpTo}
+          />
+        )
+      }
+    </div >
   )
 }

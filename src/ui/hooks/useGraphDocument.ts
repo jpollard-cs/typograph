@@ -1,7 +1,8 @@
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
 
 import { getDefaultDocWithLayout, TTheme, TGraphDoc } from '../../core/graphSchema'
 import { CollaborativeDiagramService } from '../../modules/diagram/application/services/CollaborativeDiagramService'
+import { documentRegistry } from '../../modules/diagram/application/services/DocumentRegistryService'
 import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
 import { DomainError } from '../../modules/diagram/domain/shared/DomainError'
 import { formatDomainError } from '../../modules/diagram/domain/shared/formatDomainError'
@@ -80,15 +81,23 @@ export function useGraphDocument() {
       try {
         setIsLoading(true)
 
+        // Get Document ID from URL or default
+        let docId = 'typograph-main'
+        if (typeof window !== 'undefined') {
+          const params = new URLSearchParams(window.location.search)
+          const idParam = params.get('doc')
+          if (idParam) docId = idParam
+        }
+
+        // Test environment override
+        if (isTestEnvironment()) {
+          docId = `typograph-test-${Date.now()}-${Math.random().toString(36).slice(2)}`
+        }
+
         // Create Yjs repository
         // In test environments, we still use IndexedDB via fake-indexeddb
         const repo = new YjsGraphRepository(!isTestEnvironment())
         currentRepo = repo
-
-        // Generate unique ID for tests to avoid state pollution between tests
-        const docId = isTestEnvironment()
-          ? `typograph-test-${Date.now()}-${Math.random().toString(36).slice(2)}`
-          : 'typograph-main'
 
         await repo.initialize(docId)
 
@@ -120,6 +129,21 @@ export function useGraphDocument() {
             configuration,
           })
           doc = createResult.getValue()
+
+          // Register in registry if missing (Discovery/Import case)
+          if (!isTestEnvironment()) {
+            const existingInfo = documentRegistry.get(docId)
+            if (!existingInfo) {
+              documentRegistry.register({
+                id: docId,
+                title: doc.title,
+                lastModified: Date.now(),
+              })
+            } else {
+              // Update last modified
+              documentRegistry.update(docId, { lastModified: Date.now() })
+            }
+          }
         } else if (isEmbeddedMode()) {
           // Load from embedded data
           const embeddedDoc = getEmbeddedDiagram()
@@ -131,9 +155,18 @@ export function useGraphDocument() {
             doc = GraphDocumentMapper.toDomain(defaultDTO)
           }
         } else {
-          // Create default document with demo nodes
+          // Create default document with simple setup
           const defaultDTO = await getDefaultDocWithLayout()
           doc = GraphDocumentMapper.toDomain(defaultDTO)
+
+          // Auto-register new/default doc
+          if (!isTestEnvironment()) {
+            documentRegistry.register({
+              id: docId,
+              title: doc.title,
+              lastModified: Date.now(),
+            })
+          }
         }
 
         // Check if unmounted during async operation
@@ -196,7 +229,10 @@ export function useGraphDocument() {
   }, [service])
 
   // Get domain document for backward compatibility
-  const doc = service?.getDomainDocument() ?? null
+  // Memoize to prevent infinite loops in consumers (like Shell) that depend on doc reference
+  const doc = useMemo(() => {
+    return service?.getDomainDocument() ?? null
+  }, [service])
 
   const addNode = useCallback(
     (nodeProps: {
@@ -377,7 +413,7 @@ export function useGraphDocument() {
 
       // Create new service with the new document
       const newService = new CollaborativeDiagramService(newDoc)
-      newService.connect(repo, { migrateExistingState: true })
+      newService.connect(repo, { overwrite: true })
 
       container.current.setDiagramService(newService)
       setService(newService)

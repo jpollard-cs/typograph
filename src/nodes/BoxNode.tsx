@@ -15,6 +15,7 @@ import { useLongPress } from '../hooks/useLongPress'
 import { useOverflow } from '../hooks/useOverflow'
 import { useToolbarState } from '../hooks/useToolbarState'
 import { useNodeScanState } from '../ui/hooks/useNodeScanState'
+import { documentRegistry } from '../modules/diagram/application/services/DocumentRegistryService'
 import { MermaidDiagram } from '../ui/MermaidDiagram'
 import nodeStyles from './BoxNode/styles/node.module.css'
 import toolbarStyles from './BoxNode/styles/toolbar.module.css'
@@ -58,6 +59,7 @@ type Props = {
       direction: 'upstream' | 'downstream'
       onExit?: () => void
     } | null
+    graphId?: string
   }
   selected?: boolean
   id: string
@@ -141,9 +143,38 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   const expanded = data.expanded !== undefined ? data.expanded : localExpanded
 
   // Force update handles when expanded state changes to ensure edges stay connected properly
+
+  // Force update handles when expanded state changes to ensure edges stay connected properly
   useEffect(() => {
     updateNodeInternals(id)
   }, [expanded, id, updateNodeInternals])
+
+  // Sync title if this is a graph ref
+  // We use this local state to override data.label for display if it differs
+  const [syncedTitle, setSyncedTitle] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!data.graphId) return
+
+    // Import lazily to avoid circular dependencies if possible, or assume it's available in scope
+    // But since we can't dynamic import easily inside component without async,
+    // we should rely on the service being singleton.
+    // For now, let's assume `documentRegistry` is available via module import at top.
+
+    // Initial fetch
+    const docInfo = documentRegistry.get(data.graphId)
+    if (docInfo) setSyncedTitle(docInfo.title)
+
+    // Subscribe
+    const unsubscribe = documentRegistry.subscribe(() => {
+      const updated = documentRegistry.get(data.graphId!)
+      if (updated) setSyncedTitle(updated.title)
+    })
+    return unsubscribe
+  }, [data.graphId])
+
+  // Use synced title if available, otherwise fallback to data.label
+  const displayLabel = syncedTitle || data.label
 
   const handleToggleExpand = useCallback(
     (e: React.MouseEvent) => {
@@ -248,6 +279,14 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       onTouchMove={handleTouchMove}
+      onDoubleClick={(e) => {
+        if (data.graphId) {
+          e.stopPropagation()
+          const url = new URL(window.location.href)
+          url.searchParams.set('doc', data.graphId)
+          window.location.href = url.toString()
+        }
+      }}
     >
       <NodeToolbar
         isVisible={!!selected && selectionCount === 1}
@@ -395,7 +434,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
       </NodeToolbar>
       <div className="node-header">
         <span className="emoji">{badgeFor(data.kind, allTypes)}</span>
-        <span className="label">{data.label}</span>
+        <span className="label">{displayLabel}</span>
         {hasDescription && (
           <button
             className={`${nodeStyles['expand-btn']} ${expanded ? nodeStyles.open : ''}`}
@@ -506,6 +545,13 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
         >
           {data.lineageBadge.direction === 'upstream' ? '⬆ Upstream' : '⬇ Downstream'}
           <span className={nodeStyles['lineage-badge-exit']}>✕</span>
+        </div>
+      )}
+
+      {/* Graph Reference Badge */}
+      {data.graphId && (
+        <div className={nodeStyles['graph-ref-badge']} title="Linked Graph (Double click to open)">
+          <i className="fa-solid fa-diagram-project" />
         </div>
       )}
     </div>

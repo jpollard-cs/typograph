@@ -62,6 +62,8 @@ export const GraphNode = z.object({
           mermaid: z.string().optional(),
         })
         .optional(),
+      /** ID of referenced graph (for graph-ref nodes) */
+      graphId: z.string().optional(),
       bgColor: z.string().optional(),
       bgOpacity: z.number().optional(),
       textColor: z.string().optional(),
@@ -153,7 +155,7 @@ export interface TGraphEvent {
   ts: number
   actor: string
   op: z.infer<typeof EventEnum>
-  payload: Record<string, any> | { events: TGraphEvent[] }
+  payload: Record<string, unknown> | { events: TGraphEvent[] }
 }
 
 export const GraphEvent: z.ZodType<TGraphEvent> = z.lazy(() =>

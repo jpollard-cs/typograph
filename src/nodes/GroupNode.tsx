@@ -1,4 +1,4 @@
-import { NodeProps, NodeResizer, useStore, Node } from '@xyflow/react'
+import { NodeProps, NodeResizer, useStore, Node, Handle, Position } from '@xyflow/react'
 import { memo, useMemo } from 'react'
 
 import styles from './styles/group-node.module.css'
@@ -177,6 +177,14 @@ export const GroupNode = memo(({ id, data: rawData, selected }: NodeProps) => {
       >
         {/* Child nodes render here via React Flow absolute positioning */}
       </div>
+
+      {/* Hidden handles to prevent "Couldn't create edge" warnings if edges connect to groups */}
+      <Handle type="target" position={Position.Top} style={{ opacity: 0, pointerEvents: 'none' }} />
+      <Handle
+        type="source"
+        position={Position.Bottom}
+        style={{ opacity: 0, pointerEvents: 'none' }}
+      />
     </div>
   )
 })

@@ -2,12 +2,14 @@ import { useCallback } from 'react'
 
 import { GraphDoc } from '../../core/graphSchema'
 import { pluginRegistry } from '../../core/plugins'
+import { documentRegistry } from '../../modules/diagram/application/services/DocumentRegistryService'
 import { GraphDocumentMapper } from '../../modules/diagram/infrastructure/mappers/GraphDocumentMapper'
 
 import type { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
 
 export interface UseImportHandlersOptions {
   replaceDocument: (doc: GraphDocument) => Promise<boolean>
+  onImportSuccess?: () => void
 }
 
 export interface UseImportHandlersReturn {
@@ -20,6 +22,7 @@ export interface UseImportHandlersReturn {
  */
 export function useImportHandlers({
   replaceDocument,
+  onImportSuccess,
 }: UseImportHandlersOptions): UseImportHandlersReturn {
   const handleImportJSON = useCallback(
     (file: File): Promise<void> => {
@@ -33,18 +36,19 @@ export function useImportHandlers({
 
             const success = await replaceDocument(restored)
             if (!success) {
-              alert('Failed to import diagram')
+              console.error('Failed to import diagram')
+            } else {
+              onImportSuccess?.()
             }
           } catch (err) {
             console.error('Import failed:', err)
-            alert('Failed to import: Invalid JSON format')
           }
           resolve()
         }
         reader.readAsText(file)
       })
     },
-    [replaceDocument]
+    [replaceDocument, onImportSuccess]
   )
 
   const handlePluginImport = useCallback(
@@ -62,17 +66,23 @@ export function useImportHandlers({
 
           const success = await replaceDocument(restored)
           if (!success) {
-            alert(`Import failed: Could not save diagram`)
+            console.error(`Import failed: Could not save diagram`)
+          } else {
+            // Register in the lightweight registry so it appears in "My Diagrams"
+            documentRegistry.register({
+              id: restored.id.toString(),
+              title: restored.title || 'Imported Diagram',
+              lastModified: Date.now(),
+            })
+            onImportSuccess?.()
           }
         } catch (err) {
           console.error(`Import failed for ${format}:`, err)
-          const message = err instanceof Error ? err.message : String(err)
-          alert(`Import failed: ${message}`)
         }
       }
       reader.readAsText(file)
     },
-    [replaceDocument]
+    [replaceDocument, onImportSuccess]
   )
 
   return {

@@ -155,10 +155,10 @@ For GitHub Pages and demo builds, additional features can be enabled using envir
 
 ```bash
 # Enable demo plugins (Mermaid export, etc.)
-VITE_ENABLE_DEMO_PLUGINS=true npm run dev
+VITE_ENABLE_DEMO_PLUGINS=true pnpm run dev
 
 # Or build with demo features
-VITE_ENABLE_DEMO_PLUGINS=true npm run build
+VITE_ENABLE_DEMO_PLUGINS=true pnpm run build
 ```
 
 When enabled, example plugins are automatically registered and appear in the File menu.

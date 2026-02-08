@@ -36,6 +36,8 @@ type DomainEventListener = (event: { type: string; payload: unknown }) => void
 export interface CollaborativeDiagramServiceOptions {
   /** If true, push existing document state to repository on connect */
   migrateExistingState?: boolean
+  /** If true, clear repository before pushing state (replaces content) */
+  overwrite?: boolean
 }
 
 /**
@@ -74,8 +76,13 @@ export class CollaborativeDiagramService {
       this.handleRepositoryChange(change)
     })
 
-    if (options?.migrateExistingState) {
-      // Push existing document state to repository
+    if (options?.overwrite) {
+      // Clear existing state first (Replacement mode)
+      repository.clear()
+      this.pushStateToRepository()
+      repository.getUndoRedoManager().clear()
+    } else if (options?.migrateExistingState) {
+      // Push existing document state to repository (Initialization mode)
       this.pushStateToRepository()
       // Clear undo stack after migration
       repository.getUndoRedoManager().clear()
