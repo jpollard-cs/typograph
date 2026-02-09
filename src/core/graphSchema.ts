@@ -189,6 +189,53 @@ export const ThemeEnum = z
   .default('light')
 
 /**
+ * Shared node type style schema.
+ * `themeScope` is legacy and retained for backward compatibility with older docs.
+ */
+export const NodeTypeStyleSchema = z.object({
+  bgColor: z.string().optional(),
+  textColor: z.string().optional(),
+  borderColor: z.string().optional(),
+  /** HINT: Default shape for all nodes of this type */
+  shape: NodeShapeEnum.optional(),
+  /** HINT: Legacy field - scoped style override for one theme */
+  themeScope: ThemeEnum.optional(),
+})
+
+/**
+ * Theme-specific style override values.
+ * These are merged on top of the base `style`.
+ */
+export const ThemeNodeTypeStyleSchema = NodeTypeStyleSchema.omit({ themeScope: true })
+
+/**
+ * Optional per-theme overrides for a node type.
+ * Any missing field falls back to base `style`.
+ */
+export const NodeTypeThemeStylesSchema = z
+  .object({
+    light: ThemeNodeTypeStyleSchema.optional(),
+    dark: ThemeNodeTypeStyleSchema.optional(),
+    neutral: ThemeNodeTypeStyleSchema.optional(),
+    blueprint: ThemeNodeTypeStyleSchema.optional(),
+    pastel: ThemeNodeTypeStyleSchema.optional(),
+    tron: ThemeNodeTypeStyleSchema.optional(),
+    'tron-music': ThemeNodeTypeStyleSchema.optional(),
+  })
+  .partial()
+
+/**
+ * Node type definition with base style and optional per-theme overrides.
+ */
+export const NodeTypeDefinitionSchema = z.object({
+  type: z.string(),
+  label: z.string(),
+  style: NodeTypeStyleSchema.optional(),
+  themeStyles: NodeTypeThemeStylesSchema.optional(),
+  icon: z.string().optional(),
+})
+
+/**
  * HINT: Mermaid diagram theme options
  * - 'default': Mermaid default theme (clean, general purpose)
  * - 'dark': Dark mode theme (good for dark backgrounds)
@@ -244,26 +291,7 @@ export const GraphDoc = z.object({
   events: z.array(GraphEvent).default([]),
   configuration: z
     .object({
-      nodeTypes: z
-        .array(
-          z.object({
-            type: z.string(),
-            label: z.string(),
-            style: z
-              .object({
-                bgColor: z.string().optional(),
-                textColor: z.string().optional(),
-                borderColor: z.string().optional(),
-                /** HINT: Default shape for all nodes of this type */
-                shape: NodeShapeEnum.optional(),
-                /** HINT: If set, this style only applies when this theme is active */
-                themeScope: ThemeEnum.optional(),
-              })
-              .optional(),
-            icon: z.string().optional(),
-          })
-        )
-        .optional(),
+      nodeTypes: z.array(NodeTypeDefinitionSchema).optional(),
       /** Type IDs shown in quick add menus (max 4) */
       quickActionTypes: z.array(z.string()).max(4).optional(),
       /** HINT: Visual preferences for diagram presentation */
@@ -322,6 +350,10 @@ export type TGraphState = z.infer<typeof GraphState>
 // TGraphEvent is defined above as interface
 export type TGraphDoc = z.infer<typeof GraphDoc>
 export type TTheme = z.infer<typeof ThemeEnum>
+export type TNodeTypeStyle = z.infer<typeof NodeTypeStyleSchema>
+export type TThemeNodeTypeStyle = z.infer<typeof ThemeNodeTypeStyleSchema>
+export type TNodeTypeThemeStyles = z.infer<typeof NodeTypeThemeStylesSchema>
+export type TNodeTypeDefinition = z.infer<typeof NodeTypeDefinitionSchema>
 export type TLayoutAlgorithm = z.infer<typeof LayoutAlgorithmEnum>
 export type TLayoutDirection = z.infer<typeof LayoutDirectionEnum>
 export type TEdgeRouting = z.infer<typeof EdgeRoutingEnum>

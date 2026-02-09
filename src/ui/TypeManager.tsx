@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 
+import { resolveNodeTypeStyle } from '../core/nodeTypeStyles'
 import { MAX_QUICK_ACTION_TYPES, sanitizeQuickActionTypeIds } from './utils/quickActionTypes'
 
 import type { TGraphDoc } from '../core/graphSchema'
@@ -74,7 +75,7 @@ export function TypeManager({
     setEditingType(null)
   }
 
-  const allTypes = doc.configuration?.nodeTypes || []
+  const allTypes = useMemo(() => doc.configuration?.nodeTypes || [], [doc.configuration?.nodeTypes])
   const defaultQuickActionTypeIds = useMemo(
     () => allTypes.slice(0, MAX_QUICK_ACTION_TYPES).map((typeDef) => typeDef.type),
     [allTypes]
@@ -270,14 +271,15 @@ export function TypeManager({
             <h4>Existing Types</h4>
             <div className="type-grid">
               {allTypes.map((t) => {
+                const effectiveStyle = resolveNodeTypeStyle(allTypes, t.type, doc.theme)
                 return (
                   <div
                     key={t.type}
                     className="type-card custom"
                     style={{
-                      backgroundColor: t.style?.bgColor,
-                      color: t.style?.textColor,
-                      border: `1px solid ${t.style?.borderColor || 'transparent'}`,
+                      backgroundColor: effectiveStyle?.bgColor || t.style?.bgColor,
+                      color: effectiveStyle?.textColor || t.style?.textColor,
+                      border: `1px solid ${effectiveStyle?.borderColor || t.style?.borderColor || 'transparent'}`,
                     }}
                     onClick={() => handleEdit(t)}
                   >

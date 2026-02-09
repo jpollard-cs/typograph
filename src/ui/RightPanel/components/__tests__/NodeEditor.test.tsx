@@ -19,6 +19,7 @@ const baseNode: TGraphNode = {
 
 // Minimal mock doc
 const mockDoc: any = {
+  theme: 'light',
   configuration: {
     nodeTypes: [
       { type: 'service', label: 'Service' },
@@ -179,5 +180,33 @@ describe('NodeEditor', () => {
 
     expect(assignSpy).toHaveBeenCalledTimes(1)
     expect(assignSpy).toHaveBeenCalledWith(expect.stringContaining('doc=remote-doc-42'))
+  })
+
+  it('uses theme override colors from node type styles', () => {
+    const themedDoc = {
+      ...mockDoc,
+      theme: 'dark',
+      configuration: {
+        nodeTypes: [
+          {
+            type: 'service',
+            label: 'Service',
+            style: { bgColor: '#ffffff', textColor: '#111111' },
+            themeStyles: {
+              dark: { bgColor: '#111827', textColor: '#f9fafb' },
+            },
+          },
+          { type: 'group', label: 'Group' },
+        ],
+      },
+    }
+
+    const { container } = render(
+      <NodeEditor node={baseNode} onChange={mockOnChange} doc={themedDoc} />
+    )
+    const colorInputs = Array.from(container.querySelectorAll('input[type="color"]'))
+
+    expect((colorInputs[0] as HTMLInputElement).value).toBe('#111827')
+    expect((colorInputs[1] as HTMLInputElement).value).toBe('#f9fafb')
   })
 })

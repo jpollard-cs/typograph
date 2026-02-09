@@ -347,4 +347,50 @@ describe('useGraphSync', () => {
       expect.objectContaining({ type: 'box', label: 'Updated Box' }),
     ])
   })
+
+  it('applies node type theme overrides for the active document theme', () => {
+    const props = createDefaultProps()
+    props.doc = createMockDoc({
+      theme: 'dark',
+      nodes: [
+        {
+          id: { toString: () => 'node-themed' },
+          type: 'box',
+          label: 'Themed Node',
+          position: { x: 40, y: 20 },
+          parentId: undefined,
+          data: { toDTO: () => ({}) },
+        },
+      ],
+      edges: [],
+      configuration: {
+        nodeTypes: [
+          {
+            type: 'box',
+            label: 'Box',
+            style: {
+              bgColor: '#ffffff',
+              textColor: '#111111',
+              borderColor: '#334155',
+            },
+            themeStyles: {
+              dark: {
+                bgColor: '#111827',
+                textColor: '#f9fafb',
+              },
+            },
+          },
+        ],
+        appearance: {},
+      },
+    })
+
+    renderHook(() => useGraphSync(props))
+
+    const setNodesUpdater = props.setRFNodes.mock.calls[0]?.[0]
+    const mappedNodes = setNodesUpdater([])
+    expect(mappedNodes[0].data.bgColor).toBe('#111827')
+    expect(mappedNodes[0].data.textColor).toBe('#f9fafb')
+    expect(mappedNodes[0].data.borderColor).toBe('#334155')
+  })
 })

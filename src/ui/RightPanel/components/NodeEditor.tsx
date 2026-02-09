@@ -2,6 +2,7 @@ import { useCallback, useRef, useEffect, useState } from 'react'
 
 import { INPUT_DEBOUNCE_DELAY } from './constants'
 import { DescriptionEditor } from './DescriptionEditor'
+import { resolveNodeTypeStyle } from '../../../core/nodeTypeStyles'
 import { ColorPicker } from '../../components'
 
 import type { TGraphDoc, TGraphNode } from '../../../core/graphSchema'
@@ -85,7 +86,7 @@ export function NodeEditor({
   }, [])
 
   const allTypes = doc.configuration?.nodeTypes || []
-  const typeDef = allTypes.find((t) => t.type === node.data.kind)
+  const resolvedTypeStyle = resolveNodeTypeStyle(allTypes, node.data.kind, doc.theme)
   const isReferencedGraphNode = Boolean(node.data.graphId)
 
   // Check if node has custom colors (not inherited from type)
@@ -95,8 +96,8 @@ export function NodeEditor({
   const hasCustomColors = hasCustomBg || hasCustomText
 
   // Use effective colors (which include fallback to type definition)
-  const bg = node.data.bgColor || typeDef?.style?.bgColor || '#ffffff'
-  const tc = node.data.textColor || typeDef?.style?.textColor || '#111111'
+  const bg = node.data.bgColor || resolvedTypeStyle?.bgColor || '#ffffff'
+  const tc = node.data.textColor || resolvedTypeStyle?.textColor || '#111111'
 
   const handleTypeChange = useCallback(
     (e: React.ChangeEvent<HTMLSelectElement>) => {

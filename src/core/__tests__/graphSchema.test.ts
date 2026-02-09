@@ -60,6 +60,32 @@ describe('graphSchema', () => {
     expect(result.success).toBe(true)
   })
 
+  it('should validate optional per-theme node type style overrides', () => {
+    const docWithThemeOverrides = {
+      kind: 'orchestrator.graph',
+      version: '1.0.0',
+      title: 'Theme Style Overrides',
+      theme: 'dark',
+      snapshot: { nodes: [], edges: [] },
+      events: [],
+      configuration: {
+        nodeTypes: [
+          {
+            type: 'service',
+            label: 'Service',
+            style: { bgColor: '#ffffff', textColor: '#111111' },
+            themeStyles: {
+              dark: { bgColor: '#111827', textColor: '#f9fafb' },
+            },
+          },
+        ],
+      },
+    }
+
+    const result = GraphDoc.safeParse(docWithThemeOverrides)
+    expect(result.success).toBe(true)
+  })
+
   it('should have correct default layout configuration', () => {
     // Verify DEFAULT_DOC has the optimal layout settings for demo
     expect(DEFAULT_DOC.configuration?.layout?.algorithm).toBe('mrtree')

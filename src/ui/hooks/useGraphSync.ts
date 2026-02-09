@@ -1,6 +1,7 @@
 import { MarkerType } from '@xyflow/react'
 import { useCallback, useEffect, useMemo } from 'react'
 
+import { resolveNodeTypeStyle } from '../../core/nodeTypeStyles'
 import { getMermaidThemeConfig } from '../../core/themeUtils'
 import { Edge as DomainEdge } from '../../modules/diagram/domain/models/Edge'
 import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
@@ -147,7 +148,11 @@ export function useGraphSync({
 
   const toRFNode = useCallback(
     (n: DomainNode): AppNode => {
-      const typeDef = doc?.configuration?.nodeTypes?.find((t) => t.type === n.type)
+      const resolvedTypeStyle = resolveNodeTypeStyle(
+        doc?.configuration?.nodeTypes,
+        n.type,
+        doc?.theme ?? 'light'
+      )
 
       // Use memoized set for O(1) lookup instead of O(N)
       const hasChildren = nodeChildrenSet.has(n.id.toString())
@@ -213,16 +218,15 @@ export function useGraphSync({
           label: n.label,
           kind: n.type,
           description: n.data.description,
-          // Only apply explicit styling - let CSS classes handle legacy node types
-          // resolveNodeStyle is available for programmatic use but CSS classes provide
-          // theme-aware styling via variables like --agent, --tool, etc.
+          // Apply explicit per-node overrides first, then resolved type style
+          // (base + active theme override) for deterministic color fallback.
           graphId: (dataDTO?.graphId as string) || undefined,
-          bgColor: n.data.bgColor ?? typeDef?.style?.bgColor,
+          bgColor: n.data.bgColor ?? resolvedTypeStyle?.bgColor,
           bgOpacity: n.data.bgOpacity,
-          textColor: n.data.textColor ?? typeDef?.style?.textColor,
+          textColor: n.data.textColor ?? resolvedTypeStyle?.textColor,
           customBgColor: n.data.bgColor,
           customTextColor: n.data.textColor,
-          borderColor: (dataDTO?.borderColor as string) || undefined,
+          borderColor: (dataDTO?.borderColor as string) ?? resolvedTypeStyle?.borderColor,
           contentBgColor: (dataDTO?.contentBgColor as string) || undefined,
           // Dimensions for group nodes
           height: groupHeight,
@@ -581,6 +585,7 @@ export function useGraphSync({
         return { ...baseEdge, hidden: isHiddenByLineage || isHiddenByUnlinked }
       })
     })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- nodesEqual is a local comparator used only inside this effect
   }, [
     doc,
     version,
