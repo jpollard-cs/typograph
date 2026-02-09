@@ -6,7 +6,7 @@ import { CycleDetectionPanel } from '../CycleDetectionPanel'
 import { GraphConstraintsPanel } from '../GraphConstraintsPanel'
 import { TypeManager } from '../TypeManager'
 import { INPUT_DEBOUNCE_DELAY } from './components/constants'
-import { EdgeEditor } from './components/EdgeEditor'
+import { EdgeEditor, type EditorEdge } from './components/EdgeEditor'
 import { NodeEditor } from './components/NodeEditor'
 import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
 import { isDAG } from '../utils/lineageUtils'
@@ -292,7 +292,11 @@ export function RightPanel({
           )}
 
           {selectedEdge && (
-            <EdgeEditor key={selectedEdge.id} edge={selectedEdge as any} onChange={onEdgeChange} />
+            <EdgeEditor
+              key={selectedEdge.id}
+              edge={selectedEdge as unknown as EditorEdge}
+              onChange={onEdgeChange}
+            />
           )}
         </div>
       </div>
@@ -492,7 +496,7 @@ export function RightPanel({
               <>
                 <EdgeEditor
                   key={selectedEdge.id}
-                  edge={selectedEdge as any}
+                  edge={selectedEdge as unknown as EditorEdge}
                   onChange={onEdgeChange}
                 />
                 <div className="panel-divider" />

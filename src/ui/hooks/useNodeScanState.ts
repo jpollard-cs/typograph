@@ -17,7 +17,7 @@ const nodeSelector = (nodeId: string) => (state: ReactFlowState) => {
   if (!node) return null
 
   // Try to get measured dimensions, fallback to 100px default
-  const height = (node as any).measured?.height || (node as any).height || 100
+  const height = node.measured?.height || node.height || 100
 
   return {
     y: node.position.y,

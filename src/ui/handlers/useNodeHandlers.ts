@@ -18,7 +18,7 @@ export interface UseNodeHandlersOptions {
   }) => boolean
   removeNode: (nodeId: string) => void
   removeNodes: (nodeIds: string[]) => void
-  updateNode: (id: string, data: any) => void
+  updateNode: (id: string, data: Record<string, unknown>) => void
   addEdge: (sourceId: string, targetId: string) => void
   rfNodes: Node[]
 }
