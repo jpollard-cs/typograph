@@ -24,6 +24,7 @@
     "test:ci": "vitest run --reporter=verbose",
     "test:unit": "vitest run --reporter=verbose",
     "test:e2e": "playwright test",
+    "tests:e2e": "pnpm run test:e2e",
     "test:e2e:ui": "playwright test --ui",
     "prepare": "husky"
   },

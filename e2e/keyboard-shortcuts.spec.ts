@@ -1,10 +1,7 @@
-import { test, expect, Page } from '@playwright/test'
+import { test, expect } from '@playwright/test'
 
 test.describe('Keyboard Shortcuts', () => {
-  let page: Page
-
-  test.beforeEach(async ({ browser }) => {
-    page = await browser.newPage()
+  test.beforeEach(async ({ page }) => {
     // Clear persistent state before navigating to avoid stale data
     await page.goto('/')
     await page.evaluate(() => localStorage.clear())
@@ -13,7 +10,7 @@ test.describe('Keyboard Shortcuts', () => {
     await expect(page.locator('.react-flow__renderer')).toBeVisible()
   })
 
-  test('Undo and Redo shortcuts work', async () => {
+  test('Undo and Redo shortcuts work', async ({ page }) => {
     // 1. Add a node via FAB
     await page.getByRole('button', { name: 'Quick Actions' }).click()
     await page.getByRole('button', { name: 'New Node' }).click()
@@ -42,7 +39,7 @@ test.describe('Keyboard Shortcuts', () => {
     await expect(page.locator('.react-flow__node')).toHaveCount(initialCount)
   })
 
-  test('Escape cancels group mode', async () => {
+  test('Escape cancels group mode', async ({ page }) => {
     // 1. Enter group mode via FAB
     await page.getByRole('button', { name: 'Quick Actions' }).click()
     await page.getByRole('button', { name: 'Group Mode' }).click() // Text is "Group Mode" when inactive
@@ -61,7 +58,7 @@ test.describe('Keyboard Shortcuts', () => {
     await expect(page.locator('.fab-group-mode-indicator')).not.toBeVisible()
   })
 
-  test('Shortcuts do not fire when typing in inputs', async () => {
+  test('Shortcuts do not fire when typing in inputs', async ({ page }) => {
     // Open Insert menu which has a search input
     await page.getByRole('button', { name: 'Insert' }).click()
 
@@ -80,7 +77,7 @@ test.describe('Keyboard Shortcuts', () => {
     await expect(searchInput).toBeFocused()
   })
 
-  test('Link mode and Group mode are mutually exclusive', async () => {
+  test('Link mode and Group mode are mutually exclusive', async ({ page }) => {
     // Enter link mode
     await page.getByRole('button', { name: 'Quick Actions' }).click()
     await page.getByRole('button', { name: 'Link Mode' }).click()

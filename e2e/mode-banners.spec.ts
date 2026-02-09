@@ -1,10 +1,7 @@
-import { test, expect, Page } from '@playwright/test'
+import { test, expect } from '@playwright/test'
 
 test.describe('Mode Banners', () => {
-  let page: Page
-
-  test.beforeEach(async ({ browser }) => {
-    page = await browser.newPage()
+  test.beforeEach(async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('.react-flow__renderer')).toBeVisible()
     await page.waitForSelector('.react-flow__node', { timeout: 5000 })
@@ -16,7 +13,7 @@ test.describe('Mode Banners', () => {
     await page.waitForTimeout(300)
   })
 
-  test('Link mode banner appears and can be dismissed', async () => {
+  test('Link mode banner appears and can be dismissed', async ({ page }) => {
     // Enter link mode via FAB
     await page.getByRole('button', { name: 'Quick Actions' }).click()
     await page.getByRole('button', { name: 'Link Mode' }).click()
@@ -33,7 +30,9 @@ test.describe('Mode Banners', () => {
     await expect(page.locator('.fab-link-mode-indicator')).not.toBeVisible()
   })
 
-  test('Group mode banner appears, shows selection count, and can be dismissed', async () => {
+  test('Group mode banner appears, shows selection count, and can be dismissed', async ({
+    page,
+  }) => {
     // Enter group mode via FAB
     await page.getByRole('button', { name: 'Quick Actions' }).click()
     await page.getByRole('button', { name: 'Group Mode' }).click()
@@ -53,7 +52,7 @@ test.describe('Mode Banners', () => {
     await expect(page.locator('.fab-group-mode-indicator')).not.toBeVisible()
   })
 
-  test('Post-group banner appears after creating a group', async () => {
+  test('Post-group banner appears after creating a group', async ({ page }) => {
     // Enter group mode
     await page.getByRole('button', { name: 'Quick Actions' }).click()
     await page.getByRole('button', { name: 'Group Mode' }).click()

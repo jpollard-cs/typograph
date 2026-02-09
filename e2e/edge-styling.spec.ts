@@ -11,11 +11,11 @@ test.describe('Edge Styling', () => {
       await bannerClose.click()
     }
     // Trigger fitView to ensure all nodes are in viewport
-    await page.evaluate(() => {
-      const fitBtn = document.querySelector('.react-flow__controls-fitview') as HTMLButtonElement
-      if (fitBtn) fitBtn.click()
-    })
-    await page.waitForTimeout(300)
+    const fitBtn = page.locator('.react-flow__controls-fitview')
+    if (await fitBtn.count()) {
+      await fitBtn.first().click({ force: true })
+      await page.waitForTimeout(300)
+    }
   })
 
   test('Update Edge Animation and Type', async ({ page }) => {
@@ -30,22 +30,16 @@ test.describe('Edge Styling', () => {
 
     // Locate edge e2-1
     // Note: React Flow 11 uses data-id on the edge group.
-    const edge = page
-      .locator('.react-flow__edge')
-      .filter({ has: page.locator('path') })
-      .first()
+    const edgePath = page.locator('path.react-flow__edge-path').first()
     // Wait for edges to render
-    await expect(edge).toBeVisible()
+    await edgePath.waitFor({ state: 'attached', timeout: 10000 })
+    await edgePath.scrollIntoViewIfNeeded().catch(() => {})
 
     // We need to know WHICH edge this is to check changes.
     // If we pick the first one, let's just use that.
 
-    // Click it to select.
-    // Use bounding box center to ensure we hit the edge path
-    const box = await edge.boundingBox()
-    if (!box) throw new Error('Edge not visible')
-
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    // Click it to select (force in case of offscreen SVG)
+    await edgePath.click({ force: true })
 
     // Verification: Check if Right Panel shows Properties.
     // Also verify it's the EDGE editor by looking for the ID field or "Edge Type"
@@ -79,8 +73,6 @@ test.describe('Edge Styling', () => {
     // In React Flow, animated edges usually have 'animated' class on path or 'stroke-dasharray' style.
     // Let's check the edge element again.
     // Note: styles are applied to the PATH element usually.
-    const edgePath = edge.locator('path.react-flow__edge-path')
-
     // Wait for React to update
     await page.waitForTimeout(500)
 

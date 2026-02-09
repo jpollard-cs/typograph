@@ -1,10 +1,7 @@
-import { test, expect, Page } from '@playwright/test'
+import { test, expect } from '@playwright/test'
 
 test.describe('Theme Switching', () => {
-  let page: Page
-
-  test.beforeEach(async ({ browser }) => {
-    page = await browser.newPage()
+  test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 800 })
     await page.goto('/')
     await page.evaluate(() => localStorage.clear())
@@ -19,7 +16,7 @@ test.describe('Theme Switching', () => {
     await page.waitForTimeout(300)
   })
 
-  test('theme change updates CSS variables correctly', async () => {
+  test('theme change updates CSS variables correctly', async ({ page }) => {
     // 1. Explicitly switch to Light theme first (in case default is different)
     await page.getByRole('button', { name: 'View', exact: true }).hover()
     await expect(page.locator('.view-dropdown')).toBeVisible()
@@ -53,7 +50,7 @@ test.describe('Theme Switching', () => {
     expect(darkBorder).toBe('#52525b') // Dark theme border
   })
 
-  test('dropdown menu is readable in dark mode', async () => {
+  test('dropdown menu is readable in dark mode', async ({ page }) => {
     // 1. Switch to dark theme
     await page.getByRole('button', { name: 'View', exact: true }).hover()
     await expect(page.locator('.view-dropdown')).toBeVisible()
@@ -85,7 +82,7 @@ test.describe('Theme Switching', () => {
     expect(dropdownText).toMatch(/rgb\(2[0-3][0-9], 2[0-3][0-9], 2[0-3][0-9]\)/)
   })
 
-  test('theme switching works on mobile viewport', async () => {
+  test('theme switching works on mobile viewport', async ({ page }) => {
     // 1. Set mobile viewport
     await page.setViewportSize({ width: 375, height: 667 })
     await page.reload()
@@ -130,7 +127,7 @@ test.describe('Theme Switching', () => {
     expect(darkDropdownBg).toMatch(/rgb\(4[0-9], 4[0-9], 4[0-9]\)/)
   })
 
-  test('action buttons have proper contrast in dark mode', async () => {
+  test('action buttons have proper contrast in dark mode', async ({ page }) => {
     // 1. Add two nodes to enable action buttons
     await page.getByRole('button', { name: 'Insert', exact: true }).hover()
     await expect(page.locator('.insert-dropdown')).toBeVisible()
@@ -183,7 +180,7 @@ test.describe('Theme Switching', () => {
     expect(actionBtnColor).toMatch(/rgb\(2[0-4], 2[0-4], 2[0-9]\)/)
   })
 
-  test('blueprint theme applies correctly', async () => {
+  test('blueprint theme applies correctly', async ({ page }) => {
     // 1. Switch to blueprint theme
     await page.getByRole('button', { name: 'View', exact: true }).hover()
     await expect(page.locator('.view-dropdown')).toBeVisible()

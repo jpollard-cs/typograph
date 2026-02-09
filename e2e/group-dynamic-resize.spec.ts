@@ -1,5 +1,34 @@
 import { test, expect, Page } from '@playwright/test'
 
+type LayoutBox = { x: number; y: number; width: number; height: number }
+
+async function getLayoutBox(locator: ReturnType<Page['locator']>): Promise<LayoutBox> {
+  return locator.evaluate((el) => {
+    const style = window.getComputedStyle(el)
+    const width = parseFloat(style.width || '0')
+    const height = parseFloat(style.height || '0')
+    const transform = style.transform || 'none'
+    let x = 0
+    let y = 0
+    if (transform && transform !== 'none') {
+      const matrix3d = transform.match(/^matrix3d\((.+)\)$/)
+      if (matrix3d) {
+        const values = matrix3d[1].split(',').map((v) => parseFloat(v.trim()))
+        x = values[12] || 0
+        y = values[13] || 0
+      } else {
+        const matrix2d = transform.match(/^matrix\((.+)\)$/)
+        if (matrix2d) {
+          const values = matrix2d[1].split(',').map((v) => parseFloat(v.trim()))
+          x = values[4] || 0
+          y = values[5] || 0
+        }
+      }
+    }
+    return { x, y, width, height }
+  })
+}
+
 /**
  * Helper to expand the FAB menu
  */
@@ -41,11 +70,11 @@ test.describe('Group Dynamic Resize', () => {
     await page.waitForSelector('.react-flow__renderer', { timeout: 10000 })
     await page.waitForSelector('.react-flow__node', { timeout: 5000 })
     // Trigger fitView to ensure all nodes are in viewport
-    await page.evaluate(() => {
-      const fitBtn = document.querySelector('.react-flow__controls-fitview') as HTMLButtonElement
-      if (fitBtn) fitBtn.click()
-    })
-    await page.waitForTimeout(300)
+    const fitBtn = page.locator('.react-flow__controls-fitview')
+    if (await fitBtn.count()) {
+      await fitBtn.first().click({ force: true })
+      await page.waitForTimeout(300)
+    }
   })
 
   test('group expands when child node is dragged to edge', async ({ page }) => {
@@ -102,7 +131,8 @@ test.describe('Group Dynamic Resize', () => {
       test.fail()
       return
     }
-    console.log('Initial group size:', initialBox.width, 'x', initialBox.height)
+    const initialLayout = await getLayoutBox(group)
+    console.log('Initial group size:', initialLayout.width, 'x', initialLayout.height)
 
     // Find a child node inside the group
     const childNode = nodes.first()
@@ -125,17 +155,17 @@ test.describe('Group Dynamic Resize', () => {
     await page.mouse.up()
 
     // Poll for resize to propagate (reactive updates need render cycles)
-    let finalBox = initialBox
+    let finalLayout = initialLayout
     for (let i = 0; i < 20; i++) {
       await page.waitForTimeout(200)
       const groupAfterDrag = groups.last()
-      const box = await groupAfterDrag.boundingBox()
-      if (box && box.width > initialBox.width + 5) {
-        finalBox = box
-        console.log(`Resize detected after ${i * 200}ms: ${box.width}x${box.height}`)
+      const layout = await getLayoutBox(groupAfterDrag)
+      if (layout.width > initialLayout.width + 5) {
+        finalLayout = layout
+        console.log(`Resize detected after ${i * 200}ms: ${layout.width}x${layout.height}`)
         break
       }
-      if (box) finalBox = box
+      finalLayout = layout
     }
 
     // Check if group still exists
@@ -150,10 +180,10 @@ test.describe('Group Dynamic Resize', () => {
       return
     }
 
-    console.log('Final group size:', finalBox.width, 'x', finalBox.height)
+    console.log('Final group size:', finalLayout.width, 'x', finalLayout.height)
 
     // Group should have grown if drag exceeded bounds
-    expect(finalBox.width).toBeGreaterThanOrEqual(initialBox.width - 10)
+    expect(finalLayout.width).toBeGreaterThanOrEqual(initialLayout.width - 10)
   })
 
   test('nested group creation preserves hierarchy', async ({ page }) => {
