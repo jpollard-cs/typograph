@@ -83,12 +83,53 @@ export function useGraphSync({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- version triggers recompute on edge changes
   }, [lineageMode, doc, version])
 
+  // Collaborative updates mutate doc in place; version is the change signal.
+  const nodeById = useMemo(() => {
+    if (!doc) return new Map<string, DomainNode>()
+    return new Map(doc.nodes.map((node) => [node.id.toString(), node]))
+  }, [doc, version])
+
+  const nodeIdsWithChildren = useMemo(() => {
+    if (!doc) return new Set<string>()
+    const ids = new Set<string>()
+
+    doc.nodes.forEach((node) => {
+      if (node.parentId) ids.add(node.parentId)
+    })
+
+    return ids
+  }, [doc, version])
+
+  const nestingDepthById = useMemo(() => {
+    if (!doc) return new Map<string, number>()
+
+    const depthCache = new Map<string, number>()
+
+    const getDepth = (nodeId: string): number => {
+      const cached = depthCache.get(nodeId)
+      if (cached !== undefined) return cached
+
+      const node = nodeById.get(nodeId)
+      if (!node?.parentId) {
+        depthCache.set(nodeId, 0)
+        return 0
+      }
+
+      const depth = 1 + getDepth(node.parentId)
+      depthCache.set(nodeId, depth)
+      return depth
+    }
+
+    doc.nodes.forEach((node) => getDepth(node.id.toString()))
+    return depthCache
+  }, [doc, nodeById, version])
+
   const toRFNode = useCallback(
     (n: DomainNode): AppNode => {
       const typeDef = doc?.configuration?.nodeTypes?.find((t) => t.type === n.type)
 
       // Determine node type: use 'group' for nodes with a 'group' type or if they have children
-      const hasChildren = doc?.nodes.some((node) => node.parentId === n.id.toString())
+      const hasChildren = nodeIdsWithChildren.has(n.id.toString())
       const nodeType = n.type === 'group' || hasChildren ? 'group' : 'box'
 
       // For group nodes, get dimensions from data if available
@@ -112,13 +153,7 @@ export function useGraphSync({
       // Calculate nesting depth for z-index
       // CRITICAL: Group nodes must render BELOW their children
       // Otherwise the group background covers children and makes them unclickable
-      let nestingDepth = 0
-      let parentId = n.parentId
-      while (parentId && doc) {
-        nestingDepth++
-        const parent = doc.nodes.find((node) => node.id.toString() === parentId)
-        parentId = parent?.parentId
-      }
+      const nestingDepth = nestingDepthById.get(n.id.toString()) ?? 0
 
       // Z-index strategy:
       // - Groups at depth D get z-index = D * 1000
@@ -129,8 +164,8 @@ export function useGraphSync({
       // Clear orphaned parentId if parent doesn't exist
       // This prevents ReactFlow "Parent node not found" errors
       let effectiveParentId = n.parentId
-      if (effectiveParentId && doc) {
-        const parentExists = doc.nodes.some((node) => node.id.toString() === effectiveParentId)
+      if (effectiveParentId) {
+        const parentExists = nodeById.has(effectiveParentId)
         if (!parentExists) {
           effectiveParentId = undefined
         }
@@ -203,6 +238,9 @@ export function useGraphSync({
     },
     [
       doc,
+      nodeIdsWithChildren,
+      nestingDepthById,
+      nodeById,
       appearanceConfig,
       onOpenDetails,
       addNeighborWrapper,

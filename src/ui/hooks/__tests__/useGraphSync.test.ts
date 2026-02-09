@@ -108,6 +108,75 @@ describe('useGraphSync', () => {
     expect(props.setRFEdges).toHaveBeenCalled()
   })
 
+  it('keeps parentId after in-place doc mutation when version changes', () => {
+    const childNode = {
+      id: { toString: () => 'child-1' },
+      type: 'box',
+      label: 'Child',
+      position: { x: 100, y: 100 },
+      parentId: undefined,
+      data: { toDTO: () => ({}) },
+    }
+
+    const doc = createMockDoc({
+      nodes: [childNode],
+      edges: [],
+    })
+
+    let currentNodes = [
+      {
+        id: 'child-1',
+        type: 'box',
+        position: { x: 100, y: 100 },
+        parentId: undefined,
+        data: {},
+        selected: false,
+        dragging: false,
+      },
+    ]
+
+    const setRFNodes = vi.fn((updater: unknown) => {
+      if (typeof updater === 'function') {
+        currentNodes = updater(currentNodes)
+      } else {
+        currentNodes = updater as typeof currentNodes
+      }
+    })
+
+    const props = {
+      ...createDefaultProps(),
+      doc,
+      setRFNodes,
+    }
+
+    const { rerender } = renderHook(({ version }) => useGraphSync({ ...props, version }), {
+      initialProps: { version: 1 },
+    })
+
+    // Mutate the SAME document object in-place (repository sync behavior)
+    const mutableDoc = doc as unknown as { nodes: unknown[] }
+    mutableDoc.nodes = [
+      {
+        id: { toString: () => 'group-1' },
+        type: 'group',
+        label: 'Group',
+        position: { x: 10, y: 10 },
+        parentId: undefined,
+        data: { toDTO: () => ({ width: 300, height: 200 }) },
+      },
+      {
+        ...childNode,
+        position: { x: 40, y: 80 }, // child now local to group
+        parentId: 'group-1',
+      },
+    ]
+
+    rerender({ version: 2 })
+
+    const syncedChild = currentNodes.find((n) => n.id === 'child-1')
+    expect(syncedChild?.parentId).toBe('group-1')
+  })
+
   it('handles group mode without errors', () => {
     const props = {
       ...createDefaultProps(),
