@@ -1,5 +1,5 @@
 import { Node } from '@xyflow/react'
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback, useRef, useEffect } from 'react'
 
 import { calculateGroupBoundsAbsolute } from '../../core/calculateGroupBounds'
 import { cryptoRandomId } from '../../core/history'
@@ -17,9 +17,29 @@ interface AddNodeInput {
   data: Record<string, unknown>
 }
 
+interface BatchNodeUpdate {
+  nodeId: string
+  patch: NodeUpdatePatch
+}
+
 export interface UseGroupModeHandlersOptions {
   addNode: (node: AddNodeInput) => void
   updateNode: (id: string, patch: NodeUpdatePatch) => void
+  batchUpdateNodes?: (updates: BatchNodeUpdate[]) => void
+  createGroupWithChildren?: (
+    groupProps: {
+      id: string
+      position: { x: number; y: number }
+      data?: unknown
+      type?: string
+      label?: string
+      parentId?: string
+    },
+    childUpdates: Array<{
+      nodeId: string
+      position: { x: number; y: number }
+    }>
+  ) => boolean
   getRFNodes: () => Node[]
   onGroupCreated?: () => void // Optional callback when a group is created
 }
@@ -41,6 +61,8 @@ export interface UseGroupModeHandlersReturn {
 export function useGroupModeHandlers({
   addNode,
   updateNode,
+  batchUpdateNodes,
+  createGroupWithChildren,
   getRFNodes,
   onGroupCreated,
 }: UseGroupModeHandlersOptions): UseGroupModeHandlersReturn {
@@ -68,8 +90,21 @@ export function useGroupModeHandlers({
     [groupMode]
   )
 
+  // Ref to prevent double submission (race condition on double click)
+  const isCreatingGroup = useRef(false)
+
+  // Reset lock when group mode is exited
+  useEffect(() => {
+    if (!groupMode) {
+      isCreatingGroup.current = false
+    }
+  }, [groupMode])
+
   const handleConfirmGroup = useCallback(() => {
     if (groupModeNodes.size < 2) return
+    if (isCreatingGroup.current) return
+
+    isCreatingGroup.current = true
 
     const rfNodes = getRFNodesRef.current()
     // Initial filter: Get all selected nodes (including groups)
@@ -84,13 +119,6 @@ export function useGroupModeHandlers({
       let current: Node | undefined = node
       while (current?.parentId) {
         if (groupModeNodes.has(current.parentId)) {
-          console.log(
-            '[GroupMode] Excluding descendant',
-            node.id,
-            'because ancestor',
-            current.parentId,
-            'is selected'
-          )
           return false
         }
         current = rfNodesMap.get(current.parentId)
@@ -99,7 +127,10 @@ export function useGroupModeHandlers({
       return true
     })
 
-    if (selectedNodes.length < 2) return
+    if (selectedNodes.length < 2) {
+      isCreatingGroup.current = false
+      return
+    }
 
     // Helper to get absolute position (accounts for parent hierarchy)
     const getAbsolutePosition = (node: Node) => {
@@ -129,8 +160,6 @@ export function useGroupModeHandlers({
       const width = node.measured?.width ?? node.width ?? 100
       const height = node.measured?.height ?? node.height ?? 60
 
-      console.log('[GroupMode] Node', node.id, 'AbsPos:', absPos, 'Size:', width, height)
-
       return {
         position: absPos,
         width,
@@ -156,15 +185,6 @@ export function useGroupModeHandlers({
     // Ensure height allows for internal padding and header
     const groupHeight = Math.ceil(bounds.height + HEADER_HEIGHT)
 
-    console.log(
-      '[GroupMode] Group Dimensions:',
-      groupWidth,
-      groupHeight,
-      'Origin:',
-      minX - PADDING,
-      minY - PADDING - HEADER_HEIGHT
-    )
-
     // Check for common parent (to support nested grouping)
     // If all selected nodes share the same parent, the new group should also be inside that parent
     const firstParentId = selectedNodes[0]?.parentId
@@ -186,57 +206,103 @@ export function useGroupModeHandlers({
 
     // Create group node with explicit dimensions
     const groupId = cryptoRandomId()
-    const groupNode = {
-      id: groupId,
-      type: 'group',
-      label: 'New Group',
-      parentId: commonParentId, // Set parentId if nested
-      position: { x: groupX, y: groupY },
-      data: {
-        width: groupWidth,
-        height: groupHeight,
-      },
-    }
 
-    // Add the group node first
-    addNode(groupNode)
+    // Build child updates with relative positions
+    const childUpdates = selectedNodes.map((node: Node) => {
+      const absPos = getAbsolutePosition(node)
+      const relativeX = absPos.x - (minX - PADDING)
+      const relativeY = absPos.y - (minY - PADDING - HEADER_HEIGHT)
 
-    // Use a timeout to ensure the group node is fully registered before updating children
-    // This prevents race conditions where children are updated before parent exists in React Flow
-    setTimeout(() => {
-      // Update group dimensions explicitly
-      updateNode(groupId, {
-        data: { width: groupWidth, height: groupHeight },
-      })
+      return {
+        nodeId: node.id,
+        position: { x: relativeX, y: relativeY },
+      }
+    })
 
-      // Update selected nodes to be children of the group
-      // Their positions need to be relative to the group
-      selectedNodes.forEach((node: Node) => {
-        const absPos = getAbsolutePosition(node)
-        const relativeX = absPos.x - (minX - PADDING)
-        // Fix: Relative Y is simply absPos.y - originY. OriginY is (minY - PADDING - HEADER_HEIGHT).
-        // So relativeY = absPos.y - (minY - PADDING - HEADER_HEIGHT).
-        // This puts the top-most node at (PADDING + HEADER_HEIGHT) relative to group top, which is correct (below header).
-        const relativeY = absPos.y - (minY - PADDING - HEADER_HEIGHT)
+    // Use atomic createGroupWithChildren if available (preferred)
+    if (createGroupWithChildren) {
+      const created = createGroupWithChildren(
+        {
+          id: groupId,
+          type: 'group',
+          label: 'New Group',
+          parentId: commonParentId,
+          position: { x: groupX, y: groupY },
+          data: {
+            width: groupWidth,
+            height: groupHeight,
+          },
+        },
+        childUpdates
+      )
 
-        console.log('[GroupMode] Moving Child', node.id, 'to Relative:', relativeX, relativeY)
-
-        updateNode(node.id, {
-          parentId: groupId,
-          position: { x: relativeX, y: relativeY },
-        })
-      })
+      if (!created) {
+        isCreatingGroup.current = false
+        return
+      }
 
       // Call callback if provided
       if (onGroupCreated) {
         onGroupCreated()
       }
-    }, 50)
+    } else {
+      // Fallback to two-phase approach
+      const groupNode = {
+        id: groupId,
+        type: 'group',
+        zIndex: -10,
+        label: 'New Group',
+        parentId: commonParentId,
+        position: { x: groupX, y: groupY },
+        data: {
+          width: groupWidth,
+          height: groupHeight,
+        },
+      }
+
+      addNode(groupNode)
+
+      setTimeout(() => {
+        const updates: BatchNodeUpdate[] = [
+          {
+            nodeId: groupId,
+            patch: { data: { width: groupWidth, height: groupHeight } },
+          },
+        ]
+
+        childUpdates.forEach((child) => {
+          updates.push({
+            nodeId: child.nodeId,
+            patch: {
+              parentId: groupId,
+              position: child.position,
+            },
+          })
+        })
+
+        if (batchUpdateNodes) {
+          batchUpdateNodes(updates)
+        } else {
+          updates.forEach((u) => updateNode(u.nodeId, u.patch))
+        }
+
+        if (onGroupCreated) {
+          onGroupCreated()
+        }
+      }, 50)
+    }
 
     // Exit group mode
     setGroupMode(false)
     setGroupModeNodes(new Set())
-  }, [groupModeNodes, addNode, updateNode, onGroupCreated])
+  }, [
+    groupModeNodes,
+    addNode,
+    updateNode,
+    batchUpdateNodes,
+    createGroupWithChildren,
+    onGroupCreated,
+  ])
 
   const handleCancelGroupMode = useCallback(() => {
     setGroupMode(false)
@@ -251,12 +317,12 @@ export function useGroupModeHandlers({
         // We use a timeout to ensuring we catch the latest selection state if prompted from a UI action
         // that might have transiently affected focus
         setTimeout(() => {
-          const currentNodes = getRFNodesRef.current()
-          const selected = currentNodes.filter((n) => n.selected).map((n) => n.id)
+          const rfNodes = getRFNodesRef.current()
+          const selected = rfNodes.filter((n) => n.selected).map((n) => n.id)
           if (selected.length > 0) {
             setGroupModeNodes(new Set(selected))
           }
-        }, 0)
+        }, 50)
       } else {
         setGroupModeNodes(new Set())
       }

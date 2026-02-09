@@ -45,6 +45,7 @@ type Props = {
   lineageMode?: { nodeId: string; direction: 'upstream' | 'downstream' } | null
   onShowLineage?: (mode: { nodeId: string; direction: 'upstream' | 'downstream' }) => void
   onExitLineage?: () => void
+  onOpenDetails?: (nodeId: string) => void
 }
 
 export function RightPanel({
@@ -66,6 +67,7 @@ export function RightPanel({
   lineageMode,
   onShowLineage,
   onExitLineage,
+  onOpenDetails,
 }: Props) {
   const selectedNode = nodes.find((n) => n.selected)
   const selectedEdge = edges.find((e) => e.selected)
@@ -485,6 +487,7 @@ export function RightPanel({
                 onShowUpstream={(nodeId) => onShowLineage?.({ nodeId, direction: 'upstream' })}
                 onShowDownstream={(nodeId) => onShowLineage?.({ nodeId, direction: 'downstream' })}
                 onExitLineage={onExitLineage}
+                onOpenDetails={() => onOpenDetails?.(selectedNode.id)}
               />
             )}
 

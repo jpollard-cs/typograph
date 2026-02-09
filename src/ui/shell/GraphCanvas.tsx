@@ -46,6 +46,7 @@ export function GraphCanvas({
     <ReactFlow
       nodes={nodes}
       edges={edges}
+      onlyRenderVisibleElements={true}
       onNodesChange={onNodesChange}
       onEdgesChange={onEdgesChange}
       onNodeDragStart={onNodeDragStart}
@@ -73,7 +74,7 @@ export function GraphCanvas({
         {...getBackgroundConfig((background as 'none' | 'dots' | 'lines' | 'cross') || 'dots')}
       />
       <Controls />
-      {showMinimap && <MiniMap pannable zoomable />}
+      {showMinimap && nodes.length < 500 && <MiniMap pannable zoomable />}
     </ReactFlow>
   )
 }

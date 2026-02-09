@@ -78,6 +78,7 @@ describe('NodeEditor - Cursor Position with Keyboard Simulation', () => {
 
     render(<NodeEditor node={node} onChange={onChange} doc={mockDoc} />)
 
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
     const input = screen.getByDisplayValue('HelloWorld') as HTMLInputElement
 
     // Click to focus

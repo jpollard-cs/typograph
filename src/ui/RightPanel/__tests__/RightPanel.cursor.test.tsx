@@ -61,6 +61,7 @@ describe('RightPanel - Document Title Cursor Position with Keyboard Simulation',
       </ReactFlowProvider>
     )
 
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
     const input = screen.getByPlaceholderText('Untitled Diagram') as HTMLInputElement
 
     // Type B
@@ -88,6 +89,7 @@ describe('RightPanel - Document Title Cursor Position with Keyboard Simulation',
 
     renderRightPanel({ onTitleChange })
 
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
     const input = screen.getByDisplayValue('My Diagram') as HTMLInputElement
 
     // Click to focus

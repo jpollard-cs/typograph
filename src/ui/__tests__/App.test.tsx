@@ -76,7 +76,7 @@ describe('App Integration', () => {
     await waitForLoad()
     // Check for title input in RightPanel - now loads demo doc
     const titleInput = screen.getByPlaceholderText('Untitled Diagram')
-    expect(titleInput).toHaveValue('AI Agent Orchestration Demo')
+    expect(titleInput).toHaveValue('Typograph Architecture')
   })
 
   it('opens insert menu and adds a node', async () => {

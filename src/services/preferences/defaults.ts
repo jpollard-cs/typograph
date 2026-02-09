@@ -6,6 +6,7 @@ import type { UserPreferences } from './IPreferencesStorage'
  */
 export const DEFAULT_PREFERENCES: UserPreferences = {
   showMinimap: true,
+  hideUnlinked: false,
   theme: 'system',
   layoutDefaults: {},
 }

@@ -41,7 +41,12 @@ describe('UserPreferencesService', () => {
     })
 
     it('returns stored preferences merged with defaults', async () => {
-      mockStorage.data = { showMinimap: false, theme: 'dark', layoutDefaults: {} }
+      mockStorage.data = {
+        showMinimap: false,
+        hideUnlinked: false,
+        theme: 'dark',
+        layoutDefaults: {},
+      }
       service = new UserPreferencesService(mockStorage)
 
       const result = await service.load()
@@ -61,6 +66,7 @@ describe('UserPreferencesService', () => {
     it('deep merges layoutDefaults from storage with defaults', async () => {
       mockStorage.data = {
         showMinimap: true,
+        hideUnlinked: false,
         theme: 'dark',
         layoutDefaults: { layered: { direction: 'DOWN', nodeSpacing: 120 } },
       }

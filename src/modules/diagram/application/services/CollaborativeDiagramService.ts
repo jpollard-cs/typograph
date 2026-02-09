@@ -385,6 +385,9 @@ export class CollaborativeDiagramService {
         this.emitDomainEvent('NODE_PARENT_UPDATED', { nodeId, parentId: patch.parentId })
       }
 
+      // Sync immediately to update domain state (e.g. parentId)
+      this.syncFromRepository()
+
       this.notify()
       return Result.ok()
     }
@@ -398,6 +401,168 @@ export class CollaborativeDiagramService {
       this.notify()
     }
     return result
+  }
+
+  /**
+   * Batch update multiple nodes atomically.
+   * This prevents intermediate render states when updating multiple nodes at once
+   * (e.g., when creating a group and reparenting children).
+   */
+  batchUpdateNodes(
+    updates: Array<{
+      nodeId: string
+      patch: {
+        label?: string
+        data?: unknown
+        position?: { x: number; y: number }
+        parentId?: string | null
+      }
+    }>
+  ): Result<void, DomainError> {
+    if (!this.repository) {
+      // Legacy mode: update one by one
+      for (const update of updates) {
+        const result = this.updateNode(update.nodeId, update.patch)
+        if (result.isFailure()) return result
+      }
+      return Result.ok()
+    }
+
+    // Batch all repository updates in a single transaction
+    this.repository.batch(() => {
+      for (const update of updates) {
+        const existingDTO = this.repository!.getNode(update.nodeId)
+        if (!existingDTO) {
+          console.warn(`[batchUpdateNodes] Node not found: ${update.nodeId}`)
+          continue
+        }
+
+        const updatedDTO: TGraphNode = {
+          ...existingDTO,
+          label: update.patch.label ?? existingDTO.label,
+          data: update.patch.data
+            ? { ...existingDTO.data, ...(update.patch.data as object) }
+            : existingDTO.data,
+          position: update.patch.position ?? existingDTO.position,
+          parentId:
+            update.patch.parentId === null
+              ? undefined
+              : (update.patch.parentId ?? existingDTO.parentId),
+        }
+
+        const result = GraphNode.safeParse(updatedDTO)
+        if (result.success) {
+          this.repository!.saveNode(result.data)
+        } else {
+          console.warn(`[batchUpdateNodes] Validation failed for ${update.nodeId}:`, result.error)
+        }
+      }
+    })
+
+    // Single sync and notify after all updates
+    this.syncFromRepository()
+    this.notify()
+
+    return Result.ok()
+  }
+
+  /**
+   * Create a group node and reparent children atomically.
+   * This prevents the two-phase render issue where React Flow receives
+   * children with parentId before the group exists in its internal state.
+   */
+  createGroupWithChildren(
+    groupProps: {
+      id: string
+      position: { x: number; y: number }
+      data?: unknown
+      type?: string
+      label?: string
+      parentId?: string
+    },
+    childUpdates: Array<{
+      nodeId: string
+      position: { x: number; y: number }
+    }>
+  ): Result<void, DomainError> {
+    if (!this.repository) {
+      // Legacy mode: use separate operations
+      const addResult = this.addNode(groupProps)
+      if (addResult.isFailure()) return addResult
+
+      for (const child of childUpdates) {
+        const updateResult = this.updateNode(child.nodeId, {
+          parentId: groupProps.id,
+          position: child.position,
+        })
+        if (updateResult.isFailure()) return updateResult
+      }
+      return Result.ok()
+    }
+
+    // Validate and create group node
+    const posRes = Position.create(groupProps.position.x, groupProps.position.y)
+    if (posRes.isFailure()) {
+      return Result.fail(posRes.getError())
+    }
+
+    const nodeRes = Node.create({
+      id: groupProps.id,
+      type: groupProps.type || 'group',
+      label: groupProps.label || '',
+      position: posRes.getValue(),
+      data: NodeData.fromRaw(groupProps.data),
+      parentId: groupProps.parentId,
+    })
+
+    if (nodeRes.isFailure()) {
+      return Result.fail(DomainErrors.internalError(nodeRes.getError()))
+    }
+
+    const groupNode = nodeRes.getValue()
+    const groupDTO = GraphDocumentMapper.nodeToDTO(groupNode)
+    const validatedGroup = GraphNode.safeParse(groupDTO)
+    if (!validatedGroup.success) {
+      return Result.fail(DomainErrors.internalError(validatedGroup.error.message))
+    }
+
+    // Batch ALL operations: group creation + child updates
+    this.repository.batch(() => {
+      // 1. Create the group node
+      this.repository!.saveNode(validatedGroup.data)
+
+      // 2. Update all children with new parentId and position
+      for (const child of childUpdates) {
+        const existingDTO = this.repository!.getNode(child.nodeId)
+        if (!existingDTO) {
+          console.warn(`[createGroupWithChildren] Child not found: ${child.nodeId}`)
+          continue
+        }
+
+        const updatedDTO: TGraphNode = {
+          ...existingDTO,
+          parentId: groupProps.id,
+          position: child.position,
+        }
+
+        const result = GraphNode.safeParse(updatedDTO)
+        if (result.success) {
+          this.repository!.saveNode(result.data)
+        }
+      }
+    })
+
+    // Single sync and notify after ALL changes
+    this.syncFromRepository()
+
+    // Emit domain events
+    const event = EventFactory.nodeCreated(groupNode)
+    this.emitDomainEvent('NODE_CREATED', { node: groupDTO })
+    this.document.recordEvent(event)
+    this.repository.saveEvent(event)
+
+    this.notify()
+    return Result.ok()
   }
 
   moveNode(nodeId: string, x: number, y: number): Result<void, DomainError> {

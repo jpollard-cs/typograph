@@ -59,6 +59,13 @@ type Props = {
   nodeCount?: number
   autoLayoutOnGroup?: boolean
   onAutoLayoutOnGroupChange?: (enabled: boolean) => void
+
+  // Debugging
+  onStressTest?: () => void
+
+  // View toggles
+  hideUnlinked?: boolean
+  onToggleHideUnlinked?: () => void
 }
 
 export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) => void }) {
@@ -258,6 +265,16 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
               >
                 Clear All
               </button>
+
+              {props.onStressTest && (
+                <button
+                  onClick={() => handleMenuItemClick(props.onStressTest!)}
+                  className="warning"
+                  style={{ marginTop: 8, borderTop: '1px solid #eee' }}
+                >
+                  ⚡ Stress Test (1k Nodes)
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -342,6 +359,20 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 />
               </div>
 
+              {/* Hide Unlinked Nodes Toggle */}
+              {props.onToggleHideUnlinked && (
+                <div style={{ padding: '4px 8px' }}>
+                  <MenuToggle
+                    id="toggle-hide-unlinked"
+                    label="Hide Unlinked Nodes"
+                    icon={<i className="fa-solid fa-eye-slash" />}
+                    value={props.hideUnlinked ?? false}
+                    onChange={(_) => handleMenuItemClick(() => props.onToggleHideUnlinked!())}
+                    variant="prominent"
+                  />
+                </div>
+              )}
+
               <div className="separator" />
 
               {/* Layout Settings Section */}
@@ -392,6 +423,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                   <option value="blueprint">Blueprint</option>
                   <option value="pastel">Pastel</option>
                   <option value="tron">✨ Tron Glow</option>
+                  <option value="tron-music">☝🏻 that, but with music</option>
                 </SettingSelect>
               </div>
 

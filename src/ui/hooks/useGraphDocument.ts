@@ -257,6 +257,47 @@ export function useGraphDocument() {
     [service, handleResult]
   )
 
+  const batchUpdateNodes = useCallback(
+    (
+      updates: Array<{
+        nodeId: string
+        patch: {
+          label?: string
+          data?: unknown
+          position?: { x: number; y: number }
+          parentId?: string | null
+        }
+      }>
+    ): boolean => {
+      if (!service) return false
+      const result = service.batchUpdateNodes(updates)
+      return handleResult(result)
+    },
+    [service, handleResult]
+  )
+
+  const createGroupWithChildren = useCallback(
+    (
+      groupProps: {
+        id: string
+        position: { x: number; y: number }
+        data?: unknown
+        type?: string
+        label?: string
+        parentId?: string
+      },
+      childUpdates: Array<{
+        nodeId: string
+        position: { x: number; y: number }
+      }>
+    ): boolean => {
+      if (!service) return false
+      const result = service.createGroupWithChildren(groupProps, childUpdates)
+      return handleResult(result)
+    },
+    [service, handleResult]
+  )
+
   const updateTitle = useCallback(
     (title: string): void => {
       if (!service) return
@@ -455,6 +496,8 @@ export function useGraphDocument() {
     removeNode,
     removeNodes,
     updateNode,
+    batchUpdateNodes,
+    createGroupWithChildren,
     updateTitle,
     updateConfiguration,
     updateTheme,

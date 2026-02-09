@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 
+import { resolveNodeStyle } from '../core/themeUtils'
+
 import type { TGraphDoc } from '../core/graphSchema'
 
 type Props = {
@@ -234,14 +236,15 @@ export function TypeManager({ doc, onClose, onAddType, onDeleteType }: Props) {
             <h4>Existing Types</h4>
             <div className="type-grid">
               {allTypes.map((t) => {
+                const resolved = resolveNodeStyle(doc.theme, t.type, doc.configuration?.nodeTypes)
                 return (
                   <div
                     key={t.type}
                     className="type-card custom"
                     style={{
-                      backgroundColor: t.style?.bgColor,
-                      color: t.style?.textColor,
-                      border: `1px solid ${t.style?.borderColor || 'transparent'}`,
+                      backgroundColor: resolved.bgColor,
+                      color: resolved.textColor,
+                      border: `1px solid ${resolved.borderColor || 'transparent'}`,
                     }}
                     onClick={() => handleEdit(t)}
                   >

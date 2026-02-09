@@ -114,6 +114,7 @@ export default typescript.config(
       'coverage',
       'build',
       'e2e/**',
+      'playwright-report/**',
       'playwright.config.ts',
     ],
   }

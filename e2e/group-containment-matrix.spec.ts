@@ -56,11 +56,8 @@ async function createGroupFromNodes(page: Page, nodeIndices: number[]) {
     const node = allNodesLocator.nth(idx)
     await expect(node).toBeVisible()
     const id = await node.getAttribute('data-id')
-    console.log(`[DEBUG] Found node at index ${idx}: ${id}`)
     if (id) targetIds.push(id)
   }
-
-  console.log(`[DEBUG] Target IDs to group: ${targetIds.join(', ')}`)
 
   // 2. Enter group mode
   await enterGroupMode(page)
@@ -73,7 +70,6 @@ async function createGroupFromNodes(page: Page, nodeIndices: number[]) {
   await page.waitForTimeout(100)
 
   for (const id of targetIds) {
-    console.log(`[DEBUG] Click node ${id}`)
     const node = page.locator(`.react-flow__node[data-id="${id}"]`)
 
     // Hover first, then Force Shift click
@@ -396,8 +392,14 @@ test.describe('1. Single-Level Group', () => {
     expect(childBox).toBeTruthy()
 
     // Drag child toward right edge (but keep >50% inside)
+    // Drag child toward right edge (but keep >50% inside)
     const dragDistance = initialBox!.width * 0.3 // 30% of group width
-    await dragByOffset(page, childBox!.x + 20, childBox!.y + 20, dragDistance, 0)
+
+    // Use center of node for reliable drag start
+    const startX = childBox!.x + childBox!.width / 2
+    const startY = childBox!.y + childBox!.height / 2
+
+    await dragByOffset(page, startX, startY, dragDistance, 0)
 
     // Group should expand width
     const finalBox = await waitForGroupResize(page, initialBox!.width, initialBox!.height, true)
@@ -427,7 +429,9 @@ test.describe('1. Single-Level Group', () => {
 
     // Drag child toward bottom edge
     const dragDistance = initialBox!.height * 0.3
-    await dragByOffset(page, childBox!.x + 20, childBox!.y + 20, 0, dragDistance)
+    const startX = childBox!.x + childBox!.width / 2
+    const startY = childBox!.y + childBox!.height / 2
+    await dragByOffset(page, startX, startY, 0, dragDistance)
 
     // Group should expand height
     const finalBox = await waitForGroupResize(page, initialBox!.width, initialBox!.height, true)
@@ -464,7 +468,9 @@ test.describe('1. Single-Level Group', () => {
     // We want the child to extend past the left edge by ~15% of its width
     const dragDistance = groupLeft - childCenter + childBox!.width * 0.35
 
-    await dragByOffset(page, childBox!.x + 20, childBox!.y + 20, dragDistance, 0)
+    // Use center of node for reliable drag start
+    const startY = childBox!.y + childBox!.height / 2
+    await dragByOffset(page, childCenter, startY, dragDistance, 0)
 
     // Wait for resize to propagate
     await page.waitForTimeout(1000)
@@ -511,7 +517,7 @@ test.describe('1. Single-Level Group', () => {
 
     // Move child well past the right edge
     const moveDistance = groupRight - childCenter.x + childBox!.width // Moves center past edge + full width
-    await dragByOffset(page, childBox!.x + 20, childBox!.y + 20, moveDistance, 0)
+    await dragByOffset(page, childCenter.x, childCenter.y, moveDistance, 0)
 
     // Wait for state update
     await page.waitForTimeout(500)
@@ -720,8 +726,6 @@ test.describe('6. Group Dynamics', () => {
   test.fixme('6.4 Group Stability - Drag child to boundary stops expansion (Detachment Buffer)', async ({
     page,
   }) => {
-    page.on('console', (msg) => console.log(`[Browser] ${msg.text()}`))
-
     // 1. Create Group with 2 nodes
     const nodes = page.locator('.react-flow__node:not(.react-flow__node-group)')
     await expect(nodes.nth(0)).toBeVisible()
@@ -762,7 +766,6 @@ test.describe('6. Group Dynamics', () => {
     // If buffer works: Width += ~buffer size (40px)
 
     const expansion = finalBox!.width - initialBox!.width
-    console.log(`[Test 6.4] Expansion: ${expansion}px`)
 
     // Expect expansion to be bounded (e.g. < 100px)
     expect(expansion).toBeLessThan(150)
@@ -827,9 +830,6 @@ test.describe('6. Group Dynamics', () => {
   test('6.6 Group Elasticity - Group should shrink when child is dragged back in', async ({
     page,
   }) => {
-    page.on('console', (msg) => {
-      if (msg.text().includes('[Drag]')) console.log(msg.text())
-    })
     // 1. Create Group with 2 nodes (Robust Setup)
     const nodes = page.locator('.react-flow__node:not(.react-flow__node-group)')
     await createGroupFromNodes(page, [0, 1])
@@ -838,8 +838,6 @@ test.describe('6. Group Dynamics', () => {
     const group = page.locator('.react-flow__node-group').first()
     const initialBox = await group.boundingBox()
     expect(initialBox).toBeTruthy()
-
-    page.on('pageerror', (err) => console.log(`[Browser Error] ${err}`))
 
     // 2. Drag node OUT (Expand) - Target n1 (Rightmost)
     const childId = await nodes.nth(0).getAttribute('data-id')

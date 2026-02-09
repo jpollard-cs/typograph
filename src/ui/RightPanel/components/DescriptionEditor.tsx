@@ -1,14 +1,10 @@
-import { highlight, languages } from 'prismjs'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import Editor from 'react-simple-code-editor'
-
-import 'prismjs/components/prism-markdown'
-import 'prismjs/components/prism-mermaid' // Enable Mermaid syntax highlighting
-import 'prismjs/themes/prism.css'
 
 import { INPUT_DEBOUNCE_DELAY } from './constants'
 import { getMermaidThemeConfig } from '../../../core/themeUtils'
 import { MermaidDiagram } from '../../MermaidDiagram'
+import Prism from '../../utils/prism-setup'
 
 import type { TGraphDoc } from '../../../core/graphSchema'
 
@@ -16,6 +12,7 @@ export interface DescriptionEditorProps {
   value: string
   onChange: (value: string) => void
   doc: TGraphDoc
+  onOpenDetails?: () => void
 }
 
 // Export constant for testing
@@ -24,7 +21,7 @@ export const DEBOUNCE_DELAY = INPUT_DEBOUNCE_DELAY
 /**
  * Markdown editor with live Mermaid diagram preview
  */
-export function DescriptionEditor({ value, onChange, doc }: DescriptionEditorProps) {
+export function DescriptionEditor({ value, onChange, doc, onOpenDetails }: DescriptionEditorProps) {
   // Use local state to prevent cursor jumping - only sync from props when not editing
   const [localValue, setLocalValue] = useState(value)
   const [isEditing, setIsEditing] = useState(false)
@@ -104,12 +101,36 @@ export function DescriptionEditor({ value, onChange, doc }: DescriptionEditorPro
 
   return (
     <div className="form-group description-group">
-      <label>Description</label>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <label>Description</label>
+        {onOpenDetails && (
+          <button
+            className="btn-icon-text"
+            onClick={onOpenDetails}
+            title="Open in full screen modal"
+            style={{
+              fontSize: '11px',
+              padding: '2px 6px',
+              height: 'auto',
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--accent)',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px',
+            }}
+          >
+            <i className="fa-solid fa-expand" />
+            Preview
+          </button>
+        )}
+      </div>
       <div className="editor-wrapper">
         <Editor
           value={localValue}
           onValueChange={handleChange}
-          highlight={(code) => highlight(code, languages.markdown, 'markdown')}
+          highlight={(code) => Prism.highlight(code, Prism.languages.markdown, 'markdown')}
           preClassName="language-markdown"
           padding={10}
           className="code-editor"
@@ -150,6 +171,7 @@ export function DescriptionEditor({ value, onChange, doc }: DescriptionEditorPro
             className="mermaid-render-area"
             theme={getMermaidThemeConfig(doc.theme).theme}
             themeVariables={getMermaidThemeConfig(doc.theme).themeVariables}
+            darkMode={getMermaidThemeConfig(doc.theme).darkMode}
           />
         </div>
       )}

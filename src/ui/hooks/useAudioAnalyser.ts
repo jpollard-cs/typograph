@@ -55,7 +55,7 @@ export function useAudioAnalyser(audioSrc: string): AudioAnalyserState {
     // Create audio context and analyser
     const audioContext = new AudioContext()
     const analyser = audioContext.createAnalyser()
-    analyser.fftSize = 256 // 128 frequency bins
+    analyser.fftSize = 2048 // Higher resolution (1024 frequency bins)
     analyser.smoothingTimeConstant = 0.8
 
     const source = audioContext.createMediaElementSource(audio)

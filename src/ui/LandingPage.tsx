@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 
 import { LandingBackground } from './LandingBackground'
 import { TronAudioControls } from './TronAudioControls'
-import { TronScene } from './TronScene'
 import './landing.css'
 
 type Props = {
@@ -39,8 +38,7 @@ export function LandingPage({ onLaunch }: Props) {
 
   return (
     <div className="landing-page">
-      <LandingBackground />
-      <TronScene frequencyData={frequencyData} />
+      <LandingBackground frequencyData={frequencyData} />
 
       {/* Audio controls - pass frequency data up */}
       <TronAudioControls audioSrc="/tron_theme_audio.mp3" onFrequencyData={setFrequencyData} />

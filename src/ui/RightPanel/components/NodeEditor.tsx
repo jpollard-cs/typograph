@@ -41,6 +41,7 @@ export interface NodeEditorProps {
   onShowUpstream?: (nodeId: string) => void
   onShowDownstream?: (nodeId: string) => void
   onExitLineage?: () => void
+  onOpenDetails?: () => void
 }
 
 /**
@@ -55,6 +56,7 @@ export function NodeEditor({
   onShowUpstream,
   onShowDownstream,
   onExitLineage,
+  onOpenDetails,
 }: NodeEditorProps) {
   // Use ref to access current node.data without triggering callback recreation
   const nodeDataRef = useRef(node.data)
@@ -220,6 +222,7 @@ export function NodeEditor({
         value={node.data.description ?? ''}
         onChange={handleDescriptionChange}
         doc={doc}
+        onOpenDetails={onOpenDetails}
       />
 
       {/* Node/Header Colors */}

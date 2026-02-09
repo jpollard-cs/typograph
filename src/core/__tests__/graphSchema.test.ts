@@ -65,7 +65,7 @@ describe('graphSchema', () => {
     expect(DEFAULT_DOC.configuration?.layout?.algorithm).toBe('mrtree')
     expect(DEFAULT_DOC.configuration?.layout?.direction).toBe('RIGHT')
     expect(DEFAULT_DOC.configuration?.layout?.edgeRouting).toBe('POLYLINE')
-    expect(DEFAULT_DOC.configuration?.layout?.nodeSpacing).toBe(165)
+    expect(DEFAULT_DOC.configuration?.layout?.nodeSpacing).toBe(200)
     expect(DEFAULT_DOC.configuration?.layout?.layerSpacing).toBe(250)
   })
 })

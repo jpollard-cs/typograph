@@ -107,8 +107,8 @@ export function LayoutSettings({
   algorithm,
   direction,
   edgeRouting,
-  nodeSpacing = 80,
-  layerSpacing = 100,
+  nodeSpacing = 200,
+  layerSpacing = 250,
   nodeCount = 0,
   onAlgorithmChange,
   onDirectionChange,
@@ -273,7 +273,7 @@ export function LayoutSettings({
             <input
               type="range"
               min="40"
-              max="200"
+              max="400"
               value={nodeSpacing}
               onChange={(e) => onNodeSpacingChange?.(Number(e.target.value))}
               className="setting-slider"
@@ -287,7 +287,7 @@ export function LayoutSettings({
               <input
                 type="range"
                 min="60"
-                max="250"
+                max="500"
                 value={layerSpacing}
                 onChange={(e) => onLayerSpacingChange?.(Number(e.target.value))}
                 className="setting-slider"
@@ -386,6 +386,7 @@ export function LayoutSettings({
           background: var(--bg-subtle, #f9fafb);
           border-radius: 12px;
           border: 1px solid var(--border, rgba(0,0,0,0.04));
+          margin-bottom: 16px;
         }
         
         .setting-warning {

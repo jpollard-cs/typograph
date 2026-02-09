@@ -41,7 +41,8 @@ describe('DescriptionEditor - Cursor Position with Keyboard Simulation', () => {
     render(<DescriptionEditor value="" onChange={onChange} doc={mockDoc} />)
 
     // Find the editor textarea
-    const textarea = screen.getByTestId('description-editor') as HTMLTextAreaElement
+
+    const textarea = screen.getByTestId<HTMLTextAreaElement>('description-editor')
 
     // Type B
     await user.click(textarea)
@@ -68,6 +69,7 @@ describe('DescriptionEditor - Cursor Position with Keyboard Simulation', () => {
 
     render(<DescriptionEditor value="Hello World" onChange={onChange} doc={mockDoc} />)
 
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
     const textarea = screen.getByTestId('description-editor') as HTMLTextAreaElement
 
     // Click to focus

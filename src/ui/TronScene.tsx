@@ -1,68 +1,49 @@
-/* eslint-disable @typescript-eslint/ban-ts-comment */
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { useRef, useMemo, useState, useEffect, createContext, useContext } from 'react'
+import { useRef, useMemo, useEffect } from 'react'
 import * as THREE from 'three'
 
 import { TRON_THREE_COLORS, TRON_MODE_THREE_COLORS, type TronColorMode } from './styles/tron-colors'
-
-// ============================================
-// SCANLINE CONTEXT - exposes scanline position to React components
-// ============================================
-export interface ScanlinePosition {
-  z: number
-  screenY: number
-}
-
-const ScanlineContext = createContext<ScanlinePosition>({ z: 0, screenY: 0 })
-
-export function useScanlinePosition() {
-  return useContext(ScanlineContext)
-}
+import { TronCursorTrail } from './TronCursorTrail'
+import { ScanlinePosition, ScanlineContext, ScanlineStore } from './TronSceneContext'
 
 // ============================================
 // CONSTANTS
 // ============================================
 const GRID_SIZE = 400
 const GRID_DIVISIONS = 100
-const AMPLITUDE_SCALE = GRID_SIZE / 100 // Scale waveform amplitude with grid size
 
 // ============================================
-// NOISE FUNCTIONS FOR ORGANIC WAVEFORMS
+// AUDIO UTILS
 // ============================================
-// Simple 1D noise function
-function noise1D(x: number): number {
-  const xi = Math.floor(x)
-  const xf = x - xi
-  // Smoothstep interpolation
-  const u = xf * xf * (3 - 2 * xf)
-  // Pseudo-random values at integer points
-  const a = (Math.sin(xi * 127.1) * 43758.5453) % 1
-  const b = (Math.sin((xi + 1) * 127.1) * 43758.5453) % 1
-  return a + u * (b - a)
-}
-
-// Fractal Brownian Motion - multiple octaves of noise
-function fbm(x: number, octaves: number = 4): number {
-  let value = 0
-  let amplitude = 1
-  let frequency = 1
-  let maxValue = 0
-
-  for (let i = 0; i < octaves; i++) {
-    value += amplitude * (noise1D(x * frequency) - 0.5)
-    maxValue += amplitude
-    amplitude *= 0.5 // Each octave has half the amplitude
-    frequency *= 2.0 // Each octave has double the frequency
+// Get average frequency for a range (0-1)
+// highIndex is EXCLUSIVE (standard JavaScript slice/substring behavior)
+function getAverageFrequency(data: Uint8Array, lowIndex: number, highIndex: number): number {
+  if (!data || highIndex <= lowIndex) return 0
+  let sum = 0
+  // Safe clamp
+  const end = Math.min(highIndex, data.length)
+  for (let i = lowIndex; i < end; i++) {
+    sum += data[i]
   }
-
-  return value / maxValue
+  return sum / (end - lowIndex) / 255.0
 }
 
 // ============================================
-// TRON GRID COMPONENT
+// TRON GRID COMPONENT - REACTIVE
 // ============================================
-function TronGrid({ colorMode = 'safe' }: { colorMode?: TronColorMode }) {
+function TronGrid({
+  colorMode = 'safe',
+  frequencyData,
+}: {
+  colorMode?: TronColorMode
+  frequencyData?: Uint8Array | null
+}) {
   const gridRef = useRef<THREE.Group>(null)
+  const materialRef = useRef<THREE.LineBasicMaterial>(null)
+
+  // Base colors
+  const primaryColor = new THREE.Color(TRON_MODE_THREE_COLORS[colorMode].primary)
+  const flashColor = new THREE.Color(0xffffff) // White flash
 
   // Create grid lines using LineSegments for better performance
   const gridGeometry = useMemo(() => {
@@ -92,17 +73,40 @@ function TronGrid({ colorMode = 'safe' }: { colorMode?: TronColorMode }) {
     return geometry
   }, [])
 
-  const gridMaterial = useMemo(() => {
-    return new THREE.LineBasicMaterial({
-      color: TRON_MODE_THREE_COLORS[colorMode].secondary,
-      transparent: true,
-      opacity: 0.6,
-    })
-  }, [colorMode])
+  useFrame(() => {
+    if (!materialRef.current) return
+
+    // Audio Reaction: Bass Pulse
+    // Low frequencies (0-10% of spectrum)
+    let intensity = 0
+    if (frequencyData) {
+      const bassRange = Math.floor(frequencyData.length * 0.1)
+      intensity = getAverageFrequency(frequencyData, 0, bassRange)
+    }
+
+    // Pulse opacity and color mix
+    // Base opacity 0.4, max 0.9 on beat
+    const targetOpacity = 0.4 + intensity * 0.5
+    materialRef.current.opacity += (targetOpacity - materialRef.current.opacity) * 0.1
+
+    // Mix white into color on heavy beats (intensity > 0.6)
+    if (intensity > 0.6) {
+      materialRef.current.color.lerp(flashColor, 0.2)
+    } else {
+      materialRef.current.color.lerp(primaryColor, 0.1)
+    }
+  })
 
   return (
     <group ref={gridRef} position={[0, 0, -100]}>
-      <lineSegments geometry={gridGeometry} material={gridMaterial} />
+      <lineSegments geometry={gridGeometry}>
+        <lineBasicMaterial
+          ref={materialRef}
+          color={primaryColor}
+          transparent={true}
+          opacity={0.4}
+        />
+      </lineSegments>
     </group>
   )
 }
@@ -110,152 +114,211 @@ function TronGrid({ colorMode = 'safe' }: { colorMode?: TronColorMode }) {
 // ============================================
 // ANIMATED SCANLINE COMPONENT
 // ============================================
+// ============================================
+// FLOATING BITS (TRON ORBS)
+// ============================================
+function FloatingBits({ frequencyData }: { frequencyData?: Uint8Array | null }) {
+  const count = 5
+  const meshRef = useRef<THREE.InstancedMesh>(null)
+  const dummy = useMemo(() => new THREE.Object3D(), [])
+
+  // Random positions for bits
+  const bits = useMemo(() => {
+    return Array.from({ length: count }, () => ({
+      position: new THREE.Vector3(
+        (Math.random() - 0.5) * GRID_SIZE * 0.8, // Stay within grid width
+        Math.random() * 8 + 2, // Lower: 2-10 units above grid (not in sky)
+        -100 + (Math.random() - 0.5) * GRID_SIZE * 0.6 // Stay on grid Z range
+      ),
+      rotationSpeed: (Math.random() + 0.5) * 0.02,
+      scaleBase: Math.random() * 0.5 + 0.5,
+    }))
+  }, [count])
+
+  useFrame((state) => {
+    if (!meshRef.current) return
+
+    // Audio Reaction: Treble / Mids
+    // Mid-High frequencies (40-80% of spectrum)
+    let audioScale = 0
+    if (frequencyData) {
+      const start = Math.floor(frequencyData.length * 0.4)
+      const end = Math.floor(frequencyData.length * 0.8)
+      audioScale = getAverageFrequency(frequencyData, start, end)
+    }
+
+    bits.forEach((bit, i) => {
+      // Rotate
+      const t = state.clock.elapsedTime
+      dummy.rotation.set(t * bit.rotationSpeed + i, t * bit.rotationSpeed, 0)
+
+      // Position with slight hover (clamped to stay below horizon)
+      dummy.position.copy(bit.position)
+      dummy.position.y = Math.min(bit.position.y + Math.sin(t + i) * 2, 12)
+
+      // Scale responds to audio
+      const currentScale = bit.scaleBase + audioScale * 2.0 // Pop on treble
+      dummy.scale.setScalar(currentScale)
+
+      dummy.updateMatrix()
+      meshRef.current!.setMatrixAt(i, dummy.matrix)
+    })
+    meshRef.current.instanceMatrix.needsUpdate = true
+  })
+
+  return (
+    <instancedMesh ref={meshRef} args={[undefined, undefined, count]}>
+      <dodecahedronGeometry args={[2, 0]} />
+      <meshStandardMaterial
+        color={0xff6644}
+        emissive={0xff6644}
+        emissiveIntensity={2}
+        wireframe={true}
+        transparent
+        opacity={0.8}
+      />
+    </instancedMesh>
+  )
+}
+
+// ============================================
+// SIMPLE SCANLINE BEAM
+// ============================================
 function Scanline({
   onScanlinePosition,
-  waveformActive,
   frequencyData,
 }: {
   onScanlinePosition?: (z: number) => void
-  waveformActive: boolean
   frequencyData?: Uint8Array | null
-  colorMode?: TronColorMode
 }) {
-  const lineRef = useRef<THREE.Line>(null)
-
-  // Number of points along the scanline
-  const NUM_POINTS = 128
-
-  // Create/update line geometry
-  const lineGeometry = useMemo(() => {
-    const geometry = new THREE.BufferGeometry()
-    const vertices = new Float32Array(NUM_POINTS * 3)
-
-    const width = GRID_SIZE
-    const step = width / (NUM_POINTS - 1)
-    const startX = -width / 2
-
-    for (let i = 0; i < NUM_POINTS; i++) {
-      vertices[i * 3] = startX + i * step // x
-      vertices[i * 3 + 1] = 0 // y (will be modified for waveform)
-      vertices[i * 3 + 2] = 0 // z
-    }
-
-    geometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3))
-    return geometry
-  }, [])
-
-  const lineMaterial = useMemo(() => {
-    return new THREE.LineBasicMaterial({
-      color: TRON_MODE_THREE_COLORS[colorMode].glow,
-      transparent: true,
-      opacity: 1,
-      linewidth: 2,
-    })
-  }, [colorMode])
+  const groupRef = useRef<THREE.Group>(null)
+  const lineRef = useRef<THREE.Mesh>(null)
 
   useFrame((state) => {
-    if (!lineRef.current) return
+    if (!groupRef.current) return
 
-    // Animate from front to back over 8 seconds
+    // 1. ANIMATION LOOP
     const cycleTime = 8
     const t = (state.clock.elapsedTime % cycleTime) / cycleTime
-
-    // Move from near (close to camera) to far (toward horizon)
-    const startZ = 50 // Near camera
-    const endZ = -150 // Far into distance (toward horizon)
+    const startZ = 20 // Start near camera
+    const endZ = -150 // Stop at visual horizon (where grid meets sky)
     const currentZ = startZ + (endZ - startZ) * t
 
-    lineRef.current.position.z = currentZ
+    groupRef.current.position.z = currentZ
     onScanlinePosition?.(currentZ)
 
-    // Fade out as it goes into distance
-    const opacity = 1 - Math.pow(t, 1.5) * 0.8
-    ;(lineRef.current.material as THREE.LineBasicMaterial).opacity = opacity
-
-    // Update waveform animation in real-time
-    const positions = lineGeometry.attributes.position.array as Float32Array
-
-    // If we have frequency data from audio, use it
-    if (frequencyData && frequencyData.length > 0) {
-      const binCount = frequencyData.length
-
-      for (let i = 0; i < NUM_POINTS; i++) {
-        // Map vertex index to frequency bin with interpolation for smooth mapping
-        const exactBinIndex = (i / NUM_POINTS) * binCount
-        const binIndex = Math.floor(exactBinIndex)
-        const nextBinIndex = Math.min(binIndex + 1, binCount - 1)
-        const t = exactBinIndex - binIndex // Interpolation factor
-
-        // Interpolate between adjacent frequency bins for smoother visualization
-        const freq1 = frequencyData[binIndex] / 255
-        const freq2 = frequencyData[nextBinIndex] / 255
-        const interpolatedFreq = freq1 + (freq2 - freq1) * t
-
-        // Apply amplitude scaling
-        const amplitude = interpolatedFreq * AMPLITUDE_SCALE
-
-        // Smooth with previous frame to prevent jitter
-        const currentY = positions[i * 3 + 1]
-        positions[i * 3 + 1] = currentY + (amplitude - currentY) * 0.3
-      }
-    } else if (waveformActive) {
-      // Fall back to fractal noise when no audio
-      const time = state.clock.elapsedTime
-      for (let i = 0; i < NUM_POINTS; i++) {
-        const t = i / NUM_POINTS
-
-        // Fractal noise creates organic, complex patterns at multiple scales
-        const fractalWave = fbm(t * 8 + time * 0.5, 5) * 3.0 * AMPLITUDE_SCALE
-
-        // Add a smooth sine wave base for structure
-        const baseWave = Math.sin(t * Math.PI * 4 + time * 1.5) * 1.0 * AMPLITUDE_SCALE
-
-        // Combine for rich, organic waveform
-        positions[i * 3 + 1] = fractalWave + baseWave
-      }
-
-      // Pulse effect when waveform is active
-      const pulse = Math.sin(state.clock.elapsedTime * 15) * 0.15 + 0.85
-      ;(lineRef.current.material as THREE.LineBasicMaterial).opacity = opacity * pulse
-    } else {
-      // Straight line - reset all Y positions to 0
-      for (let i = 0; i < NUM_POINTS; i++) {
-        positions[i * 3 + 1] = 0
-      }
+    // Audio Reaction: Add brightness (don't multiply, so base is always visible)
+    let audioBoost = 0
+    if (frequencyData) {
+      audioBoost = getAverageFrequency(frequencyData, 0, frequencyData.length) * 2.0
     }
 
-    lineGeometry.attributes.position.needsUpdate = true
+    // Fade out as we approach the end (last 30% of sweep)
+    const fadeStart = 0.7 // Start fading at 70% through sweep
+    const fadeProgress = t > fadeStart ? (t - fadeStart) / (1 - fadeStart) : 0
+    const horizonFade = 1 - fadeProgress
+
+    // Pulse the material - audio ADDS to base intensity
+    if (lineRef.current) {
+      const mat = lineRef.current.material as THREE.MeshStandardMaterial
+      mat.emissiveIntensity = (2.0 + audioBoost) * horizonFade
+      mat.opacity = 0.9 * horizonFade
+      // Ensure color stays red (fixing black line regression)
+      mat.color.setHex(0xff4422)
+      mat.emissive.setHex(0xff4422)
+    }
+
+    // Enhanced ghost trails with glass-like layering effect
+    const ghosts = groupRef.current.children.slice(1)
+    ghosts.forEach((ghost, i) => {
+      const mesh = ghost as THREE.Mesh
+      if (mesh.material instanceof THREE.MeshBasicMaterial) {
+        // Glass layers have higher base opacity and subtle audio pulse
+        const baseOpacity = i === 0 ? 0.5 : 0.35
+        const glassBoost = audioBoost * 0.2 // Subtle audio response for glass
+        mesh.material.opacity = Math.min(0.8, baseOpacity + glassBoost) * horizonFade
+      }
+    })
   })
 
-  // Create the Line object
-  const lineObject = useMemo(() => {
-    const line = new THREE.Line(lineGeometry, lineMaterial)
-    // Position slightly above grid to prevent z-fighting
-    line.position.set(0, 0.1, 0)
-    // No rotation - grid is already flat on XZ plane
-    return line
-  }, [lineGeometry, lineMaterial])
+  return (
+    <group ref={groupRef}>
+      {/* Central Beam */}
+      <mesh ref={lineRef} rotation={[0, 0, Math.PI / 2]} position={[0, 0, 0]}>
+        <cylinderGeometry args={[0.3, 0.3, GRID_SIZE * 2, 8]} />
+        <meshStandardMaterial
+          color={0xff4422}
+          emissive={0xff4422}
+          emissiveIntensity={2}
+          transparent
+          opacity={0.9}
+        />
+      </mesh>
 
-  return <primitive ref={lineRef} object={lineObject} />
+      {/* Glass Layer Effect - Multiple transparent planes behind the scanline */}
+      <mesh rotation={[0, 0, Math.PI / 2]} position={[0, -0.5, 3]}>
+        <cylinderGeometry args={[0.15, 0.15, GRID_SIZE * 2, 8]} />
+        <meshStandardMaterial
+          color={0xff6644}
+          emissive={0xff4422}
+          emissiveIntensity={0.8}
+          transparent
+          opacity={0.5}
+        />
+      </mesh>
+      <mesh rotation={[0, 0, Math.PI / 2]} position={[0, -1.0, 6]}>
+        <cylinderGeometry args={[0.1, 0.1, GRID_SIZE * 2, 8]} />
+        <meshStandardMaterial
+          color={0xff8866}
+          emissive={0xff4422}
+          emissiveIntensity={0.5}
+          transparent
+          opacity={0.4}
+        />
+      </mesh>
+      <mesh rotation={[0, 0, Math.PI / 2]} position={[0, -1.5, 9]}>
+        <cylinderGeometry args={[0.08, 0.08, GRID_SIZE * 2, 8]} />
+        <meshStandardMaterial
+          color={0xffaa88}
+          emissive={0xff4422}
+          emissiveIntensity={0.3}
+          transparent
+          opacity={0.3}
+        />
+      </mesh>
+      <mesh rotation={[0, 0, Math.PI / 2]} position={[0, -2.0, 12]}>
+        <cylinderGeometry args={[0.05, 0.05, GRID_SIZE * 2, 8]} />
+        <meshStandardMaterial
+          color={0xffccaa}
+          emissive={0xff4422}
+          emissiveIntensity={0.2}
+          transparent
+          opacity={0.2}
+        />
+      </mesh>
+    </group>
+  )
 }
 
 // ============================================
 // PARTICLE CONNECTIONS (CONSTELLATION EFFECT)
 // ============================================
 function ParticleConnections({
-  particles,
+  particlesRef,
+  particleCount,
   connectionDistance = 3,
 }: {
-  particles: Array<{ position: THREE.Vector3 }>
+  particlesRef: React.RefObject<Array<{ position: THREE.Vector3 }>>
+  particleCount: number
   connectionDistance?: number
 }) {
   const linesRef = useRef<THREE.LineSegments>(null)
 
   const { geometry, material } = useMemo(() => {
     // Pre-allocate for maximum possible connections
-    // Using particles.length * 10 as a practical upper bound estimate
-    // (actual max is n*(n-1)/2, but most particles won't be within connection distance)
-    const maxConnections = particles.length * 10
+    // Using EXACT max possible connections n*(n-1)/2 to prevent buffer overflow crashes
+    // Use particleCount (not particles.length) since particles array may be empty on first render
+    const maxConnections = (particleCount * (particleCount - 1)) / 2
     const positions = new Float32Array(maxConnections * 6) // 2 points per line, 3 coords each
     const colors = new Float32Array(maxConnections * 6) // RGB for each vertex
 
@@ -267,26 +330,43 @@ function ParticleConnections({
     const mat = new THREE.LineBasicMaterial({
       vertexColors: true,
       transparent: true,
-      opacity: 0.5,
+      opacity: 0.8,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
     })
 
     return { geometry: geo, material: mat }
-  }, [particles.length])
+  }, [particleCount])
+
+  // Frame counter for skipping expensive updates
+  const frameCount = useRef(0)
 
   useFrame(() => {
     if (!linesRef.current) return
+
+    // Access current particles via ref (not stale closure)
+    const particles = particlesRef.current
+    if (!particles || particles.length === 0) return
+
+    // Only update connections every 3 frames to reduce O(N²) overhead
+    frameCount.current++
+    if (frameCount.current % 3 !== 0) return
 
     const positions = geometry.attributes.position.array as Float32Array
     const colors = geometry.attributes.color.array as Float32Array
     let lineIndex = 0
 
     // Check all particle pairs for connections
+    const connectionDistSq = connectionDistance * connectionDistance
+
     for (let i = 0; i < particles.length; i++) {
       for (let j = i + 1; j < particles.length; j++) {
-        const dist = particles[i].position.distanceTo(particles[j].position)
+        const distSq = particles[i].position.distanceToSquared(particles[j].position)
 
-        if (dist < connectionDistance) {
-          const opacity = 1 - dist / connectionDistance
+        if (distSq < connectionDistSq) {
+          const dist = Math.sqrt(distSq)
+          let opacity = 1 - dist / connectionDistance
+          opacity = opacity * opacity // Quadratic falloff for faster visual decay
 
           // First vertex
           positions[lineIndex * 6 + 0] = particles[i].position.x
@@ -298,14 +378,14 @@ function ParticleConnections({
           positions[lineIndex * 6 + 4] = particles[j].position.y
           positions[lineIndex * 6 + 5] = particles[j].position.z
 
-          // Color (green, fading with distance)
-          const green = 0.77 * opacity // #22c55e green channel
-          colors[lineIndex * 6 + 0] = 0.13 * opacity // R
-          colors[lineIndex * 6 + 1] = green // G
-          colors[lineIndex * 6 + 2] = 0.37 * opacity // B
-          colors[lineIndex * 6 + 3] = 0.13 * opacity
-          colors[lineIndex * 6 + 4] = green
-          colors[lineIndex * 6 + 5] = 0.37 * opacity
+          // Color (cyan, fading with distance) - matches Tron theme
+          const cyan = 0.71 * opacity // #00b4ff
+          colors[lineIndex * 6 + 0] = 0.0 * opacity // R
+          colors[lineIndex * 6 + 1] = cyan // G (actually more blue-ish for cyan)
+          colors[lineIndex * 6 + 2] = 1.0 * opacity // B
+          colors[lineIndex * 6 + 3] = 0.0 * opacity
+          colors[lineIndex * 6 + 4] = cyan
+          colors[lineIndex * 6 + 5] = 1.0 * opacity
 
           lineIndex++
         }
@@ -317,13 +397,26 @@ function ParticleConnections({
     geometry.attributes.color.needsUpdate = true
   })
 
-  return <lineSegments ref={linesRef} geometry={geometry} material={material} />
+  return (
+    <lineSegments ref={linesRef} geometry={geometry} material={material} frustumCulled={false} />
+  )
 }
 
 // ============================================
-// FLOATING PARTICLES (replaces Canvas 2D constellation)
+// FLOATING PARTICLES - Contained constellation
 // ============================================
-function FloatingParticles({ count = 80 }: { count?: number }) {
+// Particle area - spans full grid width with offscreen buffer for in/out
+const PARTICLE_AREA = { width: 300, height: 80, x: 0, y: 40, z: -80 }
+
+function FloatingParticles({
+  count = 60,
+  connectionDistance = 15,
+  frequencyData,
+}: {
+  count?: number
+  connectionDistance?: number
+  frequencyData?: Uint8Array | null
+}) {
   const meshRef = useRef<THREE.InstancedMesh>(null)
 
   // Generate random positions and velocities - store in ref so connections can access
@@ -332,45 +425,68 @@ function FloatingParticles({ count = 80 }: { count?: number }) {
       position: THREE.Vector3
       velocity: THREE.Vector3
       scale: number
+      baseVelocity: THREE.Vector3
     }>
   >([])
 
-  // Initialize particles
+  // Initialize particles within contained bounds
+  const hw = PARTICLE_AREA.width / 2
+  const hh = PARTICLE_AREA.height / 2
   useMemo(() => {
     particlesRef.current = []
     for (let i = 0; i < count; i++) {
+      const v = new THREE.Vector3(
+        (Math.random() - 0.5) * 0.03,
+        (Math.random() - 0.5) * 0.02,
+        0 // Keep in panel plane
+      )
       particlesRef.current.push({
         position: new THREE.Vector3(
-          (Math.random() - 0.5) * 60, // Wider X range
-          Math.random() * 40 + 5, // Higher Y range (above grid)
-          (Math.random() - 0.5) * 60 - 10 // Wider Z range
+          (Math.random() - 0.5) * hw * 2 + PARTICLE_AREA.x,
+          (Math.random() - 0.5) * hh * 2 + PARTICLE_AREA.y,
+          PARTICLE_AREA.z + (Math.random() - 0.5) * 2
         ),
-        velocity: new THREE.Vector3(
-          (Math.random() - 0.5) * 0.03,
-          (Math.random() - 0.5) * 0.02,
-          (Math.random() - 0.5) * 0.03
-        ),
-        scale: Math.random() * 0.4 + 0.15,
+        velocity: v.clone(),
+        baseVelocity: v.clone(),
+        scale: Math.random() * 0.35 + 0.15,
       })
     }
-  }, [count])
+  }, [count, hw, hh])
 
   const tempObject = useMemo(() => new THREE.Object3D(), [])
 
   useFrame(() => {
     if (!meshRef.current) return
 
+    // Audio Reaction: Gentle speed boost on volume (don't make it too fast!)
+    let speedMult = 1.0
+    if (frequencyData) {
+      const vol = getAverageFrequency(frequencyData, 0, frequencyData.length)
+      speedMult = 1.0 + vol * 2.0 // Max 3x speed, not 11x
+    }
+
     particlesRef.current.forEach((particle, i) => {
-      // Update position
+      // Apply velocity
+      particle.velocity.copy(particle.baseVelocity).multiplyScalar(speedMult)
       particle.position.add(particle.velocity)
 
-      // Wrap around edges
-      if (particle.position.x > 30) particle.position.x = -30
-      if (particle.position.x < -30) particle.position.x = 30
-      if (particle.position.y > 45) particle.position.y = 5
-      if (particle.position.y < 5) particle.position.y = 45
-      if (particle.position.z > 20) particle.position.z = -40
-      if (particle.position.z < -40) particle.position.z = 20
+      // Bounce off area edges
+      if (particle.position.x > PARTICLE_AREA.x + hw) {
+        particle.baseVelocity.x *= -1
+        particle.position.x = PARTICLE_AREA.x + hw
+      }
+      if (particle.position.x < PARTICLE_AREA.x - hw) {
+        particle.baseVelocity.x *= -1
+        particle.position.x = PARTICLE_AREA.x - hw
+      }
+      if (particle.position.y > PARTICLE_AREA.y + hh) {
+        particle.baseVelocity.y *= -1
+        particle.position.y = PARTICLE_AREA.y + hh
+      }
+      if (particle.position.y < PARTICLE_AREA.y - hh) {
+        particle.baseVelocity.y *= -1
+        particle.position.y = PARTICLE_AREA.y - hh
+      }
 
       tempObject.position.copy(particle.position)
       tempObject.scale.setScalar(particle.scale)
@@ -382,13 +498,26 @@ function FloatingParticles({ count = 80 }: { count?: number }) {
   })
 
   return (
-    <>
+    <group>
+      {/* Particle spheres - constrained to a visible area */}
       <instancedMesh ref={meshRef} args={[undefined, undefined, count]}>
-        <sphereGeometry args={[0.08, 8, 8]} />
-        <meshBasicMaterial color={0x4ade80} transparent opacity={0.8} />
+        <sphereGeometry args={[0.4, 12, 12]} />
+        <meshStandardMaterial
+          color={0x00b4ff}
+          emissive={0x00b4ff}
+          emissiveIntensity={1.5}
+          transparent
+          opacity={0.9}
+        />
       </instancedMesh>
-      <ParticleConnections particles={particlesRef.current} connectionDistance={6} />
-    </>
+
+      {/* Connecting lines between nearby particles */}
+      <ParticleConnections
+        particlesRef={particlesRef}
+        particleCount={count}
+        connectionDistance={connectionDistance}
+      />
+    </group>
   )
 }
 
@@ -452,17 +581,20 @@ function LightBand() {
 
     meshRef.current.position.x = currentX
 
-    // Fade in/out at edges
-    const material = meshRef.current.material as THREE.MeshBasicMaterial
+    // Fade in/out at edges (max 30% opacity = 70% transparent)
+    const material = meshRef.current.material as THREE.MeshStandardMaterial
     const edgeFade = Math.sin(progress * Math.PI)
-    material.opacity = edgeFade * 0.15
+    material.opacity = edgeFade * 0.3
+    material.emissiveIntensity = edgeFade * 0.5
   })
 
   const bandMaterial = useMemo(() => {
-    return new THREE.MeshBasicMaterial({
-      color: TRON_THREE_COLORS.blue,
+    return new THREE.MeshStandardMaterial({
+      color: TRON_THREE_COLORS.cyan,
+      emissive: TRON_THREE_COLORS.cyan,
+      emissiveIntensity: 0.5,
       transparent: true,
-      opacity: 0.15,
+      opacity: 0.2,
       side: THREE.DoubleSide,
     })
   }, [])
@@ -540,20 +672,20 @@ interface SceneControllerProps {
   colorMode?: TronColorMode
   onScanlineUpdate?: (position: ScanlinePosition) => void
   frequencyData?: Uint8Array | null
+  connectionDistance?: number
 }
 
 function SceneController({
-  particleCount = 200,
+  particleCount = 150,
+  connectionDistance = 15,
   showScanline = true,
   showHorizonGlow = true,
   showLightBands = true,
-  reducedMotion = false,
+  reducedMotion: _reducedMotion = false, // Unused
   colorMode = 'safe',
   onScanlineUpdate,
   frequencyData,
 }: SceneControllerProps) {
-  const [waveformActive, setWaveformActive] = useState(false)
-  const prevT = useRef(0)
   const cameraInitialized = useRef(false)
   const { camera, size } = useThree()
 
@@ -569,26 +701,14 @@ function SceneController({
     return screenY
   }
 
-  // Track scanline position and notify callback
+  // Track scanline position
   const handleScanlinePosition = (z: number) => {
     const screenY = projectToScreenY(z)
     onScanlineUpdate?.({ z, screenY })
   }
 
-  // Track cycle and decide waveform on/off at cycle start
+  // Initial camera setup
   useFrame((state) => {
-    const cycleTime = 8
-    const t = (state.clock.elapsedTime % cycleTime) / cycleTime
-
-    // Detect cycle reset (t wrapped from ~1 back to ~0)
-    if (t < prevT.current - 0.5) {
-      // New cycle started - 65% chance of waveform (up from ~50%)
-      // Disable waveform if reduced motion is enabled
-      setWaveformActive(!reducedMotion && Math.random() < 0.65)
-    }
-    prevT.current = t
-
-    // Set camera look-at once on initialization
     if (!cameraInitialized.current) {
       state.camera.lookAt(0, 0, -50)
       cameraInitialized.current = true
@@ -598,18 +718,26 @@ function SceneController({
   return (
     <>
       <ParallaxController />
-      <TronGrid colorMode={colorMode} />
+      <TronGrid colorMode={colorMode} frequencyData={frequencyData} />
       {showHorizonGlow && <HorizonGlow colorMode={colorMode} />}
       {showLightBands && <LightBand />}
+
       {showScanline && (
-        <Scanline
-          waveformActive={waveformActive}
-          onScanlinePosition={handleScanlinePosition}
-          frequencyData={frequencyData}
-          colorMode={colorMode}
-        />
+        <Scanline onScanlinePosition={handleScanlinePosition} frequencyData={frequencyData} />
       )}
-      <FloatingParticles count={particleCount} />
+
+      {/* New Floating Bits */}
+      <FloatingBits frequencyData={frequencyData} />
+
+      {/* Cursor Trail - Tron Light Cycle Effect */}
+      <TronCursorTrail frequencyData={frequencyData} />
+
+      {/* Particles react to volume */}
+      <FloatingParticles
+        count={particleCount}
+        connectionDistance={connectionDistance}
+        frequencyData={frequencyData}
+      />
     </>
   )
 }
@@ -633,11 +761,15 @@ export interface TronSceneProps {
   /** Callback when scanline position updates */
   onScanlineUpdate?: (position: ScanlinePosition) => void
   /** Audio frequency data for audio-reactive waveform */
+  /** Audio frequency data for audio-reactive waveform */
   frequencyData?: Uint8Array | null
+  /** Distance for particle connections */
+  connectionDistance?: number
 }
 
 export function TronScene({
-  particleCount = 200,
+  particleCount = 150,
+  connectionDistance = 10,
   showScanline = true,
   showHorizonGlow = true,
   showLightBands = true,
@@ -646,47 +778,46 @@ export function TronScene({
   onScanlineUpdate,
   frequencyData,
 }: TronSceneProps = {}) {
-  const [scanlinePosition, setScanlinePosition] = useState<ScanlinePosition>({ z: 0, screenY: 0 })
+  // Use a mutable store for high-frequency updates to avoid re-rendering the whole tree
+  const store = useMemo(() => new ScanlineStore(), [])
+
+  // Ref to track if we need to call the callback (optimization)
+  const onScanlineUpdateRef = useRef(onScanlineUpdate)
+  useEffect(() => {
+    onScanlineUpdateRef.current = onScanlineUpdate
+  }, [onScanlineUpdate])
 
   const handleScanlineUpdate = (position: ScanlinePosition) => {
-    setScanlinePosition(position)
-    onScanlineUpdate?.(position)
+    store.set(position)
+    onScanlineUpdateRef.current?.(position)
   }
 
   return (
-    <ScanlineContext.Provider value={scanlinePosition}>
-      <div
-        style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          width: '100vw',
-          height: '100vh',
-          zIndex: 0,
-          pointerEvents: 'none',
+    <div className="tron-scene" style={{ width: '100%', height: '100%' }}>
+      {/* 3D Scene */}
+      <Canvas
+        dpr={reducedMotion ? 1 : [1, 2]} // Lower DPR for reduced motion
+        camera={{ position: [0, 25, 15], fov: 60 }} // Keeping original camera pos
+        gl={{
+          antialias: !reducedMotion,
+          alpha: true,
+          powerPreference: reducedMotion ? 'low-power' : 'high-performance',
         }}
       >
-        <Canvas
-          camera={{
-            position: [0, 25, 15], // High up (y=25), slightly in front (z=15)
-            fov: 60,
-            near: 0.1,
-            far: 600,
-          }}
-          gl={{
-            antialias: true,
-            alpha: true,
-            powerPreference: 'high-performance',
-          }}
-          style={{ background: 'transparent' }}
-        >
+        <ScanlineContext.Provider value={store}>
           {/* Ambient lighting */}
-          {/* @ts-ignore - React Three Fiber JSX types */}
-          <ambientLight intensity={0.5} />
+          <ambientLight intensity={0.2} />
+
+          {/* Main directional light for tube highlights */}
+          <directionalLight position={[10, 20, 10]} intensity={2} color="white" />
+
+          {/* Point light to enhance nearby 3D volume */}
+          <pointLight position={[0, 10, 0]} intensity={1} distance={50} />
 
           {/* Scene content */}
           <SceneController
             particleCount={particleCount}
+            connectionDistance={connectionDistance}
             showScanline={showScanline}
             showHorizonGlow={showHorizonGlow}
             showLightBands={showLightBands}
@@ -697,10 +828,9 @@ export function TronScene({
           />
 
           {/* Fog for depth - use deep background color */}
-          {/* @ts-ignore - React Three Fiber JSX types */}
           <fog attach="fog" args={['#090d18', 50, 250]} />
-        </Canvas>
-      </div>
-    </ScanlineContext.Provider>
+        </ScanlineContext.Provider>
+      </Canvas>
+    </div>
   )
 }

@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+export const STRESS_TEST_ENABLED = false
+
 export const NodeTypeConfig = z.object({
   type: z.string(),
   label: z.string(),

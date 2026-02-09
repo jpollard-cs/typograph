@@ -34,6 +34,8 @@ interface UseGraphSyncProps {
   lineageMode: { nodeId: string; direction: 'upstream' | 'downstream' } | null
   // Handler to exit lineage mode (for node badge click)
   onExitLineageMode?: () => void
+  // Hide nodes that have no edges
+  hideUnlinked?: boolean
 }
 
 export function useGraphSync({
@@ -57,12 +59,14 @@ export function useGraphSync({
   dragLeavingGroupId,
   lineageMode,
   onExitLineageMode,
+  hideUnlinked,
 }: UseGraphSyncProps) {
   // Extract appearance config to stable values
   const appearanceConfig = useMemo(
     () => ({
       mermaidTheme: getMermaidThemeConfig(doc?.theme || 'light').theme,
       mermaidThemeVariables: getMermaidThemeConfig(doc?.theme || 'light').themeVariables,
+      mermaidDarkMode: getMermaidThemeConfig(doc?.theme || 'light').darkMode,
     }),
     [doc?.theme]
   )
@@ -83,53 +87,68 @@ export function useGraphSync({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- version triggers recompute on edge changes
   }, [lineageMode, doc, version])
 
-  // Collaborative updates mutate doc in place; version is the change signal.
-  const nodeById = useMemo(() => {
+  // Memoize node lookups to avoid O(N²) operations inside toRFNode
+  // These Maps/Sets enable O(1) lookups instead of O(N) .find()/.some()
+  const nodeMap = useMemo(() => {
     if (!doc) return new Map<string, DomainNode>()
-    return new Map(doc.nodes.map((node) => [node.id.toString(), node]))
+    return new Map(doc.nodes.map((n) => [n.id.toString(), n]))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- doc mutates in place; version is required as the change signal
   }, [doc, version])
 
-  const nodeIdsWithChildren = useMemo(() => {
+  const nodeChildrenSet = useMemo(() => {
     if (!doc) return new Set<string>()
-    const ids = new Set<string>()
-
-    doc.nodes.forEach((node) => {
-      if (node.parentId) ids.add(node.parentId)
+    const setWithChildren = new Set<string>()
+    doc.nodes.forEach((n) => {
+      if (n.parentId) setWithChildren.add(n.parentId)
     })
-
-    return ids
+    return setWithChildren
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- doc mutates in place; version is required as the change signal
   }, [doc, version])
 
-  const nestingDepthById = useMemo(() => {
+  const nestingDepthCache = useMemo(() => {
     if (!doc) return new Map<string, number>()
+    const cache = new Map<string, number>()
 
-    const depthCache = new Map<string, number>()
-
-    const getDepth = (nodeId: string): number => {
-      const cached = depthCache.get(nodeId)
-      if (cached !== undefined) return cached
-
-      const node = nodeById.get(nodeId)
-      if (!node?.parentId) {
-        depthCache.set(nodeId, 0)
+    const computeDepth = (nodeId: string): number => {
+      if (cache.has(nodeId)) return cache.get(nodeId)!
+      const node = nodeMap.get(nodeId)
+      if (!node || !node.parentId) {
+        cache.set(nodeId, 0)
         return 0
       }
-
-      const depth = 1 + getDepth(node.parentId)
-      depthCache.set(nodeId, depth)
+      const depth = 1 + computeDepth(node.parentId)
+      cache.set(nodeId, depth)
       return depth
     }
 
-    doc.nodes.forEach((node) => getDepth(node.id.toString()))
-    return depthCache
-  }, [doc, nodeById, version])
+    // Pre-compute all depths
+    doc.nodes.forEach((n) => computeDepth(n.id.toString()))
+    return cache
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- doc mutates in place; version is required as the change signal
+  }, [doc, nodeMap, version])
+
+  // Compute set of node IDs that have at least one edge (for hideUnlinked feature)
+  const linkedNodeIds = useMemo(() => {
+    if (!doc) return new Set<string>()
+    const linked = new Set<string>()
+    doc.edges.forEach((e) => {
+      linked.add(e.source)
+      linked.add(e.target)
+    })
+    // Also include nodes with children (groups) - they should never be hidden
+    doc.nodes.forEach((n) => {
+      if (n.parentId) linked.add(n.parentId)
+    })
+    return linked
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- doc mutates in place; version is required as the change signal
+  }, [doc, version])
 
   const toRFNode = useCallback(
     (n: DomainNode): AppNode => {
       const typeDef = doc?.configuration?.nodeTypes?.find((t) => t.type === n.type)
 
-      // Determine node type: use 'group' for nodes with a 'group' type or if they have children
-      const hasChildren = nodeIdsWithChildren.has(n.id.toString())
+      // Use memoized set for O(1) lookup instead of O(N)
+      const hasChildren = nodeChildrenSet.has(n.id.toString())
       const nodeType = n.type === 'group' || hasChildren ? 'group' : 'box'
 
       // For group nodes, get dimensions from data if available
@@ -150,10 +169,8 @@ export function useGraphSync({
         groupHeight = groupHeight || 200
       }
 
-      // Calculate nesting depth for z-index
-      // CRITICAL: Group nodes must render BELOW their children
-      // Otherwise the group background covers children and makes them unclickable
-      const nestingDepth = nestingDepthById.get(n.id.toString()) ?? 0
+      // Use cached nesting depth for O(1) lookup
+      const nestingDepth = nestingDepthCache.get(n.id.toString()) || 0
 
       // Z-index strategy:
       // - Groups at depth D get z-index = D * 1000
@@ -165,7 +182,8 @@ export function useGraphSync({
       // This prevents ReactFlow "Parent node not found" errors
       let effectiveParentId = n.parentId
       if (effectiveParentId) {
-        const parentExists = nodeById.has(effectiveParentId)
+        // Use memoized map for O(1) lookup
+        const parentExists = nodeMap.has(effectiveParentId)
         if (!parentExists) {
           effectiveParentId = undefined
         }
@@ -193,6 +211,9 @@ export function useGraphSync({
           label: n.label,
           kind: n.type,
           description: n.data.description,
+          // Only apply explicit styling - let CSS classes handle legacy node types
+          // resolveNodeStyle is available for programmatic use but CSS classes provide
+          // theme-aware styling via variables like --agent, --tool, etc.
           bgColor: n.data.bgColor ?? typeDef?.style?.bgColor,
           bgOpacity: n.data.bgOpacity,
           textColor: n.data.textColor ?? typeDef?.style?.textColor,
@@ -209,6 +230,7 @@ export function useGraphSync({
           availableTypes: doc?.configuration?.nodeTypes || [],
           mermaidTheme: appearanceConfig.mermaidTheme,
           mermaidThemeVariables: appearanceConfig.mermaidThemeVariables,
+          mermaidDarkMode: appearanceConfig.mermaidDarkMode,
           // Handlers
           addNeighbor: addNeighborWrapper,
           onDeleteNode: deleteNodeWrapper,
@@ -225,6 +247,8 @@ export function useGraphSync({
           isDragTarget: dragTargetGroupId === n.id.toString(),
           isDragLeaving: dragLeavingGroupId === n.id.toString(),
           nestingDepth,
+          // Performance: Pass node count so BoxNode can disable expansion for large graphs
+          nodeCount: doc?.nodes.length ?? 0,
           // Lineage badge - show on the target node
           lineageBadge:
             lineageMode && lineageMode.nodeId === n.id.toString()
@@ -232,15 +256,17 @@ export function useGraphSync({
               : null,
         },
         selected: false, // Managed by RF internal state? No, controlled.
-        // Hide nodes not in lineage when lineage mode is active
-        hidden: lineageVisibility ? !lineageVisibility.visibleNodeIds.has(n.id.toString()) : false,
+        // Hide nodes not in lineage when lineage mode is active, or unlinked nodes when hideUnlinked is enabled
+        hidden: lineageVisibility
+          ? !lineageVisibility.visibleNodeIds.has(n.id.toString())
+          : hideUnlinked && !linkedNodeIds.has(n.id.toString()),
       }
     },
     [
       doc,
-      nodeIdsWithChildren,
-      nestingDepthById,
-      nodeById,
+      nodeChildrenSet,
+      nodeMap,
+      nestingDepthCache,
       appearanceConfig,
       onOpenDetails,
       addNeighborWrapper,
@@ -257,6 +283,8 @@ export function useGraphSync({
       lineageVisibility,
       lineageMode,
       onExitLineageMode,
+      linkedNodeIds,
+      hideUnlinked,
     ]
   )
 
@@ -435,11 +463,31 @@ export function useGraphSync({
       return doc.edges.map((e) => {
         const fresh = toRFEdge(e)
         const ui = uiStateMap.get(fresh.id)
-        if (ui) {
-          return { ...fresh, selected: ui.selected }
-        }
-        return fresh
+
+        // Hide edges when either source or target node is hidden by lineage visibility
+        const isHiddenByLineage = lineageVisibility
+          ? !lineageVisibility.visibleNodeIds.has(e.source) ||
+            !lineageVisibility.visibleNodeIds.has(e.target)
+          : false
+
+        // Also hide edges when hideUnlinked is enabled and nodes are not linked
+        const isHiddenByUnlinked = hideUnlinked
+          ? !linkedNodeIds.has(e.source) || !linkedNodeIds.has(e.target)
+          : false
+
+        const baseEdge = ui ? { ...fresh, selected: ui.selected } : fresh
+        return { ...baseEdge, hidden: isHiddenByLineage || isHiddenByUnlinked }
       })
     })
-  }, [doc, version, toRFNode, toRFEdge, setRFNodes, setRFEdges])
+  }, [
+    doc,
+    version,
+    toRFNode,
+    toRFEdge,
+    setRFNodes,
+    setRFEdges,
+    lineageVisibility,
+    hideUnlinked,
+    linkedNodeIds,
+  ])
 }

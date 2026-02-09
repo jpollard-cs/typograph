@@ -9,7 +9,7 @@
 .group-node {
   background: var(--node-bg, rgba(255, 255, 255, 0.5));
   border: 1px solid var(--node-border, #cbd5e0);
-  border-radius: 4px;
+  border-radius: 8px;
   /* Fill the parent React Flow wrapper completely */
   width: 100%;
   height: 100%;
@@ -43,7 +43,7 @@
   min-height: 40px;
   background: var(--node-header-bg, #f1f5f9);
   border-bottom: 1px solid var(--node-border, #cbd5e0);
-  border-radius: 4px 4px 0 0;
+  border-radius: 8px 8px 0 0;
   padding: 0 12px;
   display: flex;
   align-items: center;

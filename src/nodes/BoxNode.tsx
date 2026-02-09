@@ -50,6 +50,7 @@ type Props = {
     onOpenDetails?: (id: string) => void
     mermaidTheme?: TMermaidTheme
     mermaidThemeVariables?: Record<string, string>
+    mermaidDarkMode?: boolean
     expanded?: boolean
     onToggleExpand?: (id: string, expanded: boolean) => void
     isGroupSelected?: boolean
@@ -227,6 +228,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
               onClick={(e) => e.stopPropagation()}
               theme={data.mermaidTheme}
               themeVariables={data.mermaidThemeVariables}
+              darkMode={data.mermaidDarkMode}
             />
           )
         }
@@ -238,7 +240,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
         )
       },
     }),
-    [selected, expanded, data.mermaidTheme, data.mermaidThemeVariables]
+    [selected, expanded, data.mermaidTheme, data.mermaidThemeVariables, data.mermaidDarkMode]
   )
 
   return (

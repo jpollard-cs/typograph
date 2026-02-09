@@ -48,6 +48,7 @@ describe('LocalStorageAdapter', () => {
     it('returns parsed preferences when stored', async () => {
       const prefs: UserPreferences = {
         showMinimap: false,
+        hideUnlinked: false,
         theme: 'dark',
         layoutDefaults: { layered: { direction: 'DOWN' } },
       }
@@ -126,6 +127,7 @@ describe('LocalStorageAdapter', () => {
     it('persists preferences to localStorage', async () => {
       const prefs: UserPreferences = {
         showMinimap: false,
+        hideUnlinked: false,
         theme: 'light',
         layoutDefaults: {},
       }

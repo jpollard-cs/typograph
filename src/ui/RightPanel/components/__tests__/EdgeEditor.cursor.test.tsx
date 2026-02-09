@@ -20,6 +20,7 @@ describe('EdgeEditor - Cursor Position with Keyboard Simulation', () => {
 
     render(<EdgeEditor edge={edge} onChange={onChange} />)
 
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
     const input = screen.getByPlaceholderText('Edge label...') as HTMLInputElement
 
     // Type B
@@ -52,6 +53,7 @@ describe('EdgeEditor - Cursor Position with Keyboard Simulation', () => {
 
     render(<EdgeEditor edge={edge} onChange={onChange} />)
 
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
     const input = screen.getByDisplayValue('connects to') as HTMLInputElement
 
     // Click to focus

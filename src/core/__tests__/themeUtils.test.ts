@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 
-import { applyThemeToDOM, THEME_COLORS, getEffectiveTheme } from '../themeUtils'
+import { applyThemeToDOM, THEME_COLORS, getEffectiveTheme, resolveNodeStyle } from '../themeUtils'
 
 import type { TTheme } from '../graphSchema'
 
@@ -111,8 +111,8 @@ describe('themeUtils', () => {
 
       // Verify blueprint has dark canvas
       expect(colors.bg).toBe('#0f172a') // Dark slate canvas
-      // But nodes are light with dark text
-      expect(colors.nodeInk).toBe('#202124') // Dark text on light nodes
+      // Blueprint uses light text for contrast on dark background
+      expect(colors.nodeInk).toBe('#f8fafc') // Light text on dark blueprint canvas
     })
 
     it('should correctly set CSS variables for new node type colors for pastel theme', () => {
@@ -151,16 +151,64 @@ describe('themeUtils', () => {
       expect(root.style.getPropertyValue('--node-muted')).toBe(colors.nodeMuted)
     })
 
-    it('should ensure node text colors are always dark regardless of theme', () => {
-      // All themes should have dark node text colors for readability
-      const themes: TTheme[] = ['light', 'dark', 'neutral', 'blueprint', 'pastel']
-
-      for (const theme of themes) {
+    it('should ensure node text colors are appropriate for each theme', () => {
+      // Light-background themes use dark text
+      const lightThemes: TTheme[] = ['light', 'neutral', 'pastel']
+      for (const theme of lightThemes) {
         const colors = THEME_COLORS[theme]
-        // Node ink should always be dark (for light node backgrounds)
         expect(colors.nodeInk).toBe('#202124')
         expect(colors.nodeMuted).toBe('#5f6368')
       }
+
+      // Dark-background themes use light text for contrast
+      const darkThemes: TTheme[] = ['dark', 'blueprint', 'tron', 'tron-music']
+      for (const theme of darkThemes) {
+        const colors = THEME_COLORS[theme]
+        // Dark themes should have light text (not dark)
+        expect(colors.nodeInk).not.toBe('#202124')
+      }
+    })
+  })
+
+  describe('resolveNodeStyle', () => {
+    it('returns legacy node type colors for known types', () => {
+      const style = resolveNodeStyle('light', 'agent')
+      expect(style.bgColor).toBe(THEME_COLORS.light.agent)
+    })
+
+    it('returns theme default style for undefined node types', () => {
+      const style = resolveNodeStyle('light', 'custom-undefined-type')
+      expect(style.bgColor).toBe(THEME_COLORS.light.defaultNodeStyle.bgColor)
+      expect(style.textColor).toBe(THEME_COLORS.light.defaultNodeStyle.textColor)
+    })
+
+    it('respects document-level node type config', () => {
+      const docNodeTypes = [
+        { type: 'custom-type', style: { bgColor: '#ff0000', textColor: '#ffffff' } },
+      ]
+      const style = resolveNodeStyle('light', 'custom-type', docNodeTypes)
+      expect(style.bgColor).toBe('#ff0000')
+      expect(style.textColor).toBe('#ffffff')
+    })
+
+    it('returns different defaults for different themes', () => {
+      const lightStyle = resolveNodeStyle('light', 'unknown')
+      const darkStyle = resolveNodeStyle('dark', 'unknown')
+
+      // Light and dark themes have different default styles
+      expect(lightStyle.bgColor).not.toBe(darkStyle.bgColor)
+    })
+
+    it('prioritizes theme-scoped document styles over global', () => {
+      const docNodeTypes = [
+        { type: 'scoped-type', style: { bgColor: '#aaaaaa' } }, // Global
+        { type: 'scoped-type', style: { bgColor: '#bbbbbb', themeScope: 'dark' as const } }, // Dark-specific
+      ]
+      const lightStyle = resolveNodeStyle('light', 'scoped-type', docNodeTypes)
+      const darkStyle = resolveNodeStyle('dark', 'scoped-type', docNodeTypes)
+
+      expect(lightStyle.bgColor).toBe('#aaaaaa') // Uses global
+      expect(darkStyle.bgColor).toBe('#bbbbbb') // Uses dark-scoped
     })
   })
 })
