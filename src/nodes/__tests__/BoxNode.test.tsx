@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 import { applyThemeToDOM } from '../../core/themeUtils'
 import { BoxNode } from '../BoxNode'
+import toolbarStyles from '../BoxNode/styles/toolbar.module.css'
 
 // Mock @xyflow/react components
 vi.mock('@xyflow/react', () => ({
@@ -15,7 +16,7 @@ vi.mock('@xyflow/react', () => ({
   },
   NodeToolbar: ({ children, isVisible }: any) =>
     isVisible ? <div data-testid="node-toolbar">{children}</div> : null,
-  useStore: (selector: any) => selector({ nodes: [], edges: [] }),
+  useStore: (selector: any) => selector({ nodes: [{ selected: true }], edges: [] }),
   useReactFlow: () => ({
     setNodes: vi.fn(),
   }),
@@ -247,5 +248,26 @@ describe('BoxNode', () => {
 
     // Should not have called onLinkModeTap due to movement
     expect(onLinkModeTap).not.toHaveBeenCalled()
+  })
+
+  it('should open linked graph picker from node add submenu', () => {
+    const onAddReferencedNeighbor = vi.fn()
+
+    render(
+      <BoxNode
+        data={{
+          ...defaultData,
+          onAddReferencedNeighbor,
+        }}
+        selected={true}
+        id="test-linked-ref"
+      />
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add connected node' }))
+    const refButton = screen.getByRole('button', { name: 'Add linked graph reference' })
+    expect(refButton).toHaveClass(toolbarStyles.graphRef)
+    fireEvent.click(refButton)
+    expect(onAddReferencedNeighbor).toHaveBeenCalledWith('test-linked-ref')
   })
 })

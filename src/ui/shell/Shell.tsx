@@ -7,6 +7,7 @@ import '@xyflow/react/dist/style.css'
 import { GroupModeBanner, LinkModeBanner, PostGroupBanner } from './banners'
 import { GraphCanvas } from './GraphCanvas'
 import { TGraphDoc } from '../../core/graphSchema'
+import { cryptoRandomId } from '../../core/history'
 import { pluginRegistry } from '../../core/plugins'
 import { applyThemeToDOM, getEffectiveTheme } from '../../core/themeUtils'
 import { useUserPreferences, useUpdatePreferences } from '../../hooks/useUserPreferences'
@@ -34,9 +35,10 @@ import { DesktopPanelMode, RightPanel } from '../RightPanel'
 import { TopMenu } from '../TopMenu'
 import { TronBackground } from '../TronBackground'
 import { isDAG } from '../utils/lineageUtils'
+import { findConnectedNodePosition, findOpenPositionNearPoint } from '../utils/nodePlacement'
 
 export function Shell() {
-  const { fitView } = useReactFlow()
+  const { fitView, screenToFlowPosition, getIntersectingNodes } = useReactFlow()
 
   // New Domain Hook
   const {
@@ -83,6 +85,8 @@ export function Shell() {
 
   const [showDocManager, setShowDocManager] = useState(false)
   const [showDocPicker, setShowDocPicker] = useState(false)
+  const [showLinkedDocPicker, setShowLinkedDocPicker] = useState(false)
+  const [graphRefLinkSourceId, setGraphRefLinkSourceId] = useState<string | null>(null)
   const [showEventLog, setShowEventLog] = useState(false)
   const [activeNodeDetails, setActiveNodeDetails] = useState<DomainNode | null>(null)
   const [desktopPanelMode, setDesktopPanelMode] = useState<DesktopPanelMode>('quarter')
@@ -158,6 +162,16 @@ export function Shell() {
     rfNodes,
   })
 
+  const selectedNodeId = useMemo(() => {
+    const selectedNodes = rfNodes.filter((node) => node.selected)
+    return selectedNodes.length === 1 ? selectedNodes[0].id : null
+  }, [rfNodes])
+
+  const handleOpenLinkedGraphPickerFromNode = useCallback((sourceId: string) => {
+    setGraphRefLinkSourceId(sourceId)
+    setShowLinkedDocPicker(true)
+  }, [])
+
   // Filter State
   const [hideOrphans, setHideOrphans] = useState(false)
   const [filterText, setFilterText] = useState('')
@@ -211,7 +225,7 @@ export function Shell() {
     }
 
     return { nodes: filtered, nodeIds }
-  }, [doc, hideOrphans, filterText])
+  }, [doc, version, hideOrphans, filterText])
 
   const { handleLayout } = useLayoutHandlers({
     doc,
@@ -423,13 +437,32 @@ export function Shell() {
     [doc?.configuration?.nodeTypes, updateConfiguration]
   )
 
+  const handleSetQuickActionTypes = useCallback(
+    (typeIds: string[]) => {
+      updateConfiguration({ quickActionTypes: typeIds })
+    },
+    [updateConfiguration]
+  )
+
   // Handle deleting node types
   const handleDeleteNodeType = useCallback(
     (typeId: string) => {
       const currentTypes = doc?.configuration?.nodeTypes || []
-      updateConfiguration({ nodeTypes: currentTypes.filter((t) => t.type !== typeId) })
+      const currentQuickActionTypes = doc?.configuration?.quickActionTypes
+      const nextConfig: {
+        nodeTypes: typeof currentTypes
+        quickActionTypes?: string[]
+      } = {
+        nodeTypes: currentTypes.filter((t) => t.type !== typeId),
+      }
+
+      if (currentQuickActionTypes) {
+        nextConfig.quickActionTypes = currentQuickActionTypes.filter((id) => id !== typeId)
+      }
+
+      updateConfiguration(nextConfig)
     },
-    [doc?.configuration?.nodeTypes, updateConfiguration]
+    [doc?.configuration?.nodeTypes, doc?.configuration?.quickActionTypes, updateConfiguration]
   )
 
   // Apply theme
@@ -461,6 +494,7 @@ export function Shell() {
     removeEdge,
     onOpenDetails,
     addNeighborWrapper,
+    addReferencedNeighbor: handleOpenLinkedGraphPickerFromNode,
     deleteNodeWrapper,
     handleStartLinkMode,
     handleLinkModeTap,
@@ -586,18 +620,28 @@ export function Shell() {
   // Handle inserting a graph reference
   const handleInsertGraphRef = useCallback(
     (docId: string) => {
+      const currentDocId =
+        typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search).get('doc') || 'typograph-main'
+          : 'typograph-main'
+      if (docId === currentDocId) return
+
       const docInfo = documentRegistry.get(docId)
       if (!docInfo) return
 
-      const position = {
-        x: -100 + Math.random() * 200, // Near center-ish
-        y: -100 + Math.random() * 200,
-      }
+      const position = screenToFlowPosition({
+        x: window.innerWidth / 2,
+        y: window.innerHeight / 2,
+      })
+      const placement = findOpenPositionNearPoint({
+        anchor: position,
+        isOccupied: (candidateRect) => getIntersectingNodes(candidateRect, true).length > 0,
+      })
 
       addNode({
         type: 'box',
         label: docInfo.title,
-        position,
+        position: placement,
         data: {
           kind: 'service', // Default to service style for linked graphs
           graphId: docId,
@@ -606,7 +650,87 @@ export function Shell() {
         },
       })
     },
-    [addNode]
+    [addNode, getIntersectingNodes, screenToFlowPosition]
+  )
+
+  const handleOpenLinkedGraphPicker = useCallback(() => {
+    if (!selectedNodeId) return
+    handleOpenLinkedGraphPickerFromNode(selectedNodeId)
+  }, [selectedNodeId, handleOpenLinkedGraphPickerFromNode])
+
+  const handleInsertGraphRefLinked = useCallback(
+    (docId: string, sourceId: string) => {
+      const currentDocId =
+        typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search).get('doc') || 'typograph-main'
+          : 'typograph-main'
+      if (docId === currentDocId) return
+
+      const docInfo = documentRegistry.get(docId)
+      if (!docInfo) return
+
+      const rfNodesMap = new Map(rfNodes.map((node) => [node.id, node]))
+      const getAbsolutePosition = (nodeId: string): { x: number; y: number } => {
+        let x = 0
+        let y = 0
+        let currentId: string | undefined = nodeId
+        while (currentId) {
+          const node = rfNodesMap.get(currentId)
+          if (!node) break
+          x += node.position.x
+          y += node.position.y
+          currentId = node.parentId
+        }
+        return { x, y }
+      }
+
+      let position = screenToFlowPosition({
+        x: window.innerWidth / 2,
+        y: window.innerHeight / 2,
+      })
+
+      if (rfNodesMap.has(sourceId)) {
+        const sourceNode = rfNodesMap.get(sourceId)
+        const sourceAbsolute = getAbsolutePosition(sourceId)
+        const sourceData = sourceNode?.data as { width?: number; height?: number } | undefined
+
+        position = findConnectedNodePosition({
+          sourceRect: {
+            x: sourceAbsolute.x,
+            y: sourceAbsolute.y,
+            width: sourceNode?.measured?.width ?? sourceNode?.width ?? sourceData?.width ?? 260,
+            height: sourceNode?.measured?.height ?? sourceNode?.height ?? sourceData?.height ?? 120,
+          },
+          direction: 'right',
+          isOccupied: (candidateRect) =>
+            getIntersectingNodes(candidateRect, true).some((node) => node.id !== sourceId),
+        })
+      } else {
+        position = findOpenPositionNearPoint({
+          anchor: position,
+          isOccupied: (candidateRect) => getIntersectingNodes(candidateRect, true).length > 0,
+        })
+      }
+
+      const newId = cryptoRandomId()
+      const inserted = addNode({
+        id: newId,
+        type: 'box',
+        label: docInfo.title,
+        position,
+        data: {
+          kind: 'service',
+          graphId: docId,
+          label: docInfo.title,
+          description: `Reference to graph: **${docInfo.title}**`,
+        },
+      })
+
+      if (inserted) {
+        addEdge(sourceId, newId)
+      }
+    },
+    [addNode, addEdge, getIntersectingNodes, rfNodes, screenToFlowPosition]
   )
 
   if (!doc || isLoading) return <div className="loading">Loading Diagram...</div>
@@ -695,6 +819,23 @@ export function Shell() {
           />
         )}
 
+        {showLinkedDocPicker && (
+          <DocumentManagerModal
+            onClose={() => {
+              setShowLinkedDocPicker(false)
+              setGraphRefLinkSourceId(null)
+            }}
+            currentDocId={
+              new URLSearchParams(window.location.search).get('doc') || 'typograph-main'
+            }
+            mode="select"
+            onSelect={(docId) => {
+              if (!graphRefLinkSourceId) return
+              handleInsertGraphRefLinked(docId, graphRefLinkSourceId)
+            }}
+          />
+        )}
+
         <div className={`canvas-container ${doc.theme === 'tron' ? 'tron-theme' : ''}`}>
           {doc.theme === 'tron' && (
             <TronBackground
@@ -737,10 +878,12 @@ export function Shell() {
       <div className="desktop-fab-wrapper">
         <QuickActionsFab
           nodeTypes={doc.configuration?.nodeTypes || []}
+          quickActionTypeIds={doc.configuration?.quickActionTypes}
           onAddNode={handleAddNode}
           onDeleteSelected={handleDeleteSelection}
           onConnect={handleToggleLinkModeExclusive}
           onConnectSelected={handleConnectSelected}
+          onInsertGraphRefLinked={handleOpenLinkedGraphPicker}
           linkMode={linkMode}
           onLinkModeChange={setLinkMode}
           linkModeSelectionCount={linkModeFirstNode ? 1 : 0}
@@ -754,42 +897,37 @@ export function Shell() {
       </div>
 
       {/* Mobile link mode banner - shows on mobile when desktop FAB is hidden */}
-      {
-        linkMode && (
-          <LinkModeBanner
-            linkModeFirstNode={linkModeFirstNode}
-            onExit={() => {
-              setLinkMode(false)
-              setLinkModeFirstNode(null)
-            }}
-          />
-        )
-      }
+      {linkMode && (
+        <LinkModeBanner
+          linkModeFirstNode={linkModeFirstNode}
+          onExit={() => {
+            setLinkMode(false)
+            setLinkModeFirstNode(null)
+          }}
+        />
+      )}
 
       {/* Post-Group Creation Banner */}
-      {
-        showPostGroupBanner && (
-          <PostGroupBanner
-            onApplyLayout={() => void handleLayout()}
-            onDismiss={() => setShowPostGroupBanner(false)}
-          />
-        )
-      }
+      {showPostGroupBanner && (
+        <PostGroupBanner
+          onApplyLayout={() => void handleLayout()}
+          onDismiss={() => setShowPostGroupBanner(false)}
+        />
+      )}
 
       {/* Mobile group mode banner - shows on mobile when desktop FAB is hidden */}
-      {
-        groupMode && (
-          <GroupModeBanner
-            groupModeNodesCount={groupModeNodes.size}
-            onCancel={handleCancelGroupMode}
-            onConfirm={handleConfirmGroup}
-          />
-        )
-      }
+      {groupMode && (
+        <GroupModeBanner
+          groupModeNodesCount={groupModeNodes.size}
+          onCancel={handleCancelGroupMode}
+          onConfirm={handleConfirmGroup}
+        />
+      )}
 
       {/* Mobile-only unified control bar */}
       <MobileControlBar
         nodeTypes={doc.configuration?.nodeTypes || []}
+        quickActionTypeIds={doc.configuration?.quickActionTypes}
         onAddNode={handleAddNode}
         onDeleteSelected={handleDeleteSelection}
         selectionCount={selectionCount}
@@ -797,6 +935,7 @@ export function Shell() {
         onPanelModeChange={setMobilePanelMode}
         linkMode={linkMode}
         onConnect={handleToggleLinkModeExclusive}
+        onInsertGraphRefLinked={handleOpenLinkedGraphPicker}
         groupMode={groupMode}
         onGroup={handleToggleGroupModeExclusive}
       />
@@ -816,21 +955,20 @@ export function Shell() {
         onDesktopPanelModeChange={setDesktopPanelMode}
         onAddType={handleAddNodeType}
         onDeleteType={handleDeleteNodeType}
+        onSetQuickActionTypes={handleSetQuickActionTypes}
         lineageMode={lineageMode}
         onShowLineage={setLineageMode}
         onExitLineage={handleExitLineageMode}
       />
 
-      {
-        showEventLog && doc && (
-          <EventLogViewer
-            events={doc.events}
-            currentIndex={doc.cursor}
-            onClose={() => setShowEventLog(false)}
-            onRestore={jumpTo}
-          />
-        )
-      }
-    </div >
+      {showEventLog && doc && (
+        <EventLogViewer
+          events={doc.events}
+          currentIndex={doc.cursor}
+          onClose={() => setShowEventLog(false)}
+          onRestore={jumpTo}
+        />
+      )}
+    </div>
   )
 }

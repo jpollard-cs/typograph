@@ -628,9 +628,9 @@ export class CollaborativeDiagramService {
     const result = this.document.updateConfiguration(
       config as import('../../domain/models/GraphDocument').GraphConfiguration
     )
-    if (this.repository) {
+    if (result.isSuccess() && this.repository) {
       this.repository.updateMetadata({
-        configuration: config as Record<string, unknown>,
+        configuration: this.document.configuration as Record<string, unknown>,
       })
     }
     if (result.isSuccess()) {
@@ -789,8 +789,11 @@ export class CollaborativeDiagramService {
     this.document.theme = metadata.theme as TTheme
     const config =
       metadata.configuration as import('../../domain/models/GraphDocument').GraphConfiguration
-    if (config && config.nodeTypes && config.nodeTypes.length > 0) {
-      this.document.configuration = config
+    if (config) {
+      this.document.configuration = {
+        ...(this.document.configuration || {}),
+        ...config,
+      }
     }
 
     if (snapshot.events) {

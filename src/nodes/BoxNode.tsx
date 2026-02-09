@@ -41,6 +41,7 @@ type Props = {
     textColor?: string
     addNeighbor?: (kind: string, fromId: string, side: 'left' | 'right' | 'top' | 'bottom') => void
     onDeleteNode?: (nodeId: string) => void
+    onAddReferencedNeighbor?: (nodeId: string) => void
     onLongPress?: (nodeId: string) => void
     onLinkModeTap?: (nodeId: string) => void
     onStartLinkMode?: (nodeId: string) => void
@@ -48,6 +49,7 @@ type Props = {
     isLinkModeFirstNode?: boolean
     id?: string
     availableTypes?: Array<{ type: string; label: string; icon?: string }>
+    quickActionTypeIds?: string[]
     onOpenDetails?: (id: string) => void
     mermaidTheme?: TMermaidTheme
     mermaidThemeVariables?: Record<string, string>
@@ -218,8 +220,10 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
     handleBack,
     handleNodeTypeClick,
     setFilter,
+    setShowNodeTypes,
   } = useToolbarState({
     nodeTypes: allTypes,
+    quickActionTypeIds: data.quickActionTypeIds || undefined,
     onAddNode: (type: string) => data.addNeighbor && data.addNeighbor(type, id, 'right'),
     selected,
   })
@@ -228,6 +232,13 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
     if (data.onDeleteNode) {
       data.onDeleteNode(id)
     }
+  }
+
+  const handleAddReferencedNode = () => {
+    if (!data.onAddReferencedNeighbor) return
+    data.onAddReferencedNeighbor(id)
+    setShowNodeTypes(false)
+    setFilter('')
   }
 
   const markdownComponents = React.useMemo(
@@ -300,6 +311,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
               className={`${toolbarStyles['toolbar-circle-btn']} ${toolbarStyles.add}`}
               onClick={handleAddConnection}
               title="Add connected node"
+              aria-label="Add connected node"
             >
               <span className={toolbarStyles['circle-icon']}>
                 <svg
@@ -319,6 +331,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
               className={`${toolbarStyles['toolbar-circle-btn']} ${toolbarStyles.link}`}
               onClick={() => data.onStartLinkMode && data.onStartLinkMode(id)}
               title="Start Link Mode"
+              aria-label="Start Link Mode"
             >
               <span className={toolbarStyles['circle-icon']}>
                 <i className="fa-solid fa-link" />
@@ -329,6 +342,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
               className={`${toolbarStyles['toolbar-circle-btn']} ${toolbarStyles.delete}`}
               onClick={handleDelete}
               title="Delete node"
+              aria-label="Delete node"
             >
               <span className={toolbarStyles['circle-icon']}>
                 <svg
@@ -372,6 +386,19 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
                 </span>
                 <span className={toolbarStyles['circle-label']}>Back</span>
               </button>
+              {data.onAddReferencedNeighbor && (
+                <button
+                  className={`${toolbarStyles['toolbar-circle-btn']} ${toolbarStyles['type-btn']} ${toolbarStyles.graphRef}`}
+                  onClick={handleAddReferencedNode}
+                  title="Referenced Graph"
+                  aria-label="Add linked graph reference"
+                >
+                  <span className={toolbarStyles['circle-icon']}>
+                    <i className="fa-solid fa-diagram-project" />
+                  </span>
+                  <span className={toolbarStyles['circle-label']}>Reference</span>
+                </button>
+              )}
               {quickTypes.map((t) => (
                 <button
                   key={t.type}

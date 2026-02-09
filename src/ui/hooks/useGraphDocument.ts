@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
 
-import { getDefaultDocWithLayout, TTheme, TGraphDoc } from '../../core/graphSchema'
+import { getDefaultDocWithLayout, TTheme, TGraphDoc, DEFAULT_DOC } from '../../core/graphSchema'
 import { CollaborativeDiagramService } from '../../modules/diagram/application/services/CollaborativeDiagramService'
 import { documentRegistry } from '../../modules/diagram/application/services/DocumentRegistryService'
 import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
@@ -57,6 +57,24 @@ export function useGraphDocument() {
   const container = useRef(Container.getInstance())
   const serviceRef = useRef<CollaborativeDiagramService | null>(null)
   const isInitializedRef = useRef(false)
+  const docIdRef = useRef('typograph-main')
+  const registryTouchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const scheduleRegistryTouch = useCallback(() => {
+    if (isTestEnvironment()) return
+    const docId = docIdRef.current
+    if (!docId) return
+    if (registryTouchTimeout.current) {
+      clearTimeout(registryTouchTimeout.current)
+    }
+    registryTouchTimeout.current = setTimeout(() => {
+      const title = serviceRef.current?.getDomainDocument()?.title
+      documentRegistry.update(docId, {
+        lastModified: Date.now(),
+        ...(title ? { title } : {}),
+      })
+    }, 1500)
+  }, [])
 
   // Helper to handle Result and set error state
   const handleResult = useCallback(<T>(result: Result<T, DomainError>): boolean => {
@@ -93,6 +111,7 @@ export function useGraphDocument() {
         if (isTestEnvironment()) {
           docId = `typograph-test-${Date.now()}-${Math.random().toString(36).slice(2)}`
         }
+        docIdRef.current = docId
 
         // Create Yjs repository
         // In test environments, we still use IndexedDB via fake-indexeddb
@@ -116,16 +135,34 @@ export function useGraphDocument() {
         if (hasExistingData) {
           // Load configuration from metadata or fallback to default
           const metadata = repo.getMetadata()
-          let configuration: TGraphDoc['configuration'] =
-            metadata.configuration as TGraphDoc['configuration']
-          if (!configuration || !configuration.nodeTypes) {
+          let configuration: TGraphDoc['configuration'] | undefined = metadata.configuration as
+            | TGraphDoc['configuration']
+            | undefined
+          if (!configuration || !configuration.nodeTypes || configuration.nodeTypes.length === 0) {
             const defaultDoc = await getDefaultDocWithLayout()
-            configuration = defaultDoc.configuration
+            const defaultConfiguration = defaultDoc.configuration ?? DEFAULT_DOC.configuration
+            if (!defaultConfiguration || !defaultConfiguration.nodeTypes) {
+              throw new Error('Default configuration missing node types')
+            }
+            configuration = {
+              ...defaultConfiguration,
+              ...configuration,
+              nodeTypes:
+                configuration?.nodeTypes && configuration.nodeTypes.length > 0
+                  ? configuration.nodeTypes
+                  : defaultConfiguration.nodeTypes,
+              quickActionTypes:
+                configuration?.quickActionTypes ?? defaultConfiguration.quickActionTypes,
+            }
+
+            // Repair stale/partial metadata so future loads are consistent.
+            repo.updateMetadata({ configuration: configuration as Record<string, unknown> })
           }
 
           // Create document and sync from repository
+          const existingInfo = !isTestEnvironment() ? documentRegistry.get(docId) : undefined
           const createResult = GraphDocument.create({
-            title: repo.getMetadata().title || 'Untitled',
+            title: repo.getMetadata().title || existingInfo?.title || 'Untitled',
             configuration,
           })
           doc = createResult.getValue()
@@ -140,8 +177,8 @@ export function useGraphDocument() {
                 lastModified: Date.now(),
               })
             } else {
-              // Update last modified
-              documentRegistry.update(docId, { lastModified: Date.now() })
+              // Sync cached metadata
+              documentRegistry.update(docId, { title: doc.title, lastModified: Date.now() })
             }
           }
         } else if (isEmbeddedMode()) {
@@ -157,15 +194,25 @@ export function useGraphDocument() {
         } else {
           // Create default document with simple setup
           const defaultDTO = await getDefaultDocWithLayout()
-          doc = GraphDocumentMapper.toDomain(defaultDTO)
+          const existingInfo = !isTestEnvironment() ? documentRegistry.get(docId) : undefined
+          const seededDTO = {
+            ...defaultDTO,
+            title: existingInfo?.title ?? defaultDTO.title,
+          }
+          doc = GraphDocumentMapper.toDomain(seededDTO)
 
           // Auto-register new/default doc
           if (!isTestEnvironment()) {
-            documentRegistry.register({
-              id: docId,
-              title: doc.title,
-              lastModified: Date.now(),
-            })
+            const existingInfo = documentRegistry.get(docId)
+            if (!existingInfo) {
+              documentRegistry.register({
+                id: docId,
+                title: doc.title,
+                lastModified: Date.now(),
+              })
+            } else {
+              documentRegistry.update(docId, { title: doc.title, lastModified: Date.now() })
+            }
           }
         }
 
@@ -197,6 +244,7 @@ export function useGraphDocument() {
           if (isMounted) {
             setVersion((v) => v + 1)
           }
+          scheduleRegistryTouch()
         })
 
         setIsLoading(false)
@@ -217,6 +265,9 @@ export function useGraphDocument() {
       isInitializedRef.current = false
       currentService?.dispose()
       currentRepo?.dispose()
+      if (registryTouchTimeout.current) {
+        clearTimeout(registryTouchTimeout.current)
+      }
     }
   }, []) // Empty deps - only run once on mount
 
@@ -297,6 +348,12 @@ export function useGraphDocument() {
     (title: string): void => {
       if (!service) return
       service.updateTitle(title)
+      if (!isTestEnvironment()) {
+        const docId = docIdRef.current
+        if (docId) {
+          documentRegistry.update(docId, { title, lastModified: Date.now() })
+        }
+      }
     },
     [service]
   )
@@ -416,6 +473,7 @@ export function useGraphDocument() {
       newService.connect(repo, { overwrite: true })
 
       container.current.setDiagramService(newService)
+      serviceRef.current = newService
       setService(newService)
 
       newService.subscribe(() => {
@@ -437,7 +495,7 @@ export function useGraphDocument() {
       service?.dispose()
 
       // Delete the IndexedDB database to truly clear all data
-      const dbName = 'typograph-main'
+      const dbName = docIdRef.current || 'typograph-main'
       await new Promise<void>((resolve, reject) => {
         const deleteRequest = indexedDB.deleteDatabase(dbName)
         deleteRequest.onsuccess = () => resolve()
@@ -466,6 +524,19 @@ export function useGraphDocument() {
       newService.subscribe(() => {
         setVersion((v) => v + 1)
       })
+
+      if (!isTestEnvironment()) {
+        const existingInfo = documentRegistry.get(dbName)
+        if (!existingInfo) {
+          documentRegistry.register({
+            id: dbName,
+            title: defaultDoc.title,
+            lastModified: Date.now(),
+          })
+        } else {
+          documentRegistry.update(dbName, { title: defaultDoc.title, lastModified: Date.now() })
+        }
+      }
 
       setIsSaving(false)
       return true

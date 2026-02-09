@@ -63,7 +63,10 @@ test.describe('Keyboard Shortcuts', () => {
     await page.getByRole('button', { name: 'Insert' }).click()
 
     // The Insert menu has a search input
-    const searchInput = page.getByPlaceholder('Find other...')
+    const searchInput = page
+      .locator('.insert-dropdown .menu-search')
+      .or(page.getByPlaceholder(/Find type|Find other/i))
+      .first()
     await searchInput.fill('test')
 
     // Try to undo while focused in the input - should NOT undo

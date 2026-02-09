@@ -131,11 +131,11 @@ test.describe('Theme Switching', () => {
     // 1. Add two nodes to enable action buttons
     await page.getByRole('button', { name: 'Insert', exact: true }).hover()
     await expect(page.locator('.insert-dropdown')).toBeVisible()
-    await page.locator('.dropdown-item').first().click()
+    await page.locator('.insert-dropdown .dropdown-item').nth(1).click()
 
     await page.getByRole('button', { name: 'Insert', exact: true }).hover()
     await expect(page.locator('.insert-dropdown')).toBeVisible()
-    await page.locator('.dropdown-item').first().click()
+    await page.locator('.insert-dropdown .dropdown-item').nth(1).click()
 
     // 2. Select both nodes (click first, shift+click second)
     const nodes = page.locator('.react-flow__node')

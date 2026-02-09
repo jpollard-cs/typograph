@@ -255,6 +255,8 @@ export const GraphDoc = z.object({
           })
         )
         .optional(),
+      /** Type IDs shown in quick add menus (max 4) */
+      quickActionTypes: z.array(z.string()).max(4).optional(),
       /** HINT: Visual preferences for diagram presentation */
       appearance: z
         .object({
@@ -397,6 +399,7 @@ export const DEFAULT_DOC: TGraphDoc = {
   },
   events: [],
   configuration: {
+    quickActionTypes: ['agent', 'service', 'tool', 'repo'],
     nodeTypes: [
       {
         type: 'agent',

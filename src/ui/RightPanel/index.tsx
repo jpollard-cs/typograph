@@ -33,6 +33,7 @@ type Props = {
     icon?: string
   }) => void
   onDeleteType: (typeId: string) => void
+  onSetQuickActionTypes?: (typeIds: string[]) => void
   // Mobile panel mode control (optional for backwards compatibility)
   panelMode?: PanelMode
   onPanelModeChange?: (mode: PanelMode) => void
@@ -58,6 +59,7 @@ export function RightPanel({
   onEdgeChange,
   onAddType,
   onDeleteType,
+  onSetQuickActionTypes,
   panelMode,
   onPanelModeChange,
   desktopPanelMode,
@@ -241,6 +243,7 @@ export function RightPanel({
               setShowTypeManager(false)
             }}
             onDeleteType={onDeleteType}
+            onSetQuickActionTypes={onSetQuickActionTypes}
           />
         )}
 
@@ -442,6 +445,7 @@ export function RightPanel({
                 setShowTypeManager(false)
               }}
               onDeleteType={onDeleteType}
+              onSetQuickActionTypes={onSetQuickActionTypes}
             />
           )}
 

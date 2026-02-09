@@ -139,7 +139,10 @@ export function DocumentManagerModal({ onClose, currentDocId, mode = 'manage', o
 
         <div className="doc-modal-body">
           <div className={`doc-list ${viewMode}`}>
-            {documents.map((doc) => (
+            {(mode === 'select'
+              ? documents.filter((doc) => doc.id !== currentDocId)
+              : documents
+            ).map((doc) => (
               <div
                 key={String(doc.id)}
                 className={`doc-card ${doc.id === currentDocId ? 'active' : ''}`}
@@ -179,7 +182,9 @@ export function DocumentManagerModal({ onClose, currentDocId, mode = 'manage', o
                   ))}
               </div>
             ))}
-            {documents.length === 0 && <div className="empty-state">No diagrams found</div>}
+            {(mode === 'select'
+              ? documents.filter((doc) => doc.id !== currentDocId).length === 0
+              : documents.length === 0) && <div className="empty-state">No diagrams found</div>}
           </div>
         </div>
       </div>

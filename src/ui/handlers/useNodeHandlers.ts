@@ -2,8 +2,10 @@ import { useReactFlow, Node } from '@xyflow/react'
 import { useCallback, useRef, useEffect } from 'react'
 
 import { cryptoRandomId } from '../../core/history'
+import { findConnectedNodePosition, findOpenPositionNearPoint } from '../utils/nodePlacement'
 
 import type { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
+import type { PlacementDirection, PlacementRect } from '../utils/nodePlacement'
 
 type AddNeighborFunction = (type: string, sourceId: string, _side?: string) => void
 
@@ -44,7 +46,7 @@ export function useNodeHandlers({
   addEdge,
   rfNodes,
 }: UseNodeHandlersOptions): UseNodeHandlersReturn {
-  const { screenToFlowPosition } = useReactFlow()
+  const { screenToFlowPosition, getIntersectingNodes } = useReactFlow()
 
   // Wrapper refs to avoid recursive deps
   const addNeighborRef = useRef<AddNeighborFunction | null>(null)
@@ -59,12 +61,53 @@ export function useNodeHandlers({
   useEffect(() => {
     if (!doc) return
 
-    addNeighborRef.current = (type: string, sourceId: string, _side?: string) => {
+    addNeighborRef.current = (type: string, sourceId: string, side?: string) => {
       const source = doc.nodes.find((n) => n.id.toString() === sourceId)
       if (!source) return
 
-      const OFFSET = 250
-      const newPos = { x: source.position.x + OFFSET, y: source.position.y }
+      const directionMap: Record<string, PlacementDirection> = {
+        left: 'left',
+        right: 'right',
+        up: 'up',
+        top: 'up',
+        down: 'down',
+        bottom: 'down',
+      }
+      const direction = directionMap[side || ''] || 'right'
+
+      const rfNodesMap = new Map(rfNodes.map((node) => [node.id, node]))
+      const getAbsolutePosition = (nodeId: string): { x: number; y: number } => {
+        let x = 0
+        let y = 0
+        let currentId: string | undefined = nodeId
+
+        while (currentId) {
+          const node = rfNodesMap.get(currentId)
+          if (!node) break
+          x += node.position.x
+          y += node.position.y
+          currentId = node.parentId
+        }
+        return { x, y }
+      }
+
+      const sourceRfNode = rfNodesMap.get(sourceId)
+      const sourceAbsolute = sourceRfNode ? getAbsolutePosition(sourceId) : source.position
+      const sourceData = sourceRfNode?.data as { width?: number; height?: number } | undefined
+
+      const sourceRect: PlacementRect = {
+        x: sourceAbsolute.x,
+        y: sourceAbsolute.y,
+        width: sourceRfNode?.measured?.width ?? sourceRfNode?.width ?? sourceData?.width ?? 260,
+        height: sourceRfNode?.measured?.height ?? sourceRfNode?.height ?? sourceData?.height ?? 120,
+      }
+
+      const newPos = findConnectedNodePosition({
+        sourceRect,
+        direction,
+        isOccupied: (candidateRect) =>
+          getIntersectingNodes(candidateRect, true).some((node) => node.id !== sourceId),
+      })
       const newId = cryptoRandomId()
 
       addNode({
@@ -81,20 +124,28 @@ export function useNodeHandlers({
     deleteNodeRef.current = (nodeId: string) => {
       removeNode(nodeId)
     }
-  }, [doc, addNode, removeNode, addEdge])
+  }, [doc, addNode, removeNode, addEdge, rfNodes, getIntersectingNodes])
 
   const handleAddNode = useCallback(
     (kind: string) => {
-      const center = screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 })
+      const center = screenToFlowPosition({
+        x: window.innerWidth / 2,
+        y: window.innerHeight / 2,
+      })
+      const position = findOpenPositionNearPoint({
+        anchor: center,
+        isOccupied: (candidateRect) => getIntersectingNodes(candidateRect, true).length > 0,
+      })
+
       addNode({
         id: cryptoRandomId(),
         type: kind,
         label: kind,
-        position: center,
+        position,
         data: {},
       })
     },
-    [screenToFlowPosition, addNode]
+    [screenToFlowPosition, addNode, getIntersectingNodes]
   )
 
   const handleDeleteSelection = useCallback(() => {

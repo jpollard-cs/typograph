@@ -1,10 +1,14 @@
 import { renderHook } from '@testing-library/react'
-import { vi } from 'vitest'
+import { beforeEach, vi } from 'vitest'
 
 import { GraphDocument } from '../../../modules/diagram/domain/models/GraphDocument'
 import { useGraphSync } from '../useGraphSync'
 
 describe('useGraphSync', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
   const createMockDoc = (overrides = {}): GraphDocument =>
     ({
       id: 'doc-1',
@@ -53,6 +57,7 @@ describe('useGraphSync', () => {
     removeEdge: vi.fn(),
     onOpenDetails: vi.fn(),
     addNeighborWrapper: vi.fn(),
+    addReferencedNeighbor: vi.fn(),
     deleteNodeWrapper: vi.fn(),
     handleStartLinkMode: vi.fn(),
     handleLinkModeTap: vi.fn(),
@@ -130,5 +135,147 @@ describe('useGraphSync', () => {
     expect(() => {
       renderHook(() => useGraphSync(props))
     }).not.toThrow()
+  })
+
+  it('maps graphId from node data into ReactFlow node data', () => {
+    const props = createDefaultProps()
+    props.doc = createMockDoc({
+      nodes: [
+        {
+          id: { toString: () => 'node-ref' },
+          type: 'box',
+          label: 'Reference Node',
+          position: { x: 100, y: 100 },
+          parentId: undefined,
+          data: { toDTO: () => ({ graphId: 'remote-doc-99' }) },
+        },
+      ],
+      edges: [],
+    })
+
+    renderHook(() => useGraphSync(props))
+
+    const setNodesUpdater = props.setRFNodes.mock.calls[0]?.[0]
+    expect(typeof setNodesUpdater).toBe('function')
+
+    const mappedNodes = setNodesUpdater([])
+    expect(mappedNodes).toHaveLength(1)
+    expect(mappedNodes[0].data.graphId).toBe('remote-doc-99')
+  })
+
+  it('does not skip node updates when graphId changes', () => {
+    const props = createDefaultProps()
+    props.doc = createMockDoc({
+      nodes: [
+        {
+          id: { toString: () => 'node-ref' },
+          type: 'box',
+          label: 'Reference Node',
+          position: { x: 100, y: 100 },
+          parentId: undefined,
+          data: { toDTO: () => ({ graphId: 'remote-doc-100' }) },
+        },
+      ],
+      edges: [],
+    })
+
+    renderHook(() => useGraphSync(props))
+
+    const setNodesUpdater = props.setRFNodes.mock.calls[0]?.[0]
+    const freshNodes = setNodesUpdater([])
+    const currentNodes = [
+      {
+        ...freshNodes[0],
+        data: {
+          ...freshNodes[0].data,
+          graphId: undefined,
+        },
+      },
+    ]
+
+    const result = setNodesUpdater(currentNodes)
+    expect(result).not.toBe(currentNodes)
+    expect(result[0].data.graphId).toBe('remote-doc-100')
+  })
+
+  it('does not skip node updates when quick action type ids change', () => {
+    const props = createDefaultProps()
+    props.doc = createMockDoc({
+      nodes: [
+        {
+          id: { toString: () => 'node-quick' },
+          type: 'box',
+          label: 'Quick Node',
+          position: { x: 120, y: 80 },
+          parentId: undefined,
+          data: { toDTO: () => ({}) },
+        },
+      ],
+      edges: [],
+      configuration: {
+        nodeTypes: [{ type: 'box', label: 'Box', icon: '📦', color: '#3b82f6' }],
+        quickActionTypes: ['box'],
+        appearance: {},
+      },
+    })
+
+    renderHook(() => useGraphSync(props))
+
+    const setNodesUpdater = props.setRFNodes.mock.calls[0]?.[0]
+    const freshNodes = setNodesUpdater([])
+    const currentNodes = [
+      {
+        ...freshNodes[0],
+        data: {
+          ...freshNodes[0].data,
+          quickActionTypeIds: [],
+        },
+      },
+    ]
+
+    const result = setNodesUpdater(currentNodes)
+    expect(result).not.toBe(currentNodes)
+    expect(result[0].data.quickActionTypeIds).toEqual(['box'])
+  })
+
+  it('does not skip node updates when available node types change', () => {
+    const props = createDefaultProps()
+    props.doc = createMockDoc({
+      nodes: [
+        {
+          id: { toString: () => 'node-types' },
+          type: 'box',
+          label: 'Type Node',
+          position: { x: 60, y: 40 },
+          parentId: undefined,
+          data: { toDTO: () => ({}) },
+        },
+      ],
+      edges: [],
+      configuration: {
+        nodeTypes: [{ type: 'box', label: 'Updated Box', icon: '📦', color: '#3b82f6' }],
+        appearance: {},
+      },
+    })
+
+    renderHook(() => useGraphSync(props))
+
+    const setNodesUpdater = props.setRFNodes.mock.calls[0]?.[0]
+    const freshNodes = setNodesUpdater([])
+    const currentNodes = [
+      {
+        ...freshNodes[0],
+        data: {
+          ...freshNodes[0].data,
+          availableTypes: [{ type: 'box', label: 'Old Label', icon: '📦' }],
+        },
+      },
+    ]
+
+    const result = setNodesUpdater(currentNodes)
+    expect(result).not.toBe(currentNodes)
+    expect(result[0].data.availableTypes).toEqual([
+      expect.objectContaining({ type: 'box', label: 'Updated Box' }),
+    ])
   })
 })
