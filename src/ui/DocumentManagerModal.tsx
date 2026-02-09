@@ -16,6 +16,7 @@ type Props = {
 export function DocumentManagerModal({ onClose, currentDocId, mode = 'manage', onSelect }: Props) {
   const [documents, setDocuments] = useState<DocumentInfo[]>([])
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list')
   const [newDocTitle, setNewDocTitle] = useState('')
   const [isCreating, setIsCreating] = useState(false)
@@ -51,16 +52,21 @@ export function DocumentManagerModal({ onClose, currentDocId, mode = 'manage', o
 
   const handleDelete = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation()
-    await documentRegistry.delete(id)
+    setDeleteError(null)
+    try {
+      await documentRegistry.delete(id)
+      await loadDocuments()
 
-    // Optimistically update UI
-    setDocuments((prev) => prev.filter((d) => d.id !== id))
-
-    if (id === currentDocId) {
-      // If deleted current doc, reload to default
-      window.location.search = ''
+      if (id === currentDocId) {
+        // If deleted current doc, reload to default
+        window.location.search = ''
+      }
+      setConfirmDelete(null)
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to delete diagram. Please try again.'
+      setDeleteError(message)
     }
-    setConfirmDelete(null)
   }
 
   const handleSwitch = (id: string) => {
@@ -138,6 +144,7 @@ export function DocumentManagerModal({ onClose, currentDocId, mode = 'manage', o
         )}
 
         <div className="doc-modal-body">
+          {deleteError && <div className="doc-error-banner">{deleteError}</div>}
           <div className={`doc-list ${viewMode}`}>
             {(mode === 'select'
               ? documents.filter((doc) => doc.id !== currentDocId)
@@ -255,6 +262,16 @@ export function DocumentManagerModal({ onClose, currentDocId, mode = 'manage', o
         .confirm-btn { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 
         .doc-modal-body { padding: 20px; overflow-y: auto; flex: 1; min-height: 300px; }
+        .doc-error-banner {
+            margin-bottom: 12px;
+            padding: 10px 12px;
+            border: 1px solid #fca5a5;
+            border-radius: 8px;
+            background: rgba(239, 68, 68, 0.08);
+            color: #b91c1c;
+            font-size: 12px;
+            font-weight: 500;
+        }
         
         .doc-list.list { display: flex; flex-direction: column; gap: 8px; }
         .doc-list.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }

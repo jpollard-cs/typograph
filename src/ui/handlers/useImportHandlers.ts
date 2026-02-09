@@ -2,7 +2,6 @@ import { useCallback } from 'react'
 
 import { GraphDoc } from '../../core/graphSchema'
 import { pluginRegistry } from '../../core/plugins'
-import { documentRegistry } from '../../modules/diagram/application/services/DocumentRegistryService'
 import { GraphDocumentMapper } from '../../modules/diagram/infrastructure/mappers/GraphDocumentMapper'
 
 import type { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
@@ -68,12 +67,6 @@ export function useImportHandlers({
           if (!success) {
             console.error(`Import failed: Could not save diagram`)
           } else {
-            // Register in the lightweight registry so it appears in "My Diagrams"
-            documentRegistry.register({
-              id: restored.id.toString(),
-              title: restored.title || 'Imported Diagram',
-              lastModified: Date.now(),
-            })
             onImportSuccess?.()
           }
         } catch (err) {

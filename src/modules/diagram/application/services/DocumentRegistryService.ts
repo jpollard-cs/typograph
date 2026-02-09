@@ -99,15 +99,15 @@ export class DocumentRegistryService {
   }
 
   async delete(id: string): Promise<void> {
-    // 1. Remove from registry
-    const docs = this.loadFromStorage().filter((d) => d.id !== id)
-    this.saveToStorage(docs)
-    this.notify(docs)
-
-    // 2. Delete from IndexedDB
+    // Delete persistence first so registry and storage stay consistent on failure.
     // We need to delete the specific database used by y-indexeddb
     // The convention used by YjsGraphRepository is the docId as dbName
     await this.deleteDatabase(id)
+
+    // Remove from registry after persistence deletion succeeds.
+    const docs = this.loadFromStorage().filter((d) => d.id !== id)
+    this.saveToStorage(docs)
+    this.notify(docs)
   }
 
   private loadFromStorage(): DocumentInfo[] {
@@ -138,14 +138,7 @@ export class DocumentRegistryService {
       const dbs = await indexedDB.databases()
       return dbs.some((db) => db.name === dbName)
     } catch {
-      // Fallback: try to open. If it creates a new one, we might false positive.
-      // But actually, y-indexeddb creates the DB.
-      // If we can't curb-check, we assume false to avoid ghosting?
-      // Or we assume true if it's 'typograph-main' just to be safe?
-
-      // Safe fallback: If it's typograph-main, assume it exists for safety
-      // so users don't lose their default work.
-      if (dbName === LEGACY_ID) return true
+      // Avoid ghost docs when browser doesn't support indexedDB.databases().
       return false
     }
   }
@@ -153,10 +146,24 @@ export class DocumentRegistryService {
   private deleteDatabase(dbName: string): Promise<void> {
     return new Promise((resolve, reject) => {
       const req = indexedDB.deleteDatabase(dbName)
-      req.onsuccess = () => resolve()
-      req.onerror = () => reject(new Error(req.error?.message ?? 'Failed to delete database'))
+      let settled = false
+      const settle = (cb: () => void) => {
+        if (settled) return
+        settled = true
+        cb()
+      }
+
+      req.onsuccess = () => settle(resolve)
+      req.onerror = () =>
+        settle(() =>
+          reject(new Error(req.error?.message ?? `Failed to delete database "${dbName}"`))
+        )
       req.onblocked = () => {
-        console.warn(`Delete blocked for DB ${dbName}`)
+        settle(() =>
+          reject(
+            new Error(`Database "${dbName}" is currently in use. Please retry after closing it.`)
+          )
+        )
       }
     })
   }

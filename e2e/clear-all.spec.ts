@@ -6,8 +6,8 @@ test.describe('Clear All Functionality', () => {
     await page.goto('/')
     await page.evaluate(() => localStorage.clear())
     await page.reload()
-    // Wait for the diagram to load
-    await expect(page.locator('.react-flow__renderer')).toBeVisible()
+    // Wait for the diagram to load (renderer class is not stable across React Flow versions)
+    await expect(page.locator('.react-flow')).toBeVisible()
     await page.waitForSelector('.react-flow__node', { timeout: 5000 })
     // Trigger fitView to ensure all nodes are in viewport
     await page.evaluate(() => {
