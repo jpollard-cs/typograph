@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 
 import { MenuToggle } from './components/MenuToggle'
 import { SettingSelect } from './components/SettingSelect'
@@ -11,7 +11,7 @@ import type {
   TLayoutDirection,
   TEdgeRouting,
 } from '../core/graphSchema'
-import type { IExportPlugin, IImportPlugin } from '../core/plugins/types'
+import type { IExportPlugin, IImportPlugin, IThemePlugin } from '../core/plugins/types'
 
 type Props = {
   onLayout: () => void
@@ -42,6 +42,7 @@ type Props = {
   onInsertGraph?: () => void
 
   // Theme and appearance
+  themePlugins?: IThemePlugin[]
   theme: TTheme
   onThemeChange: (theme: TTheme) => void
   background: TBackgroundPattern
@@ -187,6 +188,28 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
       t.label.toLowerCase().includes(filter.toLowerCase()) &&
       (!filter ? !quickTypes.includes(t) : true)
   )
+
+  const themeOptions: Array<{ id: TTheme; label: string }> = useMemo(() => {
+    if (props.themePlugins && props.themePlugins.length > 0) {
+      return [...props.themePlugins]
+        .sort(
+          (a, b) =>
+            (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER) ||
+            a.label.localeCompare(b.label)
+        )
+        .map((plugin) => ({ id: plugin.id, label: plugin.label }))
+    }
+
+    return [
+      { id: 'light', label: 'Light' },
+      { id: 'dark', label: 'Dark' },
+      { id: 'neutral', label: 'Neutral' },
+      { id: 'blueprint', label: 'Blueprint' },
+      { id: 'pastel', label: 'Pastel' },
+      { id: 'tron', label: '✨ Tron Glow' },
+      { id: 'tron-music', label: '☝🏻 that, but with music' },
+    ]
+  }, [props.themePlugins])
 
   return (
     <div className={`top-menu ${isMobile && activeMenu ? 'menu-open' : ''}`} ref={menuRef}>
@@ -443,13 +466,11 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                   onChange={(e) => props.onThemeChange(e.target.value as TTheme)}
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <option value="light">Light</option>
-                  <option value="dark">Dark</option>
-                  <option value="neutral">Neutral</option>
-                  <option value="blueprint">Blueprint</option>
-                  <option value="pastel">Pastel</option>
-                  <option value="tron">✨ Tron Glow</option>
-                  <option value="tron-music">☝🏻 that, but with music</option>
+                  {themeOptions.map((themeOption) => (
+                    <option key={themeOption.id} value={themeOption.id}>
+                      {themeOption.label}
+                    </option>
+                  ))}
                 </SettingSelect>
               </div>
 

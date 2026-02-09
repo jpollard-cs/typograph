@@ -792,6 +792,7 @@ export function Shell() {
           availableTypes={doc.configuration?.nodeTypes || []}
           exportPlugins={pluginRegistry.getAllExportPlugins()}
           importPlugins={pluginRegistry.getAllImportPlugins()}
+          themePlugins={pluginRegistry.getAllThemePlugins()}
           onExport={(format) => void handlePluginExport(format)}
           onImport={(format, file) => void handlePluginImport(format, file)}
           theme={doc.theme}

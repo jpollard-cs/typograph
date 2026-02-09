@@ -1,5 +1,5 @@
 import type { TTypographConfig } from '../config'
-import type { TGraphDoc, TGraphState } from '../graphSchema'
+import type { TGraphDoc, TGraphState, TTheme } from '../graphSchema'
 
 /**
  * Plugin interface for exporting diagrams to different formats
@@ -67,4 +67,21 @@ export interface ICodeGeneratorPlugin {
 
   /** Generate code from the diagram */
   generate(doc: TGraphDoc): Promise<string>
+}
+
+/**
+ * Plugin interface for theme registration
+ */
+export interface IThemePlugin {
+  /** Theme identifier that maps to TTheme schema values */
+  id: TTheme
+
+  /** Human-readable label shown in UI dropdowns */
+  label: string
+
+  /** Description for docs/tooling */
+  description: string
+
+  /** Optional ordering hint for UI */
+  sortOrder?: number
 }
