@@ -203,6 +203,8 @@ export async function elkLayout(
     layoutOptions[ELK_OPTIONS.DIRECTION] = direction
     layoutOptions[ELK_OPTIONS.LAYER_SPACING] = String(layerSpacing)
     layoutOptions[ELK_OPTIONS.FIXED_ALIGNMENT] = 'BALANCED'
+    // Enable cycle breaking for cyclic graphs
+    layoutOptions['elk.layered.cycleBreaking.strategy'] = 'GREEDY'
   } else if (algorithm === 'tree' || algorithm === 'mrtree') {
     layoutOptions[ELK_OPTIONS.DIRECTION] = direction
     layoutOptions[ELK_OPTIONS.LAYER_SPACING] = String(layerSpacing)

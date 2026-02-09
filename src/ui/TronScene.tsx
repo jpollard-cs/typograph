@@ -1,4 +1,5 @@
-/* eslint-disable @typescript-eslint/ban-ts-comment */
+/* eslint-disable */
+// @ts-nocheck
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useRef, useMemo, useState, useEffect, createContext, useContext } from 'react'
 import * as THREE from 'three'

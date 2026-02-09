@@ -144,7 +144,7 @@ export function useDragGrouping({
       expansionState.current.startTime = null
       motionHistory.current = []
     },
-    [getRFNodes, setDragTargetGroupId, setDragLeavingGroupId, updateNode]
+    [getRFNodes]
   )
 
   const onNodeDrag = useCallback(
@@ -285,7 +285,14 @@ export function useDragGrouping({
 
       return allowResize
     },
-    [getRFNodes, getIntersectingNodes, setDragTargetGroupId, setDragLeavingGroupId, updateNode]
+    [
+      getRFNodes,
+      getIntersectingNodes,
+      setDragTargetGroupId,
+      setDragLeavingGroupId,
+      updateNode,
+      getAbsolutePosition,
+    ]
   )
 
   const onNodeDragStop = useCallback(

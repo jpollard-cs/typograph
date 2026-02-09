@@ -115,6 +115,8 @@ export default typescript.config(
       'build',
       'e2e/**',
       'playwright.config.ts',
+      'scripts/**',
+      'debug-*.ts',
     ],
   }
 )

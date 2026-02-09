@@ -11,6 +11,7 @@ export interface UseLayoutHandlersOptions {
     updates: { nodeId: string; x: number; y: number }[],
     edgeUpdates?: Record<string, { sourceHandle: string; targetHandle: string }>
   ) => void
+  visibleNodeIds?: Set<string>
   updateNode: (id: string, patch: Record<string, unknown>) => void
 }
 
@@ -26,6 +27,7 @@ export function useLayoutHandlers({
   doc,
   applyLayout,
   updateNode,
+  visibleNodeIds,
 }: UseLayoutHandlersOptions): UseLayoutHandlersReturn {
   const { fitView } = useReactFlow()
 
@@ -37,20 +39,29 @@ export function useLayoutHandlers({
       edgeRouting: 'ORTHOGONAL',
     }
 
-    const nodes = doc.nodes.map((n) => {
-      const dto = n.toDTO()
-      // Use DTO width/height if available (group nodes), else standard defaults
-      return {
-        ...dto,
-        width: dto.width || 180,
-        height: dto.height || 100,
-      }
-    })
-    const edges = doc.edges.map((e) => ({
-      id: e.id.toString(),
-      source: e.source,
-      target: e.target,
-    }))
+    const nodes = doc.nodes
+      .filter((n) => !visibleNodeIds || visibleNodeIds.has(String(n.id)))
+      .map((n) => {
+        const dto = n.toDTO()
+        // Use DTO width/height if available (group nodes), else standard defaults
+        return {
+          ...dto,
+          width: dto.width || 180,
+          height: dto.height || 100,
+        }
+      })
+
+    const edges = doc.edges
+      .filter(
+        (e) =>
+          (!visibleNodeIds || visibleNodeIds.has(e.source)) &&
+          (!visibleNodeIds || visibleNodeIds.has(e.target))
+      )
+      .map((e) => ({
+        id: e.id.toString(),
+        source: e.source,
+        target: e.target,
+      }))
 
     try {
       const { positions, edgeHandles } = await elkLayout(
@@ -87,7 +98,7 @@ export function useLayoutHandlers({
     } catch (err) {
       console.error('Layout failed:', err)
     }
-  }, [doc, applyLayout, updateNode, fitView])
+  }, [doc, applyLayout, updateNode, fitView, visibleNodeIds])
 
   const handleFitView = useCallback(() => {
     void fitView({ padding: 0.2 })

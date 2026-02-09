@@ -1,5 +1,7 @@
 import { useState, useCallback, useEffect } from 'react'
 
+import { getQuickActionTypes } from '../ui/utils/quickActionTypes'
+
 export interface NodeType {
   type: string
   label: string
@@ -8,6 +10,7 @@ export interface NodeType {
 
 export interface UseToolbarStateOptions {
   nodeTypes: NodeType[]
+  quickActionTypeIds?: string[]
   onAddNode: (type: string) => void
   selected?: boolean
 }
@@ -48,6 +51,7 @@ export interface UseToolbarStateReturn {
  */
 export function useToolbarState({
   nodeTypes,
+  quickActionTypeIds,
   onAddNode,
   selected,
 }: UseToolbarStateOptions): UseToolbarStateReturn {
@@ -64,7 +68,7 @@ export function useToolbarState({
     }
   }, [selected])
 
-  const quickTypes = nodeTypes.slice(0, 4)
+  const quickTypes = getQuickActionTypes(nodeTypes, quickActionTypeIds)
 
   const filteredTypes = filter
     ? nodeTypes.filter((t) => t.label.toLowerCase().includes(filter.toLowerCase()))

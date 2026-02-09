@@ -6,7 +6,7 @@ import { CycleDetectionPanel } from '../CycleDetectionPanel'
 import { GraphConstraintsPanel } from '../GraphConstraintsPanel'
 import { TypeManager } from '../TypeManager'
 import { INPUT_DEBOUNCE_DELAY } from './components/constants'
-import { EdgeEditor } from './components/EdgeEditor'
+import { EdgeEditor, type EditorEdge } from './components/EdgeEditor'
 import { NodeEditor } from './components/NodeEditor'
 import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
 import { isDAG } from '../utils/lineageUtils'
@@ -33,6 +33,7 @@ type Props = {
     icon?: string
   }) => void
   onDeleteType: (typeId: string) => void
+  onSetQuickActionTypes?: (typeIds: string[]) => void
   // Mobile panel mode control (optional for backwards compatibility)
   panelMode?: PanelMode
   onPanelModeChange?: (mode: PanelMode) => void
@@ -58,6 +59,7 @@ export function RightPanel({
   onEdgeChange,
   onAddType,
   onDeleteType,
+  onSetQuickActionTypes,
   panelMode,
   onPanelModeChange,
   desktopPanelMode,
@@ -241,6 +243,7 @@ export function RightPanel({
               setShowTypeManager(false)
             }}
             onDeleteType={onDeleteType}
+            onSetQuickActionTypes={onSetQuickActionTypes}
           />
         )}
 
@@ -292,7 +295,11 @@ export function RightPanel({
           )}
 
           {selectedEdge && (
-            <EdgeEditor key={selectedEdge.id} edge={selectedEdge as any} onChange={onEdgeChange} />
+            <EdgeEditor
+              key={selectedEdge.id}
+              edge={selectedEdge as unknown as EditorEdge}
+              onChange={onEdgeChange}
+            />
           )}
         </div>
       </div>
@@ -438,6 +445,7 @@ export function RightPanel({
                 setShowTypeManager(false)
               }}
               onDeleteType={onDeleteType}
+              onSetQuickActionTypes={onSetQuickActionTypes}
             />
           )}
 
@@ -492,7 +500,7 @@ export function RightPanel({
               <>
                 <EdgeEditor
                   key={selectedEdge.id}
-                  edge={selectedEdge as any}
+                  edge={selectedEdge as unknown as EditorEdge}
                   onChange={onEdgeChange}
                 />
                 <div className="panel-divider" />

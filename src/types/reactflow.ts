@@ -25,12 +25,14 @@ export interface BoxNodeData {
   onOpenDetails?: (id: string) => void
   onStartLinkMode?: (nodeId: string) => void
   onLinkModeTap?: (nodeId: string) => void
+  onAddReferencedNeighbor?: (nodeId: string) => void
   onToggleExpand?: (id: string, expanded: boolean) => void
 
   // Runtime-only UI state (NOT serialized)
   linkMode?: boolean
   isLinkModeFirstNode?: boolean
   availableTypes?: Array<{ type: string; label: string; icon?: string }>
+  quickActionTypeIds?: string[]
   mermaidTheme?: TMermaidTheme
   mermaidThemeVariables?: Record<string, string>
 

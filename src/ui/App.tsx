@@ -11,12 +11,20 @@ export default function App() {
     window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
   const forceLanding = new URLSearchParams(window.location.search).get('landing') === 'true'
 
-  console.log('App init:', { hasSavedDoc, isLocal, forceLanding, search: window.location.search })
-
   const [showLanding, setShowLanding] = useState((!hasSavedDoc && !isLocal) || forceLanding)
 
   if (showLanding) {
-    return <LandingPage onLaunch={() => setShowLanding(false)} />
+    return (
+      <LandingPage
+        onLaunch={() => {
+          // Clear landing param so reload doesn't force landing again
+          const url = new URL(window.location.href)
+          url.searchParams.delete('landing')
+          window.history.replaceState({}, '', url.toString())
+          setShowLanding(false)
+        }}
+      />
+    )
   }
 
   return (

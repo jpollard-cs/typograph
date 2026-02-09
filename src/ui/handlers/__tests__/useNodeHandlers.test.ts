@@ -13,6 +13,7 @@ vi.mock('@xyflow/react', async () => {
     ...actual,
     useReactFlow: () => ({
       screenToFlowPosition: (pos: { x: number; y: number }) => pos,
+      getIntersectingNodes: () => [],
     }),
   }
 })

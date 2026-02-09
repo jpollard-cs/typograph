@@ -1,4 +1,4 @@
-import { GraphDoc, TGraphDoc, TGraphEdge, DEFAULT_DOC } from './graphSchema'
+import { GraphDoc, TGraphDoc, TGraphEdge, TGraphEvent, DEFAULT_DOC } from './graphSchema'
 
 /**
  * Shape of edges during migration (before validation)
@@ -116,7 +116,7 @@ export function migrateToDoc(raw: unknown): TGraphDoc {
         nodes: rawSnapshot.nodes as TGraphDoc['snapshot']['nodes'],
         edges: migratedEdges as TGraphDoc['snapshot']['edges'],
       },
-      events: Array.isArray(raw.events) ? raw.events : [],
+      events: Array.isArray(raw.events) ? (raw.events as unknown as TGraphEvent[]) : [],
       configuration: {
         ...(isRecord(rawConfig) ? rawConfig : {}),
         nodeTypes: (isRecord(rawConfig) && Array.isArray(rawConfig.nodeTypes)

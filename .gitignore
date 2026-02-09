@@ -28,3 +28,10 @@ playwright-report/
 test-results/
 debug_log*.txt
 test_output*.txt
+
+# Generated files (can be regenerated)
+**/generated-architecture.json
+public/temp_arch.json
+lint_*.txt
+debug-*.ts
+scripts/debug-*.ts

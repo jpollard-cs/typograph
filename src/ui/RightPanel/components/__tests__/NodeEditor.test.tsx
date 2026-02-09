@@ -1,5 +1,5 @@
 import { render, screen, fireEvent } from '@testing-library/react'
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 import { NodeEditor } from '../NodeEditor'
 
@@ -32,6 +32,14 @@ const renderEditor = (node: TGraphNode) => {
 }
 
 describe('NodeEditor', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it("displays a read-only 'Group' type when the node type is 'group'", () => {
     const groupNode: TGraphNode = {
       ...baseNode,
@@ -122,5 +130,54 @@ describe('NodeEditor', () => {
         }),
       })
     )
+  })
+
+  it('shows referenced graph controls when node has graphId', () => {
+    const remoteRefNode: TGraphNode = {
+      ...baseNode,
+      data: {
+        ...baseNode.data,
+        graphId: 'remote-doc-1',
+      },
+    }
+
+    renderEditor(remoteRefNode)
+
+    expect(screen.getByText('Referenced Graph')).toBeInTheDocument()
+    expect(screen.getByText('remote-doc-1')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open Referenced Graph' })).toBeInTheDocument()
+  })
+
+  it('shows remote graph type as locked for referenced nodes', () => {
+    const remoteRefNode: TGraphNode = {
+      ...baseNode,
+      data: {
+        ...baseNode.data,
+        graphId: 'remote-doc-locked',
+      },
+    }
+
+    renderEditor(remoteRefNode)
+
+    expect(screen.getByText('Remote Graph')).toBeInTheDocument()
+    expect(screen.getByText('Locked')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+  })
+
+  it('navigates to referenced graph when open button is clicked', () => {
+    const assignSpy = vi.spyOn(window.location, 'assign').mockImplementation(() => {})
+    const remoteRefNode: TGraphNode = {
+      ...baseNode,
+      data: {
+        ...baseNode.data,
+        graphId: 'remote-doc-42',
+      },
+    }
+
+    renderEditor(remoteRefNode)
+    fireEvent.click(screen.getByRole('button', { name: 'Open Referenced Graph' }))
+
+    expect(assignSpy).toHaveBeenCalledTimes(1)
+    expect(assignSpy).toHaveBeenCalledWith(expect.stringContaining('doc=remote-doc-42'))
   })
 })

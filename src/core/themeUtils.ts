@@ -151,11 +151,13 @@ export const THEME_COLORS: Record<TTheme, ThemeColors> = {
     border: '#475569', // Slate 600
     accent: '#38bdf8', // Sky 400
     accentSoft: '#0c4a6e', // Sky 900
-    // Node text - always dark (blueprint nodes are light cards on dark canvas)
-    nodeInk: NODE_TEXT_COLORS.ink,
-    nodeMuted: NODE_TEXT_COLORS.muted,
+    // Node text - Blueprint uses light text on dark nodes
+    nodeInk: '#f8fafc', // Slate 50
+    nodeMuted: '#cbd5e1', // Slate 300
     nodeBg: '#334155', // Slate 700 - Lighter than canvas (#0f172a) and panel (#1e293b) for depth
     // Blueprint theme - light nodes that pop on dark canvas
+    // Actually, Blueprint uses styled cards. If nodeBg is dark, these "type colors" might be used for badges.
+    // Let's keep them as accent pops.
     agent: '#e0f2fe', // Sky 100
     service: '#fef3c7', // Amber 100
     tool: '#d1fae5', // Emerald 100
@@ -402,6 +404,10 @@ export function getMermaidThemeConfig(appTheme: TTheme): {
           textColor: '#f8fafc', // Slate 50
           mainBkg: '#1e293b',
           nodeBorder: '#10b981', // Teal border
+          // Critical: Ensure node text is light on dark background
+          primaryTextColor: '#f8fafc',
+          secondaryTextColor: '#cbd5e1',
+          tertiaryTextColor: '#cbd5e1',
         },
       }
     case 'neutral':

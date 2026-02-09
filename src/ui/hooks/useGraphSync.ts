@@ -21,6 +21,7 @@ interface UseGraphSyncProps {
   activeNodeDetails?: DomainNode | null
   onOpenDetails: (id: string) => void
   addNeighborWrapper: (type: string, sourceId: string, side?: string) => void
+  addReferencedNeighbor: (sourceId: string) => void
   deleteNodeWrapper: (id: string) => void
   handleStartLinkMode: (id: string) => void
   handleLinkModeTap: (id: string) => void
@@ -46,6 +47,7 @@ export function useGraphSync({
   removeEdge,
   onOpenDetails,
   addNeighborWrapper,
+  addReferencedNeighbor,
   deleteNodeWrapper,
   handleStartLinkMode,
   handleLinkModeTap,
@@ -158,6 +160,7 @@ export function useGraphSync({
           label: n.label,
           kind: n.type,
           description: n.data.description,
+          graphId: (dataDTO?.graphId as string) || undefined,
           bgColor: n.data.bgColor ?? typeDef?.style?.bgColor,
           bgOpacity: n.data.bgOpacity,
           textColor: n.data.textColor ?? typeDef?.style?.textColor,
@@ -172,10 +175,12 @@ export function useGraphSync({
           onOpenDetails,
           selectionCount: 0, // Simplified for now
           availableTypes: doc?.configuration?.nodeTypes || [],
+          quickActionTypeIds: doc?.configuration?.quickActionTypes || undefined,
           mermaidTheme: appearanceConfig.mermaidTheme,
           mermaidThemeVariables: appearanceConfig.mermaidThemeVariables,
           // Handlers
           addNeighbor: addNeighborWrapper,
+          onAddReferencedNeighbor: addReferencedNeighbor,
           onDeleteNode: deleteNodeWrapper,
           onStartLinkMode: handleStartLinkMode,
           onLinkModeTap: handleLinkModeTap,
@@ -206,6 +211,7 @@ export function useGraphSync({
       appearanceConfig,
       onOpenDetails,
       addNeighborWrapper,
+      addReferencedNeighbor,
       deleteNodeWrapper,
       handleStartLinkMode,
       handleLinkModeTap,
@@ -274,6 +280,83 @@ export function useGraphSync({
     [removeEdge, updateEdge]
   )
 
+  const stringArrayEqual = (a: unknown, b: unknown): boolean => {
+    const arrA = Array.isArray(a) ? (a as string[]) : []
+    const arrB = Array.isArray(b) ? (b as string[]) : []
+    if (arrA.length !== arrB.length) return false
+    for (let i = 0; i < arrA.length; i++) {
+      if (arrA[i] !== arrB[i]) return false
+    }
+    return true
+  }
+
+  const availableTypesEqual = (a: unknown, b: unknown): boolean => {
+    const arrA = Array.isArray(a) ? (a as Array<Record<string, unknown>>) : []
+    const arrB = Array.isArray(b) ? (b as Array<Record<string, unknown>>) : []
+    if (arrA.length !== arrB.length) return false
+
+    for (let i = 0; i < arrA.length; i++) {
+      const typeA = arrA[i]
+      const typeB = arrB[i]
+      if (!typeA || !typeB) return false
+      if (typeA.type !== typeB.type) return false
+      if (typeA.label !== typeB.label) return false
+      if (typeA.icon !== typeB.icon) return false
+    }
+
+    return true
+  }
+
+  // Helper: Deep compare nodes to avoid unnecessary updates
+  // We ignore callbacks in data and focus on visual properties
+  const nodesEqual = (a: AppNode, b: AppNode): boolean => {
+    if (a.id !== b.id) return false
+    if (a.type !== b.type) return false
+    // compare position (float tolerance not strictly needed as they are usually same numbers, but exact check is fine)
+    if (a.position.x !== b.position.x) return false
+    if (a.position.y !== b.position.y) return false
+    if (a.width !== b.width) return false
+    if (a.height !== b.height) return false
+    if (a.parentId !== b.parentId) return false
+    if (a.zIndex !== b.zIndex) return false
+    if (a.hidden !== b.hidden) return false
+    if (a.selected !== b.selected) return false
+    if (a.dragging !== b.dragging) return false
+
+    // Data Comparison - explicitly check visual fields
+    const d1 = a.data as Record<string, unknown>
+    const d2 = b.data as Record<string, unknown>
+
+    if (d1.label !== d2.label) return false
+    if (d1.kind !== d2.kind) return false
+    if (d1.description !== d2.description) return false
+    if (d1.graphId !== d2.graphId) return false
+    if (d1.bgColor !== d2.bgColor) return false
+    if (d1.bgOpacity !== d2.bgOpacity) return false
+    if (d1.textColor !== d2.textColor) return false
+    if (d1.borderColor !== d2.borderColor) return false
+    if (d1.contentBgColor !== d2.contentBgColor) return false
+    if (d1.isGroupSelected !== d2.isGroupSelected) return false
+    if (d1.isDragTarget !== d2.isDragTarget) return false
+    if (d1.isDragLeaving !== d2.isDragLeaving) return false
+    if (d1.nestingDepth !== d2.nestingDepth) return false
+
+    // Check lineage badge structure
+    const lb1 = d1.lineageBadge as { direction: string } | null
+    const lb2 = d2.lineageBadge as { direction: string } | null
+    if (lb1?.direction !== lb2?.direction) return false
+    if ((lb1 === null) !== (lb2 === null)) return false
+
+    // Link mode state - required for nodes to update when entering/exiting link mode
+    if (d1.linkMode !== d2.linkMode) return false
+    if (d1.isLinkModeFirstNode !== d2.isLinkModeFirstNode) return false
+    if (!stringArrayEqual(d1.quickActionTypeIds, d2.quickActionTypeIds)) return false
+    if (!availableTypesEqual(d1.availableTypes, d2.availableTypes)) return false
+
+    // Ignore callbacks (onDelete, etc) as they are recreated but functionally same
+    return true
+  }
+
   // Sync Domain -> RF
   useEffect(() => {
     if (!doc) return
@@ -325,7 +408,8 @@ export function useGraphSync({
 
       sortedDomainNodes.forEach((n) => visit(n))
 
-      return result.map((n: DomainNode) => {
+      // 1. Generate the CANDIDATE new list of nodes
+      const candidateNodes = result.map((n: DomainNode) => {
         const fresh = toRFNode(n)
         const ui = uiStateMap.get(fresh.id)
 
@@ -389,9 +473,27 @@ export function useGraphSync({
         }
         return fresh
       })
+
+      // 2. Optimization: Check if the list is actually different from currentNodes
+      if (candidateNodes.length === currentNodes.length) {
+        let hasChanges = false
+        for (let i = 0; i < candidateNodes.length; i++) {
+          if (!nodesEqual(candidateNodes[i], currentNodes[i])) {
+            hasChanges = true
+            break
+          }
+        }
+        if (!hasChanges) {
+          // console.log('[useGraphSync] Skipping node update - no visual changes')
+          return currentNodes // Return STRICT EQUAL reference to prevent rerender
+        }
+      }
+
+      return candidateNodes
     })
 
     setRFEdges((currentEdges) => {
+      // Similar logic for edges
       const uiStateMap = new Map(currentEdges.map((e) => [e.id, { selected: e.selected }]))
 
       return doc.edges.map((e) => {

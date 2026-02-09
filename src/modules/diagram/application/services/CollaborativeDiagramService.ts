@@ -36,6 +36,8 @@ type DomainEventListener = (event: { type: string; payload: unknown }) => void
 export interface CollaborativeDiagramServiceOptions {
   /** If true, push existing document state to repository on connect */
   migrateExistingState?: boolean
+  /** If true, clear repository before pushing state (replaces content) */
+  overwrite?: boolean
 }
 
 /**
@@ -74,8 +76,13 @@ export class CollaborativeDiagramService {
       this.handleRepositoryChange(change)
     })
 
-    if (options?.migrateExistingState) {
-      // Push existing document state to repository
+    if (options?.overwrite) {
+      // Clear existing state first (Replacement mode)
+      repository.clear()
+      this.pushStateToRepository()
+      repository.getUndoRedoManager().clear()
+    } else if (options?.migrateExistingState) {
+      // Push existing document state to repository (Initialization mode)
       this.pushStateToRepository()
       // Clear undo stack after migration
       repository.getUndoRedoManager().clear()
@@ -621,9 +628,9 @@ export class CollaborativeDiagramService {
     const result = this.document.updateConfiguration(
       config as import('../../domain/models/GraphDocument').GraphConfiguration
     )
-    if (this.repository) {
+    if (result.isSuccess() && this.repository) {
       this.repository.updateMetadata({
-        configuration: config as Record<string, unknown>,
+        configuration: this.document.configuration as Record<string, unknown>,
       })
     }
     if (result.isSuccess()) {
@@ -782,8 +789,11 @@ export class CollaborativeDiagramService {
     this.document.theme = metadata.theme as TTheme
     const config =
       metadata.configuration as import('../../domain/models/GraphDocument').GraphConfiguration
-    if (config && config.nodeTypes && config.nodeTypes.length > 0) {
-      this.document.configuration = config
+    if (config) {
+      this.document.configuration = {
+        ...(this.document.configuration || {}),
+        ...config,
+      }
     }
 
     if (snapshot.events) {

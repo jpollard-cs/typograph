@@ -224,6 +224,20 @@ export class YjsGraphRepository implements IGraphStateRepository {
     }, this.currentOrigin)
   }
 
+  clear(): void {
+    this.ydoc.transact(() => {
+      this.yNodes.clear()
+      this.yEdges.clear()
+      this.yEvents.delete(0, this.yEvents.length)
+      // Reset metadata to defaults (preserve ID/Version)
+      const id = this.yMeta.get('id')
+      const version = this.yMeta.get('version')
+      this.yMeta.clear()
+      if (id) this.yMeta.set('id', id)
+      if (version) this.yMeta.set('version', version)
+    }, this.currentOrigin)
+  }
+
   updateMetadata(patch: Partial<Omit<GraphMetadata, 'id' | 'version'>>): void {
     this.ydoc.transact(() => {
       if (patch.title !== undefined) this.yMeta.set('title', patch.title)
