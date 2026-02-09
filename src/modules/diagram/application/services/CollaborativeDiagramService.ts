@@ -36,6 +36,8 @@ type DomainEventListener = (event: { type: string; payload: unknown }) => void
 export interface CollaborativeDiagramServiceOptions {
   /** If true, push existing document state to repository on connect */
   migrateExistingState?: boolean
+  /** If true, clear repository before pushing state (replaces content) */
+  overwrite?: boolean
 }
 
 /**
@@ -74,8 +76,13 @@ export class CollaborativeDiagramService {
       this.handleRepositoryChange(change)
     })
 
-    if (options?.migrateExistingState) {
-      // Push existing document state to repository
+    if (options?.overwrite) {
+      // Clear existing state first (Replacement mode)
+      repository.clear()
+      this.pushStateToRepository()
+      repository.getUndoRedoManager().clear()
+    } else if (options?.migrateExistingState) {
+      // Push existing document state to repository (Initialization mode)
       this.pushStateToRepository()
       // Clear undo stack after migration
       repository.getUndoRedoManager().clear()
@@ -428,34 +435,88 @@ export class CollaborativeDiagramService {
       return Result.ok()
     }
 
+    const validatedUpdates: Array<{
+      nodeId: string
+      patch: {
+        label?: string
+        data?: unknown
+        position?: { x: number; y: number }
+        parentId?: string | null
+      }
+      dto: TGraphNode
+    }> = []
+
+    for (const update of updates) {
+      const existingDTO = this.repository.getNode(update.nodeId)
+      if (!existingDTO) {
+        return Result.fail(DomainErrors.nodeNotFound(update.nodeId))
+      }
+
+      const updatedDTO: TGraphNode = {
+        ...existingDTO,
+        label: update.patch.label ?? existingDTO.label,
+        data: update.patch.data
+          ? { ...existingDTO.data, ...(update.patch.data as object) }
+          : existingDTO.data,
+        position: update.patch.position ?? existingDTO.position,
+        parentId:
+          update.patch.parentId === null
+            ? undefined
+            : (update.patch.parentId ?? existingDTO.parentId),
+      }
+
+      const parsed = GraphNode.safeParse(updatedDTO)
+      if (!parsed.success) {
+        return Result.fail(DomainErrors.internalError(parsed.error.message))
+      }
+
+      validatedUpdates.push({ nodeId: update.nodeId, patch: update.patch, dto: parsed.data })
+    }
+
     // Batch all repository updates in a single transaction
     this.repository.batch(() => {
-      for (const update of updates) {
-        const existingDTO = this.repository!.getNode(update.nodeId)
-        if (!existingDTO) {
-          console.warn(`[batchUpdateNodes] Node not found: ${update.nodeId}`)
-          continue
-        }
+      validatedUpdates.forEach((update) => {
+        this.repository!.saveNode(update.dto)
+      })
+    })
 
-        const updatedDTO: TGraphNode = {
-          ...existingDTO,
-          label: update.patch.label ?? existingDTO.label,
-          data: update.patch.data
-            ? { ...existingDTO.data, ...(update.patch.data as object) }
-            : existingDTO.data,
-          position: update.patch.position ?? existingDTO.position,
-          parentId:
-            update.patch.parentId === null
-              ? undefined
-              : (update.patch.parentId ?? existingDTO.parentId),
-        }
+    validatedUpdates.forEach((update) => {
+      if (update.patch.label !== undefined) {
+        const event = EventFactory.nodeLabelUpdated(update.nodeId, update.patch.label)
+        this.emitDomainEvent('NODE_LABEL_UPDATED', {
+          nodeId: update.nodeId,
+          label: update.patch.label,
+        })
+        this.document.recordEvent(event)
+      }
 
-        const result = GraphNode.safeParse(updatedDTO)
-        if (result.success) {
-          this.repository!.saveNode(result.data)
-        } else {
-          console.warn(`[batchUpdateNodes] Validation failed for ${update.nodeId}:`, result.error)
+      if (update.patch.data) {
+        const event = EventFactory.nodeDataUpdated(update.nodeId, update.patch.data)
+        this.emitDomainEvent('NODE_DATA_UPDATED', {
+          nodeId: update.nodeId,
+          data: update.patch.data,
+        })
+        this.document.recordEvent(event)
+      }
+
+      if (update.patch.position) {
+        const position = Position.create(update.patch.position.x, update.patch.position.y)
+        if (position.isSuccess()) {
+          const event = EventFactory.nodeMoved(update.nodeId, position.getValue())
+          this.emitDomainEvent('NODE_MOVED', {
+            nodeId: update.nodeId,
+            position: update.patch.position,
+          })
+          this.document.recordEvent(event)
+          this.repository!.saveEvent(event)
         }
+      }
+
+      if (update.patch.parentId !== undefined) {
+        this.emitDomainEvent('NODE_PARENT_UPDATED', {
+          nodeId: update.nodeId,
+          parentId: update.patch.parentId,
+        })
       }
     })
 
@@ -526,30 +587,41 @@ export class CollaborativeDiagramService {
       return Result.fail(DomainErrors.internalError(validatedGroup.error.message))
     }
 
+    const validatedChildren: Array<{
+      nodeId: string
+      position: { x: number; y: number }
+      dto: TGraphNode
+    }> = []
+
+    for (const child of childUpdates) {
+      const existingDTO = this.repository.getNode(child.nodeId)
+      if (!existingDTO) {
+        return Result.fail(DomainErrors.nodeNotFound(child.nodeId))
+      }
+
+      const updatedDTO: TGraphNode = {
+        ...existingDTO,
+        parentId: groupProps.id,
+        position: child.position,
+      }
+
+      const parsed = GraphNode.safeParse(updatedDTO)
+      if (!parsed.success) {
+        return Result.fail(DomainErrors.internalError(parsed.error.message))
+      }
+
+      validatedChildren.push({ nodeId: child.nodeId, position: child.position, dto: parsed.data })
+    }
+
     // Batch ALL operations: group creation + child updates
     this.repository.batch(() => {
       // 1. Create the group node
       this.repository!.saveNode(validatedGroup.data)
 
       // 2. Update all children with new parentId and position
-      for (const child of childUpdates) {
-        const existingDTO = this.repository!.getNode(child.nodeId)
-        if (!existingDTO) {
-          console.warn(`[createGroupWithChildren] Child not found: ${child.nodeId}`)
-          continue
-        }
-
-        const updatedDTO: TGraphNode = {
-          ...existingDTO,
-          parentId: groupProps.id,
-          position: child.position,
-        }
-
-        const result = GraphNode.safeParse(updatedDTO)
-        if (result.success) {
-          this.repository!.saveNode(result.data)
-        }
-      }
+      validatedChildren.forEach((child) => {
+        this.repository!.saveNode(child.dto)
+      })
     })
 
     // Single sync and notify after ALL changes
@@ -560,6 +632,18 @@ export class CollaborativeDiagramService {
     this.emitDomainEvent('NODE_CREATED', { node: groupDTO })
     this.document.recordEvent(event)
     this.repository.saveEvent(event)
+
+    validatedChildren.forEach((child) => {
+      this.emitDomainEvent('NODE_PARENT_UPDATED', { nodeId: child.nodeId, parentId: groupProps.id })
+
+      const position = Position.create(child.position.x, child.position.y)
+      if (position.isSuccess()) {
+        const moved = EventFactory.nodeMoved(child.nodeId, position.getValue())
+        this.emitDomainEvent('NODE_MOVED', { nodeId: child.nodeId, position: child.position })
+        this.document.recordEvent(moved)
+        this.repository!.saveEvent(moved)
+      }
+    })
 
     this.notify()
     return Result.ok()
@@ -786,9 +870,9 @@ export class CollaborativeDiagramService {
     const result = this.document.updateConfiguration(
       config as import('../../domain/models/GraphDocument').GraphConfiguration
     )
-    if (this.repository) {
+    if (result.isSuccess() && this.repository) {
       this.repository.updateMetadata({
-        configuration: config as Record<string, unknown>,
+        configuration: this.document.configuration as Record<string, unknown>,
       })
     }
     if (result.isSuccess()) {
@@ -947,8 +1031,11 @@ export class CollaborativeDiagramService {
     this.document.theme = metadata.theme as TTheme
     const config =
       metadata.configuration as import('../../domain/models/GraphDocument').GraphConfiguration
-    if (config && config.nodeTypes && config.nodeTypes.length > 0) {
-      this.document.configuration = config
+    if (config) {
+      this.document.configuration = {
+        ...(this.document.configuration || {}),
+        ...config,
+      }
     }
 
     if (snapshot.events) {

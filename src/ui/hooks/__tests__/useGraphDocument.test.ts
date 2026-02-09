@@ -1,6 +1,7 @@
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
+import { GraphDocument } from '../../../modules/diagram/domain/models/GraphDocument'
 import { useGraphDocument } from '../useGraphDocument'
 
 // Use vi.hoisted to define mocks that can be referenced in vi.mock
@@ -52,6 +53,11 @@ const { MockYjsGraphRepository } = vi.hoisted(() => {
 
     removeEdge(id: string) {
       this.edges.delete(id)
+    }
+
+    clear() {
+      this.nodes.clear()
+      this.edges.clear()
     }
 
     updateMetadata() {}
@@ -205,6 +211,28 @@ describe('useGraphDocument hook', () => {
     expect(typeof result.current.replaceDocument).toBe('function')
   })
 
+  it('disposes the previous service when replacing the document', async () => {
+    const { result } = renderHook(() => useGraphDocument())
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false)
+      expect(result.current.service).not.toBeNull()
+    })
+
+    const previousService = result.current.service!
+    const disposeSpy = vi.spyOn(previousService, 'dispose')
+
+    const created = GraphDocument.create({ title: 'Replaced Document' })
+    expect(created.isSuccess()).toBe(true)
+
+    let success = false
+    await act(async () => {
+      success = await result.current.replaceDocument(created.getValue())
+    })
+    expect(success).toBe(true)
+    expect(disposeSpy).toHaveBeenCalledTimes(1)
+  })
+
   it('should have purgeAndReset method that deletes and creates fresh document', async () => {
     const { result } = renderHook(() => useGraphDocument())
 
@@ -215,5 +243,29 @@ describe('useGraphDocument hook', () => {
     // Verify purgeAndReset method exists
     expect(result.current.purgeAndReset).toBeDefined()
     expect(typeof result.current.purgeAndReset).toBe('function')
+  })
+
+  it('disposes active service and repository during purgeAndReset', async () => {
+    const { result } = renderHook(() => useGraphDocument())
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false)
+      expect(result.current.service).not.toBeNull()
+    })
+
+    const activeService = result.current.service!
+    const activeRepo = activeService.getRepository() as { dispose: () => void } | null
+    expect(activeRepo).not.toBeNull()
+
+    const serviceDisposeSpy = vi.spyOn(activeService, 'dispose')
+    const repoDisposeSpy = vi.spyOn(activeRepo!, 'dispose')
+
+    let success = false
+    await act(async () => {
+      success = await result.current.purgeAndReset()
+    })
+    expect(success).toBe(true)
+    expect(serviceDisposeSpy).toHaveBeenCalledTimes(1)
+    expect(repoDisposeSpy).toHaveBeenCalledTimes(1)
   })
 })

@@ -8,7 +8,7 @@ export function emptyState(): TGraphState {
 
 export function applyEvent(state: TGraphState, ev: TGraphEvent): TGraphState {
   // Cast payload to Record for dynamic property access (event payloads vary by op type)
-  const payload = ev.payload as Record<string, any>
+  const payload = ev.payload as Record<string, unknown>
 
   return produce(state, (draft) => {
     switch (ev.op) {
@@ -18,20 +18,22 @@ export function applyEvent(state: TGraphState, ev: TGraphEvent): TGraphState {
       }
       case 'update_node': {
         const { id, patch } = payload
-        const n = draft.nodes.find((n) => n.id === id)
-        if (n) Object.assign(n, patch)
+        const n = draft.nodes.find((n) => n.id === (id as string))
+        if (n) Object.assign(n, patch as Partial<TGraphNode>)
         break
       }
       case 'move_node': {
         const { id, position } = payload
-        const n = draft.nodes.find((n) => n.id === id)
-        if (n) n.position = position
+        const n = draft.nodes.find((n) => n.id === (id as string))
+        if (n) n.position = position as { x: number; y: number }
         break
       }
       case 'remove_node': {
         const { id } = payload
-        draft.nodes = draft.nodes.filter((n) => n.id !== id)
-        draft.edges = draft.edges.filter((e) => e.source !== id && e.target !== id)
+        draft.nodes = draft.nodes.filter((n) => n.id !== (id as string))
+        draft.edges = draft.edges.filter(
+          (e) => e.source !== (id as string) && e.target !== (id as string)
+        )
         break
       }
       case 'add_edge': {
@@ -40,13 +42,13 @@ export function applyEvent(state: TGraphState, ev: TGraphEvent): TGraphState {
       }
       case 'remove_edge': {
         const { id } = payload
-        draft.edges = draft.edges.filter((e) => e.id !== id)
+        draft.edges = draft.edges.filter((e) => e.id !== (id as string))
         break
       }
       case 'update_edge': {
         const { id, patch } = payload
-        const e = draft.edges.find((e) => e.id === id)
-        if (e) Object.assign(e, patch)
+        const e = draft.edges.find((e) => e.id === (id as string))
+        if (e) Object.assign(e, patch as Partial<TGraphEdge>)
         break
       }
       case 'bulk_update_positions': {

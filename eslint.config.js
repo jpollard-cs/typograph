@@ -116,6 +116,8 @@ export default typescript.config(
       'e2e/**',
       'playwright-report/**',
       'playwright.config.ts',
+      'scripts/**',
+      'debug-*.ts',
     ],
   }
 )

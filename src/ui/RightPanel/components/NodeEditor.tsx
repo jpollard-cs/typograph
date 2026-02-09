@@ -13,6 +13,7 @@ interface EditorNodeData {
   kind?: string
   label?: string
   description?: string
+  graphId?: string
   bgColor?: string
   textColor?: string
   customBgColor?: string
@@ -85,6 +86,7 @@ export function NodeEditor({
 
   const allTypes = doc.configuration?.nodeTypes || []
   const typeDef = allTypes.find((t) => t.type === node.data.kind)
+  const isReferencedGraphNode = Boolean(node.data.graphId)
 
   // Check if node has custom colors (not inherited from type)
   // Use customBgColor/customTextColor which are the raw values from node.data (before fallback)
@@ -185,6 +187,13 @@ export function NodeEditor({
     })
   }, [node.id, onChange])
 
+  const handleOpenReferencedGraph = useCallback(() => {
+    if (!node.data.graphId) return
+    const url = new URL(window.location.href)
+    url.searchParams.set('doc', node.data.graphId)
+    window.location.assign(url.toString())
+  }, [node.data.graphId])
+
   return (
     <div className="editor">
       <div className="form-group">
@@ -192,10 +201,32 @@ export function NodeEditor({
         <code>{node.id}</code>
       </div>
 
+      {node.data.graphId && (
+        <div className="form-group reference-node-group">
+          <label>Referenced Graph</label>
+          <code>{node.data.graphId}</code>
+          <button
+            className="btn-lineage btn-open-reference"
+            onClick={handleOpenReferencedGraph}
+            title="Open referenced graph"
+          >
+            Open Referenced Graph
+          </button>
+        </div>
+      )}
+
       <div className="form-group">
         <label>Type</label>
         {node.type === 'group' ? (
           <div className="readonly-field">Group</div>
+        ) : isReferencedGraphNode ? (
+          <>
+            <div className="readonly-field remote-graph-type">
+              <span>Remote Graph</span>
+              <span className="readonly-lock">Locked</span>
+            </div>
+            <div className="field-hint">Reference node type is managed automatically.</div>
+          </>
         ) : (
           <select className="input-field" value={node.data.kind} onChange={handleTypeChange}>
             {allTypes.map((t) => (
@@ -356,6 +387,26 @@ export function NodeEditor({
           color: var(--ink, #333);
           font-size: 14px;
         }
+        .remote-graph-type {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          border-color: #047857;
+          background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(5, 150, 105, 0.08));
+          color: #065f46;
+        }
+        .readonly-lock {
+          font-size: 11px;
+          font-weight: 700;
+          letter-spacing: 0.04em;
+          text-transform: uppercase;
+          color: #047857;
+        }
+        .field-hint {
+          margin-top: 6px;
+          font-size: 11px;
+          color: var(--text-muted, #666);
+        }
         .custom-indicator {
           margin-left: 4px;
           font-size: 10px;
@@ -468,6 +519,23 @@ export function NodeEditor({
           font-size: 11px;
           color: var(--warning, #f59e0b);
           font-style: italic;
+        }
+        .reference-node-group {
+          gap: 8px;
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+        }
+        .btn-open-reference {
+          width: 100%;
+          background: linear-gradient(135deg, #047857, #059669);
+          border-color: #047857;
+          color: #ecfdf5;
+        }
+        .btn-open-reference:hover:not(:disabled) {
+          background: linear-gradient(135deg, #065f46, #047857);
+          border-color: #065f46;
+          color: #ecfdf5;
         }
       `}</style>
     </div>

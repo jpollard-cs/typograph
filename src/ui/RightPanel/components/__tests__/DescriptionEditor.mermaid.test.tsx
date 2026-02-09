@@ -17,24 +17,6 @@ vi.mock('../../../MermaidDiagram', () => ({
   )),
 }))
 
-// Mock themeUtils to control return values
-vi.mock('../../../core/themeUtils', () => ({
-  getMermaidThemeConfig: (theme: string) => {
-    if (theme === 'pastel') {
-      return {
-        theme: 'base',
-        darkMode: false,
-        themeVariables: {
-          primaryColor: '#ffffff', // Expected Pastel White
-          actorBkg: '#ffffff',
-        },
-      }
-    }
-    return { theme: 'default', darkMode: false, themeVariables: {} }
-  },
-  INPUT_DEBOUNCE_DELAY: 0,
-}))
-
 describe('DescriptionEditor Mermaid Integration', () => {
   const mockDoc: TGraphDoc = {
     kind: 'orchestrator.graph',
@@ -62,11 +44,11 @@ describe('DescriptionEditor Mermaid Integration', () => {
     // Parse the data attribute
     const variables = JSON.parse(mock.getAttribute('data-theme-variables') || '{}')
 
-    // Assert that the specific Pastel overrides are present
+    // Pastel Mermaid styling uses tinted node/actor backgrounds.
     expect(variables).toEqual(
       expect.objectContaining({
-        primaryColor: '#ffffff',
-        actorBkg: '#ffffff',
+        primaryColor: '#e3f2fd',
+        actorBkg: '#e3f2fd',
       })
     )
 

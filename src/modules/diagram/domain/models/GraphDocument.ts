@@ -15,6 +15,7 @@ import type { IGraphStateRepository, RepositoryChange } from '../repositories/IG
 
 export interface GraphConfiguration {
   nodeTypes?: NonNullable<NonNullable<TGraphDoc['configuration']>['nodeTypes']>
+  quickActionTypes?: NonNullable<NonNullable<TGraphDoc['configuration']>['quickActionTypes']>
   appearance?: NonNullable<NonNullable<TGraphDoc['configuration']>['appearance']>
   layout?: NonNullable<NonNullable<TGraphDoc['configuration']>['layout']>
   constraints?: GraphConstraints

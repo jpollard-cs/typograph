@@ -1,7 +1,8 @@
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
 
-import { getDefaultDocWithLayout, TTheme, TGraphDoc } from '../../core/graphSchema'
+import { getDefaultDocWithLayout, TTheme, TGraphDoc, DEFAULT_DOC } from '../../core/graphSchema'
 import { CollaborativeDiagramService } from '../../modules/diagram/application/services/CollaborativeDiagramService'
+import { documentRegistry } from '../../modules/diagram/application/services/DocumentRegistryService'
 import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
 import { DomainError } from '../../modules/diagram/domain/shared/DomainError'
 import { formatDomainError } from '../../modules/diagram/domain/shared/formatDomainError'
@@ -55,7 +56,28 @@ export function useGraphDocument() {
 
   const container = useRef(Container.getInstance())
   const serviceRef = useRef<CollaborativeDiagramService | null>(null)
+  const repoRef = useRef<YjsGraphRepository | null>(null)
+  const serviceSubscriptionRef = useRef<(() => void) | null>(null)
+  const isMountedRef = useRef(false)
   const isInitializedRef = useRef(false)
+  const docIdRef = useRef('typograph-main')
+  const registryTouchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const scheduleRegistryTouch = useCallback(() => {
+    if (isTestEnvironment()) return
+    const docId = docIdRef.current
+    if (!docId) return
+    if (registryTouchTimeout.current) {
+      clearTimeout(registryTouchTimeout.current)
+    }
+    registryTouchTimeout.current = setTimeout(() => {
+      const title = serviceRef.current?.getDomainDocument()?.title
+      documentRegistry.update(docId, {
+        lastModified: Date.now(),
+        ...(title ? { title } : {}),
+      })
+    }, 1500)
+  }, [])
 
   // Helper to handle Result and set error state
   const handleResult = useCallback(<T>(result: Result<T, DomainError>): boolean => {
@@ -67,36 +89,73 @@ export function useGraphDocument() {
     return true
   }, [])
 
+  const unsubscribeService = useCallback(() => {
+    if (serviceSubscriptionRef.current) {
+      serviceSubscriptionRef.current()
+      serviceSubscriptionRef.current = null
+    }
+  }, [])
+
+  const disposeCurrentService = useCallback(() => {
+    unsubscribeService()
+    if (serviceRef.current) {
+      serviceRef.current.dispose()
+      serviceRef.current = null
+    }
+  }, [unsubscribeService])
+
+  const bindService = useCallback(
+    (nextService: CollaborativeDiagramService) => {
+      unsubscribeService()
+      container.current.setDiagramService(nextService)
+      serviceRef.current = nextService
+      setService(nextService)
+      serviceSubscriptionRef.current = nextService.subscribe(() => {
+        if (isMountedRef.current) {
+          setVersion((v) => v + 1)
+        }
+        scheduleRegistryTouch()
+      })
+    },
+    [scheduleRegistryTouch, unsubscribeService]
+  )
+
   useEffect(() => {
     // Prevent double initialization in React 18 StrictMode
     if (isInitializedRef.current) return
     isInitializedRef.current = true
-
-    let isMounted = true
-    let currentService: CollaborativeDiagramService | null = null
-    let currentRepo: YjsGraphRepository | null = null
+    isMountedRef.current = true
 
     const loadGraph = async () => {
       try {
         setIsLoading(true)
 
+        // Get Document ID from URL or default
+        let docId = 'typograph-main'
+        if (typeof window !== 'undefined') {
+          const params = new URLSearchParams(window.location.search)
+          const idParam = params.get('doc')
+          if (idParam) docId = idParam
+        }
+
+        // Test environment override
+        if (isTestEnvironment()) {
+          docId = `typograph-test-${Date.now()}-${Math.random().toString(36).slice(2)}`
+        }
+        docIdRef.current = docId
+
         // Create Yjs repository
         // In test environments, we still use IndexedDB via fake-indexeddb
         const repo = new YjsGraphRepository(!isTestEnvironment())
-        currentRepo = repo
-
-        // Generate unique ID for tests to avoid state pollution between tests
-        const docId = isTestEnvironment()
-          ? `typograph-test-${Date.now()}-${Math.random().toString(36).slice(2)}`
-          : 'typograph-main'
 
         await repo.initialize(docId)
 
         // Check if unmounted during async operation
-        if (!isMounted) {
+        if (!isMountedRef.current) {
           repo.dispose()
           return
         }
+        repoRef.current = repo
 
         // Check if repository has existing data
         const snapshot = repo.getSnapshot()
@@ -107,19 +166,52 @@ export function useGraphDocument() {
         if (hasExistingData) {
           // Load configuration from metadata or fallback to default
           const metadata = repo.getMetadata()
-          let configuration: TGraphDoc['configuration'] =
-            metadata.configuration as TGraphDoc['configuration']
-          if (!configuration || !configuration.nodeTypes) {
+          let configuration: TGraphDoc['configuration'] | undefined = metadata.configuration as
+            | TGraphDoc['configuration']
+            | undefined
+          if (!configuration || !configuration.nodeTypes || configuration.nodeTypes.length === 0) {
             const defaultDoc = await getDefaultDocWithLayout()
-            configuration = defaultDoc.configuration
+            const defaultConfiguration = defaultDoc.configuration ?? DEFAULT_DOC.configuration
+            if (!defaultConfiguration || !defaultConfiguration.nodeTypes) {
+              throw new Error('Default configuration missing node types')
+            }
+            configuration = {
+              ...defaultConfiguration,
+              ...configuration,
+              nodeTypes:
+                configuration?.nodeTypes && configuration.nodeTypes.length > 0
+                  ? configuration.nodeTypes
+                  : defaultConfiguration.nodeTypes,
+              quickActionTypes:
+                configuration?.quickActionTypes ?? defaultConfiguration.quickActionTypes,
+            }
+
+            // Repair stale/partial metadata so future loads are consistent.
+            repo.updateMetadata({ configuration: configuration as Record<string, unknown> })
           }
 
           // Create document and sync from repository
+          const existingInfo = !isTestEnvironment() ? documentRegistry.get(docId) : undefined
           const createResult = GraphDocument.create({
-            title: repo.getMetadata().title || 'Untitled',
+            title: repo.getMetadata().title || existingInfo?.title || 'Untitled',
             configuration,
           })
           doc = createResult.getValue()
+
+          // Register in registry if missing (Discovery/Import case)
+          if (!isTestEnvironment()) {
+            const existingInfo = documentRegistry.get(docId)
+            if (!existingInfo) {
+              documentRegistry.register({
+                id: docId,
+                title: doc.title,
+                lastModified: Date.now(),
+              })
+            } else {
+              // Sync cached metadata
+              documentRegistry.update(docId, { title: doc.title, lastModified: Date.now() })
+            }
+          }
         } else if (isEmbeddedMode()) {
           // Load from embedded data
           const embeddedDoc = getEmbeddedDiagram()
@@ -131,45 +223,53 @@ export function useGraphDocument() {
             doc = GraphDocumentMapper.toDomain(defaultDTO)
           }
         } else {
-          // Create default document with demo nodes
+          // Create default document with simple setup
           const defaultDTO = await getDefaultDocWithLayout()
-          doc = GraphDocumentMapper.toDomain(defaultDTO)
+          const existingInfo = !isTestEnvironment() ? documentRegistry.get(docId) : undefined
+          const seededDTO = {
+            ...defaultDTO,
+            title: existingInfo?.title ?? defaultDTO.title,
+          }
+          doc = GraphDocumentMapper.toDomain(seededDTO)
+
+          // Auto-register new/default doc
+          if (!isTestEnvironment()) {
+            const existingInfo = documentRegistry.get(docId)
+            if (!existingInfo) {
+              documentRegistry.register({
+                id: docId,
+                title: doc.title,
+                lastModified: Date.now(),
+              })
+            } else {
+              documentRegistry.update(docId, { title: doc.title, lastModified: Date.now() })
+            }
+          }
         }
 
         // Check if unmounted during async operation
-        if (!isMounted) {
+        if (!isMountedRef.current) {
           repo.dispose()
           return
         }
 
         // Create collaborative service (handles repository connection internally)
         const newService = new CollaborativeDiagramService(doc)
-        currentService = newService
         newService.connect(repo, { migrateExistingState: !hasExistingData })
 
         // Check if unmounted during async operation
-        if (!isMounted) {
+        if (!isMountedRef.current) {
           newService.dispose()
           repo.dispose()
           return
         }
 
-        // Register in container
-        container.current.setDiagramService(newService)
-        serviceRef.current = newService
-        setService(newService)
-
-        // Subscribe to service changes
-        newService.subscribe(() => {
-          if (isMounted) {
-            setVersion((v) => v + 1)
-          }
-        })
+        bindService(newService)
 
         setIsLoading(false)
       } catch (err) {
         console.error('Failed to load graph:', err)
-        if (isMounted) {
+        if (isMountedRef.current) {
           setError(err instanceof Error ? err.message : 'Failed to load graph')
           setIsLoading(false)
         }
@@ -180,12 +280,18 @@ export function useGraphDocument() {
 
     // Cleanup on unmount
     return () => {
-      isMounted = false
+      isMountedRef.current = false
       isInitializedRef.current = false
-      currentService?.dispose()
-      currentRepo?.dispose()
+      disposeCurrentService()
+      if (repoRef.current) {
+        repoRef.current.dispose()
+        repoRef.current = null
+      }
+      if (registryTouchTimeout.current) {
+        clearTimeout(registryTouchTimeout.current)
+      }
     }
-  }, []) // Empty deps - only run once on mount
+  }, [bindService, disposeCurrentService]) // Empty lifecycle guarded by isInitializedRef
 
   // Expose service for E2E coverage and debugging
   useEffect(() => {
@@ -196,7 +302,10 @@ export function useGraphDocument() {
   }, [service])
 
   // Get domain document for backward compatibility
-  const doc = service?.getDomainDocument() ?? null
+  // Memoize to prevent infinite loops in consumers (like Shell) that depend on doc reference
+  const doc = useMemo(() => {
+    return service?.getDomainDocument() ?? null
+  }, [service])
 
   const addNode = useCallback(
     (nodeProps: {
@@ -302,6 +411,12 @@ export function useGraphDocument() {
     (title: string): void => {
       if (!service) return
       service.updateTitle(title)
+      if (!isTestEnvironment()) {
+        const docId = docIdRef.current
+        if (docId) {
+          documentRegistry.update(docId, { title, lastModified: Date.now() })
+        }
+      }
     },
     [service]
   )
@@ -402,35 +517,35 @@ export function useGraphDocument() {
   )
 
   const replaceDocument = useCallback(
-    (newDoc: GraphDocument): Promise<boolean> => {
-      if (!service) return Promise.resolve(false)
+    async (newDoc: GraphDocument): Promise<boolean> => {
+      const currentService = serviceRef.current
+      if (!currentService) return false
 
       setIsSaving(true)
       setError(null)
 
-      // Get existing repository from current service
-      const repo = service.getRepository()
+      // Keep current repository (same doc id), replace content atomically.
+      const repo = currentService.getRepository()
       if (!repo) {
         setError('No repository connected')
         setIsSaving(false)
-        return Promise.resolve(false)
+        return false
       }
 
-      // Create new service with the new document
+      disposeCurrentService()
       const newService = new CollaborativeDiagramService(newDoc)
-      newService.connect(repo, { migrateExistingState: true })
+      newService.connect(repo, { overwrite: true })
+      bindService(newService)
 
-      container.current.setDiagramService(newService)
-      setService(newService)
-
-      newService.subscribe(() => {
-        setVersion((v) => v + 1)
-      })
+      if (!isTestEnvironment()) {
+        const docId = docIdRef.current
+        documentRegistry.update(docId, { title: newDoc.title, lastModified: Date.now() })
+      }
 
       setIsSaving(false)
-      return Promise.resolve(true)
+      return true
     },
-    [service]
+    [bindService, disposeCurrentService]
   )
 
   const purgeAndReset = useCallback(async (): Promise<boolean> => {
@@ -439,23 +554,27 @@ export function useGraphDocument() {
 
     try {
       // Dispose old service and repo
-      service?.dispose()
+      disposeCurrentService()
+      if (repoRef.current) {
+        repoRef.current.dispose()
+        repoRef.current = null
+      }
 
       // Delete the IndexedDB database to truly clear all data
-      const dbName = 'typograph-main'
+      const dbName = docIdRef.current || 'typograph-main'
       await new Promise<void>((resolve, reject) => {
         const deleteRequest = indexedDB.deleteDatabase(dbName)
         deleteRequest.onsuccess = () => resolve()
         deleteRequest.onerror = () => reject(new Error(String(deleteRequest.error)))
         deleteRequest.onblocked = () => {
-          console.warn('IndexedDB delete blocked - database in use')
-          resolve() // Continue anyway
+          reject(new Error('IndexedDB delete blocked - database in use'))
         }
       })
 
       // Create fresh repo with the SAME ID (now the DB is cleared)
       const repo = new YjsGraphRepository(true)
       await repo.initialize(dbName)
+      repoRef.current = repo
 
       // Create a fresh default document
       const defaultDTO = await getDefaultDocWithLayout()
@@ -464,13 +583,20 @@ export function useGraphDocument() {
       const newService = new CollaborativeDiagramService(defaultDoc)
       newService.connect(repo, { migrateExistingState: true })
 
-      container.current.setDiagramService(newService)
-      serviceRef.current = newService
-      setService(newService)
+      bindService(newService)
 
-      newService.subscribe(() => {
-        setVersion((v) => v + 1)
-      })
+      if (!isTestEnvironment()) {
+        const existingInfo = documentRegistry.get(dbName)
+        if (!existingInfo) {
+          documentRegistry.register({
+            id: dbName,
+            title: defaultDoc.title,
+            lastModified: Date.now(),
+          })
+        } else {
+          documentRegistry.update(dbName, { title: defaultDoc.title, lastModified: Date.now() })
+        }
+      }
 
       setIsSaving(false)
       return true
@@ -480,7 +606,7 @@ export function useGraphDocument() {
       setIsSaving(false)
       return false
     }
-  }, [service])
+  }, [bindService, disposeCurrentService])
 
   return {
     doc,

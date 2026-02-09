@@ -204,6 +204,8 @@ export async function elkLayout(
     layoutOptions[ELK_OPTIONS.LAYER_SPACING] = String(layerSpacing)
     layoutOptions[ELK_OPTIONS.FIXED_ALIGNMENT] = 'BALANCED'
     layoutOptions['org.eclipse.elk.hierarchyHandling'] = 'INCLUDE_CHILDREN'
+    // Enable cycle breaking for cyclic graphs
+    layoutOptions['elk.layered.cycleBreaking.strategy'] = 'GREEDY'
   } else if (algorithm === 'tree' || algorithm === 'mrtree') {
     layoutOptions[ELK_OPTIONS.DIRECTION] = direction
     layoutOptions[ELK_OPTIONS.LAYER_SPACING] = String(layerSpacing)

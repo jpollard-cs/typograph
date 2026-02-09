@@ -1,5 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 
+import { getQuickActionTypes } from './utils/quickActionTypes'
+
 interface NodeType {
   type: string
   label: string
@@ -8,10 +10,12 @@ interface NodeType {
 
 interface Props {
   nodeTypes: NodeType[]
+  quickActionTypeIds?: string[]
   onAddNode: (type: string) => void
   onDeleteSelected?: () => void
   onConnect?: () => void
   onConnectSelected?: () => void // Direct connect when 2 nodes selected
+  onInsertGraphRefLinked?: () => void
   linkMode?: boolean
   onLinkModeChange?: (_isLinkMode: boolean) => void
   linkModeSelectionCount?: number
@@ -27,10 +31,12 @@ interface Props {
 
 export function QuickActionsFab({
   nodeTypes,
+  quickActionTypeIds,
   onAddNode,
   onDeleteSelected,
   onConnect,
   onConnectSelected,
+  onInsertGraphRefLinked,
   linkMode: externalLinkMode = false,
   onLinkModeChange: _onLinkModeChange,
   linkModeSelectionCount = 0,
@@ -153,8 +159,18 @@ export function QuickActionsFab({
     setIsExpanded(false)
   }, [onConnect, onConnectSelected, selectionCount])
 
-  // Get quick types (first 4) and filtered other types
-  const quickTypes = nodeTypes.slice(0, 4)
+  const handleInsertGraphRefLinked = useCallback(() => {
+    if (onInsertGraphRefLinked) {
+      onInsertGraphRefLinked()
+      setShowNodeTypes(false)
+      setIsExpanded(false)
+      setFilter('')
+      resetViewport()
+    }
+  }, [onInsertGraphRefLinked, resetViewport])
+
+  // Get quick types (configured max 4)
+  const quickTypes = getQuickActionTypes(nodeTypes, quickActionTypeIds)
   const filteredTypes = filter
     ? nodeTypes.filter((t) => t.label.toLowerCase().includes(filter.toLowerCase()))
     : nodeTypes
@@ -193,6 +209,15 @@ export function QuickActionsFab({
             )}
 
             {/* Type buttons - hide when search focused */}
+            {!filter && !searchFocused && selectionCount === 1 && onInsertGraphRefLinked && (
+              <button className="fab-type-btn graph-ref" onClick={handleInsertGraphRefLinked}>
+                <span className="fab-type-icon">
+                  <i className="fa-solid fa-diagram-project" />
+                </span>
+                <span className="fab-type-label">Referenced Graph</span>
+              </button>
+            )}
+
             {!filter &&
               !searchFocused &&
               quickTypes.map((t) => (
@@ -268,6 +293,15 @@ export function QuickActionsFab({
                     <path d="M15 18l-6-6 6-6" />
                   </svg>
                 </button>
+                {selectionCount === 1 && onInsertGraphRefLinked && (
+                  <button
+                    className="fab-circle-btn type graph-ref"
+                    onClick={handleInsertGraphRefLinked}
+                    title="Referenced Graph"
+                  >
+                    <i className="fa-solid fa-diagram-project" />
+                  </button>
+                )}
                 {quickTypes.map((t) => (
                   <button
                     key={t.type}
@@ -683,14 +717,14 @@ export function QuickActionsFab({
         }
 
                   @keyframes linkModePulse {
-                    0 %, 100 % {
-                      box- shadow:
+                    0%, 100% {
+                      box-shadow:
                   0 8px 24px rgba(59, 130, 246, 0.4),
                   0 4px 8px rgba(0,0,0,0.2),
                   inset 0 1px 0 rgba(255,255,255,0.2);
           }
                   50% {
-                    box - shadow:
+                    box-shadow:
                   0 12px 32px rgba(59, 130, 246, 0.6),
                   0 6px 12px rgba(0,0,0,0.25),
                   inset 0 1px 0 rgba(255,255,255,0.3);
@@ -698,7 +732,7 @@ export function QuickActionsFab({
         }
 
                   .link-mode-text {
-                    letter - spacing: 0.02em;
+                    letter-spacing: 0.02em;
         }
 
                   /* Group mode indicator */
@@ -732,14 +766,14 @@ export function QuickActionsFab({
         }
 
                   @keyframes groupModePulse {
-                    0 %, 100 % {
-                      box- shadow:
+                    0%, 100% {
+                      box-shadow:
                   0 8px 24px rgba(139, 92, 246, 0.4),
                   0 4px 8px rgba(0,0,0,0.2),
                   inset 0 1px 0 rgba(255,255,255,0.2);
           }
                   50% {
-                    box - shadow:
+                    box-shadow:
                   0 12px 32px rgba(139, 92, 246, 0.6),
                   0 6px 12px rgba(0,0,0,0.25),
                   inset 0 1px 0 rgba(255,255,255,0.3);
@@ -747,7 +781,7 @@ export function QuickActionsFab({
         }
 
                   .group-mode-text {
-                    letter - spacing: 0.02em;
+                    letter-spacing: 0.02em;
         }
 
                   .group-mode-actions {
@@ -881,7 +915,7 @@ export function QuickActionsFab({
         }
 
                   .fab-action-label {
-                    font - size: 14px;
+                    font-size: 14px;
                   font-weight: 500;
                   letter-spacing: 0.01em;
         }
@@ -975,7 +1009,7 @@ export function QuickActionsFab({
         }
 
                   .fab-type-label {
-                    max - width: 0;
+                    max-width: 0;
                   opacity: 0;
                   overflow: hidden;
                   font-size: 13px;
@@ -986,7 +1020,7 @@ export function QuickActionsFab({
 
                   /* Desktop hover - expand to pill with label */
                   @media (hover: hover) {
-          .fab - type - btn:hover {
+          .fab-type-btn:hover {
                     width: auto;
                   border-radius: 22px;
                   background: linear-gradient(135deg, #27272a 0%, #3f3f46 100%);
@@ -1003,7 +1037,7 @@ export function QuickActionsFab({
           }
 
                   .fab-type-btn:hover .fab-type-label {
-                    max - width: 120px;
+                    max-width: 120px;
                   opacity: 1;
                   padding-right: 16px;
           }
@@ -1017,8 +1051,15 @@ export function QuickActionsFab({
                     background: linear-gradient(135deg, #3f3f46 0%, #52525b 100%);
         }
 
+                  .fab-type-btn.graph-ref {
+                    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+                    box-shadow:
+                  0 4px 12px rgba(16, 185, 129, 0.35),
+                  0 2px 4px rgba(0,0,0,0.15);
+        }
+
                   @media (hover: hover) {
-          .fab - type - btn.secondary:hover {
+          .fab-type-btn.secondary:hover {
                     width: auto;
                   border-radius: 22px;
                   background: linear-gradient(135deg, #52525b 0%, #71717a 100%);
@@ -1035,9 +1076,16 @@ export function QuickActionsFab({
           }
 
                   .fab-type-btn.secondary:hover .fab-type-label {
-                    max - width: 60px;
+                    max-width: 60px;
                   opacity: 1;
                   padding-right: 14px;
+          }
+
+                  .fab-type-btn.graph-ref:hover {
+                    background: linear-gradient(135deg, #34d399 0%, #10b981 100%);
+                    box-shadow:
+                  0 6px 20px rgba(16, 185, 129, 0.45),
+                  0 3px 6px rgba(0,0,0,0.2);
           }
         }
 
@@ -1052,7 +1100,7 @@ export function QuickActionsFab({
         }
 
                   .fab-type-btn.disabled .fab-type-label {
-                    max - width: 120px;
+                    max-width: 120px;
                   opacity: 1;
         }
 
@@ -1278,6 +1326,10 @@ export function QuickActionsFab({
           .fab-circle-btn.type {
             background: #18181b;
             font-size: 24px;  /* Increase Font Awesome icon size for mobile */
+          }
+
+          .fab-circle-btn.type.graph-ref {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
           }
           
           /* Search always visible at bottom */

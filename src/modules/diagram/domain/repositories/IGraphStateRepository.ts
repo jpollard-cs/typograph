@@ -148,6 +148,11 @@ export interface IGraphStateRepository {
   removeEdge(id: string): void
 
   /**
+   * Clear all repository data (nodes, edges, events, metadata)
+   */
+  clear(): void
+
+  /**
    * Update document metadata
    */
   updateMetadata(patch: Partial<Omit<GraphMetadata, 'id' | 'version'>>): void

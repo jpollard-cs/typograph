@@ -9,15 +9,6 @@ export type TMermaidTheme = 'default' | 'dark' | 'neutral' | 'forest' | 'base'
 // This provides the enum values (Dots, Lines, Cross) for background pattern configuration
 
 /**
- * Style definition for a node type
- */
-export interface NodeTypeStyle {
-  bgColor: string
-  textColor: string
-  borderColor?: string
-}
-
-/**
  * Theme colors and CSS variables for each theme mode
  */
 export interface ThemeColors {
@@ -46,11 +37,7 @@ export interface ThemeColors {
   /** Node background color fallback */
   nodeBg: string
 
-  /** Default styling for undefined node types */
-  defaultNodeStyle: NodeTypeStyle
-
   // Node type colors (always light/pastel for readability)
-  // DEPRECATED: Use nodeTypeStyles map instead. Kept for backward compatibility.
   agent: string
   service: string
   tool: string
@@ -59,9 +46,6 @@ export interface ThemeColors {
   storage: string
   domain: string
   eventbus: string
-
-  /** Theme-specific node type style overrides */
-  nodeTypeStyles?: Record<string, NodeTypeStyle>
 
   // Button colors
   buttonBg: string
@@ -110,12 +94,6 @@ export const THEME_COLORS: Record<TTheme, ThemeColors> = {
     nodeInk: NODE_TEXT_COLORS.ink,
     nodeMuted: NODE_TEXT_COLORS.muted,
     nodeBg: '#ffffff', // White base
-    // Default style for undefined node types
-    defaultNodeStyle: {
-      bgColor: '#ffffff',
-      textColor: NODE_TEXT_COLORS.ink,
-      borderColor: '#e4e4e7',
-    },
     // Light theme node colors (pastels)
     ...LIGHT_NODE_COLORS,
     buttonBg: '#ffffff',
@@ -130,16 +108,10 @@ export const THEME_COLORS: Record<TTheme, ThemeColors> = {
     border: '#52525b',
     accent: '#22c55e',
     accentSoft: '#14532d',
-    // Node text - light for dark nodes
-    nodeInk: '#e4e4e7', // Light text
-    nodeMuted: '#a1a1aa', // Muted light text
+    // Node text - always dark (nodes stay light even in dark mode)
+    nodeInk: NODE_TEXT_COLORS.ink,
+    nodeMuted: NODE_TEXT_COLORS.muted,
     nodeBg: '#1e293b', // Dark slate base
-    // Default style for undefined node types
-    defaultNodeStyle: {
-      bgColor: '#1e293b',
-      textColor: '#e4e4e7',
-      borderColor: '#52525b',
-    },
     // Dark theme still uses light node colors for contrast on dark canvas
     ...LIGHT_NODE_COLORS,
     buttonBg: '#e4e4e7',
@@ -158,12 +130,6 @@ export const THEME_COLORS: Record<TTheme, ThemeColors> = {
     nodeInk: NODE_TEXT_COLORS.ink,
     nodeMuted: NODE_TEXT_COLORS.muted,
     nodeBg: '#ffffff', // Clean white
-    // Default style for undefined node types
-    defaultNodeStyle: {
-      bgColor: '#ffffff',
-      textColor: NODE_TEXT_COLORS.ink,
-      borderColor: '#d4d4d4',
-    },
     // Neutral theme - subtle grays with slight tints
     agent: '#f0f4f8',
     service: '#f8f4f0',
@@ -185,17 +151,13 @@ export const THEME_COLORS: Record<TTheme, ThemeColors> = {
     border: '#475569', // Slate 600
     accent: '#38bdf8', // Sky 400
     accentSoft: '#0c4a6e', // Sky 900
-    // Node text - light for dark blueprint nodes
+    // Node text - Blueprint uses light text on dark nodes
     nodeInk: '#f8fafc', // Slate 50
-    nodeMuted: '#94a3b8', // Slate 400
-    nodeBg: '#1e293b', // Slate 800 - Match Mermaid Sequence
-    // Default style for undefined node types
-    defaultNodeStyle: {
-      bgColor: '#1e293b',
-      textColor: '#f8fafc',
-      borderColor: '#38bdf8',
-    },
+    nodeMuted: '#cbd5e1', // Slate 300
+    nodeBg: '#334155', // Slate 700 - Lighter than canvas (#0f172a) and panel (#1e293b) for depth
     // Blueprint theme - light nodes that pop on dark canvas
+    // Actually, Blueprint uses styled cards. If nodeBg is dark, these "type colors" might be used for badges.
+    // Let's keep them as accent pops.
     agent: '#e0f2fe', // Sky 100
     service: '#fef3c7', // Amber 100
     tool: '#d1fae5', // Emerald 100
@@ -219,13 +181,7 @@ export const THEME_COLORS: Record<TTheme, ThemeColors> = {
     // Node text - always dark
     nodeInk: NODE_TEXT_COLORS.ink,
     nodeMuted: NODE_TEXT_COLORS.muted,
-    nodeBg: '#e3f2fd', // Light Blue - Match Mermaid Sequence (was #ffffff)
-    // Default style for undefined node types
-    defaultNodeStyle: {
-      bgColor: '#e3f2fd',
-      textColor: NODE_TEXT_COLORS.ink,
-      borderColor: '#fb7185',
-    },
+    nodeBg: '#ffffff', // Matches light implementation
     // Pastel theme - softer pastels
     agent: '#dbeafe',
     service: '#fecaca',
@@ -244,21 +200,15 @@ export const THEME_COLORS: Record<TTheme, ThemeColors> = {
     panel: 'rgba(10, 10, 15, 0.9)', // Semi-transparent panel
     ink: '#e2e8f0', // Light text for panels
     muted: '#94a3b8', // Slate 400 for muted text
-    border: '#0088ff', // Pure blue border
-    accent: '#00b4ff', // Pure blue accent
-    accentSoft: 'rgba(0, 136, 255, 0.1)', // Soft blue
+    border: '#14b8a6', // Teal border
+    accent: '#14b8a6', // Teal accent
+    accentSoft: 'rgba(20, 184, 166, 0.1)', // Soft teal
     // Node text - light text for Tron's dark nodes
     nodeInk: '#e2e8f0',
     nodeMuted: '#94a3b8',
     nodeBg: 'rgba(10, 10, 15, 0.9)', // Dark semi-transparent
-    // Default style for undefined node types
-    defaultNodeStyle: {
-      bgColor: 'rgba(10, 10, 15, 0.9)',
-      textColor: '#e2e8f0',
-      borderColor: '#0088ff',
-    },
     // Tron theme - light pastels that will glow on dark background
-    agent: '#e3f2fd', // Light blue
+    agent: '#e3f2fd', // Light blue (will have purple glow via CSS)
     service: '#ffe9e3', // Light coral
     tool: '#eef7e8', // Light green
     repo: '#e6f5f5', // Light teal
@@ -266,38 +216,33 @@ export const THEME_COLORS: Record<TTheme, ThemeColors> = {
     storage: '#eae8ff', // Light purple
     domain: '#f5e8f7', // Light magenta
     eventbus: '#f0f9ff', // Light sky
-    buttonBg: 'rgba(0, 136, 255, 0.2)', // Blue with transparency
+    buttonBg: 'rgba(20, 184, 166, 0.2)', // Teal with transparency
     buttonInk: '#e2e8f0', // Light text
   },
-  // tron-music is visually identical to tron, but enables audio-reactive waveforms
   'tron-music': {
-    bg: '#0a0a0f',
-    bgSubtle: '#1a1a2e',
-    panel: 'rgba(10, 10, 15, 0.9)',
-    ink: '#e2e8f0',
-    muted: '#94a3b8',
-    border: '#0088ff', // Pure blue border
-    accent: '#00b4ff', // Pure blue accent
-    accentSoft: 'rgba(0, 136, 255, 0.1)',
+    bg: '#0a0a0f', // Deep dark background
+    bgSubtle: '#1a1a2e', // Slightly lighter dark
+    panel: 'rgba(10, 10, 15, 0.9)', // Semi-transparent panel
+    ink: '#e2e8f0', // Light text for panels
+    muted: '#94a3b8', // Slate 400 for muted text
+    border: '#14b8a6', // Teal border
+    accent: '#14b8a6', // Teal accent
+    accentSoft: 'rgba(20, 184, 166, 0.1)', // Soft teal
+    // Node text - light text for Tron's dark nodes
     nodeInk: '#e2e8f0',
     nodeMuted: '#94a3b8',
-    nodeBg: 'rgba(10, 10, 15, 0.9)',
-    // Default style for undefined node types
-    defaultNodeStyle: {
-      bgColor: 'rgba(10, 10, 15, 0.9)',
-      textColor: '#e2e8f0',
-      borderColor: '#0088ff',
-    },
-    agent: '#e3f2fd',
-    service: '#ffe9e3',
-    tool: '#eef7e8',
-    repo: '#e6f5f5',
-    queue: '#fff0d4',
-    storage: '#eae8ff',
-    domain: '#f5e8f7',
-    eventbus: '#f0f9ff',
-    buttonBg: 'rgba(0, 136, 255, 0.2)',
-    buttonInk: '#e2e8f0',
+    nodeBg: 'rgba(10, 10, 15, 0.9)', // Dark semi-transparent
+    // Tron theme - light pastels that will glow on dark background
+    agent: '#e3f2fd', // Light blue (will have purple glow via CSS)
+    service: '#ffe9e3', // Light coral
+    tool: '#eef7e8', // Light green
+    repo: '#e6f5f5', // Light teal
+    queue: '#fff0d4', // Light amber
+    storage: '#eae8ff', // Light purple
+    domain: '#f5e8f7', // Light magenta
+    eventbus: '#f0f9ff', // Light sky
+    buttonBg: 'rgba(20, 184, 166, 0.2)', // Teal with transparency
+    buttonInk: '#e2e8f0', // Light text
   },
 }
 
@@ -391,14 +336,6 @@ export function applyThemeToDOM(theme: TTheme): void {
   root.style.setProperty('--node-muted', colors.nodeMuted)
   root.style.setProperty('--node-bg', colors.nodeBg)
 
-  // Update default node style CSS variables (for undefined node types)
-  root.style.setProperty('--default-node-bg', colors.defaultNodeStyle.bgColor)
-  root.style.setProperty('--default-node-text', colors.defaultNodeStyle.textColor)
-  root.style.setProperty(
-    '--default-node-border',
-    colors.defaultNodeStyle.borderColor || colors.border
-  )
-
   // Update node type background colors (always light for contrast)
   root.style.setProperty('--agent', colors.agent)
   root.style.setProperty('--service', colors.service)
@@ -411,84 +348,6 @@ export function applyThemeToDOM(theme: TTheme): void {
   // Note: Theme is NOT persisted to localStorage here.
   // Document theme is stored in the document JSON itself.
   // User app theme preference ('light'/'dark'/'system') is handled by UserPreferencesService.
-}
-
-/**
- * Document-level node type style definition
- */
-interface DocumentNodeTypeStyle {
-  type: string
-  style?: {
-    bgColor?: string
-    textColor?: string
-    borderColor?: string
-    themeScope?: TTheme
-  }
-}
-
-/**
- * Resolve the effective style for a node type with inheritance
- *
- * Priority order:
- * 1. Per-node instance style (passed via node.data)
- * 2. Document-level node type config (matching type AND themeScope)
- * 3. Theme's nodeTypeStyles map (if defined for this type)
- * 4. Theme's legacy node type colors (agent, service, etc.)
- * 5. Theme's defaultNodeStyle (fallback for undefined types)
- *
- * @param theme - Current app theme
- * @param nodeType - The node's type string
- * @param documentNodeTypes - Node type configs from the document
- * @returns Resolved style with bgColor, textColor, borderColor
- */
-export function resolveNodeStyle(
-  theme: TTheme,
-  nodeType: string,
-  documentNodeTypes?: DocumentNodeTypeStyle[]
-): NodeTypeStyle {
-  const themeColors = THEME_COLORS[theme]
-
-  // 1. Check document-level config for this type (with theme scope matching first)
-  const docTypeScopedToTheme = documentNodeTypes?.find(
-    (t) => t.type === nodeType && t.style?.themeScope === theme
-  )
-  if (docTypeScopedToTheme?.style) {
-    return {
-      bgColor: docTypeScopedToTheme.style.bgColor || themeColors.defaultNodeStyle.bgColor,
-      textColor: docTypeScopedToTheme.style.textColor || themeColors.defaultNodeStyle.textColor,
-      borderColor:
-        docTypeScopedToTheme.style.borderColor || themeColors.defaultNodeStyle.borderColor,
-    }
-  }
-
-  // 2. Check document-level config without theme scope (global)
-  const docTypeGlobal = documentNodeTypes?.find((t) => t.type === nodeType && !t.style?.themeScope)
-  if (docTypeGlobal?.style) {
-    return {
-      bgColor: docTypeGlobal.style.bgColor || themeColors.defaultNodeStyle.bgColor,
-      textColor: docTypeGlobal.style.textColor || themeColors.defaultNodeStyle.textColor,
-      borderColor: docTypeGlobal.style.borderColor || themeColors.defaultNodeStyle.borderColor,
-    }
-  }
-
-  // 3. Check theme's nodeTypeStyles map
-  if (themeColors.nodeTypeStyles?.[nodeType]) {
-    return themeColors.nodeTypeStyles[nodeType]
-  }
-
-  // 4. Check legacy node type colors (backward compatibility)
-  const legacyTypes = ['agent', 'service', 'tool', 'repo', 'queue', 'storage', 'domain', 'eventbus']
-  if (legacyTypes.includes(nodeType)) {
-    const bgColor = themeColors[nodeType as keyof ThemeColors] as string
-    return {
-      bgColor,
-      textColor: themeColors.nodeInk,
-      borderColor: themeColors.border,
-    }
-  }
-
-  // 5. Fallback to theme's default node style
-  return { ...themeColors.defaultNodeStyle }
 }
 
 /**
@@ -554,180 +413,82 @@ function getBrightness(hexColor: string): number {
  */
 export function getMermaidThemeConfig(appTheme: TTheme): {
   theme: TMermaidTheme
+  darkMode: boolean
   themeVariables?: Record<string, string>
-  darkMode?: boolean
 } {
   switch (appTheme) {
     case 'dark':
-      return {
-        theme: 'base',
-        darkMode: true,
-        themeVariables: {
-          background: '#1a1a1a',
-          mainBkg: '#1a1a1a',
-          // Fix: Flowchart and Sequence should both be Dark in Dark mode
-          primaryColor: '#1e293b', // Dark Slate for Nodes
-          primaryTextColor: '#e4e4e7', // Light Text
-          lineColor: '#52525b',
-          textColor: '#e4e4e7',
-          nodeBorder: '#52525b',
-
-          // Sequence Diagram Overrides (Match Flowchart -> Dark)
-          actorBkg: '#1e293b',
-          actorBorder: '#52525b',
-          actorTextColor: '#e4e4e7',
-          actorLineColor: '#52525b',
-          signalColor: '#e4e4e7',
-          signalTextColor: '#e4e4e7',
-          labelBoxBkgColor: '#1e293b',
-          labelBoxBorderColor: '#52525b',
-          labelTextColor: '#e4e4e7',
-          loopTextColor: '#e4e4e7',
-          noteBkgColor: '#2a2a2a',
-          noteTextColor: '#e4e4e7',
-          noteBorderColor: '#52525b',
-          activationBkgColor: '#52525b',
-        },
-      }
+      return { theme: 'dark', darkMode: true }
     case 'blueprint':
       return {
         theme: 'base',
         darkMode: true,
         themeVariables: {
-          background: '#0f172a',
-          mainBkg: '#0f172a',
-          // Flowchart matches Sequence (Dark/Slate)
-          primaryColor: '#1e293b',
+          darkMode: 'true',
+          background: '#1e293b', // Match panel color
+          primaryColor: '#334155', // Match nodeBg
+          lineColor: '#94a3b8', // Slate 400
+          textColor: '#f8fafc', // Slate 50
+          mainBkg: '#1e293b',
+          nodeBorder: '#10b981', // Teal border
+          // Critical: Ensure node text is light on dark background
           primaryTextColor: '#f8fafc',
-          lineColor: '#38bdf8', // Match actorLineColor
-          textColor: '#f8fafc',
-          nodeBorder: '#38bdf8',
-          secondaryColor: '#1e293b',
-          tertiaryColor: '#0f172a',
-
-          // Force Cluster/Subgraph colors
-          clusterBkg: '#0f172a',
-          clusterBorder: '#38bdf8',
-
-          // Sequence Diagram Overrides (Source of Truth)
-          actorBkg: '#1e293b',
-          actorBorder: '#38bdf8',
-          actorTextColor: '#f8fafc',
-          actorLineColor: '#38bdf8',
-          signalColor: '#38bdf8',
-          signalTextColor: '#f8fafc',
-          labelBoxBkgColor: '#1e293b',
-          labelBoxBorderColor: '#38bdf8',
-          labelTextColor: '#f8fafc',
-          loopTextColor: '#f8fafc',
-          noteBkgColor: '#1e293b',
-          noteTextColor: '#f8fafc',
-          noteBorderColor: '#38bdf8',
-          activationBkgColor: '#334155',
+          secondaryTextColor: '#cbd5e1',
+          tertiaryTextColor: '#cbd5e1',
         },
       }
     case 'neutral':
-      return {
-        theme: 'base',
-        darkMode: false,
-        themeVariables: {
-          background: '#f5f5f5',
-          mainBkg: '#f5f5f5',
-          primaryColor: '#ffffff',
-          lineColor: '#737373',
-          textColor: '#333333',
-          primaryTextColor: '#333333',
-          secondaryColor: '#fafafa',
-          tertiaryColor: '#f5f5f5',
-          nodeBorder: '#d4d4d4',
-
-          // Sequence Diagram Overrides
-          actorBkg: '#ffffff',
-          actorBorder: '#737373',
-          actorTextColor: '#333333',
-          actorLineColor: '#737373',
-          signalColor: '#737373',
-          signalTextColor: '#333333',
-          labelBoxBkgColor: '#ffffff',
-          labelBoxBorderColor: '#737373',
-          labelTextColor: '#333333',
-          loopTextColor: '#333333',
-          noteBkgColor: '#fafafa',
-          noteTextColor: '#333333',
-          noteBorderColor: '#737373',
-          activationBkgColor: '#e5e5e5',
-        },
-      }
+      return { theme: 'neutral', darkMode: false }
     case 'pastel':
       return {
         theme: 'base',
         darkMode: false,
         themeVariables: {
-          background: '#fef3f2', // Pastel Bg
-          mainBkg: '#fef3f2',
-          // Flowchart matches Sequence (Pastel White for contrast)
-          primaryColor: '#ffffff', // White
-          primaryTextColor: '#44403c',
-          lineColor: '#78716c',
-          textColor: '#44403c',
-          nodeBorder: '#fb7185', // Accent
+          darkMode: 'false',
+          background: '#ffffff',
+          mainBkg: '#ffffff',
+          primaryColor: '#e3f2fd',
+          primaryTextColor: '#44403c', // Critical: Text inside nodes
           secondaryColor: '#fecaca',
+          secondaryTextColor: '#44403c',
           tertiaryColor: '#fff',
-
-          // Force Cluster/Subgraph colors
-          clusterBkg: '#fff0d4',
-          clusterBorder: '#fb7185',
-
-          // Sequence Diagram Overrides (Matched to Flowchart)
-          actorBkg: '#ffffff', // White
-          actorBorder: '#fb7185', // Pink match nodeBorder
+          tertiaryTextColor: '#44403c',
+          textColor: '#44403c',
+          lineColor: '#78716c',
+          // Explicit Actor/Signal Overrides (Sequence Diagrams)
+          actorBkg: '#e3f2fd',
+          actorBorder: '#78716c',
           actorTextColor: '#44403c',
-          actorLineColor: '#fb7185', // Pink match nodeBorder
+          actorLineColor: '#78716c',
           signalColor: '#78716c',
           signalTextColor: '#44403c',
           labelBoxBkgColor: '#ffffff',
-          labelBoxBorderColor: '#fb7185', // Pink
+          labelBoxBorderColor: '#78716c',
           labelTextColor: '#44403c',
           loopTextColor: '#44403c',
           noteBkgColor: '#fff0d4',
           noteTextColor: '#44403c',
-          noteBorderColor: '#fb7185', // Pink
-          activationBkgColor: '#fce7f3',
+          noteBorderColor: '#78716c',
         },
-      }
+      } // Light tweaks
     case 'tron':
     case 'tron-music':
       return {
         theme: 'base',
         darkMode: true,
         themeVariables: {
+          darkMode: 'true',
           background: '#0a0a0f', // Match Tron background
           primaryColor: 'rgba(10, 10, 15, 0.9)', // Match nodeBg
-          lineColor: '#0088ff', // Pure blue
+          lineColor: '#14b8a6', // Teal
           textColor: '#e2e8f0', // Light text
           mainBkg: '#0a0a0f',
-          nodeBorder: '#0088ff', // Pure blue border
+          nodeBorder: '#14b8a6', // Teal border
           primaryTextColor: '#e2e8f0',
           secondaryColor: '#1a1a2e',
           secondaryTextColor: '#e2e8f0',
           tertiaryColor: '#0a0a0f',
           tertiaryTextColor: '#e2e8f0',
-
-          // Sequence Diagram Overrides
-          actorBkg: 'rgba(10, 10, 15, 0.9)',
-          actorBorder: '#0088ff',
-          actorTextColor: '#e2e8f0',
-          actorLineColor: '#0088ff',
-          signalColor: '#0088ff',
-          signalTextColor: '#e2e8f0',
-          labelBoxBkgColor: 'rgba(10, 10, 15, 0.9)',
-          labelBoxBorderColor: '#0088ff',
-          labelTextColor: '#e2e8f0',
-          loopTextColor: '#e2e8f0',
-          noteBkgColor: 'rgba(0, 136, 255, 0.1)',
-          noteTextColor: '#e2e8f0',
-          noteBorderColor: '#0088ff',
-          activationBkgColor: 'rgba(0, 136, 255, 0.2)',
         },
       }
     case 'light':

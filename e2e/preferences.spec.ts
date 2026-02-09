@@ -1,10 +1,7 @@
-import { test, expect, Page } from '@playwright/test'
+import { test, expect } from '@playwright/test'
 
 test.describe('User Preferences', () => {
-  let page: Page
-
-  test.beforeEach(async ({ browser }) => {
-    page = await browser.newPage()
+  test.beforeEach(async ({ page }) => {
     // Set desktop viewport for hover menu behavior
     await page.setViewportSize({ width: 1200, height: 800 })
     // Clear all persistent state before navigating
@@ -15,7 +12,7 @@ test.describe('User Preferences', () => {
     await expect(page.locator('.react-flow__renderer')).toBeVisible()
   })
 
-  test('minimap preference persists across reloads', async () => {
+  test('minimap preference persists across reloads', async ({ page }) => {
     // 1. Verify minimap is VISIBLE by default (from DEFAULT_PREFERENCES)
     await expect(page.locator('.react-flow__minimap')).toBeVisible()
 
@@ -49,7 +46,7 @@ test.describe('User Preferences', () => {
     await expect(page.locator('.react-flow__minimap')).toBeVisible()
   })
 
-  test('preferences are consolidated in new storage key', async () => {
+  test('preferences are consolidated in new storage key', async ({ page }) => {
     // 1. Toggle minimap OFF to trigger a save (since default is ON)
     await page.getByRole('button', { name: 'View', exact: true }).hover()
     await expect(page.locator('.view-dropdown')).toBeVisible()
@@ -73,7 +70,7 @@ test.describe('User Preferences', () => {
     expect(prefs.showMinimap).toBe(false)
   })
 
-  test('legacy preferences are migrated on first load', async () => {
+  test('legacy preferences are migrated on first load', async ({ page }) => {
     // 1. Manually set old legacy keys
     await page.evaluate(() => {
       localStorage.clear()
