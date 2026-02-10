@@ -149,7 +149,7 @@ describe('NodeEditor', () => {
     expect(screen.getByRole('button', { name: 'Open Referenced Graph' })).toBeInTheDocument()
   })
 
-  it('shows remote graph type as locked for referenced nodes', () => {
+  it('keeps type editable for referenced nodes and shows remote hint', () => {
     const remoteRefNode: TGraphNode = {
       ...baseNode,
       data: {
@@ -160,9 +160,20 @@ describe('NodeEditor', () => {
 
     renderEditor(remoteRefNode)
 
-    expect(screen.getByText('Remote Graph')).toBeInTheDocument()
-    expect(screen.getByText('Locked')).toBeInTheDocument()
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    expect(screen.getByText(/Remote reference is active/i)).toBeInTheDocument()
+    const typeSelect = screen.getByRole('combobox')
+    expect(typeSelect).toHaveValue('service')
+
+    fireEvent.change(typeSelect, { target: { value: 'group' } })
+    expect(mockOnChange).toHaveBeenCalledWith(
+      'node-1',
+      expect.objectContaining({
+        type: 'group',
+        data: expect.objectContaining({
+          kind: 'group',
+        }),
+      })
+    )
   })
 
   it('navigates to referenced graph when open button is clicked', () => {

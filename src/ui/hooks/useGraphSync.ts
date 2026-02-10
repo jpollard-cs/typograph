@@ -113,6 +113,17 @@ export function useGraphSync({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- doc mutates in place; version is required as the change signal
   }, [doc, version])
 
+  const nodeTypeById = useMemo(() => {
+    if (!doc?.configuration?.nodeTypes) return new Map<string, { remoteIcon?: string }>()
+    return new Map(
+      doc.configuration.nodeTypes.map((typeDef) => [
+        typeDef.type,
+        { remoteIcon: typeDef.remoteIcon },
+      ])
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- doc mutates in place; version is required as the change signal
+  }, [doc?.configuration?.nodeTypes, version])
+
   const nestingDepthCache = useMemo(() => {
     if (!doc) return new Map<string, number>()
     const cache = new Map<string, number>()
@@ -153,11 +164,24 @@ export function useGraphSync({
 
   const toRFNode = useCallback(
     (n: DomainNode): AppNode => {
+      // Use toDTO() to get the full data object with customData merged
+      const dataDTO =
+        typeof n.data?.toDTO === 'function'
+          ? n.data.toDTO()
+          : (n.data as unknown as Record<string, unknown>)
+
+      const semanticKind = (dataDTO?.kind as string) || n.type
       const resolvedTypeStyle = resolveNodeTypeStyle(
         doc?.configuration?.nodeTypes,
-        n.type,
+        semanticKind,
         doc?.theme ?? 'light'
       )
+      const typeDef = nodeTypeById.get(semanticKind)
+      const isRemoteReference = typeof dataDTO?.graphId === 'string' && dataDTO.graphId.length > 0
+      const remoteIndicatorIcon =
+        (dataDTO?.remoteIcon as string | undefined) ||
+        typeDef?.remoteIcon ||
+        'fa-solid fa-up-right-from-square'
 
       // Use memoized set for O(1) lookup instead of O(N)
       const hasChildren = nodeChildrenSet.has(n.id.toString())
@@ -167,21 +191,15 @@ export function useGraphSync({
       // NodeData.toDTO() reliably includes width/height (extracted from customData)
       const isGroupNode = nodeType === 'group'
 
-      // Use toDTO() to get the full data object with customData merged
-      const dataDTO =
-        typeof n.data?.toDTO === 'function'
-          ? n.data.toDTO()
-          : (n.data as unknown as Record<string, unknown>)
       let groupWidth = (dataDTO?.width as number) || undefined
       let groupHeight = (dataDTO?.height as number) || undefined
-      const isRemoteReference = typeof dataDTO?.graphId === 'string' && dataDTO.graphId.length > 0
-      const inheritedTypeStyle = isRemoteReference ? undefined : resolvedTypeStyle
+      const inheritedTypeStyle = resolvedTypeStyle
       const rawBgColor = n.data.bgColor ?? inheritedTypeStyle?.bgColor
       const rawTextColor = n.data.textColor ?? inheritedTypeStyle?.textColor
       const rawBorderColor = (dataDTO?.borderColor as string) ?? inheritedTypeStyle?.borderColor
       const renderColors = resolveNodeRenderColors({
         theme: doc?.theme ?? 'light',
-        kind: n.type,
+        kind: semanticKind,
         isRemote: isRemoteReference,
         bgColor: rawBgColor,
         textColor: rawTextColor,
@@ -234,11 +252,12 @@ export function useGraphSync({
           : undefined,
         data: {
           label: n.label,
-          kind: n.type,
+          kind: semanticKind,
           description: n.data.description,
           // Apply explicit per-node overrides first, then resolved type style
           // (base + active theme override) for deterministic color fallback.
           graphId: (dataDTO?.graphId as string) || undefined,
+          remoteIndicatorIcon: isRemoteReference ? remoteIndicatorIcon : undefined,
           bgColor: rawBgColor,
           bgOpacity: n.data.bgOpacity,
           textColor: rawTextColor,
@@ -296,6 +315,7 @@ export function useGraphSync({
     [
       doc,
       nodeChildrenSet,
+      nodeTypeById,
       nodeMap,
       nestingDepthCache,
       appearanceConfig,
@@ -394,6 +414,7 @@ export function useGraphSync({
       if (typeA.type !== typeB.type) return false
       if (typeA.label !== typeB.label) return false
       if (typeA.icon !== typeB.icon) return false
+      if (typeA.remoteIcon !== typeB.remoteIcon) return false
     }
 
     return true
@@ -438,6 +459,7 @@ export function useGraphSync({
     if (d1.kind !== d2.kind) return false
     if (d1.description !== d2.description) return false
     if (d1.graphId !== d2.graphId) return false
+    if (d1.remoteIndicatorIcon !== d2.remoteIndicatorIcon) return false
     if (d1.bgColor !== d2.bgColor) return false
     if (d1.bgOpacity !== d2.bgOpacity) return false
     if (d1.textColor !== d2.textColor) return false

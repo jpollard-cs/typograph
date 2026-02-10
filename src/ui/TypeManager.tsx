@@ -14,6 +14,7 @@ type Props = {
     label: string
     style: { bgColor: string; textColor: string }
     icon?: string
+    remoteIcon?: string
   }) => void
   onDeleteType: (typeId: string) => void
   onSetQuickActionTypes?: (typeIds: string[]) => void
@@ -30,6 +31,7 @@ export function TypeManager({
   const [bgColor, setBgColor] = useState('#ffffff')
   const [textColor, setTextColor] = useState('#000000')
   const [icon, setIcon] = useState('📦')
+  const [remoteIcon, setRemoteIcon] = useState('')
   const [editingType, setEditingType] = useState<string | null>(null)
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -50,6 +52,7 @@ export function TypeManager({
       label,
       style: { bgColor, textColor },
       icon,
+      remoteIcon: remoteIcon.trim() || undefined,
     })
     onClose()
   }
@@ -59,11 +62,13 @@ export function TypeManager({
     label: string
     style?: { bgColor?: string; textColor?: string; borderColor?: string }
     icon?: string
+    remoteIcon?: string
   }) => {
     setLabel(t.label)
     setBgColor(t.style?.bgColor || '#ffffff')
     setTextColor(t.style?.textColor || '#000000')
     setIcon(t.icon || '')
+    setRemoteIcon(t.remoteIcon || '')
     setEditingType(t.type)
   }
 
@@ -72,6 +77,7 @@ export function TypeManager({
     setBgColor('#ffffff')
     setTextColor('#000000')
     setIcon('📦')
+    setRemoteIcon('')
     setEditingType(null)
   }
 
@@ -444,6 +450,21 @@ export function TypeManager({
                     </button>
                   ))}
                   {filteredIcons.length === 0 && <div className="no-icons">No icons found</div>}
+                </div>
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label>Remote Icon (Optional)</label>
+              <div className="icon-input-wrapper">
+                <input
+                  className="input-field"
+                  value={remoteIcon}
+                  onChange={(e) => setRemoteIcon(e.target.value)}
+                  placeholder="Optional icon for remote references of this type"
+                />
+                <div className="icon-preview">
+                  {remoteIcon?.startsWith('fa') ? <i className={remoteIcon} /> : remoteIcon || '↗'}
                 </div>
               </div>
             </div>

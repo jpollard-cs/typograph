@@ -439,6 +439,7 @@ export function Shell() {
       label: string
       style: { bgColor: string; textColor: string }
       icon?: string
+      remoteIcon?: string
     }) => {
       const currentTypes = doc?.configuration?.nodeTypes || []
       const exists = currentTypes.find((ct) => ct.type === t.type)

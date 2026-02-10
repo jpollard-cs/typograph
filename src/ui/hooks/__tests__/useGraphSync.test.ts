@@ -5,6 +5,8 @@ import { getContrastRatio } from '../../../core/themeUtils'
 import { GraphDocument } from '../../../modules/diagram/domain/models/GraphDocument'
 import { useGraphSync } from '../useGraphSync'
 
+import type { AppNode } from '../../../types/reactflow'
+
 describe('useGraphSync', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -268,6 +270,64 @@ describe('useGraphSync', () => {
     expect(result[0].data.graphId).toBe('remote-doc-100')
   })
 
+  it('resolves remote indicator icon with node override, type override, then default fallback', () => {
+    const props = createDefaultProps()
+    props.doc = createMockDoc({
+      nodes: [
+        {
+          id: { toString: () => 'remote-type-icon' },
+          type: 'service',
+          label: 'Remote Type Icon',
+          position: { x: 40, y: 20 },
+          parentId: undefined,
+          data: { toDTO: () => ({ graphId: 'remote-doc-1' }) },
+        },
+        {
+          id: { toString: () => 'remote-node-icon' },
+          type: 'service',
+          label: 'Remote Node Icon',
+          position: { x: 120, y: 20 },
+          parentId: undefined,
+          data: { toDTO: () => ({ graphId: 'remote-doc-2', remoteIcon: '🔗' }) },
+        },
+        {
+          id: { toString: () => 'remote-default-icon' },
+          type: 'unknown-type',
+          label: 'Remote Default Icon',
+          position: { x: 200, y: 20 },
+          parentId: undefined,
+          data: { toDTO: () => ({ graphId: 'remote-doc-3' }) },
+        },
+      ],
+      edges: [],
+      configuration: {
+        nodeTypes: [
+          {
+            type: 'service',
+            label: 'Service',
+            icon: '🧩',
+            remoteIcon: 'fa-solid fa-diagram-project',
+          },
+        ],
+        appearance: {},
+      },
+    })
+
+    renderHook(() => useGraphSync(props))
+    const setNodesUpdater = props.setRFNodes.mock.calls[0]?.[0]
+    const mappedNodes = setNodesUpdater([]) as AppNode[]
+
+    expect(mappedNodes.find((n) => n.id === 'remote-type-icon')?.data.remoteIndicatorIcon).toBe(
+      'fa-solid fa-diagram-project'
+    )
+    expect(mappedNodes.find((n) => n.id === 'remote-node-icon')?.data.remoteIndicatorIcon).toBe(
+      '🔗'
+    )
+    expect(mappedNodes.find((n) => n.id === 'remote-default-icon')?.data.remoteIndicatorIcon).toBe(
+      'fa-solid fa-up-right-from-square'
+    )
+  })
+
   it('does not skip node updates when quick action type ids change', () => {
     const props = createDefaultProps()
     props.doc = createMockDoc({
@@ -437,6 +497,49 @@ describe('useGraphSync', () => {
     expect(mappedNodes[0].data.bgColor).toBe('#111827')
     expect(mappedNodes[0].data.textColor).toBe('#f9fafb')
     expect(mappedNodes[0].data.borderColor).toBe('#334155')
+  })
+
+  it('keeps remote nodes type-styled when a type style exists', () => {
+    const props = createDefaultProps()
+    props.doc = createMockDoc({
+      theme: 'light',
+      nodes: [
+        {
+          id: { toString: () => 'node-remote-typed' },
+          type: 'service',
+          label: 'Remote Typed',
+          position: { x: 40, y: 20 },
+          parentId: undefined,
+          data: { toDTO: () => ({ graphId: 'remote-doc-typed' }) },
+        },
+      ],
+      edges: [],
+      configuration: {
+        nodeTypes: [
+          {
+            type: 'service',
+            label: 'Service',
+            style: {
+              bgColor: '#fef3c7',
+              textColor: '#1f2937',
+              borderColor: '#f59e0b',
+            },
+          },
+        ],
+        appearance: {},
+      },
+    })
+
+    renderHook(() => useGraphSync(props))
+
+    const setNodesUpdater = props.setRFNodes.mock.calls[0]?.[0]
+    const mappedNodes = setNodesUpdater([])
+    const nodeData = mappedNodes[0].data
+
+    expect(nodeData.bgColor).toBe('#fef3c7')
+    expect(nodeData.textColor).toBe('#1f2937')
+    expect(nodeData.borderColor).toBe('#f59e0b')
+    expect(nodeData.renderBgColor).toBe('#fef3c7')
   })
 
   it('computes contrast-safe render colors for node output data', () => {

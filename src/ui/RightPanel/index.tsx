@@ -31,6 +31,7 @@ type Props = {
     label: string
     style: { bgColor: string; textColor: string; borderColor?: string }
     icon?: string
+    remoteIcon?: string
   }) => void
   onDeleteType: (typeId: string) => void
   onSetQuickActionTypes?: (typeIds: string[]) => void

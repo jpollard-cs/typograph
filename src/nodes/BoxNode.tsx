@@ -30,6 +30,7 @@ interface NodeTypeDef {
   type: string
   label: string
   icon?: string
+  remoteIcon?: string
 }
 
 type Props = {
@@ -53,7 +54,7 @@ type Props = {
     linkMode?: boolean
     isLinkModeFirstNode?: boolean
     id?: string
-    availableTypes?: Array<{ type: string; label: string; icon?: string }>
+    availableTypes?: Array<{ type: string; label: string; icon?: string; remoteIcon?: string }>
     quickActionTypeIds?: string[]
     onOpenDetails?: (id: string) => void
     mermaidTheme?: TMermaidTheme
@@ -68,6 +69,7 @@ type Props = {
       onExit?: () => void
     } | null
     graphId?: string
+    remoteIndicatorIcon?: string
   }
   selected?: boolean
   id: string
@@ -107,6 +109,12 @@ const badgeFor = (kind: string, types: NodeTypeDef[]) => {
     default:
       return '⬚'
   }
+}
+
+const iconGlyph = (icon: string | undefined, fallback: string) => {
+  if (!icon) return fallback
+  if (icon.startsWith('fa')) return <i className={icon} />
+  return icon
 }
 
 export const BoxNode = memo(({ data, selected, id }: Props) => {
@@ -595,7 +603,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
       {/* Graph Reference Badge */}
       {data.graphId && (
         <div className={nodeStyles['graph-ref-badge']} title="Linked Graph (Double click to open)">
-          <i className="fa-solid fa-diagram-project" />
+          {iconGlyph(data.remoteIndicatorIcon, '↗')}
         </div>
       )}
     </div>

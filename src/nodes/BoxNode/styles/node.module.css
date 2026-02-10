@@ -182,19 +182,26 @@
   right: -10px;
   width: 24px;
   height: 24px;
-  background: var(--remote-node-bg, #ecf3ff);
-  color: var(--remote-node-text, #1e3a5f);
-  border: 1px solid var(--remote-node-border, #93c5fd);
+  background: var(--remote-indicator-bg, #059669);
+  color: var(--remote-indicator-ink, #ecfdf5);
+  border: 1px solid var(--remote-indicator-border, #047857);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 11px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.35);
   z-index: 50;
-  transition: transform 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .graph-ref-badge:hover {
-  transform: scale(1.1);
+  transform: scale(1.08);
+  box-shadow: 0 3px 10px rgba(5, 150, 105, 0.5);
+}
+
+.graph-ref-badge i {
+  font-size: 10px;
 }

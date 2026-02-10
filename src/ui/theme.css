@@ -25,6 +25,10 @@
   --remote-node-bg: #ecf3ff;
   --remote-node-text: #1e3a5f;
   --remote-node-border: #93c5fd;
+  /* Remote reference indicator (semantic + theme-independent) */
+  --remote-indicator-bg: #059669;
+  --remote-indicator-ink: #ecfdf5;
+  --remote-indicator-border: #047857;
 
   /* Layout */
   --node-radius: 12px;
@@ -754,8 +758,7 @@ select.input-field {
   border-color: var(--default-node-border);
 }
 
-/* Remote references use dedicated defaults so they remain readable across themes */
-.node-box.node-remote,
+/* Legacy graph-ref node uses remote defaults; box nodes keep their semantic type styling */
 .node-box.graph-ref {
   background: var(--remote-node-bg);
   color: var(--remote-node-text);

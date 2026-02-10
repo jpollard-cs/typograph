@@ -220,26 +220,26 @@ export function NodeEditor({
         <label>Type</label>
         {node.type === 'group' ? (
           <div className="readonly-field">Group</div>
-        ) : isReferencedGraphNode ? (
-          <>
-            <div className="readonly-field remote-graph-type">
-              <span>Remote Graph</span>
-              <span className="readonly-lock">Locked</span>
-            </div>
-            <div className="field-hint">Reference node type is managed automatically.</div>
-          </>
         ) : (
-          <select
-            className="input-field"
-            value={node.data.kind ?? node.type}
-            onChange={handleTypeChange}
-          >
-            {allTypes.map((t) => (
-              <option key={t.type} value={t.type}>
-                {t.label}
-              </option>
-            ))}
-          </select>
+          <>
+            <select
+              className="input-field"
+              value={node.data.kind ?? node.type}
+              onChange={handleTypeChange}
+            >
+              {allTypes.map((t) => (
+                <option key={t.type} value={t.type}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+            {isReferencedGraphNode && (
+              <div className="field-hint remote-reference-hint">
+                <span className="remote-reference-dot" />
+                Remote reference is active; type still controls semantic styling.
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -392,25 +392,23 @@ export function NodeEditor({
           color: var(--ink, #333);
           font-size: 14px;
         }
-        .remote-graph-type {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          border-color: #047857;
-          background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(5, 150, 105, 0.08));
-          color: #065f46;
-        }
-        .readonly-lock {
-          font-size: 11px;
-          font-weight: 700;
-          letter-spacing: 0.04em;
-          text-transform: uppercase;
-          color: #047857;
-        }
         .field-hint {
           margin-top: 6px;
           font-size: 11px;
           color: var(--text-muted, #666);
+        }
+        .remote-reference-hint {
+          color: #047857;
+          display: flex;
+          align-items: center;
+          gap: 6px;
+        }
+        .remote-reference-dot {
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background: #10b981;
+          flex-shrink: 0;
         }
         .custom-indicator {
           margin-left: 4px;

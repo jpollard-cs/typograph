@@ -10,6 +10,7 @@ export interface NodeTypeDef {
   type: string
   label: string
   icon?: string
+  remoteIcon?: string
 }
 
 export const NodeTypeEnum = z.string()
@@ -70,6 +71,8 @@ export const GraphNode = z.object({
         .optional(),
       /** ID of referenced graph (for graph-ref nodes) */
       graphId: z.string().optional(),
+      /** Optional remote indicator icon override for this node */
+      remoteIcon: z.string().optional(),
       bgColor: z.string().optional(),
       bgOpacity: z.number().optional(),
       textColor: z.string().optional(),
@@ -233,6 +236,7 @@ export const NodeTypeDefinitionSchema = z.object({
   style: NodeTypeStyleSchema.optional(),
   themeStyles: NodeTypeThemeStylesSchema.optional(),
   icon: z.string().optional(),
+  remoteIcon: z.string().optional(),
 })
 
 /**
