@@ -13,6 +13,7 @@ export interface BoxNodeData {
   label: string
   kind: string
   description?: string
+  descriptionPanelHeight?: number
   bgColor?: string
   textColor?: string
   borderColor?: string
