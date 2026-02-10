@@ -194,42 +194,72 @@ export function DescriptionEditor({
     )
   }, [localValue])
 
+  const getEditorScrollElement = useCallback(() => {
+    const wrapper = editorWrapperRef.current
+    if (!wrapper) return null
+
+    const previewTextarea = wrapper.querySelector('.description-preview-textarea')
+    if (previewTextarea) return previewTextarea
+
+    const editorTextarea = wrapper.querySelector('.code-editor-textarea')
+    if (editorTextarea) return editorTextarea
+
+    return wrapper
+  }, [])
+
   const syncPreviewScroll = useCallback(() => {
     if (!previewMode) return
 
-    const editorTextarea = editorWrapperRef.current?.querySelector(
-      '.code-editor-textarea'
-    ) as HTMLTextAreaElement | null
+    const editorScrollElement = getEditorScrollElement()
     const previewEl = livePreviewRef.current
-    if (!editorTextarea || !previewEl) return
+    if (!editorScrollElement || !previewEl) return
 
-    const editorScrollable = editorTextarea.scrollHeight - editorTextarea.clientHeight
+    const editorScrollable = editorScrollElement.scrollHeight - editorScrollElement.clientHeight
     const previewScrollable = previewEl.scrollHeight - previewEl.clientHeight
     if (editorScrollable <= 0 || previewScrollable <= 0) {
       previewEl.scrollTop = 0
       return
     }
 
-    const scrollRatio = editorTextarea.scrollTop / editorScrollable
+    const scrollRatio = editorScrollElement.scrollTop / editorScrollable
     previewEl.scrollTop = scrollRatio * previewScrollable
-  }, [previewMode])
+  }, [getEditorScrollElement, previewMode])
 
   useEffect(() => {
     if (!previewMode) return
 
-    const editorTextarea = editorWrapperRef.current?.querySelector(
-      '.code-editor-textarea'
-    ) as HTMLTextAreaElement | null
-    if (!editorTextarea) return
+    const editorScrollElement = getEditorScrollElement()
+    if (!editorScrollElement) return
 
     const handleScroll = () => syncPreviewScroll()
-    editorTextarea.addEventListener('scroll', handleScroll)
+    editorScrollElement.addEventListener('scroll', handleScroll, { passive: true })
     syncPreviewScroll()
 
     return () => {
-      editorTextarea.removeEventListener('scroll', handleScroll)
+      editorScrollElement.removeEventListener('scroll', handleScroll)
     }
-  }, [previewMode, syncPreviewScroll])
+  }, [previewMode, previewEditorSide, getEditorScrollElement, syncPreviewScroll])
+
+  useEffect(() => {
+    if (!previewMode) return
+
+    const scrollElement = getEditorScrollElement()
+    if (!scrollElement) return
+
+    const handleWheel = (event: Event) => {
+      if (!(event instanceof WheelEvent)) return
+      const hasOverflow = scrollElement.scrollHeight > scrollElement.clientHeight + 1
+      if (!hasOverflow) return
+      event.preventDefault()
+      scrollElement.scrollTop += event.deltaY
+      syncPreviewScroll()
+    }
+
+    scrollElement.addEventListener('wheel', handleWheel, { passive: false })
+    return () => {
+      scrollElement.removeEventListener('wheel', handleWheel)
+    }
+  }, [previewMode, previewEditorSide, getEditorScrollElement, syncPreviewScroll])
 
   useEffect(() => {
     if (!previewMode) return
@@ -239,36 +269,55 @@ export function DescriptionEditor({
   const editorPane = (
     <div className="description-pane description-pane-editor">
       <div className="editor-wrapper" ref={editorWrapperRef}>
-        <Editor
-          value={localValue}
-          onValueChange={handleChange}
-          highlight={(code) => Prism.highlight(code, Prism.languages.markdown, 'markdown')}
-          preClassName="language-markdown"
-          padding={10}
-          className="code-editor"
-          textareaClassName="code-editor-textarea"
-          onFocus={handleFocus}
-          onBlur={handleBlur}
-          onKeyUp={(e) => {
-            // Update cursor position state
-            const target = e.target as HTMLTextAreaElement
-            setCursorOffset(target.selectionStart)
-          }}
-          onClick={(e) => {
-            // Update cursor position state on click
-            const target = e.target as HTMLTextAreaElement
-            setCursorOffset(target.selectionStart)
-          }}
-          style={{
-            fontFamily: '"Fira Code", "Fira Mono", monospace',
-            fontSize: 12,
-            backgroundColor: 'var(--bg, #f8f9fa)',
-            color: 'var(--ink, #202124)',
-            borderRadius: 4,
-            border: '1px solid var(--border, #ddd)',
-            minHeight: '100px',
-          }}
-        />
+        {previewMode ? (
+          <textarea
+            className="description-preview-textarea"
+            value={localValue}
+            onChange={(e) => handleChange(e.target.value)}
+            onFocus={handleFocus}
+            onBlur={handleBlur}
+            onKeyUp={(e) => {
+              const target = e.target as HTMLTextAreaElement
+              setCursorOffset(target.selectionStart)
+            }}
+            onClick={(e) => {
+              const target = e.target as HTMLTextAreaElement
+              setCursorOffset(target.selectionStart)
+            }}
+            spellCheck={false}
+          />
+        ) : (
+          <Editor
+            value={localValue}
+            onValueChange={handleChange}
+            highlight={(code) => Prism.highlight(code, Prism.languages.markdown, 'markdown')}
+            preClassName="language-markdown"
+            padding={10}
+            className="code-editor"
+            textareaClassName="code-editor-textarea"
+            onFocus={handleFocus}
+            onBlur={handleBlur}
+            onKeyUp={(e) => {
+              // Update cursor position state
+              const target = e.target as HTMLTextAreaElement
+              setCursorOffset(target.selectionStart)
+            }}
+            onClick={(e) => {
+              // Update cursor position state on click
+              const target = e.target as HTMLTextAreaElement
+              setCursorOffset(target.selectionStart)
+            }}
+            style={{
+              fontFamily: '"Fira Code", "Fira Mono", monospace',
+              fontSize: 12,
+              backgroundColor: 'var(--bg, #f8f9fa)',
+              color: 'var(--ink, #202124)',
+              borderRadius: 4,
+              border: '1px solid var(--border, #ddd)',
+              minHeight: '100px',
+            }}
+          />
+        )}
       </div>
     </div>
   )

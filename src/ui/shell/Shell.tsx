@@ -190,7 +190,6 @@ export function Shell() {
   }, [])
 
   // Filter State
-  const [hideOrphans, setHideOrphans] = useState(false)
   const [filterText, setFilterText] = useState('')
 
   // Compute visible nodes based on filters
@@ -198,21 +197,9 @@ export function Shell() {
     if (!doc) return { nodes: [], nodeIds: new Set<string>() }
 
     const nodeIds = new Set<string>()
-    const edgeNodeIds = new Set<string>()
-
-    // If hiding orphans, identify nodes with edges
-    if (hideOrphans) {
-      doc.edges.forEach((e) => {
-        edgeNodeIds.add(String(e.source))
-        edgeNodeIds.add(String(e.target))
-      })
-    }
 
     const filtered = doc.nodes.filter((n) => {
-      // 1. Orphan check
-      if (hideOrphans && !edgeNodeIds.has(String(n.id))) return false
-
-      // 2. Search check
+      // Search check
       if (filterText) {
         const term = filterText.toLowerCase()
         const matchLabel = n.label.toLowerCase().includes(term)
@@ -228,7 +215,6 @@ export function Shell() {
     // Debug filtering
     if (doc.nodes.length > 0 && filtered.length === 0) {
       console.warn('Filtering hidden all nodes!', {
-        hideOrphans,
         filterText,
         total: doc.nodes.length,
       })
@@ -236,13 +222,12 @@ export function Shell() {
       console.log('Visible nodes calculated:', {
         total: doc.nodes.length,
         visible: filtered.length,
-        hideOrphans,
         filterText,
       })
     }
 
     return { nodes: filtered, nodeIds }
-  }, [doc, version, hideOrphans, filterText])
+  }, [doc, version, filterText])
   const { handleLayout } = useLayoutHandlers({
     doc,
     applyLayout,
@@ -839,8 +824,6 @@ export function Shell() {
           background={doc.configuration?.appearance?.background || 'dots'}
           onBackgroundChange={handleBackgroundChange}
           // Filter Props
-          hideOrphans={hideOrphans}
-          onToggleHideOrphans={() => setHideOrphans(!hideOrphans)}
           filterText={filterText}
           onFilterChange={setFilterText}
           // Mermaid theme is now synced with global theme

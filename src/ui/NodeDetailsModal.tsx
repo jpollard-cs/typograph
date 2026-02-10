@@ -152,26 +152,6 @@ export const NodeDetailsModal = memo(function NodeDetailsModal({
                             font-size: 16px;
                         }
                     }
-
-                    /* Markdown Table Styles */
-                    .markdown-body table {
-                        width: 100%;
-                        border-collapse: collapse;
-                        margin: 16px 0;
-                    }
-                    .markdown-body th,
-                    .markdown-body td {
-                        padding: 8px 12px;
-                        border: 1px solid #e5e7eb;
-                    }
-                    .markdown-body th {
-                        background: #f9fafb;
-                        font-weight: 600;
-                        text-align: left;
-                    }
-                    .markdown-body tr:nth-child(even) {
-                        background: #fcfcfc;
-                    }
             `}</style>
     </div>,
     document.body

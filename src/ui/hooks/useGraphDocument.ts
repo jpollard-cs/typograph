@@ -1,6 +1,12 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
 
-import { getDefaultDocWithLayout, TTheme, TGraphDoc, DEFAULT_DOC } from '../../core/graphSchema'
+import {
+  DEFAULT_DOC,
+  getDefaultDocWithLayout,
+  getDemoReferenceDocWithLayout,
+  TTheme,
+  TGraphDoc,
+} from '../../core/graphSchema'
 import { CollaborativeDiagramService } from '../../modules/diagram/application/services/CollaborativeDiagramService'
 import { documentRegistry } from '../../modules/diagram/application/services/DocumentRegistryService'
 import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
@@ -47,6 +53,37 @@ function isTestEnvironment(): boolean {
   )
 }
 
+function isDefaultDemoSeedEnabled(docId: string): boolean {
+  if (docId !== 'typograph-main') return false
+  return (
+    import.meta.env.DEV ||
+    import.meta.env.VITE_ENABLE_DEMO_SEED === 'true' ||
+    import.meta.env.VITE_ENABLE_DEMO_PLUGINS === 'true'
+  )
+}
+
+function shouldUseDemoSeedFromUrl(params: URLSearchParams, docId: string): boolean {
+  const demoParam = params.get('demo')?.toLowerCase()
+  const modeParam = params.get('mode')?.toLowerCase()
+  const docParam = params.get('doc')?.toLowerCase()
+
+  if (demoParam === '0' || demoParam === 'false' || demoParam === 'off') {
+    return false
+  }
+
+  if (
+    demoParam === '1' ||
+    demoParam === 'true' ||
+    demoParam === 'architecture' ||
+    modeParam === 'demo' ||
+    docParam === 'typograph-demo'
+  ) {
+    return true
+  }
+
+  return isDefaultDemoSeedEnabled(docId)
+}
+
 export function useGraphDocument() {
   const [service, setService] = useState<CollaborativeDiagramService | null>(null)
   const [version, setVersion] = useState(0)
@@ -61,7 +98,12 @@ export function useGraphDocument() {
   const isMountedRef = useRef(false)
   const isInitializedRef = useRef(false)
   const docIdRef = useRef('typograph-main')
+  const useDemoSeedRef = useRef(false)
   const registryTouchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const getSeedDocWithLayout = useCallback(async () => {
+    return useDemoSeedRef.current ? getDemoReferenceDocWithLayout() : getDefaultDocWithLayout()
+  }, [])
 
   const scheduleRegistryTouch = useCallback(() => {
     if (isTestEnvironment()) return
@@ -136,11 +178,13 @@ export function useGraphDocument() {
           const params = new URLSearchParams(window.location.search)
           const idParam = params.get('doc')
           if (idParam) docId = idParam
+          useDemoSeedRef.current = shouldUseDemoSeedFromUrl(params, docId)
         }
 
         // Test environment override
         if (isTestEnvironment()) {
           docId = `typograph-test-${Date.now()}-${Math.random().toString(36).slice(2)}`
+          useDemoSeedRef.current = false
         }
         docIdRef.current = docId
 
@@ -170,8 +214,7 @@ export function useGraphDocument() {
             | TGraphDoc['configuration']
             | undefined
           if (!configuration || !configuration.nodeTypes || configuration.nodeTypes.length === 0) {
-            const defaultDoc = await getDefaultDocWithLayout()
-            const defaultConfiguration = defaultDoc.configuration ?? DEFAULT_DOC.configuration
+            const defaultConfiguration = DEFAULT_DOC.configuration
             if (!defaultConfiguration || !defaultConfiguration.nodeTypes) {
               throw new Error('Default configuration missing node types')
             }
@@ -219,12 +262,12 @@ export function useGraphDocument() {
             doc = GraphDocumentMapper.toDomain(embeddedDoc)
           } else {
             // Fallback to default
-            const defaultDTO = await getDefaultDocWithLayout()
+            const defaultDTO = await getSeedDocWithLayout()
             doc = GraphDocumentMapper.toDomain(defaultDTO)
           }
         } else {
           // Create default document with simple setup
-          const defaultDTO = await getDefaultDocWithLayout()
+          const defaultDTO = await getSeedDocWithLayout()
           const existingInfo = !isTestEnvironment() ? documentRegistry.get(docId) : undefined
           const seededDTO = {
             ...defaultDTO,
@@ -291,7 +334,7 @@ export function useGraphDocument() {
         clearTimeout(registryTouchTimeout.current)
       }
     }
-  }, [bindService, disposeCurrentService]) // Empty lifecycle guarded by isInitializedRef
+  }, [bindService, disposeCurrentService, getSeedDocWithLayout]) // Empty lifecycle guarded by isInitializedRef
 
   // Expose service for E2E coverage and debugging
   useEffect(() => {
@@ -577,8 +620,8 @@ export function useGraphDocument() {
       await repo.initialize(dbName)
       repoRef.current = repo
 
-      // Create a fresh default document
-      const defaultDTO = await getDefaultDocWithLayout()
+      // Create a fresh baseline document from the active seed mode.
+      const defaultDTO = await getSeedDocWithLayout()
       const defaultDoc = GraphDocumentMapper.toDomain(defaultDTO)
 
       const newService = new CollaborativeDiagramService(defaultDoc)
@@ -607,7 +650,7 @@ export function useGraphDocument() {
       setIsSaving(false)
       return false
     }
-  }, [bindService, disposeCurrentService])
+  }, [bindService, disposeCurrentService, getSeedDocWithLayout])
 
   return {
     doc,

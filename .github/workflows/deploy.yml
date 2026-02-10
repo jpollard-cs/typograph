@@ -30,6 +30,7 @@ jobs:
       - name: Install and Build
         env:
           VITE_ENABLE_DEMO_PLUGINS: 'true'
+          VITE_ENABLE_DEMO_SEED: 'true'
         run: |
           pnpm install --frozen-lockfile
           pnpm run build

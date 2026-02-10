@@ -366,7 +366,7 @@ export type TNodeShape = z.infer<typeof NodeShapeEnum>
 export type TEdgeType = z.infer<typeof EdgeTypeEnum>
 export type TMermaidTheme = z.infer<typeof MermaidThemeEnum>
 
-export const DEFAULT_DOC: TGraphDoc = {
+export const DEMO_REFERENCE_DOC: TGraphDoc = {
   kind: 'orchestrator.graph',
   version: '1.1.0',
   title: 'Typograph Architecture',
@@ -493,7 +493,10 @@ flowchart TB
         type: 'component',
         label: 'ManageTypesModal',
         position: { x: 0, y: 0 },
-        data: { description: 'Modal for adding, editing, and deleting custom node types.' },
+        data: {
+          description:
+            'Modal for adding, editing, and deleting custom node types with per-theme style overrides.',
+        },
       },
 
       // ========== HOOKS LAYER ==========
@@ -513,18 +516,20 @@ flowchart TB
 | \`removeNode\` | Delete node and orphaned edges |
 | \`addEdge\` | Connect two nodes |
 | \`undo/redo\` | History navigation |
+| \`replaceDocument\` | Replace active doc with imported content |
+| \`purgeAndReset\` | Recreate the current doc from seed data |
 
 \`\`\`mermaid
 sequenceDiagram
     participant UI as Shell
     participant Hook as useGraphDocument
-    participant Service as DiagramService
-    participant Repo as YjsRepository
+    participant Service as CollaborativeDiagramService
+    participant Repo as YjsGraphRepository
     
     UI->>Hook: addNode(props)
-    Hook->>Service: execute(AddNodeCommand)
-    Service->>Repo: persist(event)
-    Repo-->>Service: ack
+    Hook->>Service: addNode(props)
+    Service->>Repo: saveNode(dto)
+    Repo-->>Service: change event
     Service-->>Hook: updated doc
     Hook-->>UI: re-render
 \`\`\``,
@@ -590,6 +595,16 @@ flowchart LR
           description: 'Manages lineage visualization mode for upstream/downstream highlighting.',
         },
       },
+      {
+        id: 'use_user_preferences',
+        type: 'hook',
+        label: 'useUserPreferences',
+        position: { x: 0, y: 0 },
+        data: {
+          description:
+            'React hook facade over UserPreferencesService using useSyncExternalStore semantics.',
+        },
+      },
 
       // ========== DOMAIN LAYER ==========
       {
@@ -598,28 +613,99 @@ flowchart LR
         label: 'CollaborativeDiagramService',
         position: { x: 0, y: 0 },
         data: {
-          description: `Core domain service coordinating graph mutations with CRDT persistence.
+          description: `Application service coordinating graph mutations with CRDT persistence.
 
 ## Architecture Pattern
-Uses **Event Sourcing** for undo/redo with **CRDT** for real-time sync:
-- **Mutations**: Domain events captured for history
-- **Persistence**: Yjs CRDT handles conflict resolution
-- **Reads**: Direct projection from CRDT state
+Coordinates **domain model mutations** with **repository-backed CRDT sync**:
+- **Writes**: validate DTOs, persist via \`IGraphStateRepository\`
+- **Reads**: expose projected domain state to UI hooks
+- **Sync**: react to repository change events (local + remote)
+- **Undo/Redo**: delegate to repository UndoManager when connected
 
 \`\`\`mermaid
 flowchart LR
-    UI[UI Action] --> Service[DiagramService]
-    Service --> Event[Domain Event]
-    Event --> History[Undo Stack]
-    Event --> CRDT[Yjs Doc]
+    UI[UI Action] --> Hook[useGraphDocument]
+    Hook --> Service[CollaborativeDiagramService]
+    Service --> Repo[IGraphStateRepository]
+    Repo --> CRDT[Yjs Doc]
     CRDT --> Storage[(IndexedDB)]
-    CRDT --> Sync[Real-time Sync]
+    CRDT --> Sync[Remote Peers]
 \`\`\`
 
 ## Event Types
 - \`NodeAdded\`, \`NodeUpdated\`, \`NodeRemoved\`
 - \`EdgeAdded\`, \`EdgeRemoved\`
 - \`NodesGrouped\`, \`NodeUngrouped\``,
+        },
+      },
+      {
+        id: 'graph_document',
+        type: 'module',
+        label: 'GraphDocument',
+        position: { x: 0, y: 0 },
+        data: {
+          description:
+            'Domain aggregate root. Supports legacy event mode and repository-backed collaborative mode.',
+        },
+      },
+      {
+        id: 'graph_state_repo',
+        type: 'schema',
+        label: 'IGraphStateRepository',
+        position: { x: 0, y: 0 },
+        data: {
+          description:
+            'Domain interface for CRDT repositories (saveNode, saveEdge, metadata, undo/redo, subscriptions).',
+        },
+      },
+      {
+        id: 'graph_mapper',
+        type: 'module',
+        label: 'GraphDocumentMapper',
+        position: { x: 0, y: 0 },
+        data: {
+          description:
+            'Maps between GraphDocument domain entities and serializable GraphDoc/DTO payloads.',
+        },
+      },
+      {
+        id: 'document_registry',
+        type: 'service',
+        label: 'DocumentRegistryService',
+        position: { x: 0, y: 0 },
+        data: {
+          description:
+            'Maintains the local list of documents (id/title/lastModified) separately from graph CRDT payloads.',
+        },
+      },
+      {
+        id: 'preferences_service',
+        type: 'service',
+        label: 'UserPreferencesService',
+        position: { x: 0, y: 0 },
+        data: {
+          description:
+            'Centralized user preference storage and subscription model (theme mode, minimap, preview split side).',
+        },
+      },
+      {
+        id: 'plugin_registry',
+        type: 'service',
+        label: 'PluginRegistry',
+        position: { x: 0, y: 0 },
+        data: {
+          description:
+            'Runtime registry for export, import, node-action, codegen, and theme plugins.',
+        },
+      },
+      {
+        id: 'builtin_theme_plugins',
+        type: 'module',
+        label: 'BuiltInThemePlugins',
+        position: { x: 0, y: 0 },
+        data: {
+          description:
+            'Default theme plugin pack (light, dark, neutral, blueprint, pastel, tron, tron-music).',
         },
       },
       {
@@ -783,11 +869,11 @@ flowchart TD
       },
 
       // Domain layer
-      { id: 'e22', source: 'diagram_service', target: 'graph_schema', label: 'validates with' },
+      { id: 'e22', source: 'diagram_service', target: 'graph_document', label: 'mutates' },
       {
         id: 'e23',
         source: 'diagram_service',
-        target: 'yjs_repo',
+        target: 'graph_state_repo',
         label: 'persists via',
         style: { animated: true },
       },
@@ -800,21 +886,59 @@ flowchart TD
         label: 'resolves theme',
         style: { dashed: true },
       },
+      { id: 'e27', source: 'use_graph_document', target: 'graph_mapper', label: 'maps with' },
+      {
+        id: 'e28',
+        source: 'use_graph_document',
+        target: 'document_registry',
+        label: 'syncs metadata',
+        style: { dashed: true },
+      },
+      { id: 'e29', source: 'shell', target: 'use_user_preferences', label: 'uses' },
+      {
+        id: 'e30',
+        source: 'use_user_preferences',
+        target: 'preferences_service',
+        label: 'subscribes to',
+      },
+      { id: 'e31', source: 'shell', target: 'plugin_registry', label: 'queries plugins' },
+      { id: 'e32', source: 'plugin_registry', target: 'builtin_theme_plugins', label: 'registers' },
+      { id: 'e33', source: 'shell', target: 'document_registry', label: 'opens docs' },
+      {
+        id: 'e34',
+        source: 'graph_document',
+        target: 'graph_schema',
+        label: 'validates with',
+      },
+      {
+        id: 'e35',
+        source: 'diagram_service',
+        target: 'graph_mapper',
+        label: 'serializes with',
+      },
 
       // Infrastructure
-      { id: 'e27', source: 'yjs_repo', target: 'yjs', label: 'wraps' },
-      { id: 'e28', source: 'yjs_repo', target: 'indexed_db', label: 'persists to' },
+      {
+        id: 'e36',
+        source: 'graph_state_repo',
+        target: 'yjs_repo',
+        label: 'implemented by',
+        style: { dashed: true },
+      },
+      { id: 'e37', source: 'yjs_repo', target: 'yjs', label: 'wraps' },
+      { id: 'e38', source: 'yjs_repo', target: 'indexed_db', label: 'persists to' },
+      { id: 'e39', source: 'yjs_repo', target: 'graph_schema', label: 'validates dto' },
 
       // External library usage
-      { id: 'e29', source: 'graph_canvas', target: 'react_flow', label: 'built on' },
-      { id: 'e30', source: 'elk_layout', target: 'elkjs', label: 'wraps' },
-      { id: 'e31', source: 'mermaid_diagram', target: 'mermaid', label: 'uses' },
-      { id: 'e32', source: 'graph_schema', target: 'zod', label: 'built with' },
+      { id: 'e40', source: 'graph_canvas', target: 'react_flow', label: 'built on' },
+      { id: 'e41', source: 'elk_layout', target: 'elkjs', label: 'wraps' },
+      { id: 'e42', source: 'mermaid_diagram', target: 'mermaid', label: 'uses' },
+      { id: 'e43', source: 'graph_schema', target: 'zod', label: 'built with' },
     ],
   },
   events: [],
   configuration: {
-    quickActionTypes: ['agent', 'service', 'tool', 'repo'],
+    quickActionTypes: ['component', 'hook', 'service', 'module'],
     nodeTypes: [
       {
         type: 'component',
@@ -882,29 +1006,116 @@ flowchart TD
   },
 }
 
-// Apply auto-layout to default doc on initialization
-export async function getDefaultDocWithLayout(): Promise<TGraphDoc> {
+export const DEFAULT_DOC: TGraphDoc = {
+  kind: 'orchestrator.graph',
+  version: '1.1.0',
+  title: 'Untitled Diagram',
+  theme: 'light',
+  snapshot: {
+    nodes: [],
+    edges: [],
+  },
+  events: [],
+  configuration: {
+    quickActionTypes: ['agent', 'service', 'tool', 'repo'],
+    nodeTypes: [
+      {
+        type: 'agent',
+        label: 'Orchestrator',
+        style: { bgColor: '#ffffff', textColor: '#000000' },
+        icon: 'fa-solid fa-robot',
+      },
+      {
+        type: 'service',
+        label: 'Service',
+        style: { bgColor: '#e3f2fd', textColor: '#0d47a1' },
+        icon: 'fa-solid fa-microchip',
+      },
+      {
+        type: 'tool',
+        label: 'Tool',
+        style: { bgColor: '#f3e5f5', textColor: '#4a148c' },
+        icon: 'fa-solid fa-wrench',
+      },
+      {
+        type: 'repo',
+        label: 'Repository',
+        style: { bgColor: '#e8f5e9', textColor: '#1b5e20' },
+        icon: 'fa-brands fa-git-alt',
+      },
+      {
+        type: 'queue',
+        label: 'Message Queue',
+        style: { bgColor: '#fff3e0', textColor: '#e65100' },
+        icon: 'fa-solid fa-layer-group',
+      },
+      {
+        type: 'storage',
+        label: 'Vector Store',
+        style: { bgColor: '#fbe9e7', textColor: '#bf360c' },
+        icon: 'fa-solid fa-database',
+      },
+      {
+        type: 'domain',
+        label: 'Domain Service',
+        style: { bgColor: '#f9fbe7', textColor: '#827717' },
+        icon: 'fa-solid fa-cube',
+      },
+      {
+        type: 'eventbus',
+        label: 'Event Bus',
+        style: { bgColor: '#eceff1', textColor: '#263238' },
+        icon: 'fa-solid fa-bolt',
+      },
+    ],
+    appearance: {
+      background: 'dots',
+      defaultNodeShape: 'rounded',
+      defaultEdgeType: 'default',
+      mermaidTheme: 'default',
+    },
+    layout: {
+      algorithm: 'mrtree',
+      direction: 'RIGHT',
+      edgeRouting: 'POLYLINE',
+      nodeSpacing: 165,
+      layerSpacing: 250,
+    },
+  },
+}
+
+async function getDocWithAutoLayout(seedDoc: TGraphDoc): Promise<TGraphDoc> {
   const { positions, edgeHandles } = await elkLayout(
-    DEFAULT_DOC.snapshot,
-    DEFAULT_DOC.configuration?.layout
+    seedDoc.snapshot,
+    seedDoc.configuration?.layout
   )
-  const layoutedNodes = DEFAULT_DOC.snapshot.nodes.map((node) => ({
+  const layoutedNodes = seedDoc.snapshot.nodes.map((node) => ({
     ...node,
     position: positions[node.id] || node.position,
   }))
 
-  const layoutedEdges = DEFAULT_DOC.snapshot.edges.map((edge) => ({
+  const layoutedEdges = seedDoc.snapshot.edges.map((edge) => ({
     ...edge,
     sourceHandle: edgeHandles[edge.id]?.sourceHandle,
     targetHandle: edgeHandles[edge.id]?.targetHandle,
   }))
 
   return {
-    ...DEFAULT_DOC,
+    ...seedDoc,
     snapshot: {
-      ...DEFAULT_DOC.snapshot,
+      ...seedDoc.snapshot,
       nodes: layoutedNodes,
       edges: layoutedEdges,
     },
   }
+}
+
+// Baseline seed used for regular documents
+export async function getDefaultDocWithLayout(): Promise<TGraphDoc> {
+  return getDocWithAutoLayout(DEFAULT_DOC)
+}
+
+// Architecture seed used in explicit demo mode
+export async function getDemoReferenceDocWithLayout(): Promise<TGraphDoc> {
+  return getDocWithAutoLayout(DEMO_REFERENCE_DOC)
 }

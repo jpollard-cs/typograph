@@ -73,8 +73,6 @@ type Props = {
   onToggleHideUnlinked?: () => void
 
   // Filters
-  hideOrphans?: boolean
-  onToggleHideOrphans?: () => void
   filterText?: string
   onFilterChange?: (text: string) => void
 }
@@ -427,20 +425,6 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                     icon={<i className="fa-solid fa-eye-slash" />}
                     value={props.hideUnlinked ?? false}
                     onChange={(_) => handleMenuItemClick(() => props.onToggleHideUnlinked!())}
-                    variant="prominent"
-                  />
-                </div>
-              )}
-
-              {/* Hide Orphans Toggle */}
-              {props.onToggleHideOrphans && (
-                <div style={{ padding: '4px 8px' }}>
-                  <MenuToggle
-                    id="toggle-orphans"
-                    label="Hide Orphans"
-                    icon={<i className="fa-solid fa-filter" />}
-                    value={props.hideOrphans || false}
-                    onChange={(_) => handleMenuItemClick(() => props.onToggleHideOrphans?.())}
                     variant="prominent"
                   />
                 </div>

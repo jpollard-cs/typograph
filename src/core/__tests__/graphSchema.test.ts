@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 
-import { GraphDoc, GraphNode, DEFAULT_DOC } from '../graphSchema'
+import { GraphDoc, GraphNode, DEFAULT_DOC, DEMO_REFERENCE_DOC } from '../graphSchema'
 
 describe('graphSchema', () => {
   it('should validate a correct document', () => {
@@ -86,12 +86,20 @@ describe('graphSchema', () => {
     expect(result.success).toBe(true)
   })
 
-  it('should have correct default layout configuration', () => {
-    // Verify DEFAULT_DOC has the optimal layout settings for demo
+  it('should keep the baseline default doc configuration stable', () => {
     expect(DEFAULT_DOC.configuration?.layout?.algorithm).toBe('mrtree')
     expect(DEFAULT_DOC.configuration?.layout?.direction).toBe('RIGHT')
     expect(DEFAULT_DOC.configuration?.layout?.edgeRouting).toBe('POLYLINE')
-    expect(DEFAULT_DOC.configuration?.layout?.nodeSpacing).toBe(200)
+    expect(DEFAULT_DOC.configuration?.layout?.nodeSpacing).toBe(165)
     expect(DEFAULT_DOC.configuration?.layout?.layerSpacing).toBe(250)
+    expect(DEFAULT_DOC.title).toBe('Untitled Diagram')
+    expect(DEFAULT_DOC.snapshot.nodes).toHaveLength(0)
+    expect(DEFAULT_DOC.snapshot.edges).toHaveLength(0)
+  })
+
+  it('should expose the architecture demo reference doc separately from baseline defaults', () => {
+    expect(DEMO_REFERENCE_DOC.title).toBe('Typograph Architecture')
+    expect(DEMO_REFERENCE_DOC.configuration?.layout?.algorithm).toBe('mrtree')
+    expect(DEMO_REFERENCE_DOC.configuration?.layout?.nodeSpacing).toBe(200)
   })
 })

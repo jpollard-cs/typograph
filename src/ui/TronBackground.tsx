@@ -1,6 +1,4 @@
-/* eslint-disable */
-// @ts-nocheck
-import { Canvas } from '@react-three/fiber'
+// src/ui/TronBackground.tsx
 import { TronScene } from './TronScene'
 
 export interface TronBackgroundProps {
