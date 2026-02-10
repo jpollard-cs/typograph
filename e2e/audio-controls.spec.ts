@@ -94,7 +94,6 @@ test.describe('Audio Controls on Landing Page', () => {
 
     // Get initial state (depends on localStorage)
     const initialText = await muteButton.textContent()
-    const initialLabel = await muteButton.getAttribute('aria-label')
 
     // Click to toggle
     await muteButton.click()
