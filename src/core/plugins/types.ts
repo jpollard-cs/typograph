@@ -1,5 +1,5 @@
 import type { TTypographConfig } from '../config'
-import type { TGraphDoc, TGraphState, TTheme } from '../graphSchema'
+import type { TGraphDoc, TGraphState, TMermaidTheme, TTheme } from '../graphSchema'
 
 /**
  * Plugin interface for exporting diagrams to different formats
@@ -72,6 +72,59 @@ export interface ICodeGeneratorPlugin {
 /**
  * Plugin interface for theme registration
  */
+export interface INodeStyleTokens {
+  bgColor: string
+  textColor: string
+  borderColor?: string
+}
+
+export interface IThemeColorTokens {
+  /** Background color for the canvas */
+  bg: string
+  /** Subtle background for hover states */
+  bgSubtle: string
+  /** Panel background color */
+  panel: string
+  /** Primary text color */
+  ink: string
+  /** Muted/secondary text color */
+  muted: string
+  /** Border color */
+  border: string
+  /** Accent color for interactive elements */
+  accent: string
+  /** Soft accent for backgrounds */
+  accentSoft: string
+  /** Node text color */
+  nodeInk: string
+  /** Node muted text color */
+  nodeMuted: string
+  /** Node background color fallback */
+  nodeBg: string
+  /** Explicit default for unknown/undefined node kinds */
+  defaultNodeStyle: INodeStyleTokens
+  /** Explicit default for remote graph reference nodes */
+  remoteNodeStyle: INodeStyleTokens
+  /** Built-in legacy type colors */
+  agent: string
+  service: string
+  tool: string
+  repo: string
+  queue: string
+  storage: string
+  domain: string
+  eventbus: string
+  /** Button colors */
+  buttonBg: string
+  buttonInk: string
+}
+
+export interface IThemeMermaidConfig {
+  theme: TMermaidTheme
+  darkMode: boolean
+  themeVariables?: Record<string, string>
+}
+
 export interface IThemePlugin {
   /** Theme identifier that maps to TTheme schema values */
   id: TTheme
@@ -84,4 +137,10 @@ export interface IThemePlugin {
 
   /** Optional ordering hint for UI */
   sortOrder?: number
+
+  /** Optional style tokens used by runtime theming */
+  colors?: IThemeColorTokens
+
+  /** Optional mermaid defaults for this theme */
+  mermaid?: IThemeMermaidConfig
 }
