@@ -9,7 +9,13 @@ import { MermaidDiagram } from '../../MermaidDiagram'
 import Prism from '../../utils/prism-setup'
 
 import type { TGraphDoc } from '../../../core/graphSchema'
-import type { ComponentProps } from 'react'
+import type {
+  ComponentProps,
+  CSSProperties,
+  KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent,
+  TouchEvent as ReactTouchEvent,
+} from 'react'
 
 export interface DescriptionEditorProps {
   value: string
@@ -18,10 +24,75 @@ export interface DescriptionEditorProps {
   onOpenDetails?: () => void
   previewMode?: boolean
   previewEditorSide?: 'left' | 'right'
+  height?: number
+  onHeightChange?: (height: number) => void
 }
 
 // Export constant for testing
 export const DEBOUNCE_DELAY = INPUT_DEBOUNCE_DELAY
+export const DEFAULT_DESCRIPTION_HEIGHT = 300
+export const MIN_DESCRIPTION_HEIGHT = 300
+const MAX_DESCRIPTION_HEIGHT = 1800
+const RESIZE_HEIGHT_STEP = 24
+const SYNC_MODE_HYSTERESIS_MS = 180
+
+type PreviewSyncMode = 'scroll' | 'cursor'
+
+function getDescriptionPanelMaxHeight(): number {
+  if (typeof window === 'undefined') {
+    return MAX_DESCRIPTION_HEIGHT
+  }
+  const viewportCap = Math.floor(window.innerHeight * 0.95)
+  return Math.max(MIN_DESCRIPTION_HEIGHT, Math.min(MAX_DESCRIPTION_HEIGHT, viewportCap))
+}
+
+function clampDescriptionPanelHeight(height: number): number {
+  const maxHeight = getDescriptionPanelMaxHeight()
+  return Math.min(maxHeight, Math.max(MIN_DESCRIPTION_HEIGHT, Math.round(height)))
+}
+
+function getCursorLineNumber(text: string, cursor: number): number {
+  return text.slice(0, Math.max(0, cursor)).split('\n').length
+}
+
+function parseSourceLineValue(value: string | undefined): number | null {
+  if (!value) return null
+  const parsed = Number.parseInt(value, 10)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+interface MarkdownAstNode {
+  position?: {
+    start?: { line?: number }
+    end?: { line?: number }
+  }
+  data?: {
+    hProperties?: Record<string, unknown>
+  }
+  children?: MarkdownAstNode[]
+}
+
+const annotateMarkdownSourceLines = () => {
+  const annotate = (node: MarkdownAstNode) => {
+    const startLine = node.position?.start?.line
+    const endLine = node.position?.end?.line
+    if (typeof startLine === 'number' && typeof endLine === 'number') {
+      if (!node.data) node.data = {}
+      if (!node.data.hProperties) node.data.hProperties = {}
+      node.data.hProperties['data-source-start'] = String(startLine)
+      node.data.hProperties['data-source-end'] = String(endLine)
+    }
+
+    if (!Array.isArray(node.children)) return
+    for (const child of node.children) {
+      annotate(child)
+    }
+  }
+
+  return (tree: MarkdownAstNode) => {
+    annotate(tree)
+  }
+}
 
 /**
  * Markdown editor with live Mermaid diagram preview
@@ -33,14 +104,27 @@ export function DescriptionEditor({
   onOpenDetails,
   previewMode = false,
   previewEditorSide = 'left',
+  height,
+  onHeightChange,
 }: DescriptionEditorProps) {
   // Use local state to prevent cursor jumping - only sync from props when not editing
   const [localValue, setLocalValue] = useState(value)
   const [isEditing, setIsEditing] = useState(false)
+  const [isEditorFocused, setIsEditorFocused] = useState(false)
   const [cursorOffset, setCursorOffset] = useState(0)
+  const [panelHeight, setPanelHeight] = useState(() =>
+    clampDescriptionPanelHeight(height ?? DEFAULT_DESCRIPTION_HEIGHT)
+  )
+  const [isResizing, setIsResizing] = useState(false)
   const timeoutRef = useRef<NodeJS.Timeout | null>(null)
   const editorWrapperRef = useRef<HTMLDivElement | null>(null)
   const livePreviewRef = useRef<HTMLDivElement | null>(null)
+  const resizeStartRef = useRef<{ pointerY: number; height: number } | null>(null)
+  const resizePendingHeightRef = useRef(panelHeight)
+  const syncModeRef = useRef<PreviewSyncMode>('scroll')
+  const lastSyncIntentAtRef = useRef(0)
+  const syncAnimationFrameRef = useRef<number | null>(null)
+  const syncPreviewScrollRef = useRef<() => void>(() => {})
 
   // Sync from props only when not actively editing
   useEffect(() => {
@@ -48,6 +132,12 @@ export function DescriptionEditor({
       setLocalValue(value)
     }
   }, [value, isEditing])
+
+  useEffect(() => {
+    const nextHeight = clampDescriptionPanelHeight(height ?? DEFAULT_DESCRIPTION_HEIGHT)
+    setPanelHeight(nextHeight)
+    resizePendingHeightRef.current = nextHeight
+  }, [height])
 
   // Debounced onChange to parent
   const handleChange = useCallback(
@@ -69,9 +159,24 @@ export function DescriptionEditor({
     [onChange]
   )
 
+  const setSyncIntent = useCallback((mode: PreviewSyncMode) => {
+    syncModeRef.current = mode
+    lastSyncIntentAtRef.current = Date.now()
+  }, [])
+
+  const setCursorSyncIntent = useCallback(() => {
+    setSyncIntent('cursor')
+  }, [setSyncIntent])
+
+  const setScrollSyncIntent = useCallback(() => {
+    setSyncIntent('scroll')
+  }, [setSyncIntent])
+
   const handleFocus = useCallback(() => {
     setIsEditing(true)
-  }, [])
+    setIsEditorFocused(true)
+    setCursorSyncIntent()
+  }, [setCursorSyncIntent])
 
   const handleBlur = useCallback(() => {
     // Clear any pending debounce
@@ -82,7 +187,9 @@ export function DescriptionEditor({
     // Flush current value to parent
     onChange(localValue)
     setIsEditing(false)
-  }, [localValue, onChange])
+    setIsEditorFocused(false)
+    setScrollSyncIntent()
+  }, [localValue, onChange, setScrollSyncIntent])
 
   // Cleanup timeout on unmount
   useEffect(() => {
@@ -92,6 +199,107 @@ export function DescriptionEditor({
       }
     }
   }, [])
+
+  const commitPanelHeight = useCallback(
+    (nextHeight: number) => {
+      const clamped = clampDescriptionPanelHeight(nextHeight)
+      setPanelHeight(clamped)
+      resizePendingHeightRef.current = clamped
+      onHeightChange?.(clamped)
+    },
+    [onHeightChange]
+  )
+
+  const updatePanelHeightDuringResize = useCallback((pointerY: number) => {
+    const start = resizeStartRef.current
+    if (!start) return
+
+    const deltaY = pointerY - start.pointerY
+    const nextHeight = clampDescriptionPanelHeight(start.height + deltaY)
+    setPanelHeight(nextHeight)
+    resizePendingHeightRef.current = nextHeight
+  }, [])
+
+  const stopResize = useCallback(() => {
+    if (!resizeStartRef.current) return
+    resizeStartRef.current = null
+    setIsResizing(false)
+    onHeightChange?.(resizePendingHeightRef.current)
+  }, [onHeightChange])
+
+  useEffect(() => {
+    if (!isResizing) return
+
+    const handleMouseMove = (event: globalThis.MouseEvent) => {
+      event.preventDefault()
+      updatePanelHeightDuringResize(event.clientY)
+    }
+    const handleMouseUp = () => stopResize()
+    const handleTouchMove = (event: globalThis.TouchEvent) => {
+      if (event.touches.length === 0) return
+      event.preventDefault()
+      updatePanelHeightDuringResize(event.touches[0].clientY)
+    }
+    const handleTouchEnd = () => stopResize()
+
+    window.addEventListener('mousemove', handleMouseMove)
+    window.addEventListener('mouseup', handleMouseUp)
+    window.addEventListener('touchmove', handleTouchMove, { passive: false })
+    window.addEventListener('touchend', handleTouchEnd)
+
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove)
+      window.removeEventListener('mouseup', handleMouseUp)
+      window.removeEventListener('touchmove', handleTouchMove)
+      window.removeEventListener('touchend', handleTouchEnd)
+    }
+  }, [isResizing, stopResize, updatePanelHeightDuringResize])
+
+  const handleResizeMouseDown = useCallback(
+    (event: ReactMouseEvent<HTMLButtonElement>) => {
+      event.preventDefault()
+      resizeStartRef.current = { pointerY: event.clientY, height: panelHeight }
+      resizePendingHeightRef.current = panelHeight
+      setIsResizing(true)
+    },
+    [panelHeight]
+  )
+
+  const handleResizeTouchStart = useCallback(
+    (event: ReactTouchEvent<HTMLButtonElement>) => {
+      if (event.touches.length === 0) return
+      event.preventDefault()
+      resizeStartRef.current = { pointerY: event.touches[0].clientY, height: panelHeight }
+      resizePendingHeightRef.current = panelHeight
+      setIsResizing(true)
+    },
+    [panelHeight]
+  )
+
+  const handleResizeKeyDown = useCallback(
+    (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+      if (event.key === 'ArrowUp') {
+        event.preventDefault()
+        commitPanelHeight(panelHeight - RESIZE_HEIGHT_STEP)
+        return
+      }
+      if (event.key === 'ArrowDown') {
+        event.preventDefault()
+        commitPanelHeight(panelHeight + RESIZE_HEIGHT_STEP)
+        return
+      }
+      if (event.key === 'Home') {
+        event.preventDefault()
+        commitPanelHeight(MIN_DESCRIPTION_HEIGHT)
+        return
+      }
+      if (event.key === 'End') {
+        event.preventDefault()
+        commitPanelHeight(getDescriptionPanelMaxHeight())
+      }
+    },
+    [commitPanelHeight, panelHeight]
+  )
 
   // Find the mermaid block that contains the cursor
   const findActiveMermaidBlock = (text: string, cursor: number) => {
@@ -136,6 +344,14 @@ export function DescriptionEditor({
         const match = /language-(\w+)/.exec(className || '')
         const lang = match ? match[1] : ''
         const isMermaid = lang === 'mermaid'
+        const sourceStart =
+          typeof (props as Record<string, unknown>)['data-source-start'] === 'string'
+            ? ((props as Record<string, unknown>)['data-source-start'] as string)
+            : undefined
+        const sourceEnd =
+          typeof (props as Record<string, unknown>)['data-source-end'] === 'string'
+            ? ((props as Record<string, unknown>)['data-source-end'] as string)
+            : undefined
         const childrenText =
           typeof children === 'string'
             ? children
@@ -145,13 +361,15 @@ export function DescriptionEditor({
 
         if (!inline && isMermaid) {
           return (
-            <MermaidDiagram
-              code={childrenText.replace(/\n$/, '')}
-              className="mermaid-render-area"
-              theme={mermaidConfig.theme}
-              themeVariables={mermaidConfig.themeVariables}
-              darkMode={mermaidConfig.darkMode}
-            />
+            <div data-source-start={sourceStart} data-source-end={sourceEnd}>
+              <MermaidDiagram
+                code={childrenText.replace(/\n$/, '')}
+                className="mermaid-render-area"
+                theme={mermaidConfig.theme}
+                themeVariables={mermaidConfig.themeVariables}
+                darkMode={mermaidConfig.darkMode}
+              />
+            </div>
           )
         }
 
@@ -207,6 +425,93 @@ export function DescriptionEditor({
     return wrapper
   }, [])
 
+  const getElementOffsetInPreview = useCallback((previewEl: HTMLElement, element: HTMLElement) => {
+    const previewRect = previewEl.getBoundingClientRect()
+    const elementRect = element.getBoundingClientRect()
+    return elementRect.top - previewRect.top + previewEl.scrollTop
+  }, [])
+
+  const getEditorLineHeight = useCallback((editorScrollElement: Element): number => {
+    if (!(editorScrollElement instanceof HTMLElement)) return 18
+    const computedStyle = window.getComputedStyle(editorScrollElement)
+    const parsedLineHeight = Number.parseFloat(computedStyle.lineHeight)
+    const parsedFontSize = Number.parseFloat(computedStyle.fontSize)
+    if (Number.isFinite(parsedLineHeight)) return parsedLineHeight
+    if (Number.isFinite(parsedFontSize)) return parsedFontSize * 1.5
+    return 18
+  }, [])
+
+  const getEditorCursorViewportRatio = useCallback(
+    (editorScrollElement: Element, cursorLine: number) => {
+      if (!(editorScrollElement instanceof HTMLElement)) return 0
+
+      const lineHeight = getEditorLineHeight(editorScrollElement)
+      const cursorY = Math.max(0, (cursorLine - 1) * lineHeight - editorScrollElement.scrollTop)
+      const ratio = cursorY / Math.max(1, editorScrollElement.clientHeight)
+      return Math.max(0, Math.min(1, ratio))
+    },
+    [getEditorLineHeight]
+  )
+
+  const getLineAlignedAnchorY = useCallback(
+    (previewEl: HTMLElement, cursorLine: number): number | null => {
+      const nodes = Array.from(
+        previewEl.querySelectorAll<HTMLElement>('[data-source-start][data-source-end]')
+      )
+      if (nodes.length === 0) return null
+
+      let bestContaining: {
+        element: HTMLElement
+        start: number
+        end: number
+        span: number
+      } | null = null
+      let bestBefore: { element: HTMLElement; end: number } | null = null
+
+      for (const node of nodes) {
+        const start = parseSourceLineValue(node.dataset.sourceStart)
+        const end = parseSourceLineValue(node.dataset.sourceEnd)
+        if (start === null || end === null) continue
+
+        if (start <= cursorLine && cursorLine <= end) {
+          const span = Math.max(0, end - start)
+          if (
+            !bestContaining ||
+            span < bestContaining.span ||
+            (span === bestContaining.span && start >= bestContaining.start)
+          ) {
+            bestContaining = { element: node, start, end, span }
+          }
+          continue
+        }
+
+        if (end < cursorLine) {
+          if (!bestBefore || end > bestBefore.end) {
+            bestBefore = { element: node, end }
+          }
+        }
+      }
+
+      if (bestContaining) {
+        const top = getElementOffsetInPreview(previewEl, bestContaining.element)
+        const elementHeight = Math.max(1, bestContaining.element.getBoundingClientRect().height)
+        const denominator = Math.max(1, bestContaining.end - bestContaining.start)
+        const withinBlock = Math.max(
+          0,
+          Math.min(1, (cursorLine - bestContaining.start) / denominator)
+        )
+        return top + withinBlock * elementHeight
+      }
+
+      if (bestBefore) {
+        return getElementOffsetInPreview(previewEl, bestBefore.element)
+      }
+
+      return null
+    },
+    [getElementOffsetInPreview]
+  )
+
   const syncPreviewScroll = useCallback(() => {
     if (!previewMode) return
 
@@ -216,14 +521,91 @@ export function DescriptionEditor({
 
     const editorScrollable = editorScrollElement.scrollHeight - editorScrollElement.clientHeight
     const previewScrollable = previewEl.scrollHeight - previewEl.clientHeight
-    if (editorScrollable <= 0 || previewScrollable <= 0) {
+    const previewHasLayout = previewEl.getBoundingClientRect().height > 0
+    if (previewScrollable <= 0) {
       previewEl.scrollTop = 0
       return
     }
 
-    const scrollRatio = editorScrollElement.scrollTop / editorScrollable
-    previewEl.scrollTop = scrollRatio * previewScrollable
-  }, [getEditorScrollElement, previewMode])
+    const applyCursorSync = (): boolean => {
+      const cursorLine = getCursorLineNumber(localValue, cursorOffset)
+      const cursorViewportRatio = getEditorCursorViewportRatio(editorScrollElement, cursorLine)
+      const totalLines = Math.max(1, localValue.split('\n').length)
+      const lineRatio =
+        totalLines <= 1 ? 0 : Math.max(0, Math.min(1, (cursorLine - 1) / (totalLines - 1)))
+
+      const lineAnchorY = getLineAlignedAnchorY(previewEl, cursorLine)
+      if (lineAnchorY !== null && previewHasLayout) {
+        const target = lineAnchorY - cursorViewportRatio * previewEl.clientHeight
+        previewEl.scrollTop = Math.max(0, Math.min(previewScrollable, target))
+        return true
+      }
+
+      previewEl.scrollTop = lineRatio * previewScrollable
+      return true
+    }
+
+    const applyScrollSync = (): boolean => {
+      if (editorScrollable <= 0) return false
+      const scrollRatio = editorScrollElement.scrollTop / editorScrollable
+      previewEl.scrollTop = scrollRatio * previewScrollable
+      return true
+    }
+
+    if (editorScrollable <= 0) {
+      if (!isEditorFocused) return
+      void applyCursorSync()
+      return
+    }
+
+    if (!isEditorFocused) {
+      void applyScrollSync()
+      return
+    }
+
+    const withinSyncWindow = Date.now() - lastSyncIntentAtRef.current <= SYNC_MODE_HYSTERESIS_MS
+    const activeMode: PreviewSyncMode = withinSyncWindow
+      ? syncModeRef.current
+      : ('scroll' as PreviewSyncMode)
+
+    if (activeMode === 'cursor') {
+      if (applyCursorSync()) return
+      void applyScrollSync()
+      return
+    }
+
+    if (applyScrollSync()) return
+    void applyCursorSync()
+  }, [
+    cursorOffset,
+    getEditorCursorViewportRatio,
+    getEditorScrollElement,
+    getLineAlignedAnchorY,
+    isEditorFocused,
+    localValue,
+    previewMode,
+  ])
+
+  useEffect(() => {
+    syncPreviewScrollRef.current = syncPreviewScroll
+  }, [syncPreviewScroll])
+
+  const scheduleSyncPreviewScroll = useCallback(() => {
+    if (syncAnimationFrameRef.current !== null) return
+    syncAnimationFrameRef.current = window.requestAnimationFrame(() => {
+      syncAnimationFrameRef.current = null
+      syncPreviewScrollRef.current()
+    })
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (syncAnimationFrameRef.current !== null) {
+        window.cancelAnimationFrame(syncAnimationFrameRef.current)
+        syncAnimationFrameRef.current = null
+      }
+    }
+  }, [])
 
   useEffect(() => {
     if (!previewMode) return
@@ -231,14 +613,23 @@ export function DescriptionEditor({
     const editorScrollElement = getEditorScrollElement()
     if (!editorScrollElement) return
 
-    const handleScroll = () => syncPreviewScroll()
+    const handleScroll = () => {
+      setScrollSyncIntent()
+      scheduleSyncPreviewScroll()
+    }
     editorScrollElement.addEventListener('scroll', handleScroll, { passive: true })
-    syncPreviewScroll()
+    scheduleSyncPreviewScroll()
 
     return () => {
       editorScrollElement.removeEventListener('scroll', handleScroll)
     }
-  }, [previewMode, previewEditorSide, getEditorScrollElement, syncPreviewScroll])
+  }, [
+    previewMode,
+    previewEditorSide,
+    getEditorScrollElement,
+    scheduleSyncPreviewScroll,
+    setScrollSyncIntent,
+  ])
 
   useEffect(() => {
     if (!previewMode) return
@@ -250,46 +641,89 @@ export function DescriptionEditor({
       if (!(event instanceof WheelEvent)) return
       const hasOverflow = scrollElement.scrollHeight > scrollElement.clientHeight + 1
       if (!hasOverflow) return
+
+      setScrollSyncIntent()
+
+      const isScrollingDown = event.deltaY > 0
+      const isAtTop = scrollElement.scrollTop <= 0
+      const isAtBottom =
+        scrollElement.scrollTop + scrollElement.clientHeight >= scrollElement.scrollHeight - 1
+
+      if ((isScrollingDown && isAtBottom) || (!isScrollingDown && isAtTop)) {
+        // Allow the outer panel to continue scrolling once this pane hits its boundary.
+        return
+      }
+
       event.preventDefault()
       scrollElement.scrollTop += event.deltaY
-      syncPreviewScroll()
+      scheduleSyncPreviewScroll()
     }
 
     scrollElement.addEventListener('wheel', handleWheel, { passive: false })
     return () => {
       scrollElement.removeEventListener('wheel', handleWheel)
     }
-  }, [previewMode, previewEditorSide, getEditorScrollElement, syncPreviewScroll])
+  }, [
+    previewMode,
+    previewEditorSide,
+    getEditorScrollElement,
+    scheduleSyncPreviewScroll,
+    setScrollSyncIntent,
+  ])
 
   useEffect(() => {
     if (!previewMode) return
-    syncPreviewScroll()
-  }, [previewMode, localValue, syncPreviewScroll])
+    scheduleSyncPreviewScroll()
+  }, [previewMode, localValue, cursorOffset, isEditorFocused, scheduleSyncPreviewScroll])
+
+  const editorWrapperStyle = useMemo<CSSProperties | undefined>(
+    () => (previewMode ? undefined : { height: `${panelHeight}px` }),
+    [previewMode, panelHeight]
+  )
+
+  const splitPaneStyle = useMemo<CSSProperties>(
+    () => ({ height: `${panelHeight}px` }),
+    [panelHeight]
+  )
+  const panelMaxHeight = getDescriptionPanelMaxHeight()
 
   const editorPane = (
     <div className="description-pane description-pane-editor">
-      <div className="editor-wrapper" ref={editorWrapperRef}>
+      <div className="editor-wrapper" ref={editorWrapperRef} style={editorWrapperStyle}>
         {previewMode ? (
           <textarea
             className="description-preview-textarea"
             value={localValue}
-            onChange={(e) => handleChange(e.target.value)}
+            onChange={(e) => {
+              setCursorSyncIntent()
+              handleChange(e.target.value)
+            }}
             onFocus={handleFocus}
             onBlur={handleBlur}
             onKeyUp={(e) => {
               const target = e.target as HTMLTextAreaElement
               setCursorOffset(target.selectionStart)
+              setCursorSyncIntent()
             }}
             onClick={(e) => {
               const target = e.target as HTMLTextAreaElement
               setCursorOffset(target.selectionStart)
+              setCursorSyncIntent()
+            }}
+            onSelect={(e) => {
+              const target = e.target as HTMLTextAreaElement
+              setCursorOffset(target.selectionStart)
+              setCursorSyncIntent()
             }}
             spellCheck={false}
           />
         ) : (
           <Editor
             value={localValue}
-            onValueChange={handleChange}
+            onValueChange={(nextValue) => {
+              setCursorSyncIntent()
+              handleChange(nextValue)
+            }}
             highlight={(code) => Prism.highlight(code, Prism.languages.markdown, 'markdown')}
             preClassName="language-markdown"
             padding={10}
@@ -301,11 +735,13 @@ export function DescriptionEditor({
               // Update cursor position state
               const target = e.target as HTMLTextAreaElement
               setCursorOffset(target.selectionStart)
+              setCursorSyncIntent()
             }}
             onClick={(e) => {
               // Update cursor position state on click
               const target = e.target as HTMLTextAreaElement
               setCursorOffset(target.selectionStart)
+              setCursorSyncIntent()
             }}
             style={{
               fontFamily: '"Fira Code", "Fira Mono", monospace',
@@ -334,7 +770,10 @@ export function DescriptionEditor({
         />
       ) : (
         <div className="markdown-body description-markdown-preview">
-          <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm, annotateMarkdownSourceLines]}
+            components={markdownComponents}
+          >
             {localValue || '*No description yet.*'}
           </ReactMarkdown>
         </div>
@@ -373,6 +812,7 @@ export function DescriptionEditor({
       {previewMode ? (
         <div
           className={`description-preview-split ${previewEditorSide === 'right' ? 'editor-right' : 'editor-left'}`}
+          style={splitPaneStyle}
         >
           {previewEditorSide === 'right' ? (
             <>
@@ -389,6 +829,23 @@ export function DescriptionEditor({
       ) : (
         editorPane
       )}
+
+      <button
+        type="button"
+        className={`description-resize-handle ${isResizing ? 'is-resizing' : ''}`}
+        onMouseDown={handleResizeMouseDown}
+        onTouchStart={handleResizeTouchStart}
+        onKeyDown={handleResizeKeyDown}
+        aria-label="Resize description panel"
+        role="separator"
+        aria-orientation="horizontal"
+        aria-valuemin={MIN_DESCRIPTION_HEIGHT}
+        aria-valuemax={panelMaxHeight}
+        aria-valuenow={panelHeight}
+        title="Drag or use Arrow keys to resize description area"
+      >
+        <span className="description-resize-handle-grip" aria-hidden="true" />
+      </button>
 
       {!previewMode && activeMermaidCode && (
         <div className="mermaid-preview-container">

@@ -7,6 +7,7 @@ import {
   MarkerType,
   useStore,
   type EdgeProps,
+  type Node,
 } from '@xyflow/react'
 // Helper to generate marker ID matching React Flow's internal format
 // Format: {rfId}__color={color}&type={markerType}
@@ -26,6 +27,8 @@ const MIN_NODE_DISTANCE = 60
 const LABEL_OFFSET = 30
 // Toolbar positioning threshold - if label is above this Y, show toolbar below
 const TOOLBAR_POSITION_THRESHOLD = 0.5
+const EMPTY_NODES: Node[] = []
+const DEFAULT_TRANSFORM: [number, number, number] = [0, 0, 1]
 
 interface SmartEdgeData {
   onDelete?: (id: string) => void
@@ -85,10 +88,10 @@ export const SmartEdge = memo(function SmartEdge({
   // and O(E*N) collision calculations.
   const nodes =
     useStore((store) => {
-      if (store.nodes.length > 50) return []
+      if (store.nodes.length > 50) return EMPTY_NODES
       return store.nodes
-    }) || []
-  const transform = useStore((store) => store.transform) || [0, 0, 1]
+    }) ?? EMPTY_NODES
+  const transform = useStore((store) => store.transform) ?? DEFAULT_TRANSFORM
 
   // Calculate label offset to avoid node collisions
   const labelOffset = useMemo(() => {

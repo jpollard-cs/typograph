@@ -180,9 +180,8 @@ body {
   display: flex;
   gap: 12px;
   align-items: stretch;
-  min-height: 220px;
-  height: clamp(220px, 36vh, 420px);
-  max-height: 420px;
+  min-height: 300px;
+  max-height: min(95vh, 1800px);
   overflow: hidden;
 }
 
@@ -202,16 +201,47 @@ body {
   border-radius: 8px;
   background: var(--bg);
   height: 300px;
-  min-height: 100px;
-  resize: vertical;
+  min-height: 300px;
+  max-height: min(95vh, 1800px);
+  resize: none;
 }
 
-.description-pane-editor .editor-wrapper {
+.description-preview-split .description-pane-editor .editor-wrapper {
   flex: 1;
-  height: auto;
+  height: 100%;
   min-height: 0;
+  max-height: none;
   overflow: hidden;
   resize: none;
+}
+
+.description-resize-handle {
+  width: 100%;
+  height: 18px;
+  margin-top: 8px;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(to right, transparent, var(--border, #e4e4e7), transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ns-resize;
+  touch-action: none;
+  transition: background 0.15s ease;
+}
+
+.description-resize-handle:hover,
+.description-resize-handle:focus-visible,
+.description-resize-handle.is-resizing {
+  background: linear-gradient(to right, transparent, var(--accent, #16a34a), transparent);
+  outline: none;
+}
+
+.description-resize-handle-grip {
+  width: 46px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--text-muted, #71717a);
 }
 
 .description-preview-textarea {
@@ -1162,8 +1192,9 @@ textarea {
   border-radius: 8px;
   background: var(--bg);
   height: 300px;
-  min-height: 100px;
-  resize: vertical;
+  min-height: 300px;
+  max-height: min(95vh, 1800px);
+  resize: none;
 }
 
 /* ... existing styles ... */

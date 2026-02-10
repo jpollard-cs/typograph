@@ -61,13 +61,6 @@ export const MermaidDiagram = memo(function MermaidDiagram({
     lastInitializedVariables = variablesKey
     lastInitializedDarkMode = darkMode
 
-    console.debug('[MermaidDiagram] Initializing with:', {
-      theme,
-      darkMode,
-      primaryColor: themeVariables?.primaryColor,
-      actorBkg: themeVariables?.actorBkg,
-    })
-
     mermaid.initialize({
       startOnLoad: false,
       suppressErrorRendering: true,

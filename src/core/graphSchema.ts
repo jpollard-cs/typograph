@@ -61,6 +61,8 @@ export const GraphNode = z.object({
   data: z
     .object({
       description: z.string().optional(),
+      /** Per-node preferred editor height for the description panel (px) */
+      descriptionPanelHeight: z.number().optional(),
       notes: z.string().optional(),
       tags: z.array(z.string()).optional(),
       doc: z

@@ -78,6 +78,7 @@ export function useNodeScanState(nodeId: string): ScanState {
   nodeDataRef.current = nodeData
 
   const prevIsScanning = useRef(false)
+  const scanExitTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     // Skip subscription entirely if no scanline store (non-Tron themes)
@@ -115,12 +116,22 @@ export function useNodeScanState(nodeId: string): ScanState {
       // Track exit for pulse effect
       if (prevIsScanning.current && !isScanning) {
         setWasScanned(true)
-        setTimeout(() => setWasScanned(false), 600)
+        if (scanExitTimeoutRef.current !== null) {
+          clearTimeout(scanExitTimeoutRef.current)
+        }
+        scanExitTimeoutRef.current = setTimeout(() => {
+          setWasScanned(false)
+          scanExitTimeoutRef.current = null
+        }, 600)
       }
       prevIsScanning.current = isScanning
     })
 
     return () => {
+      if (scanExitTimeoutRef.current !== null) {
+        clearTimeout(scanExitTimeoutRef.current)
+        scanExitTimeoutRef.current = null
+      }
       unsubscribe()
     }
   }, [store])

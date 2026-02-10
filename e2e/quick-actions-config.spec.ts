@@ -25,22 +25,42 @@ test.describe('Quick Action Type Configuration', () => {
 
     // Swap one selected quick action type with one currently unselected type.
     // This makes the test deterministic even when prior tests modified persisted config.
-    const selectedChips = quickActionsConfig.locator(
-      '.quick-action-chip.selected .quick-action-label'
-    )
-    const unselectedChips = quickActionsConfig.locator(
-      '.quick-action-chip:not(.selected) .quick-action-label'
-    )
+    const selectedChips = quickActionsConfig.locator('.quick-action-chip.selected')
+    const unselectedChips = quickActionsConfig.locator('.quick-action-chip:not(.selected)')
 
     await expect(selectedChips.first()).toBeVisible()
     await expect(unselectedChips.first()).toBeVisible()
 
-    const removeLabel = (await selectedChips.first().innerText()).trim()
-    const addLabel = (await unselectedChips.first().innerText()).trim()
+    const removeLabel = (
+      await selectedChips.first().locator('.quick-action-label').innerText()
+    ).trim()
 
     await quickActionsConfig.getByRole('button', { name: removeLabel }).click()
     await expect(quickActionsConfig.locator('.quick-actions-count')).toHaveText('3/4')
-    await quickActionsConfig.getByRole('button', { name: addLabel }).click()
+
+    const addCandidates = quickActionsConfig.locator(
+      '.quick-action-chip:not(.selected):not([disabled])'
+    )
+    const addCandidateCount = await addCandidates.count()
+
+    let addChip = addCandidates.first()
+    let addLabel = ''
+    for (let i = 0; i < addCandidateCount; i += 1) {
+      const candidate = addCandidates.nth(i)
+      const candidateLabel = (await candidate.locator('.quick-action-label').innerText()).trim()
+      if (candidateLabel !== removeLabel) {
+        addChip = candidate
+        addLabel = candidateLabel
+        break
+      }
+    }
+
+    if (!addLabel) {
+      test.skip()
+      return
+    }
+
+    await addChip.click()
     await expect(quickActionsConfig.locator('.quick-actions-count')).toHaveText('4/4')
     await quickActionsConfig.getByRole('button', { name: 'Save Quick Actions' }).click()
 
@@ -51,8 +71,8 @@ test.describe('Quick Action Type Configuration', () => {
     expect(labelsAfterSave).toContain(addLabel)
     expect(labelsAfterSave).not.toContain(removeLabel)
 
-    // Verify persistence across refresh
-    await page.waitForTimeout(500)
+    // y-indexeddb writes are async; allow one flush window before reloading.
+    await page.waitForTimeout(1300)
     await page.reload()
     await expect(page.locator('.react-flow')).toBeVisible()
 

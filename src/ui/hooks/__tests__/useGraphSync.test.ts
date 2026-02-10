@@ -235,6 +235,67 @@ describe('useGraphSync', () => {
     expect(mappedNodes[0].data.graphId).toBe('remote-doc-99')
   })
 
+  it('maps descriptionPanelHeight from node data into ReactFlow node data', () => {
+    const props = createDefaultProps()
+    props.doc = createMockDoc({
+      nodes: [
+        {
+          id: { toString: () => 'node-sized' },
+          type: 'box',
+          label: 'Sized Node',
+          position: { x: 100, y: 100 },
+          parentId: undefined,
+          data: { toDTO: () => ({ descriptionPanelHeight: 920 }) },
+        },
+      ],
+      edges: [],
+    })
+
+    renderHook(() => useGraphSync(props))
+
+    const setNodesUpdater = props.setRFNodes.mock.calls[0]?.[0]
+    expect(typeof setNodesUpdater).toBe('function')
+
+    const mappedNodes = setNodesUpdater([])
+    expect(mappedNodes).toHaveLength(1)
+    expect(mappedNodes[0].data.descriptionPanelHeight).toBe(920)
+  })
+
+  it('does not skip node updates when descriptionPanelHeight changes', () => {
+    const props = createDefaultProps()
+    props.doc = createMockDoc({
+      nodes: [
+        {
+          id: { toString: () => 'node-sized' },
+          type: 'box',
+          label: 'Sized Node',
+          position: { x: 100, y: 100 },
+          parentId: undefined,
+          data: { toDTO: () => ({ descriptionPanelHeight: 760 }) },
+        },
+      ],
+      edges: [],
+    })
+
+    renderHook(() => useGraphSync(props))
+
+    const setNodesUpdater = props.setRFNodes.mock.calls[0]?.[0]
+    const freshNodes = setNodesUpdater([])
+    const currentNodes = [
+      {
+        ...freshNodes[0],
+        data: {
+          ...freshNodes[0].data,
+          descriptionPanelHeight: 300,
+        },
+      },
+    ]
+
+    const result = setNodesUpdater(currentNodes)
+    expect(result).not.toBe(currentNodes)
+    expect(result[0].data.descriptionPanelHeight).toBe(760)
+  })
+
   it('does not skip node updates when graphId changes', () => {
     const props = createDefaultProps()
     props.doc = createMockDoc({

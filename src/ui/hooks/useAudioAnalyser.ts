@@ -43,6 +43,13 @@ export function useAudioAnalyser(audioSrc: string): AudioAnalyserState {
     }
   }, [])
 
+  // Keep the live audio element in sync with state restored after mount.
+  useEffect(() => {
+    if (!audioRef.current) return
+    audioRef.current.muted = isMuted
+    audioRef.current.volume = volume
+  }, [isMuted, volume])
+
   // Initialize audio on first user interaction
   const initAudio = useCallback(() => {
     if (audioRef.current) return // Already initialized

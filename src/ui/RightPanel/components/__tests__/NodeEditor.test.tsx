@@ -193,6 +193,22 @@ describe('NodeEditor', () => {
     expect(assignSpy).toHaveBeenCalledWith(expect.stringContaining('doc=remote-doc-42'))
   })
 
+  it('persists per-node description panel height changes', () => {
+    renderEditor(baseNode)
+
+    const resizeHandle = screen.getByRole('separator', { name: /resize description panel/i })
+    fireEvent.keyDown(resizeHandle, { key: 'ArrowDown' })
+
+    expect(mockOnChange).toHaveBeenCalledWith(
+      'node-1',
+      expect.objectContaining({
+        data: expect.objectContaining({
+          descriptionPanelHeight: 324,
+        }),
+      })
+    )
+  })
+
   it('uses theme override colors from node type styles', () => {
     const themedDoc = {
       ...mockDoc,

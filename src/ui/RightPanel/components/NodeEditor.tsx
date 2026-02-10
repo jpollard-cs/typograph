@@ -14,6 +14,7 @@ interface EditorNodeData {
   kind?: string
   label?: string
   description?: string
+  descriptionPanelHeight?: number
   graphId?: string
   bgColor?: string
   textColor?: string
@@ -164,6 +165,13 @@ export function NodeEditor({
     [node.id, onChange]
   )
 
+  const handleDescriptionHeightChange = useCallback(
+    (nextHeight: number) => {
+      onChange(node.id, { data: { ...nodeDataRef.current, descriptionPanelHeight: nextHeight } })
+    },
+    [node.id, onChange]
+  )
+
   const handleBgColorChange = useCallback(
     (val: string) => {
       onChange(node.id, { data: { ...nodeDataRef.current, bgColor: val } })
@@ -265,6 +273,8 @@ export function NodeEditor({
         onOpenDetails={onOpenDetails}
         previewMode={previewMode}
         previewEditorSide={previewEditorSide}
+        height={node.data.descriptionPanelHeight}
+        onHeightChange={handleDescriptionHeightChange}
       />
 
       {/* Node/Header Colors */}

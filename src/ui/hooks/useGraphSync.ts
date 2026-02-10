@@ -171,6 +171,10 @@ export function useGraphSync({
           : (n.data as unknown as Record<string, unknown>)
 
       const semanticKind = (dataDTO?.kind as string) || n.type
+      const descriptionPanelHeight =
+        typeof dataDTO?.descriptionPanelHeight === 'number'
+          ? dataDTO.descriptionPanelHeight
+          : undefined
       const resolvedTypeStyle = resolveNodeTypeStyle(
         doc?.configuration?.nodeTypes,
         semanticKind,
@@ -254,6 +258,7 @@ export function useGraphSync({
           label: n.label,
           kind: semanticKind,
           description: n.data.description,
+          descriptionPanelHeight,
           // Apply explicit per-node overrides first, then resolved type style
           // (base + active theme override) for deterministic color fallback.
           graphId: (dataDTO?.graphId as string) || undefined,
@@ -458,6 +463,7 @@ export function useGraphSync({
     if (d1.label !== d2.label) return false
     if (d1.kind !== d2.kind) return false
     if (d1.description !== d2.description) return false
+    if (d1.descriptionPanelHeight !== d2.descriptionPanelHeight) return false
     if (d1.graphId !== d2.graphId) return false
     if (d1.remoteIndicatorIcon !== d2.remoteIndicatorIcon) return false
     if (d1.bgColor !== d2.bgColor) return false

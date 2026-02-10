@@ -13,6 +13,10 @@ test.describe('Audio Controls on Landing Page', () => {
     await expect(page.locator('.landing-page')).toBeVisible({ timeout: 5000 })
   })
 
+  test.afterEach(async () => {
+    await page.close()
+  })
+
   test('audio controls are visible on landing page', async () => {
     // Check that audio controls container exists
     const audioControls = page.locator('.tron-audio-controls')
@@ -90,7 +94,6 @@ test.describe('Audio Controls on Landing Page', () => {
 
     // Get initial state (depends on localStorage)
     const initialText = await muteButton.textContent()
-    const initialLabel = await muteButton.getAttribute('aria-label')
 
     // Click to toggle
     await muteButton.click()
