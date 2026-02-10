@@ -23,6 +23,7 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md,css}\"",
     "test:ci": "vitest run --reporter=verbose",
     "test:unit": "vitest run --reporter=verbose",
+    "test:theme-contrast": "vitest run src/core/__tests__/themeContrast.test.ts --reporter=verbose",
     "test:e2e": "playwright test",
     "tests:e2e": "pnpm run test:e2e",
     "test:e2e:ui": "playwright test --ui",

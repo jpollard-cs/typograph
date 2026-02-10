@@ -15,8 +15,13 @@ export interface BoxNodeData {
   description?: string
   bgColor?: string
   textColor?: string
+  borderColor?: string
   customBgColor?: string
   customTextColor?: string
+  renderBgColor?: string
+  renderTextColor?: string
+  renderMutedColor?: string
+  renderBorderColor?: string
   expanded?: boolean
 
   // Runtime-only callbacks (NOT serialized, set at runtime)
@@ -35,6 +40,7 @@ export interface BoxNodeData {
   quickActionTypeIds?: string[]
   mermaidTheme?: TMermaidTheme
   mermaidThemeVariables?: Record<string, string>
+  mermaidDarkMode?: boolean
 
   // Allow additional properties for compatibility
   [key: string]: unknown

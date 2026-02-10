@@ -38,6 +38,16 @@ Choose from 5 built-in themes via **View → Theme**:
 
 The theme is automatically detected from your device preferences and can be overridden. All theme selections persist to localStorage and are included in exported JSON files.
 
+### Theme Contrast Checks
+
+When adding or tuning a theme, run:
+
+```bash
+pnpm run test:theme-contrast
+```
+
+This enforces minimum contrast for node text (default, remote, and kind-based styles) and Mermaid text/background pairs across all built-in themes.
+
 ### Backgrounds
 
 Select your preferred background pattern via **View → Background**:

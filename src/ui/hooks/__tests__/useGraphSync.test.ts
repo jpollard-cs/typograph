@@ -1,6 +1,7 @@
 import { renderHook } from '@testing-library/react'
 import { beforeEach, vi } from 'vitest'
 
+import { getContrastRatio } from '../../../core/themeUtils'
 import { GraphDocument } from '../../../modules/diagram/domain/models/GraphDocument'
 import { useGraphSync } from '../useGraphSync'
 
@@ -348,6 +349,50 @@ describe('useGraphSync', () => {
     ])
   })
 
+  it('does not skip node updates when mermaid appearance changes', () => {
+    const props = createDefaultProps()
+    props.doc = createMockDoc({
+      theme: 'pastel',
+      nodes: [
+        {
+          id: { toString: () => 'node-mermaid' },
+          type: 'box',
+          label: 'Mermaid Node',
+          position: { x: 40, y: 20 },
+          parentId: undefined,
+          data: { toDTO: () => ({}) },
+        },
+      ],
+      edges: [],
+      configuration: {
+        nodeTypes: [{ type: 'box', label: 'Box', icon: '📦', color: '#3b82f6' }],
+        appearance: {},
+      },
+    })
+
+    renderHook(() => useGraphSync(props))
+
+    const setNodesUpdater = props.setRFNodes.mock.calls[0]?.[0]
+    const freshNodes = setNodesUpdater([])
+    const currentNodes = [
+      {
+        ...freshNodes[0],
+        data: {
+          ...freshNodes[0].data,
+          mermaidTheme: 'default',
+          mermaidDarkMode: true,
+          mermaidThemeVariables: { actorBkg: '#123456' },
+        },
+      },
+    ]
+
+    const result = setNodesUpdater(currentNodes)
+    expect(result).not.toBe(currentNodes)
+    expect(result[0].data.mermaidTheme).toBe(freshNodes[0].data.mermaidTheme)
+    expect(result[0].data.mermaidDarkMode).toBe(freshNodes[0].data.mermaidDarkMode)
+    expect(result[0].data.mermaidThemeVariables).toEqual(freshNodes[0].data.mermaidThemeVariables)
+  })
+
   it('applies node type theme overrides for the active document theme', () => {
     const props = createDefaultProps()
     props.doc = createMockDoc({
@@ -392,5 +437,41 @@ describe('useGraphSync', () => {
     expect(mappedNodes[0].data.bgColor).toBe('#111827')
     expect(mappedNodes[0].data.textColor).toBe('#f9fafb')
     expect(mappedNodes[0].data.borderColor).toBe('#334155')
+  })
+
+  it('computes contrast-safe render colors for node output data', () => {
+    const props = createDefaultProps()
+    props.doc = createMockDoc({
+      theme: 'dark',
+      nodes: [
+        {
+          id: { toString: () => 'node-contrast' },
+          type: 'service',
+          label: 'Contrast Node',
+          position: { x: 40, y: 20 },
+          parentId: undefined,
+          data: { toDTO: () => ({}) },
+        },
+      ],
+      edges: [],
+      configuration: {
+        nodeTypes: [],
+        appearance: {},
+      },
+    })
+
+    renderHook(() => useGraphSync(props))
+
+    const setNodesUpdater = props.setRFNodes.mock.calls[0]?.[0]
+    const mappedNodes = setNodesUpdater([])
+    const nodeData = mappedNodes[0].data
+
+    expect(typeof nodeData.renderBgColor).toBe('string')
+    expect(typeof nodeData.renderTextColor).toBe('string')
+    expect(typeof nodeData.renderBorderColor).toBe('string')
+    expect(typeof nodeData.renderMutedColor).toBe('string')
+
+    const contrast = getContrastRatio(nodeData.renderTextColor, nodeData.renderBgColor)
+    expect(contrast).toBeGreaterThanOrEqual(4.5)
   })
 })

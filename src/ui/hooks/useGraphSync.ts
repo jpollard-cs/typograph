@@ -2,7 +2,7 @@ import { MarkerType } from '@xyflow/react'
 import { useCallback, useEffect, useMemo } from 'react'
 
 import { resolveNodeTypeStyle } from '../../core/nodeTypeStyles'
-import { getMermaidThemeConfig } from '../../core/themeUtils'
+import { resolveMermaidAppearanceConfig, resolveNodeRenderColors } from '../../core/themeUtils'
 import { Edge as DomainEdge } from '../../modules/diagram/domain/models/Edge'
 import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
 import { Node as DomainNode } from '../../modules/diagram/domain/models/Node'
@@ -66,12 +66,17 @@ export function useGraphSync({
 }: UseGraphSyncProps) {
   // Extract appearance config to stable values
   const appearanceConfig = useMemo(
-    () => ({
-      mermaidTheme: getMermaidThemeConfig(doc?.theme || 'light').theme,
-      mermaidThemeVariables: getMermaidThemeConfig(doc?.theme || 'light').themeVariables,
-      mermaidDarkMode: getMermaidThemeConfig(doc?.theme || 'light').darkMode,
-    }),
-    [doc?.theme]
+    () =>
+      resolveMermaidAppearanceConfig(doc?.theme || 'light', {
+        mermaidTheme: doc?.configuration?.appearance?.mermaidTheme,
+        mermaidThemeVariables: doc?.configuration?.appearance?.mermaidThemeVariables,
+      }),
+    [
+      doc?.theme,
+      doc?.configuration?.appearance?.mermaidTheme,
+      doc?.configuration?.appearance?.mermaidThemeVariables,
+      version,
+    ]
   )
 
   // Compute lineage visibility if active
@@ -169,6 +174,19 @@ export function useGraphSync({
           : (n.data as unknown as Record<string, unknown>)
       let groupWidth = (dataDTO?.width as number) || undefined
       let groupHeight = (dataDTO?.height as number) || undefined
+      const isRemoteReference = typeof dataDTO?.graphId === 'string' && dataDTO.graphId.length > 0
+      const inheritedTypeStyle = isRemoteReference ? undefined : resolvedTypeStyle
+      const rawBgColor = n.data.bgColor ?? inheritedTypeStyle?.bgColor
+      const rawTextColor = n.data.textColor ?? inheritedTypeStyle?.textColor
+      const rawBorderColor = (dataDTO?.borderColor as string) ?? inheritedTypeStyle?.borderColor
+      const renderColors = resolveNodeRenderColors({
+        theme: doc?.theme ?? 'light',
+        kind: n.type,
+        isRemote: isRemoteReference,
+        bgColor: rawBgColor,
+        textColor: rawTextColor,
+        borderColor: rawBorderColor,
+      })
 
       if (isGroupNode && (!groupWidth || !groupHeight)) {
         // Fallback size to prevent tiny nodes if data is missing
@@ -221,12 +239,16 @@ export function useGraphSync({
           // Apply explicit per-node overrides first, then resolved type style
           // (base + active theme override) for deterministic color fallback.
           graphId: (dataDTO?.graphId as string) || undefined,
-          bgColor: n.data.bgColor ?? resolvedTypeStyle?.bgColor,
+          bgColor: rawBgColor,
           bgOpacity: n.data.bgOpacity,
-          textColor: n.data.textColor ?? resolvedTypeStyle?.textColor,
+          textColor: rawTextColor,
           customBgColor: n.data.bgColor,
           customTextColor: n.data.textColor,
-          borderColor: (dataDTO?.borderColor as string) ?? resolvedTypeStyle?.borderColor,
+          borderColor: rawBorderColor,
+          renderBgColor: renderColors.bgColor,
+          renderTextColor: renderColors.textColor,
+          renderMutedColor: renderColors.mutedColor,
+          renderBorderColor: renderColors.borderColor,
           contentBgColor: (dataDTO?.contentBgColor as string) || undefined,
           // Dimensions for group nodes
           height: groupHeight,
@@ -236,9 +258,9 @@ export function useGraphSync({
           selectionCount: 0, // Simplified for now
           availableTypes: doc?.configuration?.nodeTypes || [],
           quickActionTypeIds: doc?.configuration?.quickActionTypes || undefined,
-          mermaidTheme: appearanceConfig.mermaidTheme,
-          mermaidThemeVariables: appearanceConfig.mermaidThemeVariables,
-          mermaidDarkMode: appearanceConfig.mermaidDarkMode,
+          mermaidTheme: appearanceConfig.theme,
+          mermaidThemeVariables: appearanceConfig.themeVariables,
+          mermaidDarkMode: appearanceConfig.darkMode,
           // Handlers
           addNeighbor: addNeighborWrapper,
           onAddReferencedNeighbor: addReferencedNeighbor,
@@ -377,6 +399,21 @@ export function useGraphSync({
     return true
   }
 
+  const stringRecordEqual = (a: unknown, b: unknown): boolean => {
+    const recA = a && typeof a === 'object' ? (a as Record<string, unknown>) : {}
+    const recB = b && typeof b === 'object' ? (b as Record<string, unknown>) : {}
+    const keysA = Object.keys(recA)
+    const keysB = Object.keys(recB)
+    if (keysA.length !== keysB.length) return false
+
+    for (const key of keysA) {
+      if (typeof recA[key] !== 'string') return false
+      if (recA[key] !== recB[key]) return false
+    }
+
+    return true
+  }
+
   // Helper: Deep compare nodes to avoid unnecessary updates
   // We ignore callbacks in data and focus on visual properties
   const nodesEqual = (a: AppNode, b: AppNode): boolean => {
@@ -405,6 +442,10 @@ export function useGraphSync({
     if (d1.bgOpacity !== d2.bgOpacity) return false
     if (d1.textColor !== d2.textColor) return false
     if (d1.borderColor !== d2.borderColor) return false
+    if (d1.renderBgColor !== d2.renderBgColor) return false
+    if (d1.renderTextColor !== d2.renderTextColor) return false
+    if (d1.renderMutedColor !== d2.renderMutedColor) return false
+    if (d1.renderBorderColor !== d2.renderBorderColor) return false
     if (d1.contentBgColor !== d2.contentBgColor) return false
     if (d1.isGroupSelected !== d2.isGroupSelected) return false
     if (d1.isDragTarget !== d2.isDragTarget) return false
@@ -422,6 +463,9 @@ export function useGraphSync({
     if (d1.isLinkModeFirstNode !== d2.isLinkModeFirstNode) return false
     if (!stringArrayEqual(d1.quickActionTypeIds, d2.quickActionTypeIds)) return false
     if (!availableTypesEqual(d1.availableTypes, d2.availableTypes)) return false
+    if (d1.mermaidTheme !== d2.mermaidTheme) return false
+    if (d1.mermaidDarkMode !== d2.mermaidDarkMode) return false
+    if (!stringRecordEqual(d1.mermaidThemeVariables, d2.mermaidThemeVariables)) return false
 
     // Ignore callbacks (onDelete, etc) as they are recreated but functionally same
     return true
