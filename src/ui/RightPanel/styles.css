@@ -53,6 +53,10 @@
   /* Higher than app-right-panel */
 }
 
+.right-panel.preview-focus-locked {
+  overflow-y: hidden;
+}
+
 /* Layout Utilities for NodeEditor */
 .row {
   display: flex;
@@ -149,7 +153,8 @@
 }
 
 .panel-mode-buttons .mode-btn.preview-btn,
-.panel-mode-buttons .mode-btn.preview-swap-btn {
+.panel-mode-buttons .mode-btn.preview-swap-btn,
+.panel-mode-buttons .mode-btn.preview-focus-btn {
   width: 40px;
 }
 

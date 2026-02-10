@@ -329,6 +329,46 @@ Text outside
     expect(splitContainer.style.height).toBe('420px')
   })
 
+  it('fits description height to viewport in preview focus mode', async () => {
+    const originalInnerHeight = window.innerHeight
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 1000 })
+
+    const { container, queryByRole } = render(
+      <DescriptionEditor
+        value="Focus mode"
+        onChange={() => {}}
+        doc={mockDoc}
+        previewMode
+        previewFocusMode
+      />
+    )
+
+    const splitContainer = container.querySelector('.description-preview-split') as HTMLDivElement
+    Object.defineProperty(splitContainer, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => ({
+        x: 0,
+        y: 100,
+        top: 100,
+        left: 0,
+        right: 800,
+        bottom: 700,
+        width: 800,
+        height: 600,
+        toJSON: () => ({}),
+      }),
+    })
+
+    fireEvent(window, new Event('resize'))
+
+    await waitFor(() => {
+      expect(splitContainer.style.height).toBe('828px')
+    })
+    expect(queryByRole('separator', { name: /resize description panel/i })).toBeNull()
+
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: originalInnerHeight })
+  })
+
   it('emits height changes when using keyboard resize controls', () => {
     const onHeightChange = vi.fn()
     render(

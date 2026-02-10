@@ -13,7 +13,7 @@ test.describe('Mode Banners', () => {
     await page.waitForTimeout(300)
   })
 
-  test('Link mode banner appears and can be dismissed', async ({ page }) => {
+  test('Link mode banner appears and can be dismissed', { tag: '@smoke' }, async ({ page }) => {
     // Enter link mode via FAB
     await page.getByRole('button', { name: 'Quick Actions' }).click()
     await page.getByRole('button', { name: 'Link Mode' }).click()

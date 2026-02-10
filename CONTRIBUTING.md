@@ -142,7 +142,14 @@ pnpm format:check # Prettier (check only)
 pnpm test         # Run tests in watch mode
 pnpm test:unit    # Run tests once
 pnpm test:ci      # Run tests with verbose output
+pnpm test:e2e:smoke # Run Playwright smoke tests (@smoke-tagged)
 ```
+
+### E2E Smoke Test Convention
+
+- Mark PR-blocking Playwright tests with Playwright test metadata: `{ tag: '@smoke' }`.
+- Keep smoke tests focused on stable core flows (create, connect, clear/reset, key preferences).
+- Put slower/flakier coverage in full e2e (weekly/manual workflow), not smoke.
 
 ### Security
 
@@ -206,7 +213,8 @@ import type { MyType } from './types'
    - Type check
    - Lint check
    - Format check
-   - Tests
+   - Unit tests
+   - E2E smoke tests (@smoke)
    - Build
 
 5. **All checks must pass before merge.**

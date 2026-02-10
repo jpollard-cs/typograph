@@ -47,6 +47,7 @@ export interface NodeEditorProps {
   onOpenDetails?: () => void
   previewMode?: boolean
   previewEditorSide?: 'left' | 'right'
+  previewFocusMode?: boolean
 }
 
 /**
@@ -64,6 +65,7 @@ export function NodeEditor({
   onOpenDetails,
   previewMode = false,
   previewEditorSide = 'left',
+  previewFocusMode = false,
 }: NodeEditorProps) {
   // Use ref to access current node.data without triggering callback recreation
   const nodeDataRef = useRef(node.data)
@@ -273,6 +275,7 @@ export function NodeEditor({
         onOpenDetails={onOpenDetails}
         previewMode={previewMode}
         previewEditorSide={previewEditorSide}
+        previewFocusMode={previewFocusMode}
         height={node.data.descriptionPanelHeight}
         onHeightChange={handleDescriptionHeightChange}
       />

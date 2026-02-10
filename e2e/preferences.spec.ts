@@ -12,7 +12,7 @@ test.describe('User Preferences', () => {
     await expect(page.locator('.react-flow__renderer')).toBeVisible()
   })
 
-  test('minimap preference persists across reloads', async ({ page }) => {
+  test('minimap preference persists across reloads', { tag: '@smoke' }, async ({ page }) => {
     // 1. Verify minimap is VISIBLE by default (from DEFAULT_PREFERENCES)
     await expect(page.locator('.react-flow__minimap')).toBeVisible()
 

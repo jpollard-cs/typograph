@@ -1,8 +1,12 @@
-name: CI
+name: CI (Quick)
 
 on:
   pull_request:
     branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -15,18 +19,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      
+
       - uses: pnpm/action-setup@v4
-      
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'pnpm'
-      
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      
-      - name: Cache pnpm store
+
+      - name: Cache node_modules
         uses: actions/cache/save@v4
         with:
           path: node_modules
@@ -38,47 +42,36 @@ jobs:
     needs: [install]
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
-      
+
       - uses: pnpm/action-setup@v4
-      
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'pnpm'
-      
+
       - name: Restore node_modules
         uses: actions/cache/restore@v4
         with:
           path: node_modules
           key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      
+
       - name: Install Socket CLI
         run: pip install socketsecurity --upgrade
-      
+
       - name: Run Socket Security Scan
         env:
           SOCKET_SECURITY_API_KEY: ${{ secrets.SOCKET_SECURITY_API_KEY }}
           GH_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # Determine PR number based on event type
-          PR_NUMBER=0
-          if [ "${{ github.event_name }}" == "pull_request" ]; then
-            PR_NUMBER=${{ github.event.pull_request.number }}
-          elif [ "${{ github.event_name }}" == "issue_comment" ]; then
-            PR_NUMBER=${{ github.event.issue.number }}
-          fi
-          
-          # Run Socket CLI with minimal required parameters
           socketcli \
             --target-path $GITHUB_WORKSPACE \
             --scm github \
-            --pr-number $PR_NUMBER
+            --pr-number ${{ github.event.pull_request.number }}
 
   typecheck:
     name: Type Check
@@ -86,20 +79,20 @@ jobs:
     needs: [install]
     steps:
       - uses: actions/checkout@v4
-      
+
       - uses: pnpm/action-setup@v4
-      
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'pnpm'
-      
+
       - name: Restore node_modules
         uses: actions/cache/restore@v4
         with:
           path: node_modules
           key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      
+
       - run: pnpm run typecheck
 
   lint:
@@ -108,20 +101,20 @@ jobs:
     needs: [install]
     steps:
       - uses: actions/checkout@v4
-      
+
       - uses: pnpm/action-setup@v4
-      
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'pnpm'
-      
+
       - name: Restore node_modules
         uses: actions/cache/restore@v4
         with:
           path: node_modules
           key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      
+
       - run: pnpm run lint:check
 
   format:
@@ -130,140 +123,92 @@ jobs:
     needs: [install]
     steps:
       - uses: actions/checkout@v4
-      
+
       - uses: pnpm/action-setup@v4
-      
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'pnpm'
-      
+
       - name: Restore node_modules
         uses: actions/cache/restore@v4
         with:
           path: node_modules
           key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      
+
       - run: pnpm run format:check
 
   test:
-    name: Test
+    name: Unit Tests
     runs-on: ubuntu-latest
     needs: [install]
     steps:
       - uses: actions/checkout@v4
-      
+
       - uses: pnpm/action-setup@v4
-      
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'pnpm'
-      
+
       - name: Restore node_modules
         uses: actions/cache/restore@v4
         with:
           path: node_modules
           key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      
+
       - run: pnpm run test:ci
 
-  e2e:
-    name: E2E Tests (Shard ${{ matrix.shardIndex }}/5)
+  e2e-smoke:
+    name: E2E Smoke Tests
     runs-on: ubuntu-latest
     needs: [install]
-    strategy:
-      fail-fast: false
-      matrix:
-        shardIndex: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
-      
-      - uses: pnpm/action-setup@v4
-      
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'pnpm'
-      
-      - name: Restore node_modules
-        uses: actions/cache/restore@v4
-        with:
-          path: node_modules
-          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      
-      - name: Install Playwright Browsers
-        run: pnpm exec playwright install --with-deps
-      
-      - name: Run Playwright tests
-        run: pnpm exec playwright test --shard=${{ matrix.shardIndex }}/5
-      
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: blob-report-${{ matrix.shardIndex }}
-          path: blob-report/
-          retention-days: 1
 
-  merge-reports:
-    name: Merge E2E Reports
-    runs-on: ubuntu-latest
-    needs: [e2e]
-    steps:
-      - uses: actions/checkout@v4
-      
       - uses: pnpm/action-setup@v4
-      
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'pnpm'
-      
+
       - name: Restore node_modules
         uses: actions/cache/restore@v4
         with:
           path: node_modules
           key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      
-      - name: Download blob reports
-        uses: actions/download-artifact@v4
-        with:
-          pattern: blob-report-*
-          merge-multiple: true
-          path: all-blob-reports
-      
-      - name: Merge reports
-        run: npx playwright merge-reports --reporter html ./all-blob-reports
-      
-      - name: Upload HTML report
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-report
-          path: playwright-report/
-          retention-days: 30
+
+      - name: Install Playwright Browsers (Chromium)
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run Playwright smoke tests
+        run: pnpm run test:e2e:smoke
 
   build:
     name: Build
-    needs: [security, typecheck, lint, format, test, e2e]
     runs-on: ubuntu-latest
+    needs: [security, typecheck, lint, format, test, e2e-smoke]
     steps:
       - uses: actions/checkout@v4
-      
+
       - uses: pnpm/action-setup@v4
-      
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'pnpm'
-      
+
       - name: Restore node_modules
         uses: actions/cache/restore@v4
         with:
           path: node_modules
           key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      
+
       - run: pnpm run build:skip-validation
-      
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
