@@ -18,6 +18,7 @@ import {
 import { useUserPreferences, useUpdatePreferences } from '../../hooks/useUserPreferences'
 import { documentRegistry } from '../../modules/diagram/application/services/DocumentRegistryService'
 import { Node as DomainNode } from '../../modules/diagram/domain/models/Node'
+import { preferencesService } from '../../services/preferences'
 import { AppNode, AppEdge } from '../../types/reactflow'
 import { FPSMonitor } from '../components/FPSMonitor'
 import { DocumentManagerModal } from '../DocumentManagerModal'
@@ -282,6 +283,30 @@ export function Shell() {
       }, 100)
     },
   })
+
+  const handleExportPreferences = useCallback(() => {
+    const serialized = preferencesService.exportToJson()
+    const blob = new Blob([serialized], { type: 'application/json' })
+    const href = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = href
+    anchor.download = `typograph-preferences-${new Date().toISOString().slice(0, 10)}.json`
+    document.body.appendChild(anchor)
+    anchor.click()
+    document.body.removeChild(anchor)
+    URL.revokeObjectURL(href)
+  }, [])
+
+  const handleImportPreferences = useCallback(async (file: File) => {
+    try {
+      const serialized = await file.text()
+      await preferencesService.importFromJson(serialized)
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Unable to import preferences from this file.'
+      window.alert(message)
+    }
+  }, [])
 
   const { handleThemeChange, handleBackgroundChange } = useThemeHandlers({
     doc,
@@ -807,6 +832,8 @@ export function Shell() {
           themePlugins={pluginRegistry.getAllThemePlugins()}
           onExport={(format) => void handlePluginExport(format)}
           onImport={(format, file) => void handlePluginImport(format, file)}
+          onExportPreferences={handleExportPreferences}
+          onImportPreferences={(file) => void handleImportPreferences(file)}
           theme={doc.theme}
           onThemeChange={handleThemeChange}
           background={doc.configuration?.appearance?.background || 'dots'}
@@ -1000,6 +1027,8 @@ export function Shell() {
         onPanelModeChange={setMobilePanelMode}
         desktopPanelMode={desktopPanelMode}
         onDesktopPanelModeChange={setDesktopPanelMode}
+        previewEditorSide={userPrefs.documentPreviewEditorSide}
+        onPreviewEditorSideChange={(side) => updatePrefs({ documentPreviewEditorSide: side })}
         onAddType={handleAddNodeType}
         onDeleteType={handleDeleteNodeType}
         onSetQuickActionTypes={handleSetQuickActionTypes}

@@ -38,6 +38,8 @@ type Props = {
   importPlugins?: IImportPlugin[]
   onExport?: (format: string) => void
   onImport?: (format: string, file: File) => void
+  onExportPreferences?: () => void
+  onImportPreferences?: (file: File) => void
   onManageDocuments?: () => void
   onInsertGraph?: () => void
 
@@ -80,6 +82,7 @@ type Props = {
 export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) => void }) {
   const [activeMenu, setActiveMenu] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const preferencesFileInputRef = useRef<HTMLInputElement>(null)
   const importFileInputRefs = useRef<Record<string, HTMLInputElement | null>>({})
   const menuRef = useRef<HTMLDivElement>(null)
   const [isMobile, setIsMobile] = useState(false)
@@ -291,6 +294,26 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
               ) : (
                 <button onClick={() => handleMenuItemClick(() => fileInputRef.current?.click())}>
                   Import JSON...
+                </button>
+              )}
+
+              {(props.onExportPreferences || props.onImportPreferences) && (
+                <div className="separator" />
+              )}
+              {props.onExportPreferences && (
+                <button onClick={() => handleMenuItemClick(() => props.onExportPreferences?.())}>
+                  Export Preferences...
+                </button>
+              )}
+              {props.onImportPreferences && (
+                <button
+                  onClick={() =>
+                    handleMenuItemClick(() => {
+                      preferencesFileInputRef.current?.click()
+                    })
+                  }
+                >
+                  Import Preferences...
                 </button>
               )}
 
@@ -673,6 +696,21 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
           }
         }}
       />
+
+      {props.onImportPreferences && (
+        <input
+          type="file"
+          ref={preferencesFileInputRef}
+          style={{ display: 'none' }}
+          accept=".json"
+          onChange={(e) => {
+            if (e.target.files?.[0]) {
+              props.onImportPreferences?.(e.target.files[0])
+              e.target.value = ''
+            }
+          }}
+        />
+      )}
 
       {/* Persistent File Inputs for Plugins */}
       {props.importPlugins?.map((plugin) => (

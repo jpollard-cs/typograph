@@ -45,6 +45,7 @@ describe('UserPreferencesService', () => {
         showMinimap: false,
         hideUnlinked: false,
         theme: 'dark',
+        documentPreviewEditorSide: 'left',
         layoutDefaults: {},
       }
       service = new UserPreferencesService(mockStorage)
@@ -68,6 +69,7 @@ describe('UserPreferencesService', () => {
         showMinimap: true,
         hideUnlinked: false,
         theme: 'dark',
+        documentPreviewEditorSide: 'left',
         layoutDefaults: { layered: { direction: 'DOWN', nodeSpacing: 120 } },
       }
       service = new UserPreferencesService(mockStorage)
@@ -137,6 +139,37 @@ describe('UserPreferencesService', () => {
       const defaults = service.getDefaults()
       expect(defaults).toEqual(DEFAULT_PREFERENCES)
       expect(defaults).not.toBe(DEFAULT_PREFERENCES) // Should be a copy
+    })
+  })
+
+  describe('import/export', () => {
+    it('exports current preferences as json', async () => {
+      await service.save({ theme: 'dark', documentPreviewEditorSide: 'right' })
+
+      const exported = service.exportToJson()
+      const parsed = JSON.parse(exported) as UserPreferences
+
+      expect(parsed.theme).toBe('dark')
+      expect(parsed.documentPreviewEditorSide).toBe('right')
+    })
+
+    it('imports preferences from json and merges with existing values', async () => {
+      await service.save({ showMinimap: false, documentPreviewEditorSide: 'left' })
+
+      await service.importFromJson(
+        JSON.stringify({ theme: 'dark', documentPreviewEditorSide: 'right' })
+      )
+      const snapshot = service.getSnapshot()
+
+      expect(snapshot.showMinimap).toBe(false)
+      expect(snapshot.theme).toBe('dark')
+      expect(snapshot.documentPreviewEditorSide).toBe('right')
+    })
+
+    it('throws on invalid import json', async () => {
+      await expect(service.importFromJson('{not json')).rejects.toThrow(
+        'Invalid JSON in preferences file.'
+      )
     })
   })
 

@@ -50,6 +50,7 @@ describe('LocalStorageAdapter', () => {
         showMinimap: false,
         hideUnlinked: false,
         theme: 'dark',
+        documentPreviewEditorSide: 'left',
         layoutDefaults: { layered: { direction: 'DOWN' } },
       }
       mockStorage['diagram-manager.preferences'] = JSON.stringify(prefs)
@@ -129,6 +130,7 @@ describe('LocalStorageAdapter', () => {
         showMinimap: false,
         hideUnlinked: false,
         theme: 'light',
+        documentPreviewEditorSide: 'left',
         layoutDefaults: {},
       }
 

@@ -32,6 +32,7 @@ export const NodeTypeConfig = z.object({
     .partial()
     .optional(),
   icon: z.string().optional(),
+  remoteIcon: z.string().optional(),
 })
 
 export const TypographConfig = z.object({

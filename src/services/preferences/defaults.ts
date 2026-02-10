@@ -8,5 +8,6 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   showMinimap: true,
   hideUnlinked: false,
   theme: 'system',
+  documentPreviewEditorSide: 'left',
   layoutDefaults: {},
 }

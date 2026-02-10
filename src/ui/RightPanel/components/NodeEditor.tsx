@@ -44,6 +44,8 @@ export interface NodeEditorProps {
   onShowDownstream?: (nodeId: string) => void
   onExitLineage?: () => void
   onOpenDetails?: () => void
+  previewMode?: boolean
+  previewEditorSide?: 'left' | 'right'
 }
 
 /**
@@ -59,6 +61,8 @@ export function NodeEditor({
   onShowDownstream,
   onExitLineage,
   onOpenDetails,
+  previewMode = false,
+  previewEditorSide = 'left',
 }: NodeEditorProps) {
   // Use ref to access current node.data without triggering callback recreation
   const nodeDataRef = useRef(node.data)
@@ -259,6 +263,8 @@ export function NodeEditor({
         onChange={handleDescriptionChange}
         doc={doc}
         onOpenDetails={onOpenDetails}
+        previewMode={previewMode}
+        previewEditorSide={previewEditorSide}
       />
 
       {/* Node/Header Colors */}

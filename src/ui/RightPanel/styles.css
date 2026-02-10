@@ -137,10 +137,20 @@
   background: var(--panel, #fff);
 }
 
+.panel-mode-buttons .mode-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .panel-mode-buttons .mode-btn.active {
   background: var(--panel, #fff);
   color: var(--accent, #16a34a);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.panel-mode-buttons .mode-btn.preview-btn,
+.panel-mode-buttons .mode-btn.preview-swap-btn {
+  width: 40px;
 }
 
 .panel-mode-buttons .mode-btn.close-btn {

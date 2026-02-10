@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
+import ReactMarkdown from 'react-markdown'
 import Editor from 'react-simple-code-editor'
+import remarkGfm from 'remark-gfm'
 
 import { INPUT_DEBOUNCE_DELAY } from './constants'
 import { resolveMermaidAppearanceConfig } from '../../../core/themeUtils'
@@ -7,12 +9,15 @@ import { MermaidDiagram } from '../../MermaidDiagram'
 import Prism from '../../utils/prism-setup'
 
 import type { TGraphDoc } from '../../../core/graphSchema'
+import type { ComponentProps } from 'react'
 
 export interface DescriptionEditorProps {
   value: string
   onChange: (value: string) => void
   doc: TGraphDoc
   onOpenDetails?: () => void
+  previewMode?: boolean
+  previewEditorSide?: 'left' | 'right'
 }
 
 // Export constant for testing
@@ -21,12 +26,21 @@ export const DEBOUNCE_DELAY = INPUT_DEBOUNCE_DELAY
 /**
  * Markdown editor with live Mermaid diagram preview
  */
-export function DescriptionEditor({ value, onChange, doc, onOpenDetails }: DescriptionEditorProps) {
+export function DescriptionEditor({
+  value,
+  onChange,
+  doc,
+  onOpenDetails,
+  previewMode = false,
+  previewEditorSide = 'left',
+}: DescriptionEditorProps) {
   // Use local state to prevent cursor jumping - only sync from props when not editing
   const [localValue, setLocalValue] = useState(value)
   const [isEditing, setIsEditing] = useState(false)
   const [cursorOffset, setCursorOffset] = useState(0)
   const timeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const editorWrapperRef = useRef<HTMLDivElement | null>(null)
+  const livePreviewRef = useRef<HTMLDivElement | null>(null)
 
   // Sync from props only when not actively editing
   useEffect(() => {
@@ -111,34 +125,120 @@ export function DescriptionEditor({ value, onChange, doc, onOpenDetails }: Descr
     ]
   )
 
-  return (
-    <div className="form-group description-group">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <label>Description</label>
-        {onOpenDetails && (
-          <button
-            className="btn-icon-text"
-            onClick={onOpenDetails}
-            title="Open in full screen modal"
-            style={{
-              fontSize: '11px',
-              padding: '2px 6px',
-              height: 'auto',
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--accent)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-            }}
-          >
-            <i className="fa-solid fa-expand" />
-            Preview
-          </button>
-        )}
-      </div>
-      <div className="editor-wrapper">
+  const markdownComponents = useMemo(
+    () => ({
+      code({
+        inline,
+        className,
+        children,
+        ...props
+      }: ComponentProps<'code'> & { inline?: boolean }) {
+        const match = /language-(\w+)/.exec(className || '')
+        const lang = match ? match[1] : ''
+        const isMermaid = lang === 'mermaid'
+        const childrenText =
+          typeof children === 'string'
+            ? children
+            : Array.isArray(children)
+              ? children.filter((c): c is string => typeof c === 'string').join('')
+              : ''
+
+        if (!inline && isMermaid) {
+          return (
+            <MermaidDiagram
+              code={childrenText.replace(/\n$/, '')}
+              className="mermaid-render-area"
+              theme={mermaidConfig.theme}
+              themeVariables={mermaidConfig.themeVariables}
+              darkMode={mermaidConfig.darkMode}
+            />
+          )
+        }
+
+        if (!inline && lang && Prism.languages[lang]) {
+          try {
+            const highlighted = Prism.highlight(childrenText, Prism.languages[lang], lang)
+            return (
+              <code
+                className={className}
+                dangerouslySetInnerHTML={{ __html: highlighted }}
+                {...props}
+              />
+            )
+          } catch {
+            // Fall through to plain rendering when highlighting fails.
+          }
+        }
+
+        return (
+          <code className={className} {...props}>
+            {children}
+          </code>
+        )
+      },
+    }),
+    [mermaidConfig.theme, mermaidConfig.themeVariables, mermaidConfig.darkMode]
+  )
+
+  const isRawMermaidDocument = useMemo(() => {
+    const trimmed = localValue.trim()
+    const hasBackticks = trimmed.includes('```')
+    if (!trimmed || hasBackticks) return false
+
+    return Boolean(
+      trimmed.match(
+        /^(graph|flowchart|sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|gitGraph|journey|mindmap|quadrantChart|requirementDiagram|c4Context)/m
+      ) ||
+      trimmed.includes('-->') ||
+      trimmed.includes('---')
+    )
+  }, [localValue])
+
+  const syncPreviewScroll = useCallback(() => {
+    if (!previewMode) return
+
+    const editorTextarea = editorWrapperRef.current?.querySelector(
+      '.code-editor-textarea'
+    ) as HTMLTextAreaElement | null
+    const previewEl = livePreviewRef.current
+    if (!editorTextarea || !previewEl) return
+
+    const editorScrollable = editorTextarea.scrollHeight - editorTextarea.clientHeight
+    const previewScrollable = previewEl.scrollHeight - previewEl.clientHeight
+    if (editorScrollable <= 0 || previewScrollable <= 0) {
+      previewEl.scrollTop = 0
+      return
+    }
+
+    const scrollRatio = editorTextarea.scrollTop / editorScrollable
+    previewEl.scrollTop = scrollRatio * previewScrollable
+  }, [previewMode])
+
+  useEffect(() => {
+    if (!previewMode) return
+
+    const editorTextarea = editorWrapperRef.current?.querySelector(
+      '.code-editor-textarea'
+    ) as HTMLTextAreaElement | null
+    if (!editorTextarea) return
+
+    const handleScroll = () => syncPreviewScroll()
+    editorTextarea.addEventListener('scroll', handleScroll)
+    syncPreviewScroll()
+
+    return () => {
+      editorTextarea.removeEventListener('scroll', handleScroll)
+    }
+  }, [previewMode, syncPreviewScroll])
+
+  useEffect(() => {
+    if (!previewMode) return
+    syncPreviewScroll()
+  }, [previewMode, localValue, syncPreviewScroll])
+
+  const editorPane = (
+    <div className="description-pane description-pane-editor">
+      <div className="editor-wrapper" ref={editorWrapperRef}>
         <Editor
           value={localValue}
           onValueChange={handleChange}
@@ -170,7 +270,78 @@ export function DescriptionEditor({ value, onChange, doc, onOpenDetails }: Descr
           }}
         />
       </div>
-      {activeMermaidCode && (
+    </div>
+  )
+
+  const livePreviewPane = (
+    <div className="description-pane description-preview-pane" ref={livePreviewRef}>
+      {isRawMermaidDocument ? (
+        <MermaidDiagram
+          code={localValue.trim()}
+          className="mermaid-render-area"
+          theme={mermaidConfig.theme}
+          themeVariables={mermaidConfig.themeVariables}
+          darkMode={mermaidConfig.darkMode}
+        />
+      ) : (
+        <div className="markdown-body description-markdown-preview">
+          <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+            {localValue || '*No description yet.*'}
+          </ReactMarkdown>
+        </div>
+      )}
+    </div>
+  )
+
+  return (
+    <div className="form-group description-group">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <label>Description</label>
+        {onOpenDetails && (
+          <button
+            className="btn-icon-text"
+            onClick={onOpenDetails}
+            title="Open in full screen modal"
+            style={{
+              fontSize: '11px',
+              padding: '2px 6px',
+              height: 'auto',
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--accent)',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px',
+            }}
+          >
+            <i className="fa-solid fa-expand" />
+            Preview
+          </button>
+        )}
+      </div>
+
+      {previewMode ? (
+        <div
+          className={`description-preview-split ${previewEditorSide === 'right' ? 'editor-right' : 'editor-left'}`}
+        >
+          {previewEditorSide === 'right' ? (
+            <>
+              {livePreviewPane}
+              {editorPane}
+            </>
+          ) : (
+            <>
+              {editorPane}
+              {livePreviewPane}
+            </>
+          )}
+        </div>
+      ) : (
+        editorPane
+      )}
+
+      {!previewMode && activeMermaidCode && (
         <div className="mermaid-preview-container">
           <div className="mermaid-preview-header">
             <span className="mermaid-status">

@@ -196,4 +196,32 @@ Text outside
 
     vi.useRealTimers()
   })
+
+  it('renders split editor/preview layout in preview mode', () => {
+    const { container } = render(
+      <DescriptionEditor value="**Hello** preview" onChange={() => {}} doc={mockDoc} previewMode />
+    )
+
+    const splitContainer = container.querySelector('.description-preview-split')
+    expect(splitContainer).not.toBeNull()
+    expect(splitContainer).toHaveClass('editor-left')
+    expect(container.querySelector('.description-preview-pane')).not.toBeNull()
+    expect(screen.getByText('Hello')).toBeInTheDocument()
+  })
+
+  it('supports swapping editor side in preview mode', () => {
+    const { container } = render(
+      <DescriptionEditor
+        value="Preview side swap"
+        onChange={() => {}}
+        doc={mockDoc}
+        previewMode
+        previewEditorSide="right"
+      />
+    )
+
+    const splitContainer = container.querySelector('.description-preview-split')
+    expect(splitContainer).not.toBeNull()
+    expect(splitContainer).toHaveClass('editor-right')
+  })
 })
