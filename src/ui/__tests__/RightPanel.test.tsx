@@ -41,4 +41,17 @@ describe('RightPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Manage Node Types' }))
     expect(screen.getByRole('heading', { name: 'Manage Node Types' })).toBeInTheDocument()
   })
+
+  it('shows description focus toggle only in preview mode', () => {
+    const originalInnerWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1400 })
+
+    renderRightPanel({ desktopPanelMode: 'preview' })
+
+    expect(
+      screen.getByRole('button', { name: /enter description focus mode/i })
+    ).toBeInTheDocument()
+
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalInnerWidth })
+  })
 })
