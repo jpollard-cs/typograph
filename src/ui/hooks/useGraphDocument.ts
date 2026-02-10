@@ -353,6 +353,7 @@ export function useGraphDocument() {
     (
       id: string,
       patch: {
+        type?: string
         label?: string
         data?: unknown
         position?: { x: number; y: number }

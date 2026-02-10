@@ -229,7 +229,11 @@ export function NodeEditor({
             <div className="field-hint">Reference node type is managed automatically.</div>
           </>
         ) : (
-          <select className="input-field" value={node.data.kind} onChange={handleTypeChange}>
+          <select
+            className="input-field"
+            value={node.data.kind ?? node.type}
+            onChange={handleTypeChange}
+          >
             {allTypes.map((t) => (
               <option key={t.type} value={t.type}>
                 {t.label}

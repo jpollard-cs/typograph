@@ -342,6 +342,7 @@ export class CollaborativeDiagramService {
   updateNode(
     nodeId: string,
     patch: {
+      type?: string
       label?: string
       data?: unknown
       position?: { x: number; y: number }
@@ -354,10 +355,22 @@ export class CollaborativeDiagramService {
         return Result.fail(DomainErrors.nodeNotFound(nodeId))
       }
 
+      const patchData = patch.data as Record<string, unknown> | undefined
+      const hasExplicitKindOverride =
+        patchData !== undefined && Object.prototype.hasOwnProperty.call(patchData, 'kind')
+      const mergedData: TGraphNode['data'] = {
+        ...existingDTO.data,
+        ...(patchData ?? {}),
+      }
+      if (patch.type !== undefined && !hasExplicitKindOverride) {
+        mergedData.kind = patch.type
+      }
+
       const updatedDTO: TGraphNode = {
         ...existingDTO,
+        type: patch.type ?? existingDTO.type,
         label: patch.label ?? existingDTO.label,
-        data: patch.data ? { ...existingDTO.data, ...(patch.data as object) } : existingDTO.data,
+        data: mergedData,
         position: patch.position ?? existingDTO.position,
         parentId: patch.parentId === null ? undefined : (patch.parentId ?? existingDTO.parentId),
       }
@@ -378,6 +391,9 @@ export class CollaborativeDiagramService {
         const event = EventFactory.nodeDataUpdated(nodeId, patch.data)
         this.emitDomainEvent('NODE_DATA_UPDATED', { nodeId, data: patch.data })
         this.document.recordEvent(event)
+      }
+      if (patch.type !== undefined && patch.type !== existingDTO.type) {
+        this.emitDomainEvent('NODE_TYPE_UPDATED', { nodeId, type: patch.type })
       }
       if (patch.position) {
         const event = EventFactory.nodeMoved(
