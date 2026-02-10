@@ -14,6 +14,7 @@ import remarkGfm from 'remark-gfm'
 import { useLongPress } from '../hooks/useLongPress'
 import { useOverflow } from '../hooks/useOverflow'
 import { useToolbarState } from '../hooks/useToolbarState'
+import { documentRegistry } from '../modules/diagram/application/services/DocumentRegistryService'
 import { useNodeScanState } from '../ui/hooks/useNodeScanState'
 import { MermaidDiagram } from '../ui/MermaidDiagram'
 import nodeStyles from './BoxNode/styles/node.module.css'
@@ -29,6 +30,7 @@ interface NodeTypeDef {
   type: string
   label: string
   icon?: string
+  remoteIcon?: string
 }
 
 type Props = {
@@ -38,18 +40,26 @@ type Props = {
     description?: string
     bgColor?: string
     textColor?: string
+    borderColor?: string
+    renderBgColor?: string
+    renderTextColor?: string
+    renderMutedColor?: string
+    renderBorderColor?: string
     addNeighbor?: (kind: string, fromId: string, side: 'left' | 'right' | 'top' | 'bottom') => void
     onDeleteNode?: (nodeId: string) => void
+    onAddReferencedNeighbor?: (nodeId: string) => void
     onLongPress?: (nodeId: string) => void
     onLinkModeTap?: (nodeId: string) => void
     onStartLinkMode?: (nodeId: string) => void
     linkMode?: boolean
     isLinkModeFirstNode?: boolean
     id?: string
-    availableTypes?: Array<{ type: string; label: string; icon?: string }>
+    availableTypes?: Array<{ type: string; label: string; icon?: string; remoteIcon?: string }>
+    quickActionTypeIds?: string[]
     onOpenDetails?: (id: string) => void
     mermaidTheme?: TMermaidTheme
     mermaidThemeVariables?: Record<string, string>
+    mermaidDarkMode?: boolean
     expanded?: boolean
     onToggleExpand?: (id: string, expanded: boolean) => void
     isGroupSelected?: boolean
@@ -58,6 +68,8 @@ type Props = {
       direction: 'upstream' | 'downstream'
       onExit?: () => void
     } | null
+    graphId?: string
+    remoteIndicatorIcon?: string
   }
   selected?: boolean
   id: string
@@ -99,6 +111,12 @@ const badgeFor = (kind: string, types: NodeTypeDef[]) => {
   }
 }
 
+const iconGlyph = (icon: string | undefined, fallback: string) => {
+  if (!icon) return fallback
+  if (icon.startsWith('fa')) return <i className={icon} />
+  return icon
+}
+
 export const BoxNode = memo(({ data, selected, id }: Props) => {
   // Use ReactFlow's store to get selection count without causing re-renders of all nodes
   const selectionCount = useStore(selectionCountSelector)
@@ -108,17 +126,26 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   // Tron scanline interaction
   const scanState = useNodeScanState(id)
 
-  // Handle 'THEME_DEFAULT' or undefined by letting CSS class handle the background
-  const useCustomBg = data.bgColor && data.bgColor !== 'THEME_DEFAULT'
-  const bg = useCustomBg ? data.bgColor : undefined
+  // `render*` colors are contrast-safe runtime values from useGraphSync.
+  // Fall back to raw per-node overrides for compatibility.
+  const resolvedBgColor =
+    data.renderBgColor ||
+    (data.bgColor && data.bgColor !== 'THEME_DEFAULT' ? data.bgColor : undefined)
+  const resolvedTextColor =
+    data.renderTextColor ||
+    (data.textColor && data.textColor !== 'THEME_DEFAULT' ? data.textColor : undefined)
+  const resolvedBorderColor = data.renderBorderColor || data.borderColor
 
-  // Only apply custom text color if user has explicitly set one AND it's not default
-  // Otherwise, let CSS handle it with --node-ink for proper contrast
-  const hasCustomTextColor = !!data.textColor && data.textColor !== 'THEME_DEFAULT'
   const style: React.CSSProperties = {
-    ...(useCustomBg ? { background: bg } : {}),
-    // If user set a custom color, apply it to the whole node
-    ...(hasCustomTextColor ? { color: data.textColor } : {}),
+    ...(resolvedBgColor ? { background: resolvedBgColor } : {}),
+    ...(resolvedTextColor
+      ? {
+          color: resolvedTextColor,
+          ['--node-ink' as string]: resolvedTextColor,
+        }
+      : {}),
+    ...(data.renderMutedColor ? { ['--node-muted' as string]: data.renderMutedColor } : {}),
+    ...(resolvedBorderColor ? { borderColor: resolvedBorderColor } : {}),
     // Apply scan progress as CSS variable for glass sweep effect
     ...(scanState.isScanning
       ? { ['--scan-progress' as string]: scanState.progress.toFixed(3) }
@@ -141,9 +168,38 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   const expanded = data.expanded !== undefined ? data.expanded : localExpanded
 
   // Force update handles when expanded state changes to ensure edges stay connected properly
+
+  // Force update handles when expanded state changes to ensure edges stay connected properly
   useEffect(() => {
     updateNodeInternals(id)
   }, [expanded, id, updateNodeInternals])
+
+  // Sync title if this is a graph ref
+  // We use this local state to override data.label for display if it differs
+  const [syncedTitle, setSyncedTitle] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!data.graphId) return
+
+    // Import lazily to avoid circular dependencies if possible, or assume it's available in scope
+    // But since we can't dynamic import easily inside component without async,
+    // we should rely on the service being singleton.
+    // For now, let's assume `documentRegistry` is available via module import at top.
+
+    // Initial fetch
+    const docInfo = documentRegistry.get(data.graphId)
+    if (docInfo) setSyncedTitle(docInfo.title)
+
+    // Subscribe
+    const unsubscribe = documentRegistry.subscribe(() => {
+      const updated = documentRegistry.get(data.graphId!)
+      if (updated) setSyncedTitle(updated.title)
+    })
+    return unsubscribe
+  }, [data.graphId])
+
+  // Use synced title if available, otherwise fallback to data.label
+  const displayLabel = syncedTitle || data.label
 
   const handleToggleExpand = useCallback(
     (e: React.MouseEvent) => {
@@ -187,8 +243,10 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
     handleBack,
     handleNodeTypeClick,
     setFilter,
+    setShowNodeTypes,
   } = useToolbarState({
     nodeTypes: allTypes,
+    quickActionTypeIds: data.quickActionTypeIds || undefined,
     onAddNode: (type: string) => data.addNeighbor && data.addNeighbor(type, id, 'right'),
     selected,
   })
@@ -197,6 +255,13 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
     if (data.onDeleteNode) {
       data.onDeleteNode(id)
     }
+  }
+
+  const handleAddReferencedNode = () => {
+    if (!data.onAddReferencedNeighbor) return
+    data.onAddReferencedNeighbor(id)
+    setShowNodeTypes(false)
+    setFilter('')
   }
 
   const markdownComponents = React.useMemo(
@@ -227,6 +292,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
               onClick={(e) => e.stopPropagation()}
               theme={data.mermaidTheme}
               themeVariables={data.mermaidThemeVariables}
+              darkMode={data.mermaidDarkMode}
             />
           )
         }
@@ -238,16 +304,24 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
         )
       },
     }),
-    [selected, expanded, data.mermaidTheme, data.mermaidThemeVariables]
+    [selected, expanded, data.mermaidTheme, data.mermaidThemeVariables, data.mermaidDarkMode]
   )
 
   return (
     <div
-      className={`node-box kind-${data.kind} ${expanded ? 'expanded' : ''} ${isLongPressing ? 'long-pressing' : ''} ${data.isLinkModeFirstNode ? 'link-mode-first-node' : ''} ${selected || data.isGroupSelected ? nodeStyles['group-selected'] : ''} ${scanState.isScanning ? 'scanning' : ''} ${scanState.wasScanned ? 'scan-detected' : ''}`}
+      className={`node-box kind-${data.kind} ${data.graphId ? 'node-remote' : ''} ${expanded ? 'expanded' : ''} ${isLongPressing ? 'long-pressing' : ''} ${data.isLinkModeFirstNode ? 'link-mode-first-node' : ''} ${selected || data.isGroupSelected ? nodeStyles['group-selected'] : ''} ${scanState.isScanning ? 'scanning' : ''} ${scanState.wasScanned ? 'scan-detected' : ''}`}
       style={style}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       onTouchMove={handleTouchMove}
+      onDoubleClick={(e) => {
+        if (data.graphId) {
+          e.stopPropagation()
+          const url = new URL(window.location.href)
+          url.searchParams.set('doc', data.graphId)
+          window.location.href = url.toString()
+        }
+      }}
     >
       <NodeToolbar
         isVisible={!!selected && selectionCount === 1}
@@ -261,6 +335,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
               className={`${toolbarStyles['toolbar-circle-btn']} ${toolbarStyles.add}`}
               onClick={handleAddConnection}
               title="Add connected node"
+              aria-label="Add connected node"
             >
               <span className={toolbarStyles['circle-icon']}>
                 <svg
@@ -280,6 +355,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
               className={`${toolbarStyles['toolbar-circle-btn']} ${toolbarStyles.link}`}
               onClick={() => data.onStartLinkMode && data.onStartLinkMode(id)}
               title="Start Link Mode"
+              aria-label="Start Link Mode"
             >
               <span className={toolbarStyles['circle-icon']}>
                 <i className="fa-solid fa-link" />
@@ -290,6 +366,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
               className={`${toolbarStyles['toolbar-circle-btn']} ${toolbarStyles.delete}`}
               onClick={handleDelete}
               title="Delete node"
+              aria-label="Delete node"
             >
               <span className={toolbarStyles['circle-icon']}>
                 <svg
@@ -333,6 +410,19 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
                 </span>
                 <span className={toolbarStyles['circle-label']}>Back</span>
               </button>
+              {data.onAddReferencedNeighbor && (
+                <button
+                  className={`${toolbarStyles['toolbar-circle-btn']} ${toolbarStyles['type-btn']} ${toolbarStyles.graphRef}`}
+                  onClick={handleAddReferencedNode}
+                  title="Referenced Graph"
+                  aria-label="Add linked graph reference"
+                >
+                  <span className={toolbarStyles['circle-icon']}>
+                    <i className="fa-solid fa-diagram-project" />
+                  </span>
+                  <span className={toolbarStyles['circle-label']}>Reference</span>
+                </button>
+              )}
               {quickTypes.map((t) => (
                 <button
                   key={t.type}
@@ -395,7 +485,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
       </NodeToolbar>
       <div className="node-header">
         <span className="emoji">{badgeFor(data.kind, allTypes)}</span>
-        <span className="label">{data.label}</span>
+        <span className="label">{displayLabel}</span>
         {hasDescription && (
           <button
             className={`${nodeStyles['expand-btn']} ${expanded ? nodeStyles.open : ''}`}
@@ -431,6 +521,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
                     onClick={(e) => e.stopPropagation()}
                     theme={data.mermaidTheme}
                     themeVariables={data.mermaidThemeVariables}
+                    darkMode={data.mermaidDarkMode}
                   />
                 )
               }
@@ -506,6 +597,13 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
         >
           {data.lineageBadge.direction === 'upstream' ? '⬆ Upstream' : '⬇ Downstream'}
           <span className={nodeStyles['lineage-badge-exit']}>✕</span>
+        </div>
+      )}
+
+      {/* Graph Reference Badge */}
+      {data.graphId && (
+        <div className={nodeStyles['graph-ref-badge']} title="Linked Graph (Double click to open)">
+          {iconGlyph(data.remoteIndicatorIcon, '↗')}
         </div>
       )}
     </div>

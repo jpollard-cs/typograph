@@ -5,6 +5,46 @@ import type { IPreferencesStorage, UserPreferences } from './IPreferencesStorage
 
 type Subscriber = (prefs: UserPreferences) => void
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === 'object')
+}
+
+function normalizeImportedPreferences(
+  current: UserPreferences,
+  imported: unknown
+): UserPreferences {
+  if (!isRecord(imported)) {
+    throw new Error('Preferences import must be a JSON object.')
+  }
+
+  const next: UserPreferences = {
+    ...current,
+    showMinimap:
+      typeof imported.showMinimap === 'boolean' ? imported.showMinimap : current.showMinimap,
+    hideUnlinked:
+      typeof imported.hideUnlinked === 'boolean' ? imported.hideUnlinked : current.hideUnlinked,
+    theme:
+      imported.theme === 'light' || imported.theme === 'dark' || imported.theme === 'system'
+        ? imported.theme
+        : current.theme,
+    documentPreviewEditorSide:
+      imported.documentPreviewEditorSide === 'left' ||
+      imported.documentPreviewEditorSide === 'right'
+        ? imported.documentPreviewEditorSide
+        : current.documentPreviewEditorSide,
+    layoutDefaults: { ...(current.layoutDefaults ?? {}) },
+  }
+
+  if (isRecord(imported.layoutDefaults)) {
+    next.layoutDefaults = {
+      ...(current.layoutDefaults ?? {}),
+      ...(imported.layoutDefaults as UserPreferences['layoutDefaults']),
+    }
+  }
+
+  return next
+}
+
 /**
  * Main user preferences service.
  * Provides reactive subscription model compatible with React's useSyncExternalStore.
@@ -109,6 +149,35 @@ export class UserPreferencesService {
     this.currentPrefs = { ...DEFAULT_PREFERENCES }
     await this.storage.clear()
     this.notifySubscribers()
+  }
+
+  /**
+   * Export the current preferences as JSON text.
+   */
+  exportToJson(pretty = true): string {
+    const spacing = pretty ? 2 : 0
+    return JSON.stringify(this.currentPrefs, null, spacing)
+  }
+
+  /**
+   * Import preferences from JSON text.
+   * Merges with the current preferences and persists the result.
+   */
+  async importFromJson(json: string): Promise<UserPreferences> {
+    await this.init()
+
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(json)
+    } catch {
+      throw new Error('Invalid JSON in preferences file.')
+    }
+
+    const normalized = normalizeImportedPreferences(this.currentPrefs, parsed)
+    this.currentPrefs = normalized
+    await this.storage.save(normalized)
+    this.notifySubscribers()
+    return { ...normalized }
   }
 
   /**

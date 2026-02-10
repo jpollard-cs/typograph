@@ -1,5 +1,5 @@
 import { render, screen, fireEvent } from '@testing-library/react'
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 import { NodeEditor } from '../NodeEditor'
 
@@ -19,6 +19,7 @@ const baseNode: TGraphNode = {
 
 // Minimal mock doc
 const mockDoc: any = {
+  theme: 'light',
   configuration: {
     nodeTypes: [
       { type: 'service', label: 'Service' },
@@ -32,6 +33,14 @@ const renderEditor = (node: TGraphNode) => {
 }
 
 describe('NodeEditor', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it("displays a read-only 'Group' type when the node type is 'group'", () => {
     const groupNode: TGraphNode = {
       ...baseNode,
@@ -122,5 +131,109 @@ describe('NodeEditor', () => {
         }),
       })
     )
+  })
+
+  it('shows referenced graph controls when node has graphId', () => {
+    const remoteRefNode: TGraphNode = {
+      ...baseNode,
+      data: {
+        ...baseNode.data,
+        graphId: 'remote-doc-1',
+      },
+    }
+
+    renderEditor(remoteRefNode)
+
+    expect(screen.getByText('Referenced Graph')).toBeInTheDocument()
+    expect(screen.getByText('remote-doc-1')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open Referenced Graph' })).toBeInTheDocument()
+  })
+
+  it('keeps type editable for referenced nodes and shows remote hint', () => {
+    const remoteRefNode: TGraphNode = {
+      ...baseNode,
+      data: {
+        ...baseNode.data,
+        graphId: 'remote-doc-locked',
+      },
+    }
+
+    renderEditor(remoteRefNode)
+
+    expect(screen.getByText(/Remote reference is active/i)).toBeInTheDocument()
+    const typeSelect = screen.getByRole('combobox')
+    expect(typeSelect).toHaveValue('service')
+
+    fireEvent.change(typeSelect, { target: { value: 'group' } })
+    expect(mockOnChange).toHaveBeenCalledWith(
+      'node-1',
+      expect.objectContaining({
+        type: 'group',
+        data: expect.objectContaining({
+          kind: 'group',
+        }),
+      })
+    )
+  })
+
+  it('navigates to referenced graph when open button is clicked', () => {
+    const assignSpy = vi.spyOn(window.location, 'assign').mockImplementation(() => {})
+    const remoteRefNode: TGraphNode = {
+      ...baseNode,
+      data: {
+        ...baseNode.data,
+        graphId: 'remote-doc-42',
+      },
+    }
+
+    renderEditor(remoteRefNode)
+    fireEvent.click(screen.getByRole('button', { name: 'Open Referenced Graph' }))
+
+    expect(assignSpy).toHaveBeenCalledTimes(1)
+    expect(assignSpy).toHaveBeenCalledWith(expect.stringContaining('doc=remote-doc-42'))
+  })
+
+  it('persists per-node description panel height changes', () => {
+    renderEditor(baseNode)
+
+    const resizeHandle = screen.getByRole('separator', { name: /resize description panel/i })
+    fireEvent.keyDown(resizeHandle, { key: 'ArrowDown' })
+
+    expect(mockOnChange).toHaveBeenCalledWith(
+      'node-1',
+      expect.objectContaining({
+        data: expect.objectContaining({
+          descriptionPanelHeight: 324,
+        }),
+      })
+    )
+  })
+
+  it('uses theme override colors from node type styles', () => {
+    const themedDoc = {
+      ...mockDoc,
+      theme: 'dark',
+      configuration: {
+        nodeTypes: [
+          {
+            type: 'service',
+            label: 'Service',
+            style: { bgColor: '#ffffff', textColor: '#111111' },
+            themeStyles: {
+              dark: { bgColor: '#111827', textColor: '#f9fafb' },
+            },
+          },
+          { type: 'group', label: 'Group' },
+        ],
+      },
+    }
+
+    const { container } = render(
+      <NodeEditor node={baseNode} onChange={mockOnChange} doc={themedDoc} />
+    )
+    const colorInputs = Array.from(container.querySelectorAll('input[type="color"]'))
+
+    expect((colorInputs[0] as HTMLInputElement).value).toBe('#111827')
+    expect((colorInputs[1] as HTMLInputElement).value).toBe('#f9fafb')
   })
 })

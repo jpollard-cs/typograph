@@ -1,0 +1,159 @@
+.tron-audio-controls {
+  position: fixed;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: rgba(5, 10, 15, 0.6);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(0, 180, 255, 0.2);
+  border-radius: 50px;
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.3),
+    0 0 15px rgba(0, 180, 255, 0.1);
+  z-index: 1000;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.tron-audio-controls:hover {
+  background: rgba(5, 10, 15, 0.8);
+  border-color: rgba(0, 180, 255, 0.5);
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.4),
+    0 0 25px rgba(0, 180, 255, 0.3);
+  transform: translateX(-50%) translateY(-2px);
+}
+
+.tron-audio-btn {
+  background: transparent;
+  border: none;
+  color: rgba(0, 180, 255, 0.8);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border-radius: 50%;
+  transition: all 0.2s ease;
+  width: 32px;
+  height: 32px;
+  font-size: 16px;
+}
+
+.tron-audio-btn:hover {
+  background: rgba(0, 180, 255, 0.15);
+  color: #fff;
+  transform: scale(1.1);
+  box-shadow: 0 0 10px rgba(0, 180, 255, 0.2);
+}
+
+.tron-audio-btn:active {
+  transform: scale(0.95);
+}
+
+/* Separator line */
+.tron-controls-divider {
+  width: 1px;
+  height: 20px;
+  background: rgba(0, 180, 255, 0.2);
+  margin: 0 4px;
+}
+
+.tron-volume-container {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Volume Slider - Inline and Styled */
+.tron-volume-slider {
+  width: 80px;
+  height: 4px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+/* Slider Thumb Styling */
+.tron-volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #00b4ff;
+  border: 2px solid #fff;
+  cursor: pointer;
+  box-shadow: 0 0 10px rgba(0, 180, 255, 0.5);
+  transition: transform 0.1s ease;
+  margin-top: -4px;
+  /* Center align with track */
+}
+
+.tron-volume-slider::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 4px;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 2px;
+}
+
+.tron-volume-slider:hover::-webkit-slider-runnable-track {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.tron-volume-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.2);
+  background: #fff;
+  border-color: #00b4ff;
+}
+
+/* Firefox Support */
+.tron-volume-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #00b4ff;
+  border: 2px solid #fff;
+  cursor: pointer;
+  box-shadow: 0 0 10px rgba(0, 180, 255, 0.5);
+  transition: transform 0.1s ease;
+}
+
+.tron-volume-slider::-moz-range-track {
+  width: 100%;
+  height: 4px;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 2px;
+}
+
+/* Mobile Layout - Adjust position to avoid overlapping MobileControlBar */
+@media (max-width: 768px) {
+  .tron-audio-controls {
+    /* Lift up to clear the bottom control bar (approx 80px height) */
+    bottom: calc(90px + env(safe-area-inset-bottom, 0px));
+    padding: 6px 12px;
+
+    /* Slightly smaller on mobile */
+    gap: 6px;
+  }
+
+  .tron-volume-slider {
+    width: 60px;
+  }
+
+  .tron-audio-btn {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+  }
+}

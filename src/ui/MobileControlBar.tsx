@@ -1,6 +1,8 @@
 import { useReactFlow } from '@xyflow/react'
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 
+import { getQuickActionTypes } from './utils/quickActionTypes'
+
 import type { PanelMode } from './RightPanel'
 
 interface NodeType {
@@ -11,8 +13,10 @@ interface NodeType {
 
 interface Props {
   nodeTypes: NodeType[]
+  quickActionTypeIds?: string[]
   onAddNode: (type: string) => void
   onDeleteSelected?: () => void
+  onInsertGraphRefLinked?: () => void
   selectionCount?: number
   panelMode?: PanelMode
   onPanelModeChange?: (mode: PanelMode) => void
@@ -24,8 +28,10 @@ interface Props {
 
 export function MobileControlBar({
   nodeTypes,
+  quickActionTypeIds,
   onAddNode,
   onDeleteSelected,
+  onInsertGraphRefLinked,
   selectionCount = 0,
   panelMode: _panelMode = 'hidden',
   onPanelModeChange,
@@ -89,7 +95,7 @@ export function MobileControlBar({
     }
   }
 
-  const quickTypes = nodeTypes.slice(0, 4)
+  const quickTypes = getQuickActionTypes(nodeTypes, quickActionTypeIds)
 
   // Filter node types for search
   const filteredTypes = useMemo(() => {
@@ -257,6 +263,30 @@ export function MobileControlBar({
               )}
 
               {/* Quick type buttons - hide when search focused */}
+              {!searchFocused &&
+                !filter &&
+                selectionCount === 1 &&
+                onInsertGraphRefLinked &&
+                !linkMode &&
+                !groupMode && (
+                  <button
+                    className="mobile-menu-btn"
+                    onClick={() => {
+                      onInsertGraphRefLinked()
+                      setActiveMenu(null)
+                      setShowNodeTypes(false)
+                      setFilter('')
+                      resetViewport()
+                    }}
+                    title="Referenced Graph"
+                  >
+                    <span className="menu-icon">
+                      <i className="fa-solid fa-diagram-project" />
+                    </span>
+                    <span className="menu-label">Referenced Graph</span>
+                  </button>
+                )}
+
               {!searchFocused &&
                 !filter &&
                 quickTypes.map((t) => (

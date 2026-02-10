@@ -11,11 +11,14 @@ type Props = {
   theme?: TMermaidTheme
   /** Custom theme variables for brand-aligned diagrams */
   themeVariables?: Record<string, string>
+  /** Whether to enable Mermaid's dark mode logic */
+  darkMode?: boolean
 }
 
 // Track the last initialized theme to avoid redundant re-initialization
 let lastInitializedTheme: string | null = null
 let lastInitializedVariables: string | null = null
+let lastInitializedDarkMode: boolean | null = null
 
 /**
  * MermaidDiagram component renders Mermaid diagrams with theme support
@@ -29,6 +32,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
   onClick,
   theme = 'default',
   themeVariables,
+  darkMode = false,
 }: Props) {
   const [svg, setSvg] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -45,12 +49,17 @@ export const MermaidDiagram = memo(function MermaidDiagram({
     const variablesKey = themeVariables ? JSON.stringify(themeVariables) : ''
 
     // Skip if already initialized with same values
-    if (lastInitializedTheme === theme && lastInitializedVariables === variablesKey) {
+    if (
+      lastInitializedTheme === theme &&
+      lastInitializedVariables === variablesKey &&
+      lastInitializedDarkMode === darkMode
+    ) {
       return
     }
 
     lastInitializedTheme = theme
     lastInitializedVariables = variablesKey
+    lastInitializedDarkMode = darkMode
 
     mermaid.initialize({
       startOnLoad: false,
@@ -58,13 +67,15 @@ export const MermaidDiagram = memo(function MermaidDiagram({
       securityLevel: 'strict',
       theme,
       themeVariables: themeVariables || {},
+      darkMode,
     })
-  }, [theme, themeVariables])
+  }, [theme, themeVariables, darkMode])
 
   // Track the last rendered code to avoid re-rendering the same diagram
   const lastRenderedCodeRef = useRef<string>('')
   const lastRenderedThemeRef = useRef<string>('')
   const lastRenderedVariablesRef = useRef<string>('')
+  const lastRenderedDarkModeRef = useRef<boolean | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -102,6 +113,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
         processedCode === lastRenderedCodeRef.current &&
         theme === lastRenderedThemeRef.current &&
         variablesJson === lastRenderedVariablesRef.current &&
+        darkMode === lastRenderedDarkModeRef.current &&
         svg &&
         !error
       ) {
@@ -125,6 +137,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
         lastRenderedCodeRef.current = processedCode
         lastRenderedThemeRef.current = theme
         lastRenderedVariablesRef.current = JSON.stringify(themeVariables || {})
+        lastRenderedDarkModeRef.current = darkMode
         setSvg(renderedSvg)
         setError(null)
         hasRenderedRef.current = true
@@ -149,7 +162,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
       cancelled = true
       clearTimeout(timeoutId)
     }
-  }, [code, reactId, theme, themeVariables, svg, error])
+  }, [code, reactId, theme, themeVariables, darkMode, svg, error])
 
   if (error) {
     return (

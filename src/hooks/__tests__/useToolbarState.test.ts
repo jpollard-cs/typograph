@@ -49,6 +49,19 @@ describe('useToolbarState', () => {
     ])
   })
 
+  it('should use configured quick action types when provided', () => {
+    const { result } = renderHook(() =>
+      useToolbarState({
+        nodeTypes: mockTypes,
+        quickActionTypeIds: ['queue', 'service', 'cache'],
+        onAddNode: vi.fn(),
+        selected: true,
+      })
+    )
+
+    expect(result.current.quickTypes.map((t) => t.type)).toEqual(['queue', 'service', 'cache'])
+  })
+
   it('should reset state when selection changes', () => {
     const { result, rerender } = renderHook(
       ({ selected }) =>

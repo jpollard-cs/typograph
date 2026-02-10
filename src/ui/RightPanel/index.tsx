@@ -6,7 +6,7 @@ import { CycleDetectionPanel } from '../CycleDetectionPanel'
 import { GraphConstraintsPanel } from '../GraphConstraintsPanel'
 import { TypeManager } from '../TypeManager'
 import { INPUT_DEBOUNCE_DELAY } from './components/constants'
-import { EdgeEditor } from './components/EdgeEditor'
+import { EdgeEditor, type EditorEdge } from './components/EdgeEditor'
 import { NodeEditor } from './components/NodeEditor'
 import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
 import { isDAG } from '../utils/lineageUtils'
@@ -15,7 +15,7 @@ import type { TGraphDoc, TGraphNode, TGraphEdge } from '../../core/graphSchema'
 import type { AppNode, AppEdge } from '../../types/reactflow'
 
 export type PanelMode = 'hidden' | 'half' | 'full'
-export type DesktopPanelMode = 'hidden' | 'quarter' | 'half' | 'full'
+export type DesktopPanelMode = 'hidden' | 'quarter' | 'half' | 'full' | 'preview'
 
 type Props = {
   doc: TGraphDoc
@@ -31,20 +31,25 @@ type Props = {
     label: string
     style: { bgColor: string; textColor: string; borderColor?: string }
     icon?: string
+    remoteIcon?: string
   }) => void
   onDeleteType: (typeId: string) => void
+  onSetQuickActionTypes?: (typeIds: string[]) => void
   // Mobile panel mode control (optional for backwards compatibility)
   panelMode?: PanelMode
   onPanelModeChange?: (mode: PanelMode) => void
   // Desktop panel mode control
   desktopPanelMode?: DesktopPanelMode
   onDesktopPanelModeChange?: (mode: DesktopPanelMode) => void
+  previewEditorSide?: 'left' | 'right'
+  onPreviewEditorSideChange?: (side: 'left' | 'right') => void
   // When rendered inside MobileBottomSheet, hide internal mobile controls
   isMobileSheet?: boolean
   // Lineage mode props
   lineageMode?: { nodeId: string; direction: 'upstream' | 'downstream' } | null
   onShowLineage?: (mode: { nodeId: string; direction: 'upstream' | 'downstream' }) => void
   onExitLineage?: () => void
+  onOpenDetails?: (nodeId: string) => void
 }
 
 export function RightPanel({
@@ -58,14 +63,18 @@ export function RightPanel({
   onEdgeChange,
   onAddType,
   onDeleteType,
+  onSetQuickActionTypes,
   panelMode,
   onPanelModeChange,
   desktopPanelMode,
   onDesktopPanelModeChange,
+  previewEditorSide: previewEditorSideProp,
+  onPreviewEditorSideChange,
   isMobileSheet,
   lineageMode,
   onShowLineage,
   onExitLineage,
+  onOpenDetails,
 }: Props) {
   const selectedNode = nodes.find((n) => n.selected)
   const selectedEdge = edges.find((e) => e.selected)
@@ -131,12 +140,17 @@ export function RightPanel({
   // Internal panel state for when not controlled externally
   const [internalMode, setInternalMode] = useState<PanelMode>('hidden')
   const [internalDesktopMode, setInternalDesktopMode] = useState<DesktopPanelMode>('quarter')
+  const [internalPreviewEditorSide, setInternalPreviewEditorSide] = useState<'left' | 'right'>(
+    'left'
+  )
 
   // Use external control if provided, otherwise internal
   const currentMode = panelMode ?? internalMode
   const setMode = onPanelModeChange ?? setInternalMode
   const currentDesktopMode = desktopPanelMode ?? internalDesktopMode
   const setDesktopMode = onDesktopPanelModeChange ?? setInternalDesktopMode
+  const previewEditorSide = previewEditorSideProp ?? internalPreviewEditorSide
+  const setPreviewEditorSide = onPreviewEditorSideChange ?? setInternalPreviewEditorSide
 
   // Calculate width based on desktop mode
   const getDesktopWidth = useCallback(() => {
@@ -149,6 +163,7 @@ export function RightPanel({
       case 'half':
         return Math.max(400, windowWidth * 0.5)
       case 'full':
+      case 'preview':
         return windowWidth
       default:
         return 340
@@ -218,6 +233,17 @@ export function RightPanel({
     setCustomWidth(null)
   }, [currentDesktopMode])
 
+  const previewEligible = !isMobile && windowWidth >= 1200
+
+  // Preview mode requires wider viewports. Fall back to full panel if width shrinks.
+  useEffect(() => {
+    if (!previewEligible && currentDesktopMode === 'preview') {
+      setDesktopMode('full')
+    }
+  }, [previewEligible, currentDesktopMode, setDesktopMode])
+
+  const isDesktopPreview = currentDesktopMode === 'preview' && previewEligible
+
   // Determine visibility for mobile vs desktop
   const showPanel = isMobileSheet
     ? true
@@ -241,6 +267,7 @@ export function RightPanel({
               setShowTypeManager(false)
             }}
             onDeleteType={onDeleteType}
+            onSetQuickActionTypes={onSetQuickActionTypes}
           />
         )}
 
@@ -288,11 +315,17 @@ export function RightPanel({
               onShowUpstream={(nodeId) => onShowLineage?.({ nodeId, direction: 'upstream' })}
               onShowDownstream={(nodeId) => onShowLineage?.({ nodeId, direction: 'downstream' })}
               onExitLineage={onExitLineage}
+              previewMode={false}
+              previewEditorSide={previewEditorSide}
             />
           )}
 
           {selectedEdge && (
-            <EdgeEditor key={selectedEdge.id} edge={selectedEdge as any} onChange={onEdgeChange} />
+            <EdgeEditor
+              key={selectedEdge.id}
+              edge={selectedEdge as unknown as EditorEdge}
+              onChange={onEdgeChange}
+            />
           )}
         </div>
       </div>
@@ -301,19 +334,22 @@ export function RightPanel({
 
   return (
     <div
-      className={`app-right-panel ${currentDesktopMode === 'hidden' && !isMobile ? 'desktop-hidden' : ''} ${currentDesktopMode === 'full' && !isMobile ? 'desktop-full' : ''} ${isMobile ? `mobile-mode-${currentMode}` : ''}`}
+      className={`app-right-panel ${currentDesktopMode === 'hidden' && !isMobile ? 'desktop-hidden' : ''} ${(currentDesktopMode === 'full' || currentDesktopMode === 'preview') && !isMobile ? 'desktop-full' : ''} ${currentDesktopMode === 'preview' && !isMobile ? 'desktop-preview' : ''} ${isMobile ? `mobile-mode-${currentMode}` : ''}`}
       style={{
         width: isMobile ? undefined : currentDesktopMode === 'hidden' ? 0 : desktopWidth,
         minWidth: isMobile ? undefined : currentDesktopMode === 'hidden' ? 0 : undefined,
       }}
     >
       {/* Resize handle - only show when not hidden and not full */}
-      {currentDesktopMode !== 'hidden' && currentDesktopMode !== 'full' && !isMobile && (
-        <div
-          className={`resize-handle ${isResizing ? 'resizing' : ''}`}
-          onMouseDown={startResizing}
-        />
-      )}
+      {currentDesktopMode !== 'hidden' &&
+        currentDesktopMode !== 'full' &&
+        currentDesktopMode !== 'preview' &&
+        !isMobile && (
+          <div
+            className={`resize-handle ${isResizing ? 'resizing' : ''}`}
+            onMouseDown={startResizing}
+          />
+        )}
 
       {/* Desktop hidden state - show tab to reopen */}
       {currentDesktopMode === 'hidden' && !isMobile && (
@@ -352,6 +388,29 @@ export function RightPanel({
             >
               ⬛
             </button>
+            <button
+              className={`mode-btn preview-btn ${currentDesktopMode === 'preview' ? 'active' : ''}`}
+              onClick={() => setDesktopMode(currentDesktopMode === 'preview' ? 'full' : 'preview')}
+              title={
+                previewEligible
+                  ? 'Preview mode (full panel with split editor and live preview)'
+                  : 'Preview mode requires a viewport of at least 1200px'
+              }
+              disabled={!previewEligible}
+            >
+              <i className="fa-regular fa-eye" />
+            </button>
+            {currentDesktopMode === 'preview' && (
+              <button
+                className="mode-btn preview-swap-btn"
+                onClick={() =>
+                  setPreviewEditorSide(previewEditorSide === 'left' ? 'right' : 'left')
+                }
+                title={`Move editor to the ${previewEditorSide === 'left' ? 'right' : 'left'}`}
+              >
+                <i className="fa-solid fa-left-right" />
+              </button>
+            )}
             <button
               className="mode-btn close-btn"
               onClick={() => setDesktopMode('hidden')}
@@ -438,6 +497,7 @@ export function RightPanel({
                 setShowTypeManager(false)
               }}
               onDeleteType={onDeleteType}
+              onSetQuickActionTypes={onSetQuickActionTypes}
             />
           )}
 
@@ -485,6 +545,9 @@ export function RightPanel({
                 onShowUpstream={(nodeId) => onShowLineage?.({ nodeId, direction: 'upstream' })}
                 onShowDownstream={(nodeId) => onShowLineage?.({ nodeId, direction: 'downstream' })}
                 onExitLineage={onExitLineage}
+                onOpenDetails={() => onOpenDetails?.(selectedNode.id)}
+                previewMode={isDesktopPreview}
+                previewEditorSide={previewEditorSide}
               />
             )}
 
@@ -492,7 +555,7 @@ export function RightPanel({
               <>
                 <EdgeEditor
                   key={selectedEdge.id}
-                  edge={selectedEdge as any}
+                  edge={selectedEdge as unknown as EditorEdge}
                   onChange={onEdgeChange}
                 />
                 <div className="panel-divider" />

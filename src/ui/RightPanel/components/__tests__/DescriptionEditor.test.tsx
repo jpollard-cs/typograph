@@ -1,7 +1,7 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 
-import { DescriptionEditor, DEBOUNCE_DELAY } from '../DescriptionEditor'
+import { DescriptionEditor, DEBOUNCE_DELAY, DEFAULT_DESCRIPTION_HEIGHT } from '../DescriptionEditor'
 
 import type { TGraphDoc } from '../../../../core/graphSchema'
 
@@ -141,7 +141,7 @@ Text outside
     )
   })
 
-  it('debounces onChange calls to the parent component', async () => {
+  it('debounces onChange calls to the parent component', () => {
     vi.useFakeTimers()
     const onChange = vi.fn()
     const markdownContent = 'Initial'
@@ -195,5 +195,154 @@ Text outside
     expect(textarea).toHaveValue('New External')
 
     vi.useRealTimers()
+  })
+
+  it('renders split editor/preview layout in preview mode', () => {
+    const { container } = render(
+      <DescriptionEditor value="**Hello** preview" onChange={() => {}} doc={mockDoc} previewMode />
+    )
+
+    const splitContainer = container.querySelector('.description-preview-split')
+    expect(splitContainer).not.toBeNull()
+    expect(splitContainer).toHaveClass('editor-left')
+    expect(splitContainer?.firstElementChild).toHaveClass('description-pane-editor')
+    expect(splitContainer?.lastElementChild).toHaveClass('description-preview-pane')
+    expect(container.querySelector('.description-preview-pane')).not.toBeNull()
+    expect(screen.getByText('Hello')).toBeInTheDocument()
+  })
+
+  it('supports swapping editor side in preview mode', () => {
+    const { container } = render(
+      <DescriptionEditor
+        value="Preview side swap"
+        onChange={() => {}}
+        doc={mockDoc}
+        previewMode
+        previewEditorSide="right"
+      />
+    )
+
+    const splitContainer = container.querySelector('.description-preview-split')
+    expect(splitContainer).not.toBeNull()
+    expect(splitContainer).toHaveClass('editor-right')
+    expect(splitContainer?.firstElementChild).toHaveClass('description-preview-pane')
+    expect(splitContainer?.lastElementChild).toHaveClass('description-pane-editor')
+  })
+
+  it('synchronizes live preview scroll with editor scroll in preview mode', async () => {
+    const longText = Array.from({ length: 200 }, (_, idx) => `Line ${idx + 1}`).join('\n')
+    const { container } = render(
+      <DescriptionEditor value={longText} onChange={() => {}} doc={mockDoc} previewMode />
+    )
+
+    const editorTextarea = container.querySelector(
+      '.description-preview-textarea'
+    ) as HTMLTextAreaElement
+    const previewPane = container.querySelector('.description-preview-pane') as HTMLDivElement
+
+    Object.defineProperty(editorTextarea, 'scrollHeight', { configurable: true, value: 2000 })
+    Object.defineProperty(editorTextarea, 'clientHeight', { configurable: true, value: 500 })
+    Object.defineProperty(editorTextarea, 'scrollTop', {
+      configurable: true,
+      writable: true,
+      value: 750,
+    })
+
+    Object.defineProperty(previewPane, 'scrollHeight', { configurable: true, value: 1000 })
+    Object.defineProperty(previewPane, 'clientHeight', { configurable: true, value: 250 })
+    Object.defineProperty(previewPane, 'scrollTop', {
+      configurable: true,
+      writable: true,
+      value: 0,
+    })
+
+    fireEvent.scroll(editorTextarea)
+
+    await waitFor(() => {
+      expect(previewPane.scrollTop).toBeCloseTo(375, 0)
+    })
+  })
+
+  it('aligns preview to cursor line when editor is focused but not scrollable', async () => {
+    const longText = Array.from({ length: 120 }, (_, idx) => `Line ${idx + 1}`).join('\n')
+    const { container } = render(
+      <DescriptionEditor value={longText} onChange={() => {}} doc={mockDoc} previewMode />
+    )
+
+    const editorTextarea = container.querySelector(
+      '.description-preview-textarea'
+    ) as HTMLTextAreaElement
+    const previewPane = container.querySelector('.description-preview-pane') as HTMLDivElement
+
+    // Editor has no overflow; preview still overflows.
+    Object.defineProperty(editorTextarea, 'scrollHeight', { configurable: true, value: 500 })
+    Object.defineProperty(editorTextarea, 'clientHeight', { configurable: true, value: 500 })
+    Object.defineProperty(editorTextarea, 'scrollTop', {
+      configurable: true,
+      writable: true,
+      value: 0,
+    })
+
+    Object.defineProperty(previewPane, 'scrollHeight', { configurable: true, value: 2400 })
+    Object.defineProperty(previewPane, 'clientHeight', { configurable: true, value: 600 })
+    Object.defineProperty(previewPane, 'scrollTop', {
+      configurable: true,
+      writable: true,
+      value: 0,
+    })
+
+    const targetLine = 90
+    const targetText = `Line ${targetLine}`
+    const targetIndex = longText.indexOf(targetText)
+    Object.defineProperty(editorTextarea, 'selectionStart', {
+      configurable: true,
+      writable: true,
+      value: targetIndex,
+    })
+    Object.defineProperty(editorTextarea, 'selectionEnd', {
+      configurable: true,
+      writable: true,
+      value: targetIndex,
+    })
+
+    fireEvent.focus(editorTextarea)
+    fireEvent.select(editorTextarea)
+
+    await waitFor(() => {
+      expect(previewPane.scrollTop).toBeGreaterThan(0)
+      expect(previewPane.scrollTop).toBeCloseTo(((targetLine - 1) / 119) * 1800, 0)
+    })
+  })
+
+  it('applies explicit description panel height in preview mode', () => {
+    const { container } = render(
+      <DescriptionEditor
+        value="Resizable panel"
+        onChange={() => {}}
+        doc={mockDoc}
+        previewMode
+        height={420}
+      />
+    )
+
+    const splitContainer = container.querySelector('.description-preview-split') as HTMLDivElement
+    expect(splitContainer.style.height).toBe('420px')
+  })
+
+  it('emits height changes when using keyboard resize controls', () => {
+    const onHeightChange = vi.fn()
+    render(
+      <DescriptionEditor
+        value="Resize me"
+        onChange={() => {}}
+        doc={mockDoc}
+        onHeightChange={onHeightChange}
+      />
+    )
+
+    const resizeHandle = screen.getByRole('separator', { name: /resize description panel/i })
+    fireEvent.keyDown(resizeHandle, { key: 'ArrowDown' })
+
+    expect(onHeightChange).toHaveBeenCalledWith(DEFAULT_DESCRIPTION_HEIGHT + 24)
   })
 })

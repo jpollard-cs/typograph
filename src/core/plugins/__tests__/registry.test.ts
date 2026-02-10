@@ -4,7 +4,7 @@ import { PluginRegistry } from '../registry'
 
 import type { TTypographConfig } from '../../config'
 import type { TGraphDoc } from '../../graphSchema'
-import type { IExportPlugin, IImportPlugin } from '../types'
+import type { IExportPlugin, IImportPlugin, IThemePlugin } from '../types'
 
 // Mock plugins for testing
 class MockExportPlugin implements IExportPlugin {
@@ -36,6 +36,13 @@ class MockImportPlugin implements IImportPlugin {
       events: [],
     }
   }
+}
+
+class MockThemePlugin implements IThemePlugin {
+  id: 'light' | 'dark' = 'light'
+  label = 'Light'
+  description = 'Mock theme plugin'
+  sortOrder = 10
 }
 
 describe('PluginRegistry', () => {
@@ -120,6 +127,37 @@ describe('PluginRegistry', () => {
 
       const found = registry.findImportPluginByExtension('.unknown')
       expect(found).toBeUndefined()
+    })
+  })
+
+  describe('Theme Plugins', () => {
+    it('should register a theme plugin', () => {
+      const plugin = new MockThemePlugin()
+      registry.registerThemePlugin(plugin)
+
+      const retrieved = registry.getThemePlugin('light')
+      expect(retrieved).toBe(plugin)
+    })
+
+    it('should retrieve all theme plugins', () => {
+      const plugin1 = new MockThemePlugin()
+      const plugin2 = new MockThemePlugin()
+      plugin2.id = 'dark'
+      plugin2.label = 'Dark'
+      plugin2.sortOrder = 20
+
+      registry.registerThemePlugin(plugin1)
+      registry.registerThemePlugin(plugin2)
+
+      const all = registry.getAllThemePlugins()
+      expect(all).toHaveLength(2)
+      expect(all).toContain(plugin1)
+      expect(all).toContain(plugin2)
+    })
+
+    it('should return undefined for unregistered theme plugin id', () => {
+      const retrieved = registry.getThemePlugin('nonexistent')
+      expect(retrieved).toBeUndefined()
     })
   })
 })

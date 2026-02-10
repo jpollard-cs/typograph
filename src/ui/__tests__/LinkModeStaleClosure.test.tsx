@@ -9,6 +9,24 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 import App from '../App'
 
+vi.mock('../../core/graphSchema', (importOriginal) =>
+  importOriginal<typeof import('../../core/graphSchema')>().then((actual) => ({
+    ...actual,
+    getDefaultDocWithLayout: () =>
+      Promise.resolve({
+        ...actual.DEFAULT_DOC,
+        title: 'Test Link Mode Diagram',
+        snapshot: {
+          nodes: [
+            { id: 'n1', type: 'agent', label: 'Node 1', position: { x: 0, y: 0 }, data: {} },
+            { id: 'n2', type: 'service', label: 'Node 2', position: { x: 260, y: 0 }, data: {} },
+          ],
+          edges: [],
+        },
+      }),
+  }))
+)
+
 // Mock React Flow to avoid canvas issues in JSDOM
 interface MockNode {
   id: string

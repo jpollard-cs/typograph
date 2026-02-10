@@ -7,14 +7,23 @@ import {
   type NodeChange,
   type EdgeChange,
 } from '@xyflow/react'
+import { memo } from 'react'
 
 import { getBackgroundConfig } from '../../core/themeUtils'
 import { SmartEdge } from '../../edges/SmartEdge'
 import { BoxNode } from '../../nodes/BoxNode'
+import { GraphRefNode } from '../../nodes/GraphRefNode'
 import { GroupNode } from '../../nodes/GroupNode'
 import { AppNode, AppEdge } from '../../types/reactflow'
 
-const NODE_TYPES = { box: BoxNode, group: GroupNode }
+const NODE_TYPES = {
+  box: BoxNode,
+  group: GroupNode,
+  'graph-ref': GraphRefNode,
+  // Map generated architecture types to BoxNode
+  schema: BoxNode,
+  utility: BoxNode,
+}
 const EDGE_TYPES = { smart: SmartEdge }
 
 interface GraphCanvasProps {
@@ -30,7 +39,7 @@ interface GraphCanvasProps {
   background: string
 }
 
-export function GraphCanvas({
+export const GraphCanvas = memo(function GraphCanvas({
   nodes,
   edges,
   onNodesChange,
@@ -46,6 +55,7 @@ export function GraphCanvas({
     <ReactFlow
       nodes={nodes}
       edges={edges}
+      onlyRenderVisibleElements={true}
       onNodesChange={onNodesChange}
       onEdgesChange={onEdgesChange}
       onNodeDragStart={onNodeDragStart}
@@ -73,7 +83,7 @@ export function GraphCanvas({
         {...getBackgroundConfig((background as 'none' | 'dots' | 'lines' | 'cross') || 'dots')}
       />
       <Controls />
-      {showMinimap && <MiniMap pannable zoomable />}
+      {showMinimap && nodes.length < 500 && <MiniMap pannable zoomable />}
     </ReactFlow>
   )
-}
+})

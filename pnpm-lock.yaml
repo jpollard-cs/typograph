@@ -108,6 +108,9 @@ importers:
       '@types/react-dom':
         specifier: ^19.1.9
         version: 19.2.3(@types/react@19.2.7)
+      '@types/stats.js':
+        specifier: ^0.17.4
+        version: 0.17.4
       '@types/three':
         specifier: 0.182.0
         version: 0.182.0
@@ -162,6 +165,9 @@ importers:
       prettier:
         specifier: ^3.7.4
         version: 3.7.4
+      stats.js:
+        specifier: ^0.17.0
+        version: 0.17.0
       tailwindcss:
         specifier: ^4.1.18
         version: 4.1.18

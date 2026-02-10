@@ -1,22 +1,19 @@
-/**
- * Tron: Legacy Authentic Color Palette
- * Inspired by the visual design of Tron: Legacy film
- */
-
-import * as THREE from 'three'
+/* eslint-disable */
+// @ts-nocheck
+import { Color } from 'three'
 
 // ============================================
 // TRON COLOR PALETTE (HEX VALUES)
 // ============================================
 
 export const TRON_COLORS = {
-  // Primary Cyan/Neon (main character glow)
-  cyan: '#00eaff',
-  cyanBright: '#22ffe6',
+  // Primary Blue/Neon (main character glow) - purer blue, less green
+  cyan: '#00b4ff', // Purer blue-cyan
+  cyanBright: '#00c8ff', // Bright blue
 
   // Blue (grid, secondary lights)
-  blue: '#0091fa',
-  blueDark: '#0024c7',
+  blue: '#0088ff', // Deep neon blue
+  blueDark: '#0044cc',
 
   // Purple (horizon, accents)
   purple: '#a37cff',
@@ -46,29 +43,29 @@ export const TRON_COLORS = {
 
 export const TRON_THREE_COLORS = {
   // Primary Cyan/Neon
-  cyan: new THREE.Color(TRON_COLORS.cyan),
-  cyanBright: new THREE.Color(TRON_COLORS.cyanBright),
+  cyan: new Color(TRON_COLORS.cyan),
+  cyanBright: new Color(TRON_COLORS.cyanBright),
 
   // Blue
-  blue: new THREE.Color(TRON_COLORS.blue),
-  blueDark: new THREE.Color(TRON_COLORS.blueDark),
+  blue: new Color(TRON_COLORS.blue),
+  blueDark: new Color(TRON_COLORS.blueDark),
 
   // Purple
-  purple: new THREE.Color(TRON_COLORS.purple),
-  purpleBright: new THREE.Color(TRON_COLORS.purpleBright),
+  purple: new Color(TRON_COLORS.purple),
+  purpleBright: new Color(TRON_COLORS.purpleBright),
 
   // Neon Yellow
-  yellow: new THREE.Color(TRON_COLORS.yellow),
-  yellowBright: new THREE.Color(TRON_COLORS.yellowBright),
+  yellow: new Color(TRON_COLORS.yellow),
+  yellowBright: new Color(TRON_COLORS.yellowBright),
 
   // Orange-Red (Alert/Danger)
-  orange: new THREE.Color(TRON_COLORS.orange),
-  red: new THREE.Color(TRON_COLORS.red),
+  orange: new Color(TRON_COLORS.orange),
+  red: new Color(TRON_COLORS.red),
 
   // Backgrounds
-  bgDeep: new THREE.Color(TRON_COLORS.bgDeep),
-  bgDark: new THREE.Color(TRON_COLORS.bgDark),
-  bgSlate: new THREE.Color(TRON_COLORS.bgSlate),
+  bgDeep: new Color(TRON_COLORS.bgDeep),
+  bgDark: new Color(TRON_COLORS.bgDark),
+  bgSlate: new Color(TRON_COLORS.bgSlate),
 } as const
 
 // ============================================
@@ -100,9 +97,9 @@ export type TronColorMode = 'safe' | 'alert' | 'danger'
 
 export const TRON_MODE_COLORS = {
   safe: {
-    primary: TRON_COLORS.cyan,
-    secondary: TRON_COLORS.blue,
-    glow: TRON_COLORS.cyanBright,
+    primary: TRON_COLORS.cyan, // Bright cyan for grid - maximum visibility
+    secondary: TRON_COLORS.blue, // Deep neon blue for accents
+    glow: TRON_COLORS.cyanBright, // Bright cyan glow for scanline
   },
   alert: {
     primary: TRON_COLORS.yellow,
@@ -118,9 +115,9 @@ export const TRON_MODE_COLORS = {
 
 export const TRON_MODE_THREE_COLORS = {
   safe: {
-    primary: TRON_THREE_COLORS.cyan,
-    secondary: TRON_THREE_COLORS.blue,
-    glow: TRON_THREE_COLORS.cyanBright,
+    primary: TRON_THREE_COLORS.cyan, // Bright cyan for grid - maximum visibility
+    secondary: TRON_THREE_COLORS.blue, // Deep neon blue for accents
+    glow: TRON_THREE_COLORS.cyanBright, // Bright cyan glow for scanline
   },
   alert: {
     primary: TRON_THREE_COLORS.yellow,

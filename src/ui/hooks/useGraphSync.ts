@@ -1,7 +1,8 @@
 import { MarkerType } from '@xyflow/react'
 import { useCallback, useEffect, useMemo } from 'react'
 
-import { getMermaidThemeConfig } from '../../core/themeUtils'
+import { resolveNodeTypeStyle } from '../../core/nodeTypeStyles'
+import { resolveMermaidAppearanceConfig, resolveNodeRenderColors } from '../../core/themeUtils'
 import { Edge as DomainEdge } from '../../modules/diagram/domain/models/Edge'
 import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
 import { Node as DomainNode } from '../../modules/diagram/domain/models/Node'
@@ -21,6 +22,7 @@ interface UseGraphSyncProps {
   activeNodeDetails?: DomainNode | null
   onOpenDetails: (id: string) => void
   addNeighborWrapper: (type: string, sourceId: string, side?: string) => void
+  addReferencedNeighbor: (sourceId: string) => void
   deleteNodeWrapper: (id: string) => void
   handleStartLinkMode: (id: string) => void
   handleLinkModeTap: (id: string) => void
@@ -34,6 +36,8 @@ interface UseGraphSyncProps {
   lineageMode: { nodeId: string; direction: 'upstream' | 'downstream' } | null
   // Handler to exit lineage mode (for node badge click)
   onExitLineageMode?: () => void
+  // Hide nodes that have no edges
+  hideUnlinked?: boolean
 }
 
 export function useGraphSync({
@@ -46,6 +50,7 @@ export function useGraphSync({
   removeEdge,
   onOpenDetails,
   addNeighborWrapper,
+  addReferencedNeighbor,
   deleteNodeWrapper,
   handleStartLinkMode,
   handleLinkModeTap,
@@ -57,14 +62,21 @@ export function useGraphSync({
   dragLeavingGroupId,
   lineageMode,
   onExitLineageMode,
+  hideUnlinked,
 }: UseGraphSyncProps) {
   // Extract appearance config to stable values
   const appearanceConfig = useMemo(
-    () => ({
-      mermaidTheme: getMermaidThemeConfig(doc?.theme || 'light').theme,
-      mermaidThemeVariables: getMermaidThemeConfig(doc?.theme || 'light').themeVariables,
-    }),
-    [doc?.theme]
+    () =>
+      resolveMermaidAppearanceConfig(doc?.theme || 'light', {
+        mermaidTheme: doc?.configuration?.appearance?.mermaidTheme,
+        mermaidThemeVariables: doc?.configuration?.appearance?.mermaidThemeVariables,
+      }),
+    [
+      doc?.theme,
+      doc?.configuration?.appearance?.mermaidTheme,
+      doc?.configuration?.appearance?.mermaidThemeVariables,
+      version,
+    ]
   )
 
   // Compute lineage visibility if active
@@ -83,25 +95,120 @@ export function useGraphSync({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- version triggers recompute on edge changes
   }, [lineageMode, doc, version])
 
+  // Memoize node lookups to avoid O(N²) operations inside toRFNode
+  // These Maps/Sets enable O(1) lookups instead of O(N) .find()/.some()
+  const nodeMap = useMemo(() => {
+    if (!doc) return new Map<string, DomainNode>()
+    return new Map(doc.nodes.map((n) => [n.id.toString(), n]))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- doc mutates in place; version is required as the change signal
+  }, [doc, version])
+
+  const nodeChildrenSet = useMemo(() => {
+    if (!doc) return new Set<string>()
+    const setWithChildren = new Set<string>()
+    doc.nodes.forEach((n) => {
+      if (n.parentId) setWithChildren.add(n.parentId)
+    })
+    return setWithChildren
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- doc mutates in place; version is required as the change signal
+  }, [doc, version])
+
+  const nodeTypeById = useMemo(() => {
+    if (!doc?.configuration?.nodeTypes) return new Map<string, { remoteIcon?: string }>()
+    return new Map(
+      doc.configuration.nodeTypes.map((typeDef) => [
+        typeDef.type,
+        { remoteIcon: typeDef.remoteIcon },
+      ])
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- doc mutates in place; version is required as the change signal
+  }, [doc?.configuration?.nodeTypes, version])
+
+  const nestingDepthCache = useMemo(() => {
+    if (!doc) return new Map<string, number>()
+    const cache = new Map<string, number>()
+
+    const computeDepth = (nodeId: string): number => {
+      if (cache.has(nodeId)) return cache.get(nodeId)!
+      const node = nodeMap.get(nodeId)
+      if (!node || !node.parentId) {
+        cache.set(nodeId, 0)
+        return 0
+      }
+      const depth = 1 + computeDepth(node.parentId)
+      cache.set(nodeId, depth)
+      return depth
+    }
+
+    // Pre-compute all depths
+    doc.nodes.forEach((n) => computeDepth(n.id.toString()))
+    return cache
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- doc mutates in place; version is required as the change signal
+  }, [doc, nodeMap, version])
+
+  // Compute set of node IDs that have at least one edge (for hideUnlinked feature)
+  const linkedNodeIds = useMemo(() => {
+    if (!doc) return new Set<string>()
+    const linked = new Set<string>()
+    doc.edges.forEach((e) => {
+      linked.add(e.source)
+      linked.add(e.target)
+    })
+    // Also include nodes with children (groups) - they should never be hidden
+    doc.nodes.forEach((n) => {
+      if (n.parentId) linked.add(n.parentId)
+    })
+    return linked
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- doc mutates in place; version is required as the change signal
+  }, [doc, version])
+
   const toRFNode = useCallback(
     (n: DomainNode): AppNode => {
-      const typeDef = doc?.configuration?.nodeTypes?.find((t) => t.type === n.type)
+      // Use toDTO() to get the full data object with customData merged
+      const dataDTO =
+        typeof n.data?.toDTO === 'function'
+          ? n.data.toDTO()
+          : (n.data as unknown as Record<string, unknown>)
 
-      // Determine node type: use 'group' for nodes with a 'group' type or if they have children
-      const hasChildren = doc?.nodes.some((node) => node.parentId === n.id.toString())
+      const semanticKind = (dataDTO?.kind as string) || n.type
+      const descriptionPanelHeight =
+        typeof dataDTO?.descriptionPanelHeight === 'number'
+          ? dataDTO.descriptionPanelHeight
+          : undefined
+      const resolvedTypeStyle = resolveNodeTypeStyle(
+        doc?.configuration?.nodeTypes,
+        semanticKind,
+        doc?.theme ?? 'light'
+      )
+      const typeDef = nodeTypeById.get(semanticKind)
+      const isRemoteReference = typeof dataDTO?.graphId === 'string' && dataDTO.graphId.length > 0
+      const remoteIndicatorIcon =
+        (dataDTO?.remoteIcon as string | undefined) ||
+        typeDef?.remoteIcon ||
+        'fa-solid fa-up-right-from-square'
+
+      // Use memoized set for O(1) lookup instead of O(N)
+      const hasChildren = nodeChildrenSet.has(n.id.toString())
       const nodeType = n.type === 'group' || hasChildren ? 'group' : 'box'
 
       // For group nodes, get dimensions from data if available
       // NodeData.toDTO() reliably includes width/height (extracted from customData)
       const isGroupNode = nodeType === 'group'
 
-      // Use toDTO() to get the full data object with customData merged
-      const dataDTO =
-        typeof n.data?.toDTO === 'function'
-          ? n.data.toDTO()
-          : (n.data as unknown as Record<string, unknown>)
       let groupWidth = (dataDTO?.width as number) || undefined
       let groupHeight = (dataDTO?.height as number) || undefined
+      const inheritedTypeStyle = resolvedTypeStyle
+      const rawBgColor = n.data.bgColor ?? inheritedTypeStyle?.bgColor
+      const rawTextColor = n.data.textColor ?? inheritedTypeStyle?.textColor
+      const rawBorderColor = (dataDTO?.borderColor as string) ?? inheritedTypeStyle?.borderColor
+      const renderColors = resolveNodeRenderColors({
+        theme: doc?.theme ?? 'light',
+        kind: semanticKind,
+        isRemote: isRemoteReference,
+        bgColor: rawBgColor,
+        textColor: rawTextColor,
+        borderColor: rawBorderColor,
+      })
 
       if (isGroupNode && (!groupWidth || !groupHeight)) {
         // Fallback size to prevent tiny nodes if data is missing
@@ -109,16 +216,8 @@ export function useGraphSync({
         groupHeight = groupHeight || 200
       }
 
-      // Calculate nesting depth for z-index
-      // CRITICAL: Group nodes must render BELOW their children
-      // Otherwise the group background covers children and makes them unclickable
-      let nestingDepth = 0
-      let parentId = n.parentId
-      while (parentId && doc) {
-        nestingDepth++
-        const parent = doc.nodes.find((node) => node.id.toString() === parentId)
-        parentId = parent?.parentId
-      }
+      // Use cached nesting depth for O(1) lookup
+      const nestingDepth = nestingDepthCache.get(n.id.toString()) || 0
 
       // Z-index strategy:
       // - Groups at depth D get z-index = D * 1000
@@ -129,8 +228,9 @@ export function useGraphSync({
       // Clear orphaned parentId if parent doesn't exist
       // This prevents ReactFlow "Parent node not found" errors
       let effectiveParentId = n.parentId
-      if (effectiveParentId && doc) {
-        const parentExists = doc.nodes.some((node) => node.id.toString() === effectiveParentId)
+      if (effectiveParentId) {
+        // Use memoized map for O(1) lookup
+        const parentExists = nodeMap.has(effectiveParentId)
         if (!parentExists) {
           effectiveParentId = undefined
         }
@@ -156,14 +256,23 @@ export function useGraphSync({
           : undefined,
         data: {
           label: n.label,
-          kind: n.type,
+          kind: semanticKind,
           description: n.data.description,
-          bgColor: n.data.bgColor ?? typeDef?.style?.bgColor,
+          descriptionPanelHeight,
+          // Apply explicit per-node overrides first, then resolved type style
+          // (base + active theme override) for deterministic color fallback.
+          graphId: (dataDTO?.graphId as string) || undefined,
+          remoteIndicatorIcon: isRemoteReference ? remoteIndicatorIcon : undefined,
+          bgColor: rawBgColor,
           bgOpacity: n.data.bgOpacity,
-          textColor: n.data.textColor ?? typeDef?.style?.textColor,
+          textColor: rawTextColor,
           customBgColor: n.data.bgColor,
           customTextColor: n.data.textColor,
-          borderColor: (dataDTO?.borderColor as string) || undefined,
+          borderColor: rawBorderColor,
+          renderBgColor: renderColors.bgColor,
+          renderTextColor: renderColors.textColor,
+          renderMutedColor: renderColors.mutedColor,
+          renderBorderColor: renderColors.borderColor,
           contentBgColor: (dataDTO?.contentBgColor as string) || undefined,
           // Dimensions for group nodes
           height: groupHeight,
@@ -172,10 +281,13 @@ export function useGraphSync({
           onOpenDetails,
           selectionCount: 0, // Simplified for now
           availableTypes: doc?.configuration?.nodeTypes || [],
-          mermaidTheme: appearanceConfig.mermaidTheme,
-          mermaidThemeVariables: appearanceConfig.mermaidThemeVariables,
+          quickActionTypeIds: doc?.configuration?.quickActionTypes || undefined,
+          mermaidTheme: appearanceConfig.theme,
+          mermaidThemeVariables: appearanceConfig.themeVariables,
+          mermaidDarkMode: appearanceConfig.darkMode,
           // Handlers
           addNeighbor: addNeighborWrapper,
+          onAddReferencedNeighbor: addReferencedNeighbor,
           onDeleteNode: deleteNodeWrapper,
           onStartLinkMode: handleStartLinkMode,
           onLinkModeTap: handleLinkModeTap,
@@ -190,6 +302,8 @@ export function useGraphSync({
           isDragTarget: dragTargetGroupId === n.id.toString(),
           isDragLeaving: dragLeavingGroupId === n.id.toString(),
           nestingDepth,
+          // Performance: Pass node count so BoxNode can disable expansion for large graphs
+          nodeCount: doc?.nodes.length ?? 0,
           // Lineage badge - show on the target node
           lineageBadge:
             lineageMode && lineageMode.nodeId === n.id.toString()
@@ -197,15 +311,22 @@ export function useGraphSync({
               : null,
         },
         selected: false, // Managed by RF internal state? No, controlled.
-        // Hide nodes not in lineage when lineage mode is active
-        hidden: lineageVisibility ? !lineageVisibility.visibleNodeIds.has(n.id.toString()) : false,
+        // Hide nodes not in lineage when lineage mode is active, or unlinked nodes when hideUnlinked is enabled
+        hidden: lineageVisibility
+          ? !lineageVisibility.visibleNodeIds.has(n.id.toString())
+          : hideUnlinked && !linkedNodeIds.has(n.id.toString()),
       }
     },
     [
       doc,
+      nodeChildrenSet,
+      nodeTypeById,
+      nodeMap,
+      nestingDepthCache,
       appearanceConfig,
       onOpenDetails,
       addNeighborWrapper,
+      addReferencedNeighbor,
       deleteNodeWrapper,
       handleStartLinkMode,
       handleLinkModeTap,
@@ -219,6 +340,8 @@ export function useGraphSync({
       lineageVisibility,
       lineageMode,
       onExitLineageMode,
+      linkedNodeIds,
+      hideUnlinked,
     ]
   )
 
@@ -274,6 +397,108 @@ export function useGraphSync({
     [removeEdge, updateEdge]
   )
 
+  const stringArrayEqual = (a: unknown, b: unknown): boolean => {
+    const arrA = Array.isArray(a) ? (a as string[]) : []
+    const arrB = Array.isArray(b) ? (b as string[]) : []
+    if (arrA.length !== arrB.length) return false
+    for (let i = 0; i < arrA.length; i++) {
+      if (arrA[i] !== arrB[i]) return false
+    }
+    return true
+  }
+
+  const availableTypesEqual = (a: unknown, b: unknown): boolean => {
+    const arrA = Array.isArray(a) ? (a as Array<Record<string, unknown>>) : []
+    const arrB = Array.isArray(b) ? (b as Array<Record<string, unknown>>) : []
+    if (arrA.length !== arrB.length) return false
+
+    for (let i = 0; i < arrA.length; i++) {
+      const typeA = arrA[i]
+      const typeB = arrB[i]
+      if (!typeA || !typeB) return false
+      if (typeA.type !== typeB.type) return false
+      if (typeA.label !== typeB.label) return false
+      if (typeA.icon !== typeB.icon) return false
+      if (typeA.remoteIcon !== typeB.remoteIcon) return false
+    }
+
+    return true
+  }
+
+  const stringRecordEqual = (a: unknown, b: unknown): boolean => {
+    const recA = a && typeof a === 'object' ? (a as Record<string, unknown>) : {}
+    const recB = b && typeof b === 'object' ? (b as Record<string, unknown>) : {}
+    const keysA = Object.keys(recA)
+    const keysB = Object.keys(recB)
+    if (keysA.length !== keysB.length) return false
+
+    for (const key of keysA) {
+      if (typeof recA[key] !== 'string') return false
+      if (recA[key] !== recB[key]) return false
+    }
+
+    return true
+  }
+
+  // Helper: Deep compare nodes to avoid unnecessary updates
+  // We ignore callbacks in data and focus on visual properties
+  const nodesEqual = (a: AppNode, b: AppNode): boolean => {
+    if (a.id !== b.id) return false
+    if (a.type !== b.type) return false
+    // compare position (float tolerance not strictly needed as they are usually same numbers, but exact check is fine)
+    if (a.position.x !== b.position.x) return false
+    if (a.position.y !== b.position.y) return false
+    if (a.width !== b.width) return false
+    if (a.height !== b.height) return false
+    if (a.parentId !== b.parentId) return false
+    if (a.zIndex !== b.zIndex) return false
+    if (a.hidden !== b.hidden) return false
+    if (a.selected !== b.selected) return false
+    if (a.dragging !== b.dragging) return false
+
+    // Data Comparison - explicitly check visual fields
+    const d1 = a.data as Record<string, unknown>
+    const d2 = b.data as Record<string, unknown>
+
+    if (d1.label !== d2.label) return false
+    if (d1.kind !== d2.kind) return false
+    if (d1.description !== d2.description) return false
+    if (d1.descriptionPanelHeight !== d2.descriptionPanelHeight) return false
+    if (d1.graphId !== d2.graphId) return false
+    if (d1.remoteIndicatorIcon !== d2.remoteIndicatorIcon) return false
+    if (d1.bgColor !== d2.bgColor) return false
+    if (d1.bgOpacity !== d2.bgOpacity) return false
+    if (d1.textColor !== d2.textColor) return false
+    if (d1.borderColor !== d2.borderColor) return false
+    if (d1.renderBgColor !== d2.renderBgColor) return false
+    if (d1.renderTextColor !== d2.renderTextColor) return false
+    if (d1.renderMutedColor !== d2.renderMutedColor) return false
+    if (d1.renderBorderColor !== d2.renderBorderColor) return false
+    if (d1.contentBgColor !== d2.contentBgColor) return false
+    if (d1.isGroupSelected !== d2.isGroupSelected) return false
+    if (d1.isDragTarget !== d2.isDragTarget) return false
+    if (d1.isDragLeaving !== d2.isDragLeaving) return false
+    if (d1.nestingDepth !== d2.nestingDepth) return false
+
+    // Check lineage badge structure
+    const lb1 = d1.lineageBadge as { direction: string } | null
+    const lb2 = d2.lineageBadge as { direction: string } | null
+    if (lb1?.direction !== lb2?.direction) return false
+    if ((lb1 === null) !== (lb2 === null)) return false
+
+    // Link mode state - required for nodes to update when entering/exiting link mode
+    if (d1.linkMode !== d2.linkMode) return false
+    if (d1.isLinkModeFirstNode !== d2.isLinkModeFirstNode) return false
+    if (!stringArrayEqual(d1.quickActionTypeIds, d2.quickActionTypeIds)) return false
+    if (!availableTypesEqual(d1.availableTypes, d2.availableTypes)) return false
+    if (d1.mermaidTheme !== d2.mermaidTheme) return false
+    if (d1.mermaidDarkMode !== d2.mermaidDarkMode) return false
+    if (!stringRecordEqual(d1.mermaidThemeVariables, d2.mermaidThemeVariables)) return false
+
+    // Ignore callbacks (onDelete, etc) as they are recreated but functionally same
+    return true
+  }
+
   // Sync Domain -> RF
   useEffect(() => {
     if (!doc) return
@@ -325,7 +550,8 @@ export function useGraphSync({
 
       sortedDomainNodes.forEach((n) => visit(n))
 
-      return result.map((n: DomainNode) => {
+      // 1. Generate the CANDIDATE new list of nodes
+      const candidateNodes = result.map((n: DomainNode) => {
         const fresh = toRFNode(n)
         const ui = uiStateMap.get(fresh.id)
 
@@ -389,19 +615,58 @@ export function useGraphSync({
         }
         return fresh
       })
+
+      // 2. Optimization: Check if the list is actually different from currentNodes
+      if (candidateNodes.length === currentNodes.length) {
+        let hasChanges = false
+        for (let i = 0; i < candidateNodes.length; i++) {
+          if (!nodesEqual(candidateNodes[i], currentNodes[i])) {
+            hasChanges = true
+            break
+          }
+        }
+        if (!hasChanges) {
+          // console.log('[useGraphSync] Skipping node update - no visual changes')
+          return currentNodes // Return STRICT EQUAL reference to prevent rerender
+        }
+      }
+
+      return candidateNodes
     })
 
     setRFEdges((currentEdges) => {
+      // Similar logic for edges
       const uiStateMap = new Map(currentEdges.map((e) => [e.id, { selected: e.selected }]))
 
       return doc.edges.map((e) => {
         const fresh = toRFEdge(e)
         const ui = uiStateMap.get(fresh.id)
-        if (ui) {
-          return { ...fresh, selected: ui.selected }
-        }
-        return fresh
+
+        // Hide edges when either source or target node is hidden by lineage visibility
+        const isHiddenByLineage = lineageVisibility
+          ? !lineageVisibility.visibleNodeIds.has(e.source) ||
+            !lineageVisibility.visibleNodeIds.has(e.target)
+          : false
+
+        // Also hide edges when hideUnlinked is enabled and nodes are not linked
+        const isHiddenByUnlinked = hideUnlinked
+          ? !linkedNodeIds.has(e.source) || !linkedNodeIds.has(e.target)
+          : false
+
+        const baseEdge = ui ? { ...fresh, selected: ui.selected } : fresh
+        return { ...baseEdge, hidden: isHiddenByLineage || isHiddenByUnlinked }
       })
     })
-  }, [doc, version, toRFNode, toRFEdge, setRFNodes, setRFEdges])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- nodesEqual is a local comparator used only inside this effect
+  }, [
+    doc,
+    version,
+    toRFNode,
+    toRFEdge,
+    setRFNodes,
+    setRFEdges,
+    lineageVisibility,
+    hideUnlinked,
+    linkedNodeIds,
+  ])
 }

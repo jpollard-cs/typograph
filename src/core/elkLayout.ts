@@ -203,9 +203,13 @@ export async function elkLayout(
     layoutOptions[ELK_OPTIONS.DIRECTION] = direction
     layoutOptions[ELK_OPTIONS.LAYER_SPACING] = String(layerSpacing)
     layoutOptions[ELK_OPTIONS.FIXED_ALIGNMENT] = 'BALANCED'
+    layoutOptions['org.eclipse.elk.hierarchyHandling'] = 'INCLUDE_CHILDREN'
+    // Enable cycle breaking for cyclic graphs
+    layoutOptions['elk.layered.cycleBreaking.strategy'] = 'GREEDY'
   } else if (algorithm === 'tree' || algorithm === 'mrtree') {
     layoutOptions[ELK_OPTIONS.DIRECTION] = direction
     layoutOptions[ELK_OPTIONS.LAYER_SPACING] = String(layerSpacing)
+    layoutOptions['org.eclipse.elk.hierarchyHandling'] = 'INCLUDE_CHILDREN'
   } else if (algorithm === 'force') {
     layoutOptions[ELK_OPTIONS.FORCE_REPULSION] = '200'
   } else if (algorithm === 'radial') {
@@ -345,5 +349,374 @@ export async function elkLayout(
   } catch (error) {
     console.error('Layout failed:', error)
     throw error
+  }
+}
+
+// ============================================
+// WEB WORKER-BASED LAYOUT (Off Main Thread)
+// ============================================
+
+/**
+ * Worker manager for ELK layout operations
+ * Manages worker lifecycle and message passing
+ */
+class ElkWorkerManager {
+  private worker: Worker | null = null
+  private pendingRequests = new Map<
+    string,
+    {
+      resolve: (value: ElkNode) => void
+      reject: (error: Error) => void
+    }
+  >()
+  private requestId = 0
+  private isReady = false
+
+  /**
+   * Initialize the worker (lazy loading)
+   */
+  private async getWorker(): Promise<Worker> {
+    if (this.worker && this.isReady) {
+      return this.worker
+    }
+
+    return new Promise((resolve, reject) => {
+      try {
+        // Vite worker import syntax
+        this.worker = new Worker(new URL('./elkLayout.worker.ts', import.meta.url), {
+          type: 'module',
+        })
+
+        this.worker.onmessage = (event) => {
+          const data = event.data
+
+          if (data.type === 'ready') {
+            this.isReady = true
+            resolve(this.worker!)
+            return
+          }
+
+          if (data.type === 'layout-result') {
+            const pending = this.pendingRequests.get(data.id)
+            if (pending) {
+              this.pendingRequests.delete(data.id)
+              if (data.success) {
+                pending.resolve(data.result)
+              } else {
+                pending.reject(new Error(data.error || 'Layout failed'))
+              }
+            }
+          }
+        }
+
+        this.worker.onerror = (error) => {
+          console.error('[ElkWorkerManager] Worker error:', error)
+          reject(error instanceof Error ? error : new Error(error.message || 'Worker error'))
+        }
+
+        // Timeout for worker initialization
+        setTimeout(() => {
+          if (!this.isReady) {
+            reject(new Error('Worker initialization timed out'))
+          }
+        }, 5000)
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error(String(error)))
+      }
+    })
+  }
+
+  /**
+   * Run layout in worker
+   */
+  async layout(graph: {
+    id: string
+    layoutOptions: Record<string, string>
+    children: ElkNode[]
+    edges: ElkExtendedEdge[]
+  }): Promise<ElkNode> {
+    const worker = await this.getWorker()
+    const id = `layout-${++this.requestId}`
+
+    return new Promise((resolve, reject) => {
+      this.pendingRequests.set(id, { resolve, reject })
+
+      worker.postMessage({
+        type: 'layout',
+        id,
+        graph,
+      })
+
+      // Timeout for layout operation
+      setTimeout(() => {
+        if (this.pendingRequests.has(id)) {
+          this.pendingRequests.delete(id)
+          reject(new Error(`Layout timed out after ${LAYOUT_TIMEOUT_MS}ms`))
+        }
+      }, LAYOUT_TIMEOUT_MS)
+    })
+  }
+
+  /**
+   * Terminate the worker
+   */
+  terminate() {
+    if (this.worker) {
+      this.worker.terminate()
+      this.worker = null
+      this.isReady = false
+      this.pendingRequests.clear()
+    }
+  }
+}
+
+// Singleton worker manager
+let workerManager: ElkWorkerManager | null = null
+
+function getWorkerManager(): ElkWorkerManager {
+  if (!workerManager) {
+    workerManager = new ElkWorkerManager()
+  }
+  return workerManager
+}
+
+/**
+ * Apply ELK auto-layout using a Web Worker (off main thread)
+ * Falls back to main thread if worker fails to initialize
+ *
+ * @param state - Current graph state with nodes and edges
+ * @param options - Layout configuration options
+ * @returns Record mapping node IDs to their new positions
+ */
+export async function elkLayoutWithWorker(
+  state: TGraphState,
+  options: LayoutOptions = {}
+): Promise<{
+  positions: Record<string, { x: number; y: number; width?: number; height?: number }>
+  edgeHandles: Record<string, { sourceHandle: string; targetHandle: string }>
+}> {
+  const {
+    algorithm = 'layered',
+    direction = 'RIGHT',
+    edgeRouting = 'ORTHOGONAL',
+    nodeSpacing = 80,
+    layerSpacing = 100,
+  } = options
+
+  // For empty graphs, return empty positions
+  if (state.nodes.length === 0) {
+    return { positions: {}, edgeHandles: {} }
+  }
+
+  // Check if this algorithm is safe for the number of nodes
+  const maxNodes = MAX_NODES_FOR_SLOW_ALGORITHMS[algorithm]
+  if (maxNodes && state.nodes.length > maxNodes) {
+    throw new Error(
+      `The "${algorithm}" algorithm is limited to ${maxNodes} nodes to prevent browser freezing. ` +
+        `Your graph has ${state.nodes.length} nodes. Please use "layered" or "tree" for larger graphs.`
+    )
+  }
+
+  // Build ELK graph structure (same as elkLayout)
+  const estimateNodeSize = (n: { data?: { description?: string } }) => {
+    const baseWidth = 220
+    const baseHeight = 64
+    const hasDescription = !!n.data?.description
+    return {
+      width: baseWidth,
+      height: hasDescription ? Math.max(baseHeight, 100) : baseHeight,
+    }
+  }
+
+  const childrenByParent = new Map<string | undefined, typeof state.nodes>()
+  for (const n of state.nodes) {
+    const parentId = n.parentId || undefined
+    if (!childrenByParent.has(parentId)) {
+      childrenByParent.set(parentId, [])
+    }
+    childrenByParent.get(parentId)!.push(n)
+  }
+
+  const buildElkNode = (n: (typeof state.nodes)[0]): ElkNode => {
+    const size = estimateNodeSize(n)
+    const children = childrenByParent.get(n.id) || []
+    const isGroup = n.type === 'group' || children.length > 0
+    const nodeWidth = n.data?.width
+    const nodeHeight = n.data?.height
+
+    const node: ElkNode = {
+      id: n.id,
+      width: isGroup ? Math.max(nodeWidth || size.width, 300) : nodeWidth || size.width,
+      height: isGroup ? Math.max(nodeHeight || size.height, 200) : nodeHeight || size.height,
+    }
+
+    const hierarchicalAlgorithms = ['layered', 'tree', 'mrtree']
+    if (algorithm && hierarchicalAlgorithms.includes(algorithm)) {
+      node.layoutOptions = {
+        [ELK_OPTIONS.PORT_CONSTRAINTS]: 'FIXED_SIDE',
+      }
+    }
+
+    if (children.length > 0) {
+      node.children = children.map(buildElkNode)
+      node.layoutOptions = {
+        ...node.layoutOptions,
+        'elk.padding': '[top=60,left=24,bottom=24,right=24]',
+        'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
+        'elk.direction': direction || 'RIGHT',
+        'elk.spacing.nodeNode': '60',
+        'elk.spacing.nodeNodeBetweenLayers': '80',
+      }
+    }
+
+    return node
+  }
+
+  const topLevelNodes = childrenByParent.get(undefined) || []
+  const elkNodes: ElkNode[] = topLevelNodes.map(buildElkNode)
+
+  const nodeIds = new Set(state.nodes.map((n) => n.id))
+  const validEdges = state.edges.filter((e) => nodeIds.has(e.source) && nodeIds.has(e.target))
+
+  const elkEdges: ElkExtendedEdge[] = validEdges.map((e) => ({
+    id: e.id,
+    sources: [e.source],
+    targets: [e.target],
+  }))
+
+  const elkAlgorithmId = ELK_ALGORITHM_MAP[algorithm] || `org.eclipse.elk.${algorithm}`
+
+  const layoutOptions: Record<string, string> = {
+    [ELK_OPTIONS.ALGORITHM]: elkAlgorithmId,
+    [ELK_OPTIONS.NODE_SPACING]: String(nodeSpacing),
+    [ELK_OPTIONS.EDGE_ROUTING]: edgeRouting,
+  }
+
+  if (algorithm === 'layered') {
+    layoutOptions[ELK_OPTIONS.DIRECTION] = direction
+    layoutOptions[ELK_OPTIONS.LAYER_SPACING] = String(layerSpacing)
+    layoutOptions[ELK_OPTIONS.FIXED_ALIGNMENT] = 'BALANCED'
+    layoutOptions['org.eclipse.elk.hierarchyHandling'] = 'INCLUDE_CHILDREN'
+  } else if (algorithm === 'tree' || algorithm === 'mrtree') {
+    layoutOptions[ELK_OPTIONS.DIRECTION] = direction
+    layoutOptions[ELK_OPTIONS.LAYER_SPACING] = String(layerSpacing)
+    layoutOptions['org.eclipse.elk.hierarchyHandling'] = 'INCLUDE_CHILDREN'
+  } else if (algorithm === 'force') {
+    layoutOptions[ELK_OPTIONS.FORCE_REPULSION] = '200'
+  } else if (algorithm === 'radial') {
+    layoutOptions[ELK_OPTIONS.RADIAL_CENTER_ON_ROOT] = 'true'
+    layoutOptions[ELK_OPTIONS.RADIAL_COMPACTOR] = 'NONE'
+    layoutOptions[ELK_OPTIONS.NODE_SPACING] = String(Math.max(nodeSpacing, 150))
+  } else if (algorithm === 'stress') {
+    layoutOptions[ELK_OPTIONS.NODE_SPACING] = String(Math.max(nodeSpacing, 100))
+  }
+
+  const graph = {
+    id: 'root',
+    layoutOptions,
+    children: elkNodes,
+    edges: elkEdges,
+  }
+
+  try {
+    // Try worker first
+    const manager = getWorkerManager()
+    const g = await manager.layout(graph)
+
+    // Extract positions (same logic as elkLayout)
+    const pos: Record<string, { x: number; y: number; width?: number; height?: number }> = {}
+    const absoluteBounds = new Map<
+      string,
+      { x: number; y: number; width: number; height: number }
+    >()
+
+    const extractPositions = (elkNode: ElkNode, parentX = 0, parentY = 0) => {
+      const relativeX = elkNode.x ?? 0
+      const relativeY = elkNode.y ?? 0
+      const absX = parentX + relativeX
+      const absY = parentY + relativeY
+
+      pos[elkNode.id] = {
+        x: relativeX,
+        y: relativeY,
+        width: elkNode.width,
+        height: elkNode.height,
+      }
+
+      absoluteBounds.set(elkNode.id, {
+        x: absX,
+        y: absY,
+        width: elkNode.width ?? 0,
+        height: elkNode.height ?? 0,
+      })
+
+      if (elkNode.children) {
+        for (const child of elkNode.children) {
+          extractPositions(child, absX, absY)
+        }
+      }
+    }
+
+    g.children?.forEach((c) => extractPositions(c, 0, 0))
+
+    // Calculate edge handles
+    const edgeHandles: Record<string, { sourceHandle: string; targetHandle: string }> = {}
+
+    if (g.edges) {
+      for (const e of g.edges) {
+        const sections = e.sections
+        if (sections && sections.length > 0) {
+          const edge = e
+          const section = sections[0]
+
+          const sourceNodeAbsolute = absoluteBounds.get(edge.sources[0])
+          const targetNodeAbsolute = absoluteBounds.get(edge.targets[0])
+
+          if (sourceNodeAbsolute && targetNodeAbsolute) {
+            const startPoint = section.startPoint
+            const endPoint = section.endPoint
+
+            const getSideForPoint = (
+              px: number,
+              py: number,
+              bounds: { x: number; y: number; width: number; height: number },
+              type: 'source' | 'target'
+            ) => {
+              const cx = bounds.x + bounds.width / 2
+              const cy = bounds.y + bounds.height / 2
+              const dx = px - cx
+              const dy = py - cy
+              const angle = Math.atan2(dy, dx) * (180 / Math.PI)
+
+              let side = 'right'
+              if (angle > 45 && angle <= 135) side = 'bottom'
+              else if (angle > 135 || angle <= -135) side = 'left'
+              else if (angle > -135 && angle <= -45) side = 'top'
+
+              return `${type}-${side}`
+            }
+
+            const sourceSide = getSideForPoint(
+              startPoint.x,
+              startPoint.y,
+              sourceNodeAbsolute,
+              'source'
+            )
+            const targetSide = getSideForPoint(endPoint.x, endPoint.y, targetNodeAbsolute, 'target')
+
+            edgeHandles[edge.id] = {
+              sourceHandle: sourceSide,
+              targetHandle: targetSide,
+            }
+          }
+        }
+      }
+    }
+
+    return { positions: pos, edgeHandles }
+  } catch (workerError) {
+    console.warn('[elkLayoutWithWorker] Worker failed, falling back to main thread:', workerError)
+    // Fall back to main thread layout
+    return elkLayout(state, options)
   }
 }

@@ -1,10 +1,7 @@
-import { test, expect, Page } from '@playwright/test'
+import { test, expect } from '@playwright/test'
 
 test.describe('Node Lineage Mode', () => {
-  let page: Page
-
-  test.beforeEach(async ({ browser }) => {
-    page = await browser.newPage()
+  test.beforeEach(async ({ page }) => {
     // Clear persistent state before navigating to avoid stale data
     await page.goto('/')
     await page.evaluate(() => localStorage.clear())
@@ -20,7 +17,7 @@ test.describe('Node Lineage Mode', () => {
     await page.waitForTimeout(300)
   })
 
-  test('shows lineage buttons in node editor when node is selected', async () => {
+  test('shows lineage buttons in node editor when node is selected', async ({ page }) => {
     // Select a node
     const node = page.locator('.react-flow__node').first()
     await node.click()
@@ -33,7 +30,7 @@ test.describe('Node Lineage Mode', () => {
     await expect(page.locator('.btn-lineage').filter({ hasText: 'Downstream' })).toBeVisible()
   })
 
-  test('upstream button shows active state when clicked', async () => {
+  test('upstream button shows active state when clicked', async ({ page }) => {
     // Select a node that's not the first in the chain
     const nodes = page.locator('.react-flow__node:not(.react-flow__node-group)')
     const nodeCount = await nodes.count()
@@ -61,7 +58,7 @@ test.describe('Node Lineage Mode', () => {
     await expect(badge).toContainText('Upstream')
   })
 
-  test('downstream button shows active state and badge when clicked', async () => {
+  test('downstream button shows active state and badge when clicked', async ({ page }) => {
     // Select a node
     const nodes = page.locator('.react-flow__node:not(.react-flow__node-group)')
     await nodes.first().click()
@@ -82,7 +79,7 @@ test.describe('Node Lineage Mode', () => {
     await expect(badge).toContainText('Downstream')
   })
 
-  test('clicking active lineage button clears lineage mode', async () => {
+  test('clicking active lineage button clears lineage mode', async ({ page }) => {
     // Select a node
     const nodes = page.locator('.react-flow__node:not(.react-flow__node-group)')
     await nodes.first().click()
@@ -106,7 +103,7 @@ test.describe('Node Lineage Mode', () => {
     await expect(upstreamBtn).not.toHaveClass(/active/)
   })
 
-  test('lineage buttons are disabled when graph has cycles', async () => {
+  test('lineage buttons are disabled when graph has cycles', async ({ page }) => {
     // Create a cycle: connect a downstream node back to an upstream node
     const nodes = page.locator('.react-flow__node:not(.react-flow__node-group)')
     const nodeCount = await nodes.count()
@@ -145,7 +142,7 @@ test.describe('Node Lineage Mode', () => {
     }
   })
 
-  test('lineage buttons are disabled when edge has bidirectional arrows', async () => {
+  test('lineage buttons are disabled when edge has bidirectional arrows', async ({ page }) => {
     // Select an edge to make it bidirectional
     const edges = page.locator('.react-flow__edge')
     const edgeCount = await edges.count()

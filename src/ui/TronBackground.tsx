@@ -14,15 +14,22 @@ export interface TronBackgroundProps {
   reducedMotion?: boolean
   /** className for the container */
   className?: string
+  /** Audio frequency data for audio-reactive waveform */
+  /** Audio frequency data for audio-reactive waveform */
+  frequencyData?: Uint8Array | null
+  /** Distance for particle connections */
+  connectionDistance?: number
 }
 
 export function TronBackground({
   opacity = 1,
   particleCount = 120,
+  connectionDistance = 10,
   showScanline = true,
   showHorizonGlow = true,
   reducedMotion = false,
   className = '',
+  frequencyData,
 }: TronBackgroundProps) {
   return (
     <div
@@ -40,6 +47,8 @@ export function TronBackground({
         showScanline={showScanline}
         showHorizonGlow={showHorizonGlow}
         reducedMotion={reducedMotion}
+        connectionDistance={connectionDistance}
+        frequencyData={frequencyData}
       />
     </div>
   )

@@ -119,6 +119,14 @@
   height: 38px;
 }
 
+/* Referenced graph action - special case styling */
+.toolbar-circle-btn.graphRef {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  box-shadow:
+    0 4px 12px rgba(16, 185, 129, 0.35),
+    0 2px 4px rgba(0, 0, 0, 0.15);
+}
+
 /* Type button hover expansion - must override base size */
 @media (hover: hover) {
   .toolbar-circle-btn.type-btn:hover {
@@ -141,6 +149,13 @@
     max-width: 100px;
     opacity: 1;
     padding-right: 12px;
+  }
+
+  .toolbar-circle-btn.type-btn.graphRef:hover {
+    background: linear-gradient(135deg, #34d399 0%, #10b981 100%);
+    box-shadow:
+      0 8px 20px rgba(16, 185, 129, 0.45),
+      0 4px 8px rgba(0, 0, 0, 0.2);
   }
 }
 

@@ -16,6 +16,20 @@
   --node-ink: #202124;
   --node-muted: #5f6368;
 
+  /* Default node style (for undefined node types - theme-dependent) */
+  --default-node-bg: #ffffff;
+  --default-node-text: #202124;
+  --default-node-border: #e4e4e7;
+
+  /* Remote graph reference style (theme-dependent) */
+  --remote-node-bg: #ecf3ff;
+  --remote-node-text: #1e3a5f;
+  --remote-node-border: #93c5fd;
+  /* Remote reference indicator (semantic + theme-independent) */
+  --remote-indicator-bg: #059669;
+  --remote-indicator-ink: #ecfdf5;
+  --remote-indicator-border: #047857;
+
   /* Layout */
   --node-radius: 12px;
   --shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
@@ -105,11 +119,13 @@ body {
 }
 
 .right-panel {
+  flex: 1;
+  min-height: 0;
   height: 100%;
   display: flex;
   flex-direction: column;
   gap: 24px;
-  padding: 20px;
+  padding: 20px 20px 220px;
   overflow-y: auto;
   background: var(--panel, #fff);
 }
@@ -160,16 +176,119 @@ body {
   flex-direction: column;
 }
 
+.description-preview-split {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+  min-height: 300px;
+  max-height: min(95vh, 1800px);
+  overflow: hidden;
+}
+
+.description-pane {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .editor-wrapper {
   display: flex;
   flex-direction: column;
   overflow: auto;
-  border: 1px solid var(--muted);
+  border: 1px solid var(--border, #ddd);
   border-radius: 8px;
   background: var(--bg);
   height: 300px;
-  min-height: 100px;
-  resize: vertical;
+  min-height: 300px;
+  max-height: min(95vh, 1800px);
+  resize: none;
+}
+
+.description-preview-split .description-pane-editor .editor-wrapper {
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  overflow: hidden;
+  resize: none;
+}
+
+.description-resize-handle {
+  width: 100%;
+  height: 18px;
+  margin-top: 8px;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(to right, transparent, var(--border, #e4e4e7), transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ns-resize;
+  touch-action: none;
+  transition: background 0.15s ease;
+}
+
+.description-resize-handle:hover,
+.description-resize-handle:focus-visible,
+.description-resize-handle.is-resizing {
+  background: linear-gradient(to right, transparent, var(--accent, #16a34a), transparent);
+  outline: none;
+}
+
+.description-resize-handle-grip {
+  width: 46px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--text-muted, #71717a);
+}
+
+.description-preview-textarea {
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  padding: 10px;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--bg, #f8f9fa);
+  color: var(--ink, #202124);
+  font-family: 'Fira Code', 'Fira Mono', monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  box-sizing: border-box;
+}
+
+.description-preview-textarea::placeholder {
+  color: var(--muted, #6b7280);
+}
+
+.description-preview-pane {
+  border: 1px solid var(--border, #e4e4e7);
+  border-radius: 8px;
+  background: var(--panel, #fff);
+  padding: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+}
+
+.description-markdown-preview {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink, #202124);
+  overflow-wrap: anywhere;
+}
+
+.description-markdown-preview > *:first-child {
+  margin-top: 0;
+}
+
+.description-markdown-preview > *:last-child {
+  margin-bottom: 0;
 }
 
 .code-editor {
@@ -577,10 +696,10 @@ select.input-field {
   width: 260px;
   border-radius: var(--node-radius);
   box-shadow: var(--shadow);
-  border: 1px solid rgba(0, 0, 0, 0.1);
-  background: var(--panel);
+  border: 1px solid var(--default-node-border, rgba(0, 0, 0, 0.1));
+  background: var(--default-node-bg, var(--panel));
   /* Node text is always dark for readability (unless user overrides) */
-  color: var(--node-ink);
+  color: var(--default-node-text, var(--node-ink));
   transition:
     box-shadow 0.2s,
     height 0.2s ease-out;
@@ -610,6 +729,16 @@ select.input-field {
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.node-header .label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .node-box .desc {
@@ -619,35 +748,126 @@ select.input-field {
 }
 
 .node-box.kind-agent {
+  --node-ink: #202124;
+  --node-muted: #5f6368;
   background: var(--agent);
+  color: var(--node-ink);
 }
 
 .node-box.kind-service {
+  --node-ink: #202124;
+  --node-muted: #5f6368;
   background: var(--service);
+  color: var(--node-ink);
 }
 
 .node-box.kind-tool {
+  --node-ink: #202124;
+  --node-muted: #5f6368;
   background: var(--tool);
+  color: var(--node-ink);
 }
 
 .node-box.kind-repo {
+  --node-ink: #202124;
+  --node-muted: #5f6368;
   background: var(--repo);
+  color: var(--node-ink);
 }
 
 .node-box.kind-queue {
+  --node-ink: #202124;
+  --node-muted: #5f6368;
   background: var(--queue);
+  color: var(--node-ink);
 }
 
 .node-box.kind-storage {
+  --node-ink: #202124;
+  --node-muted: #5f6368;
   background: var(--storage);
+  color: var(--node-ink);
 }
 
 .node-box.kind-domain {
+  --node-ink: #202124;
+  --node-muted: #5f6368;
   background: var(--domain);
+  color: var(--node-ink);
 }
 
 .node-box.kind-eventbus {
+  --node-ink: #202124;
+  --node-muted: #5f6368;
   background: var(--eventbus);
+  color: var(--node-ink);
+}
+
+/* Default background for nodes without a defined type - use theme variable */
+.node-box:not(.kind-agent):not(.kind-service):not(.kind-tool):not(.kind-repo):not(.kind-queue):not(
+    .kind-storage
+  ):not(.kind-domain):not(.kind-eventbus):not(.kind-class):not(.kind-interface):not(
+    .kind-function
+  ):not(.kind-method):not(.kind-module):not(.kind-package):not(.kind-component):not(.kind-hook):not(
+    .kind-adapter
+  ):not(.kind-repository):not(.kind-type) {
+  background: var(--default-node-bg);
+  color: var(--default-node-text);
+  border-color: var(--default-node-border);
+}
+
+/* Additional common code types - map to theme variable for consistency */
+.node-box.kind-class,
+.node-box.kind-type,
+.node-box.kind-interface {
+  background: var(--default-node-bg);
+  color: var(--default-node-text);
+  border-color: var(--default-node-border);
+}
+
+.node-box.kind-function,
+.node-box.kind-method {
+  background: var(--default-node-bg);
+  color: var(--default-node-text);
+  border-color: var(--default-node-border);
+}
+
+.node-box.kind-module,
+.node-box.kind-package {
+  background: var(--default-node-bg);
+  color: var(--default-node-text);
+  border-color: var(--default-node-border);
+}
+
+.node-box.kind-component {
+  background: var(--default-node-bg);
+  color: var(--default-node-text);
+  border-color: var(--default-node-border);
+}
+
+.node-box.kind-hook {
+  background: var(--default-node-bg);
+  color: var(--default-node-text);
+  border-color: var(--default-node-border);
+}
+
+.node-box.kind-adapter {
+  background: var(--default-node-bg);
+  color: var(--default-node-text);
+  border-color: var(--default-node-border);
+}
+
+.node-box.kind-repository {
+  background: var(--default-node-bg);
+  color: var(--default-node-text);
+  border-color: var(--default-node-border);
+}
+
+/* Legacy graph-ref node uses remote defaults; box nodes keep their semantic type styling */
+.node-box.graph-ref {
+  background: var(--remote-node-bg);
+  color: var(--remote-node-text);
+  border-color: var(--remote-node-border);
 }
 
 /* Link mode first node indicator */
@@ -918,6 +1138,32 @@ textarea {
   background: transparent;
 }
 
+.markdown-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0 16px;
+  border: 1px solid var(--border, #e4e4e7);
+  background: var(--panel, #fff);
+  color: var(--ink, #202124);
+}
+
+.markdown-body th,
+.markdown-body td {
+  border: 1px solid var(--border, #e4e4e7);
+  padding: 8px 10px;
+  vertical-align: top;
+  text-align: left;
+}
+
+.markdown-body th {
+  background: var(--bg-subtle, #f8fafc);
+  font-weight: 700;
+}
+
+.markdown-body td > code {
+  white-space: nowrap;
+}
+
 .mermaid-rendered {
   display: flex;
   justify-content: center;
@@ -941,11 +1187,14 @@ textarea {
   flex: 1;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: auto;
   border: 1px solid var(--border, #ddd);
-  border-radius: 4px;
-  min-height: 0;
-  /* Crucial for nested flex scrolling */
+  border-radius: 8px;
+  background: var(--bg);
+  height: 300px;
+  min-height: 300px;
+  max-height: min(95vh, 1800px);
+  resize: none;
 }
 
 /* ... existing styles ... */
@@ -1372,4 +1621,76 @@ textarea {
   height: 100% !important;
   min-width: 100%;
   min-height: 100%;
+}
+
+/* Markdown Rendering Styles (Node Details Modal) */
+.markdown-body pre {
+  background: var(--bg-subtle) !important;
+  border-radius: 8px;
+  padding: 12px;
+  overflow-x: auto;
+  margin: 10px 0;
+  border: 1px solid var(--border);
+  /* Reset Prism defaults */
+  text-shadow: none !important;
+  box-shadow: none !important;
+}
+
+.markdown-body code {
+  font-family: 'Fira Code', 'Fira Mono', monospace;
+  font-size: 13px;
+  /* Reset Prism defaults that might leak in */
+  text-shadow: none !important;
+  box-shadow: none !important;
+  color: var(--ink) !important;
+}
+
+/* Inline code only - differentiate from block code */
+.markdown-body :not(pre) > code {
+  background: var(--bg-subtle) !important;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+}
+
+/* Reset Prism specific selectors for blocks */
+.markdown-body pre[class*='language-'],
+.markdown-body code[class*='language-'] {
+  text-shadow: none !important;
+  background: transparent !important;
+  /* Let pre background handle it */
+  font-family: 'Fira Code', 'Fira Mono', monospace !important;
+  color: var(--ink) !important;
+}
+
+/* Ensure tokens are readable in both modes and don't enforce weird colors */
+.markdown-body .token.operator,
+.markdown-body .token.entity,
+.markdown-body .token.url,
+.markdown-body .token.string,
+.markdown-body .token.keyword,
+.markdown-body .token.function,
+.markdown-body .token.class-name,
+.markdown-body .token.regex,
+.markdown-body .token.important,
+.markdown-body .token.variable {
+  /* Force all syntax highlighting to use our theme ink color if we want to "remove styling" */
+  /* Or we can leave slight coloring but remove backgrounds/shadows */
+  background: none !important;
+  text-shadow: none !important;
+}
+
+/* If user said "remove this styling.. I never want to see it again",
+   they might want PLAIN text or just cleaner highlighting.
+   Let's keep minimal highlighting but strictly controlled colors. */
+.markdown-body .token.keyword {
+  color: var(--accent) !important;
+}
+
+.markdown-body .token.string {
+  color: #16a34a !important;
+}
+
+.markdown-body .token.comment {
+  color: var(--muted) !important;
 }

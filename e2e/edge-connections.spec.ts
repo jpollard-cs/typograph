@@ -3,6 +3,8 @@ import { test, expect } from '@playwright/test'
 test.describe('Edge Connections', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/')
+    await page.waitForSelector('.react-flow__renderer', { timeout: 10000 })
+    await page.waitForSelector('.react-flow__node', { timeout: 5000 })
     // Dismiss banner if present
     const bannerClose = page.locator('.post-group-close')
     if (await bannerClose.isVisible().catch(() => false)) {

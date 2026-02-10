@@ -20,18 +20,25 @@ test.describe('Edge Cycle Detection', () => {
 
     // Wait for app to be ready
     await page.waitForSelector('.react-flow__renderer')
+    await page.waitForSelector('.react-flow__node', { timeout: 5000 })
+    const fitBtn = page.locator('.react-flow__controls-fitview')
+    if (await fitBtn.count()) {
+      await fitBtn.first().click({ force: true })
+      await page.waitForTimeout(300)
+    }
   })
 
   test('Detects cycle when edge is set to "Both" (bidirectional)', async ({ page }) => {
     // Wait for edges to render
-    await page.waitForSelector('.react-flow__edge')
+    await page.waitForSelector('.react-flow__edge', { state: 'attached' })
 
     // Use an existing edge from the demo graph (e.g., "Edge from n2 to n1")
     // First, let's click on the edge with aria-label matching pattern
     const edge = page.locator('[aria-label^="Edge from"]').first()
-    await expect(edge).toBeVisible()
+    await edge.waitFor({ state: 'attached' })
+    await edge.scrollIntoViewIfNeeded().catch(() => {})
 
-    // Click to select
+    // Click to select (force in case of offscreen SVG)
     await edge.click({ force: true })
 
     // Wait for the edge editor to appear

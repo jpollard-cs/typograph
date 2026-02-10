@@ -9,7 +9,7 @@
  * All CRDT details are hidden from the domain layer.
  */
 
-import { IndexeddbPersistence } from 'y-indexeddb'
+import { IndexeddbPersistence, storeState } from 'y-indexeddb'
 import * as Y from 'yjs'
 
 import { GraphNode, GraphEdge } from '../../../../core/graphSchema'
@@ -224,12 +224,34 @@ export class YjsGraphRepository implements IGraphStateRepository {
     }, this.currentOrigin)
   }
 
+  clear(): void {
+    this.ydoc.transact(() => {
+      this.yNodes.clear()
+      this.yEdges.clear()
+      this.yEvents.delete(0, this.yEvents.length)
+      // Reset metadata to defaults (preserve ID/Version)
+      const id = this.yMeta.get('id')
+      const version = this.yMeta.get('version')
+      this.yMeta.clear()
+      if (id) this.yMeta.set('id', id)
+      if (version) this.yMeta.set('version', version)
+    }, this.currentOrigin)
+  }
+
   updateMetadata(patch: Partial<Omit<GraphMetadata, 'id' | 'version'>>): void {
     this.ydoc.transact(() => {
       if (patch.title !== undefined) this.yMeta.set('title', patch.title)
       if (patch.theme !== undefined) this.yMeta.set('theme', patch.theme)
       if (patch.configuration !== undefined) this.yMeta.set('configuration', patch.configuration)
     }, this.currentOrigin)
+
+    // Metadata-only writes can race a rapid reload in tests and manual usage.
+    // Trigger an explicit IndexedDB flush so the latest metadata is durable.
+    if (this.persistence) {
+      void storeState(this.persistence, true).catch((error: unknown) => {
+        console.warn('Failed to flush metadata update to IndexedDB', error)
+      })
+    }
   }
 
   // ===========================================================================

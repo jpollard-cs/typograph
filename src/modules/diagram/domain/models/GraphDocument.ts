@@ -15,6 +15,7 @@ import type { IGraphStateRepository, RepositoryChange } from '../repositories/IG
 
 export interface GraphConfiguration {
   nodeTypes?: NonNullable<NonNullable<TGraphDoc['configuration']>['nodeTypes']>
+  quickActionTypes?: NonNullable<NonNullable<TGraphDoc['configuration']>['quickActionTypes']>
   appearance?: NonNullable<NonNullable<TGraphDoc['configuration']>['appearance']>
   layout?: NonNullable<NonNullable<TGraphDoc['configuration']>['layout']>
   constraints?: GraphConstraints
@@ -991,6 +992,7 @@ export class GraphDocument {
   // ===========================================================================
 
   private _isAcyclicCache: boolean | null = null
+  private _cyclesCache: string[][] | null = null
   private _graphStructureVersion: number = 0
 
   get isAcyclic(): boolean {
@@ -1006,7 +1008,15 @@ export class GraphDocument {
   }
 
   get cycles(): string[][] {
-    return this.detectCycles(20)
+    const currentVersion = this._events.length
+    if (this._cyclesCache !== null && this._graphStructureVersion === currentVersion) {
+      return this._cyclesCache
+    }
+
+    const cycles = this.detectCycles(20)
+    this._cyclesCache = cycles
+    this._graphStructureVersion = currentVersion
+    return this._cyclesCache
   }
 
   get stronglyConnectedComponents(): string[][] {
@@ -1020,6 +1030,7 @@ export class GraphDocument {
 
   public invalidateCycleCache(): void {
     this._isAcyclicCache = null
+    this._cyclesCache = null
   }
 
   private hasAnyCycle(): boolean {

@@ -97,8 +97,11 @@ describe('GraphDocumentMapper', () => {
 
       // Find transaction event
       const transactionEvent = dto1.events.find((e) => e.op === 'transaction')
-      if (transactionEvent && transactionEvent.payload.events) {
-        const nestedEventIds = transactionEvent.payload.events.map((e: { id: string }) => e.id)
+      const payloadWithEvents = transactionEvent?.payload as
+        | { events?: Array<{ id: string }> }
+        | undefined
+      if (transactionEvent && payloadWithEvents?.events) {
+        const nestedEventIds = payloadWithEvents.events.map((e) => e.id)
 
         // Round trip
         const restoredDoc = GraphDocumentMapper.toDomain(dto1)
@@ -107,10 +110,11 @@ describe('GraphDocumentMapper', () => {
         const restoredTransactionEvent = dto2.events.find((e) => e.op === 'transaction')
         expect(restoredTransactionEvent).toBeDefined()
 
-        if (restoredTransactionEvent && restoredTransactionEvent.payload.events) {
-          const restoredNestedEventIds = restoredTransactionEvent.payload.events.map(
-            (e: { id: string }) => e.id
-          )
+        const restoredPayloadWithEvents = restoredTransactionEvent?.payload as
+          | { events?: Array<{ id: string }> }
+          | undefined
+        if (restoredTransactionEvent && restoredPayloadWithEvents?.events) {
+          const restoredNestedEventIds = restoredPayloadWithEvents.events.map((e) => e.id)
           expect(restoredNestedEventIds).toEqual(nestedEventIds)
         }
       }

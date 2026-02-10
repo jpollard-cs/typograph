@@ -38,6 +38,16 @@ Choose from 5 built-in themes via **View → Theme**:
 
 The theme is automatically detected from your device preferences and can be overridden. All theme selections persist to localStorage and are included in exported JSON files.
 
+### Theme Contrast Checks
+
+When adding or tuning a theme, run:
+
+```bash
+pnpm run test:theme-contrast
+```
+
+This enforces minimum contrast for node text (default, remote, and kind-based styles) and Mermaid text/background pairs across all built-in themes.
+
 ### Backgrounds
 
 Select your preferred background pattern via **View → Background**:
@@ -155,10 +165,10 @@ For GitHub Pages and demo builds, additional features can be enabled using envir
 
 ```bash
 # Enable demo plugins (Mermaid export, etc.)
-VITE_ENABLE_DEMO_PLUGINS=true npm run dev
+VITE_ENABLE_DEMO_PLUGINS=true pnpm run dev
 
 # Or build with demo features
-VITE_ENABLE_DEMO_PLUGINS=true npm run build
+VITE_ENABLE_DEMO_PLUGINS=true pnpm run build
 ```
 
 When enabled, example plugins are automatically registered and appear in the File menu.

@@ -1,5 +1,13 @@
 import { z } from 'zod'
 
+export const STRESS_TEST_ENABLED = false
+
+const NodeTypeThemeStyleConfig = z.object({
+  bgColor: z.string().optional(),
+  textColor: z.string().optional(),
+  borderColor: z.string().optional(),
+})
+
 export const NodeTypeConfig = z.object({
   type: z.string(),
   label: z.string(),
@@ -11,7 +19,20 @@ export const NodeTypeConfig = z.object({
       borderColor: z.string().optional(),
     })
     .optional(),
+  themeStyles: z
+    .object({
+      light: NodeTypeThemeStyleConfig.optional(),
+      dark: NodeTypeThemeStyleConfig.optional(),
+      neutral: NodeTypeThemeStyleConfig.optional(),
+      blueprint: NodeTypeThemeStyleConfig.optional(),
+      pastel: NodeTypeThemeStyleConfig.optional(),
+      tron: NodeTypeThemeStyleConfig.optional(),
+      'tron-music': NodeTypeThemeStyleConfig.optional(),
+    })
+    .partial()
+    .optional(),
   icon: z.string().optional(),
+  remoteIcon: z.string().optional(),
 })
 
 export const TypographConfig = z.object({

@@ -7,6 +7,7 @@ import {
   MarkerType,
   useStore,
   type EdgeProps,
+  type Node,
 } from '@xyflow/react'
 // Helper to generate marker ID matching React Flow's internal format
 // Format: {rfId}__color={color}&type={markerType}
@@ -16,7 +17,7 @@ function _getMarkerUrl(marker: { type: MarkerType; color?: string }, rfId?: stri
   const color = marker.color || '#000'
   return `url('#${prefix}color=${color}&type=${marker.type}')`
 }
-import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
+import { useState, useCallback, useRef, useEffect, useMemo, memo } from 'react'
 
 import styles from './styles/edge.module.css'
 
@@ -26,6 +27,8 @@ const MIN_NODE_DISTANCE = 60
 const LABEL_OFFSET = 30
 // Toolbar positioning threshold - if label is above this Y, show toolbar below
 const TOOLBAR_POSITION_THRESHOLD = 0.5
+const EMPTY_NODES: Node[] = []
+const DEFAULT_TRANSFORM: [number, number, number] = [0, 0, 1]
 
 interface SmartEdgeData {
   onDelete?: (id: string) => void
@@ -35,7 +38,7 @@ interface SmartEdgeData {
   arrowDirection?: 'to-target' | 'to-source' | 'both' | 'none'
 }
 
-export function SmartEdge({
+export const SmartEdge = memo(function SmartEdge({
   id,
   sourceX,
   sourceY,
@@ -81,8 +84,14 @@ export function SmartEdge({
   })
 
   // Get all nodes from ReactFlow store for collision detection
-  const nodes = useStore((store) => store.nodes) || []
-  const transform = useStore((store) => store.transform) || [0, 0, 1]
+  // OPTIMIZATION: For large graphs (>50 nodes), skip fetching nodes to prevent O(N) re-renders
+  // and O(E*N) collision calculations.
+  const nodes =
+    useStore((store) => {
+      if (store.nodes.length > 50) return EMPTY_NODES
+      return store.nodes
+    }) ?? EMPTY_NODES
+  const transform = useStore((store) => store.transform) ?? DEFAULT_TRANSFORM
 
   // Calculate label offset to avoid node collisions
   const labelOffset = useMemo(() => {
@@ -116,9 +125,9 @@ export function SmartEdge({
       const nodeScreenX = node.position.x * zoom + tx
       const nodeScreenY = node.position.y * zoom + ty
 
-      // Approximate node bounds (assuming standard node size ~200x100)
-      const nodeWidth = node.width || 200
-      const nodeHeight = node.height || 100
+      // Scale node bounds to screen coordinates
+      const nodeWidth = (node.width || 200) * zoom
+      const nodeHeight = (node.height || 100) * zoom
       const nodePadding = 20 // Extra padding for toolbar space
 
       const distanceX = Math.abs(screenX - nodeScreenX)
@@ -145,6 +154,9 @@ export function SmartEdge({
 
     return { x: offsetX, y: offsetY }
   }, [labelX, labelY, nodes, transform, source, target])
+
+  const [zoom] = transform.length >= 3 ? [transform[2]] : [1]
+  const shouldShowLabel = zoom > 0.4 // Hide labels when zoomed out
 
   // Determine toolbar position (above or below label)
   const toolbarPosition = useMemo(() => {
@@ -240,100 +252,102 @@ export function SmartEdge({
         markerStart={markerConfig.markerStart}
         style={style}
       />
-      <EdgeLabelRenderer>
-        <div
-          className={`${styles['edge-label-container']} ${toolbarPosition === 'above' ? styles['toolbar-above'] : ''}`}
-          style={{
-            transform: `translate(-50%, -50%) translate(${labelX + labelOffset.x}px, ${labelY + labelOffset.y}px)`,
-          }}
-          onMouseEnter={() => setIsHovered(true)}
-          onMouseLeave={() => setIsHovered(false)}
-        >
-          {/* Label display or edit input */}
-          {isEditing ? (
-            <input
-              ref={inputRef}
-              className={styles['edge-label-input']}
-              value={editValue}
-              onChange={(e) => setEditValue(e.target.value)}
-              onBlur={handleLabelSubmit}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  handleLabelSubmit()
-                }
-                if (e.key === 'Escape') {
-                  setEditValue((label as string) || '')
-                  setIsEditing(false)
-                }
-              }}
-              onClick={(e) => e.stopPropagation()}
-              onMouseDown={(e) => e.stopPropagation()}
-            />
-          ) : (
-            <div
-              className={`${styles['edge-label']} ${selected ? styles.selected : ''} ${!label ? styles['edge-label-empty'] : ''}`}
-              onDoubleClick={handleStartEdit}
-              title="Double-click to edit label"
-            >
-              {label || 'Edge'}
-            </div>
-          )}
-
-          {/* Toolbar - shows on hover or selection, positioned above or below */}
-          {showToolbar && (
-            <div className={styles['edge-toolbar']}>
-              {/* Edit button */}
-              <button
-                className={`${styles['toolbar-btn']} ${styles.edit}`}
-                onClick={handleStartEdit}
-                title="Edit label"
+      {shouldShowLabel && (
+        <EdgeLabelRenderer>
+          <div
+            className={`${styles['edge-label-container']} ${toolbarPosition === 'above' ? styles['toolbar-above'] : ''}`}
+            style={{
+              transform: `translate(-50%, -50%) translate(${labelX + labelOffset.x}px, ${labelY + labelOffset.y}px)`,
+            }}
+            onMouseEnter={() => setIsHovered(true)}
+            onMouseLeave={() => setIsHovered(false)}
+          >
+            {/* Label display or edit input */}
+            {isEditing ? (
+              <input
+                ref={inputRef}
+                className={styles['edge-label-input']}
+                value={editValue}
+                onChange={(e) => setEditValue(e.target.value)}
+                onBlur={handleLabelSubmit}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    handleLabelSubmit()
+                  }
+                  if (e.key === 'Escape') {
+                    setEditValue((label as string) || '')
+                    setIsEditing(false)
+                  }
+                }}
+                onClick={(e) => e.stopPropagation()}
+                onMouseDown={(e) => e.stopPropagation()}
+              />
+            ) : (
+              <div
+                className={`${styles['edge-label']} ${selected ? styles.selected : ''} ${!label ? styles['edge-label-empty'] : ''}`}
+                onDoubleClick={handleStartEdit}
+                title="Double-click to edit label"
               >
-                <span className={styles['btn-icon']}>
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                    <path d="m15 5 4 4" />
-                  </svg>
-                </span>
-                <span className={styles['btn-label']}>Edit</span>
-              </button>
+                {label || 'Edge'}
+              </div>
+            )}
 
-              {/* Delete button */}
-              <button
-                className={`${styles['toolbar-btn']} ${styles.delete}`}
-                onClick={handleDelete}
-                title="Delete edge"
-              >
-                <span className={styles['btn-icon']}>
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M3 6h18" />
-                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-                  </svg>
-                </span>
-                <span className={styles['btn-label']}>Delete</span>
-              </button>
-            </div>
-          )}
-        </div>
-      </EdgeLabelRenderer>
+            {/* Toolbar - shows on hover or selection, positioned above or below */}
+            {showToolbar && (
+              <div className={styles['edge-toolbar']}>
+                {/* Edit button */}
+                <button
+                  className={`${styles['toolbar-btn']} ${styles.edit}`}
+                  onClick={handleStartEdit}
+                  title="Edit label"
+                >
+                  <span className={styles['btn-icon']}>
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                      <path d="m15 5 4 4" />
+                    </svg>
+                  </span>
+                  <span className={styles['btn-label']}>Edit</span>
+                </button>
+
+                {/* Delete button */}
+                <button
+                  className={`${styles['toolbar-btn']} ${styles.delete}`}
+                  onClick={handleDelete}
+                  title="Delete edge"
+                >
+                  <span className={styles['btn-icon']}>
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M3 6h18" />
+                      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                    </svg>
+                  </span>
+                  <span className={styles['btn-label']}>Delete</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </EdgeLabelRenderer>
+      )}
     </>
   )
-}
+})

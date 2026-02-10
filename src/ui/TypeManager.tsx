@@ -1,5 +1,8 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
+
+import { resolveNodeTypeStyle } from '../core/nodeTypeStyles'
+import { MAX_QUICK_ACTION_TYPES, sanitizeQuickActionTypeIds } from './utils/quickActionTypes'
 
 import type { TGraphDoc } from '../core/graphSchema'
 
@@ -11,15 +14,24 @@ type Props = {
     label: string
     style: { bgColor: string; textColor: string }
     icon?: string
+    remoteIcon?: string
   }) => void
   onDeleteType: (typeId: string) => void
+  onSetQuickActionTypes?: (typeIds: string[]) => void
 }
 
-export function TypeManager({ doc, onClose, onAddType, onDeleteType }: Props) {
+export function TypeManager({
+  doc,
+  onClose,
+  onAddType,
+  onDeleteType,
+  onSetQuickActionTypes,
+}: Props) {
   const [label, setLabel] = useState('')
   const [bgColor, setBgColor] = useState('#ffffff')
   const [textColor, setTextColor] = useState('#000000')
   const [icon, setIcon] = useState('📦')
+  const [remoteIcon, setRemoteIcon] = useState('')
   const [editingType, setEditingType] = useState<string | null>(null)
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -40,6 +52,7 @@ export function TypeManager({ doc, onClose, onAddType, onDeleteType }: Props) {
       label,
       style: { bgColor, textColor },
       icon,
+      remoteIcon: remoteIcon.trim() || undefined,
     })
     onClose()
   }
@@ -49,11 +62,13 @@ export function TypeManager({ doc, onClose, onAddType, onDeleteType }: Props) {
     label: string
     style?: { bgColor?: string; textColor?: string; borderColor?: string }
     icon?: string
+    remoteIcon?: string
   }) => {
     setLabel(t.label)
     setBgColor(t.style?.bgColor || '#ffffff')
     setTextColor(t.style?.textColor || '#000000')
     setIcon(t.icon || '')
+    setRemoteIcon(t.remoteIcon || '')
     setEditingType(t.type)
   }
 
@@ -62,10 +77,20 @@ export function TypeManager({ doc, onClose, onAddType, onDeleteType }: Props) {
     setBgColor('#ffffff')
     setTextColor('#000000')
     setIcon('📦')
+    setRemoteIcon('')
     setEditingType(null)
   }
 
-  const allTypes = doc.configuration?.nodeTypes || []
+  const allTypes = useMemo(() => doc.configuration?.nodeTypes || [], [doc.configuration?.nodeTypes])
+  const defaultQuickActionTypeIds = useMemo(
+    () => allTypes.slice(0, MAX_QUICK_ACTION_TYPES).map((typeDef) => typeDef.type),
+    [allTypes]
+  )
+  const configuredQuickActionTypeIds = useMemo(() => {
+    const configured = sanitizeQuickActionTypeIds(doc.configuration?.quickActionTypes, allTypes)
+    return configured.length > 0 ? configured : defaultQuickActionTypeIds
+  }, [doc.configuration?.quickActionTypes, allTypes, defaultQuickActionTypeIds])
+  const [quickActionTypeIds, setQuickActionTypeIds] = useState(configuredQuickActionTypeIds)
 
   const COMMON_ICONS = [
     // Generic / Abstract
@@ -217,6 +242,24 @@ export function TypeManager({ doc, onClose, onAddType, onDeleteType }: Props) {
 
   const [iconFilter, setIconFilter] = useState('')
   const filteredIcons = COMMON_ICONS.filter((ic) => ic.includes(iconFilter.toLowerCase()))
+  const hasQuickActionChanges =
+    JSON.stringify(quickActionTypeIds) !== JSON.stringify(configuredQuickActionTypeIds)
+
+  const toggleQuickActionType = (typeId: string) => {
+    setQuickActionTypeIds((current) => {
+      if (current.includes(typeId)) {
+        return current.filter((id) => id !== typeId)
+      }
+      if (current.length >= MAX_QUICK_ACTION_TYPES) {
+        return current
+      }
+      return [...current, typeId]
+    })
+  }
+
+  const handleSaveQuickActions = () => {
+    onSetQuickActionTypes?.(quickActionTypeIds)
+  }
 
   // Use portal to render modal at document root (avoids z-index issues with mobile sheet)
   return createPortal(
@@ -234,14 +277,15 @@ export function TypeManager({ doc, onClose, onAddType, onDeleteType }: Props) {
             <h4>Existing Types</h4>
             <div className="type-grid">
               {allTypes.map((t) => {
+                const effectiveStyle = resolveNodeTypeStyle(allTypes, t.type, doc.theme)
                 return (
                   <div
                     key={t.type}
                     className="type-card custom"
                     style={{
-                      backgroundColor: t.style?.bgColor,
-                      color: t.style?.textColor,
-                      border: `1px solid ${t.style?.borderColor || 'transparent'}`,
+                      backgroundColor: effectiveStyle?.bgColor || t.style?.bgColor,
+                      color: effectiveStyle?.textColor || t.style?.textColor,
+                      border: `1px solid ${effectiveStyle?.borderColor || t.style?.borderColor || 'transparent'}`,
                     }}
                     onClick={() => handleEdit(t)}
                   >
@@ -251,6 +295,9 @@ export function TypeManager({ doc, onClose, onAddType, onDeleteType }: Props) {
                         e.stopPropagation()
                         if (confirm(`Delete type "${t.label}"?`)) {
                           onDeleteType(t.type)
+                          setQuickActionTypeIds((current) =>
+                            current.filter((typeId) => typeId !== t.type)
+                          )
                           if (editingType === t.type) handleReset()
                         }
                       }}
@@ -266,6 +313,58 @@ export function TypeManager({ doc, onClose, onAddType, onDeleteType }: Props) {
               })}
             </div>
           </div>
+
+          {onSetQuickActionTypes && (
+            <div className="quick-actions-config">
+              <div className="quick-actions-header">
+                <h4>Quick Actions Types</h4>
+                <span className="quick-actions-count">
+                  {quickActionTypeIds.length}/{MAX_QUICK_ACTION_TYPES}
+                </span>
+              </div>
+              <p className="quick-actions-help">
+                Select up to 4 types for quick-add menus. Referenced Graph remains a separate
+                special action. If no types are explicitly selected, the first 4 types are used.
+              </p>
+              <div className="quick-actions-grid">
+                {allTypes.map((t) => {
+                  const selectedQuickType = quickActionTypeIds.includes(t.type)
+                  const disabled =
+                    !selectedQuickType && quickActionTypeIds.length >= MAX_QUICK_ACTION_TYPES
+
+                  return (
+                    <button
+                      key={`quick-${t.type}`}
+                      type="button"
+                      className={`quick-action-chip ${selectedQuickType ? 'selected' : ''}`}
+                      onClick={() => toggleQuickActionType(t.type)}
+                      disabled={disabled}
+                      title={
+                        disabled
+                          ? `Maximum of ${MAX_QUICK_ACTION_TYPES} quick actions reached`
+                          : undefined
+                      }
+                    >
+                      <span className="quick-action-icon">
+                        {t.icon?.startsWith('fa') ? <i className={t.icon} /> : t.icon || '🔹'}
+                      </span>
+                      <span className="quick-action-label">{t.label}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="quick-actions-controls">
+                <button
+                  type="button"
+                  className="btn primary"
+                  onClick={handleSaveQuickActions}
+                  disabled={!hasQuickActionChanges}
+                >
+                  Save Quick Actions
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="divider" />
 
@@ -355,6 +454,21 @@ export function TypeManager({ doc, onClose, onAddType, onDeleteType }: Props) {
               </div>
             </div>
 
+            <div className="form-group">
+              <label>Remote Icon (Optional)</label>
+              <div className="icon-input-wrapper">
+                <input
+                  className="input-field"
+                  value={remoteIcon}
+                  onChange={(e) => setRemoteIcon(e.target.value)}
+                  placeholder="Optional icon for remote references of this type"
+                />
+                <div className="icon-preview">
+                  {remoteIcon?.startsWith('fa') ? <i className={remoteIcon} /> : remoteIcon || '↗'}
+                </div>
+              </div>
+            </div>
+
             <div className="form-actions">
               <button type="button" onClick={onClose} className="btn">
                 Cancel
@@ -401,6 +515,85 @@ export function TypeManager({ doc, onClose, onAddType, onDeleteType }: Props) {
                 .type-grid {
                     display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
                     gap: 12px; margin-top: 12px;
+                }
+                .quick-actions-config {
+                    margin-top: 16px;
+                    padding: 14px;
+                    border: 1px solid var(--border);
+                    border-radius: 10px;
+                    background: var(--bg-subtle);
+                }
+                .quick-actions-header {
+                    display: flex;
+                    align-items: baseline;
+                    justify-content: space-between;
+                    gap: 12px;
+                }
+                .quick-actions-header h4 {
+                    margin: 0;
+                }
+                .quick-actions-count {
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: var(--muted);
+                }
+                .quick-actions-help {
+                    margin: 8px 0 12px;
+                    font-size: 12px;
+                    line-height: 1.4;
+                    color: var(--muted);
+                }
+                .quick-actions-grid {
+                    display: grid;
+                    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+                    gap: 8px;
+                }
+                .quick-action-chip {
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    width: 100%;
+                    border-radius: 8px;
+                    border: 1px solid var(--border);
+                    padding: 8px 10px;
+                    background: var(--panel);
+                    color: var(--ink);
+                    cursor: pointer;
+                    transition: all 0.15s ease;
+                    text-align: left;
+                }
+                .quick-action-chip:hover:not(:disabled) {
+                    border-color: var(--accent);
+                    transform: translateY(-1px);
+                }
+                .quick-action-chip.selected {
+                    border-color: #059669;
+                    background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(5, 150, 105, 0.08));
+                }
+                .quick-action-chip:disabled {
+                    opacity: 0.55;
+                    cursor: not-allowed;
+                }
+                .quick-action-icon {
+                    width: 18px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 14px;
+                    flex-shrink: 0;
+                }
+                .quick-action-label {
+                    font-size: 12px;
+                    font-weight: 500;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+                .quick-actions-controls {
+                    display: flex;
+                    justify-content: flex-end;
+                    gap: 8px;
+                    margin-top: 12px;
                 }
                 .type-card {
                     padding: 12px; border-radius: 8px; font-size: 12px;

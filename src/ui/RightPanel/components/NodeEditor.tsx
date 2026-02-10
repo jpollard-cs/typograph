@@ -2,6 +2,7 @@ import { useCallback, useRef, useEffect, useState } from 'react'
 
 import { INPUT_DEBOUNCE_DELAY } from './constants'
 import { DescriptionEditor } from './DescriptionEditor'
+import { resolveNodeTypeStyle } from '../../../core/nodeTypeStyles'
 import { ColorPicker } from '../../components'
 
 import type { TGraphDoc, TGraphNode } from '../../../core/graphSchema'
@@ -13,6 +14,8 @@ interface EditorNodeData {
   kind?: string
   label?: string
   description?: string
+  descriptionPanelHeight?: number
+  graphId?: string
   bgColor?: string
   textColor?: string
   customBgColor?: string
@@ -41,6 +44,9 @@ export interface NodeEditorProps {
   onShowUpstream?: (nodeId: string) => void
   onShowDownstream?: (nodeId: string) => void
   onExitLineage?: () => void
+  onOpenDetails?: () => void
+  previewMode?: boolean
+  previewEditorSide?: 'left' | 'right'
 }
 
 /**
@@ -55,6 +61,9 @@ export function NodeEditor({
   onShowUpstream,
   onShowDownstream,
   onExitLineage,
+  onOpenDetails,
+  previewMode = false,
+  previewEditorSide = 'left',
 }: NodeEditorProps) {
   // Use ref to access current node.data without triggering callback recreation
   const nodeDataRef = useRef(node.data)
@@ -82,7 +91,8 @@ export function NodeEditor({
   }, [])
 
   const allTypes = doc.configuration?.nodeTypes || []
-  const typeDef = allTypes.find((t) => t.type === node.data.kind)
+  const resolvedTypeStyle = resolveNodeTypeStyle(allTypes, node.data.kind, doc.theme)
+  const isReferencedGraphNode = Boolean(node.data.graphId)
 
   // Check if node has custom colors (not inherited from type)
   // Use customBgColor/customTextColor which are the raw values from node.data (before fallback)
@@ -91,8 +101,8 @@ export function NodeEditor({
   const hasCustomColors = hasCustomBg || hasCustomText
 
   // Use effective colors (which include fallback to type definition)
-  const bg = node.data.bgColor || typeDef?.style?.bgColor || '#ffffff'
-  const tc = node.data.textColor || typeDef?.style?.textColor || '#111111'
+  const bg = node.data.bgColor || resolvedTypeStyle?.bgColor || '#ffffff'
+  const tc = node.data.textColor || resolvedTypeStyle?.textColor || '#111111'
 
   const handleTypeChange = useCallback(
     (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -155,6 +165,13 @@ export function NodeEditor({
     [node.id, onChange]
   )
 
+  const handleDescriptionHeightChange = useCallback(
+    (nextHeight: number) => {
+      onChange(node.id, { data: { ...nodeDataRef.current, descriptionPanelHeight: nextHeight } })
+    },
+    [node.id, onChange]
+  )
+
   const handleBgColorChange = useCallback(
     (val: string) => {
       onChange(node.id, { data: { ...nodeDataRef.current, bgColor: val } })
@@ -183,6 +200,13 @@ export function NodeEditor({
     })
   }, [node.id, onChange])
 
+  const handleOpenReferencedGraph = useCallback(() => {
+    if (!node.data.graphId) return
+    const url = new URL(window.location.href)
+    url.searchParams.set('doc', node.data.graphId)
+    window.location.assign(url.toString())
+  }, [node.data.graphId])
+
   return (
     <div className="editor">
       <div className="form-group">
@@ -190,18 +214,44 @@ export function NodeEditor({
         <code>{node.id}</code>
       </div>
 
+      {node.data.graphId && (
+        <div className="form-group reference-node-group">
+          <label>Referenced Graph</label>
+          <code>{node.data.graphId}</code>
+          <button
+            className="btn-lineage btn-open-reference"
+            onClick={handleOpenReferencedGraph}
+            title="Open referenced graph"
+          >
+            Open Referenced Graph
+          </button>
+        </div>
+      )}
+
       <div className="form-group">
         <label>Type</label>
         {node.type === 'group' ? (
           <div className="readonly-field">Group</div>
         ) : (
-          <select className="input-field" value={node.data.kind} onChange={handleTypeChange}>
-            {allTypes.map((t) => (
-              <option key={t.type} value={t.type}>
-                {t.label}
-              </option>
-            ))}
-          </select>
+          <>
+            <select
+              className="input-field"
+              value={node.data.kind ?? node.type}
+              onChange={handleTypeChange}
+            >
+              {allTypes.map((t) => (
+                <option key={t.type} value={t.type}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+            {isReferencedGraphNode && (
+              <div className="field-hint remote-reference-hint">
+                <span className="remote-reference-dot" />
+                Remote reference is active; type still controls semantic styling.
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -220,6 +270,11 @@ export function NodeEditor({
         value={node.data.description ?? ''}
         onChange={handleDescriptionChange}
         doc={doc}
+        onOpenDetails={onOpenDetails}
+        previewMode={previewMode}
+        previewEditorSide={previewEditorSide}
+        height={node.data.descriptionPanelHeight}
+        onHeightChange={handleDescriptionHeightChange}
       />
 
       {/* Node/Header Colors */}
@@ -353,6 +408,24 @@ export function NodeEditor({
           color: var(--ink, #333);
           font-size: 14px;
         }
+        .field-hint {
+          margin-top: 6px;
+          font-size: 11px;
+          color: var(--text-muted, #666);
+        }
+        .remote-reference-hint {
+          color: #047857;
+          display: flex;
+          align-items: center;
+          gap: 6px;
+        }
+        .remote-reference-dot {
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background: #10b981;
+          flex-shrink: 0;
+        }
         .custom-indicator {
           margin-left: 4px;
           font-size: 10px;
@@ -465,6 +538,23 @@ export function NodeEditor({
           font-size: 11px;
           color: var(--warning, #f59e0b);
           font-style: italic;
+        }
+        .reference-node-group {
+          gap: 8px;
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+        }
+        .btn-open-reference {
+          width: 100%;
+          background: linear-gradient(135deg, #047857, #059669);
+          border-color: #047857;
+          color: #ecfdf5;
+        }
+        .btn-open-reference:hover:not(:disabled) {
+          background: linear-gradient(135deg, #065f46, #047857);
+          border-color: #065f46;
+          color: #ecfdf5;
         }
       `}</style>
     </div>

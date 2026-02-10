@@ -8,6 +8,7 @@ import type { GraphDocument } from '../../modules/diagram/domain/models/GraphDoc
 
 export interface UseImportHandlersOptions {
   replaceDocument: (doc: GraphDocument) => Promise<boolean>
+  onImportSuccess?: () => void
 }
 
 export interface UseImportHandlersReturn {
@@ -20,6 +21,7 @@ export interface UseImportHandlersReturn {
  */
 export function useImportHandlers({
   replaceDocument,
+  onImportSuccess,
 }: UseImportHandlersOptions): UseImportHandlersReturn {
   const handleImportJSON = useCallback(
     (file: File): Promise<void> => {
@@ -33,18 +35,19 @@ export function useImportHandlers({
 
             const success = await replaceDocument(restored)
             if (!success) {
-              alert('Failed to import diagram')
+              console.error('Failed to import diagram')
+            } else {
+              onImportSuccess?.()
             }
           } catch (err) {
             console.error('Import failed:', err)
-            alert('Failed to import: Invalid JSON format')
           }
           resolve()
         }
         reader.readAsText(file)
       })
     },
-    [replaceDocument]
+    [replaceDocument, onImportSuccess]
   )
 
   const handlePluginImport = useCallback(
@@ -62,17 +65,17 @@ export function useImportHandlers({
 
           const success = await replaceDocument(restored)
           if (!success) {
-            alert(`Import failed: Could not save diagram`)
+            console.error(`Import failed: Could not save diagram`)
+          } else {
+            onImportSuccess?.()
           }
         } catch (err) {
           console.error(`Import failed for ${format}:`, err)
-          const message = err instanceof Error ? err.message : String(err)
-          alert(`Import failed: ${message}`)
         }
       }
       reader.readAsText(file)
     },
-    [replaceDocument]
+    [replaceDocument, onImportSuccess]
   )
 
   return {

@@ -1,4 +1,5 @@
-import { GraphDoc, TGraphDoc, TGraphEdge, DEFAULT_DOC } from './graphSchema'
+import { GraphDoc, TGraphDoc, TGraphEdge, TGraphEvent, DEFAULT_DOC } from './graphSchema'
+import { normalizeLegacyScopedNodeTypeStyles } from './nodeTypeStyles'
 
 /**
  * Shape of edges during migration (before validation)
@@ -36,6 +37,10 @@ export function migrateToDoc(raw: unknown): TGraphDoc {
           nodeTypes: DEFAULT_DOC.configuration?.nodeTypes,
         }
       }
+
+      const normalizedNodeTypes = normalizeLegacyScopedNodeTypeStyles(
+        parsed.configuration?.nodeTypes
+      )
       // Migrate old arrowDirection values to new terminology
       const migrationMap: Record<string, 'to-target' | 'to-source' | 'both'> = {
         forward: 'to-target',
@@ -57,6 +62,10 @@ export function migrateToDoc(raw: unknown): TGraphDoc {
       })
       return {
         ...parsed,
+        configuration: {
+          ...parsed.configuration,
+          nodeTypes: normalizedNodeTypes ?? parsed.configuration?.nodeTypes,
+        },
         snapshot: {
           ...parsed.snapshot,
           edges: migratedEdges,
@@ -107,6 +116,13 @@ export function migrateToDoc(raw: unknown): TGraphDoc {
     })
 
     const rawConfig = raw.configuration
+    const nodeTypes = (
+      isRecord(rawConfig) && Array.isArray(rawConfig.nodeTypes)
+        ? rawConfig.nodeTypes
+        : DEFAULT_DOC.configuration?.nodeTypes
+    ) as NonNullable<TGraphDoc['configuration']>['nodeTypes']
+    const normalizedNodeTypes = normalizeLegacyScopedNodeTypeStyles(nodeTypes)
+
     return {
       kind: 'orchestrator.graph',
       version: typeof raw.version === 'string' ? raw.version : '1.0.0',
@@ -116,14 +132,10 @@ export function migrateToDoc(raw: unknown): TGraphDoc {
         nodes: rawSnapshot.nodes as TGraphDoc['snapshot']['nodes'],
         edges: migratedEdges as TGraphDoc['snapshot']['edges'],
       },
-      events: Array.isArray(raw.events) ? raw.events : [],
+      events: Array.isArray(raw.events) ? (raw.events as unknown as TGraphEvent[]) : [],
       configuration: {
         ...(isRecord(rawConfig) ? rawConfig : {}),
-        nodeTypes: (isRecord(rawConfig) && Array.isArray(rawConfig.nodeTypes)
-          ? rawConfig.nodeTypes
-          : DEFAULT_DOC.configuration?.nodeTypes) as NonNullable<
-          TGraphDoc['configuration']
-        >['nodeTypes'],
+        nodeTypes: normalizedNodeTypes ?? nodeTypes,
       },
     }
   }
