@@ -7,13 +7,13 @@ import { Color } from 'three'
 // ============================================
 
 export const TRON_COLORS = {
-  // Primary Cyan/Neon (main character glow)
-  cyan: '#00eaff',
-  cyanBright: '#22ffe6',
+  // Primary Blue/Neon (main character glow) - purer blue, less green
+  cyan: '#00b4ff', // Purer blue-cyan
+  cyanBright: '#00c8ff', // Bright blue
 
   // Blue (grid, secondary lights)
-  blue: '#0091fa',
-  blueDark: '#0024c7',
+  blue: '#0088ff', // Deep neon blue
+  blueDark: '#0044cc',
 
   // Purple (horizon, accents)
   purple: '#a37cff',
@@ -97,9 +97,9 @@ export type TronColorMode = 'safe' | 'alert' | 'danger'
 
 export const TRON_MODE_COLORS = {
   safe: {
-    primary: TRON_COLORS.cyan,
-    secondary: TRON_COLORS.blue,
-    glow: TRON_COLORS.cyanBright,
+    primary: TRON_COLORS.cyan, // Bright cyan for grid - maximum visibility
+    secondary: TRON_COLORS.blue, // Deep neon blue for accents
+    glow: TRON_COLORS.cyanBright, // Bright cyan glow for scanline
   },
   alert: {
     primary: TRON_COLORS.yellow,
@@ -115,9 +115,9 @@ export const TRON_MODE_COLORS = {
 
 export const TRON_MODE_THREE_COLORS = {
   safe: {
-    primary: TRON_THREE_COLORS.cyan,
-    secondary: TRON_THREE_COLORS.blue,
-    glow: TRON_THREE_COLORS.cyanBright,
+    primary: TRON_THREE_COLORS.cyan, // Bright cyan for grid - maximum visibility
+    secondary: TRON_THREE_COLORS.blue, // Deep neon blue for accents
+    glow: TRON_THREE_COLORS.cyanBright, // Bright cyan glow for scanline
   },
   alert: {
     primary: TRON_THREE_COLORS.yellow,

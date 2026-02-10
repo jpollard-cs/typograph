@@ -1,6 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 
-import { applyThemeToDOM, THEME_COLORS, getEffectiveTheme } from '../themeUtils'
+import {
+  applyThemeToDOM,
+  THEME_COLORS,
+  getEffectiveTheme,
+  resolveMermaidAppearanceConfig,
+} from '../themeUtils'
 
 import type { TTheme } from '../graphSchema'
 
@@ -149,21 +154,62 @@ describe('themeUtils', () => {
       // Check node-specific text colors (always dark for readability)
       expect(root.style.getPropertyValue('--node-ink')).toBe(colors.nodeInk)
       expect(root.style.getPropertyValue('--node-muted')).toBe(colors.nodeMuted)
+      expect(root.style.getPropertyValue('--default-node-bg')).toBe(colors.defaultNodeStyle.bgColor)
+      expect(root.style.getPropertyValue('--default-node-text')).toBe(
+        colors.defaultNodeStyle.textColor
+      )
+      expect(root.style.getPropertyValue('--default-node-border')).toBe(
+        colors.defaultNodeStyle.borderColor
+      )
+      expect(root.style.getPropertyValue('--remote-node-bg')).toBe(colors.remoteNodeStyle.bgColor)
+      expect(root.style.getPropertyValue('--remote-node-text')).toBe(
+        colors.remoteNodeStyle.textColor
+      )
+      expect(root.style.getPropertyValue('--remote-node-border')).toBe(
+        colors.remoteNodeStyle.borderColor
+      )
     })
 
     it('should ensure node text colors match node background for readability', () => {
-      // Most themes have light node backgrounds with dark text
-      const lightNodeThemes: TTheme[] = ['light', 'dark', 'neutral', 'pastel']
+      // Light-ish node themes use dark text.
+      const lightNodeThemes: TTheme[] = ['light', 'neutral', 'pastel']
       for (const theme of lightNodeThemes) {
         const colors = THEME_COLORS[theme]
         expect(colors.nodeInk).toBe('#202124') // Dark text on light nodes
         expect(colors.nodeMuted).toBe('#5f6368')
       }
 
-      // Blueprint uses dark node backgrounds with light text
+      // Dark and blueprint themes use light text on dark node backgrounds.
+      const darkColors = THEME_COLORS.dark
+      expect(darkColors.nodeInk).toBe('#e4e4e7')
+      expect(darkColors.nodeMuted).toBe('#a1a1aa')
+
       const blueprintColors = THEME_COLORS.blueprint
       expect(blueprintColors.nodeInk).toBe('#f8fafc') // Light text on dark nodes
-      expect(blueprintColors.nodeMuted).toBe('#cbd5e1') // Lighter muted for dark nodes
+      expect(blueprintColors.nodeMuted).toBe('#94a3b8')
+    })
+  })
+
+  describe('resolveMermaidAppearanceConfig', () => {
+    it('merges appearance overrides onto theme defaults', () => {
+      const config = resolveMermaidAppearanceConfig('blueprint', {
+        mermaidTheme: 'neutral',
+        mermaidThemeVariables: { actorBkg: '#123456' },
+      })
+
+      expect(config.theme).toBe('neutral')
+      expect(config.darkMode).toBe(true)
+      expect(config.themeVariables).toEqual({ actorBkg: '#123456' })
+    })
+
+    it('keeps flowchart and sequence card fills aligned across base themes', () => {
+      const baseThemes: TTheme[] = ['dark', 'neutral', 'blueprint', 'pastel', 'tron', 'tron-music']
+      for (const theme of baseThemes) {
+        const config = resolveMermaidAppearanceConfig(theme)
+        const vars = config.themeVariables || {}
+        expect(vars.mainBkg).toBe(vars.actorBkg)
+        expect(vars.mainBkg).toBe(vars.labelBoxBkgColor)
+      }
     })
   })
 })

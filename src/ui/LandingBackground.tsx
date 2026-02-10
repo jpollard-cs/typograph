@@ -1,12 +1,17 @@
-export function LandingBackground() {
+import { TronBackground } from './TronBackground'
+
+export function LandingBackground({ frequencyData }: { frequencyData?: Uint8Array | null }) {
   return (
     <div className="landing-background">
-      <div className="mesh-gradient">
-        <div className="blob blob-1"></div>
-        <div className="blob blob-2"></div>
-        <div className="blob blob-3"></div>
-        <div className="blob blob-4"></div>
-      </div>
+      <TronBackground
+        opacity={0.8}
+        particleCount={120}
+        connectionDistance={15}
+        showScanline={true}
+        showHorizonGlow={true}
+        className="landing-tron-bg"
+        frequencyData={frequencyData}
+      />
     </div>
   )
 }

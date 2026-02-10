@@ -439,4 +439,85 @@ describe('useGroupModeHandlers', () => {
     expect(result.current.groupMode).toBe(false)
     expect(result.current.groupModeNodes.size).toBe(0)
   })
+  it('should prevent double submission when handleConfirmGroup is called multiple times rapidly', () => {
+    const testNodes = [
+      { id: 'node1', type: 'box', position: { x: 0, y: 0 }, width: 200, height: 100 },
+      { id: 'node2', type: 'box', position: { x: 300, y: 0 }, width: 200, height: 100 },
+    ]
+    mockGetRFNodes.mockReturnValue(testNodes)
+
+    const { result } = renderHook(() =>
+      useGroupModeHandlers({
+        addNode: mockAddNode,
+        updateNode: mockUpdateNode,
+        getRFNodes: mockGetRFNodes,
+      })
+    )
+
+    act(() => {
+      result.current.handleToggleGroupMode()
+    })
+
+    act(() => {
+      result.current.handleGroupModeTap('node1')
+      result.current.handleGroupModeTap('node2')
+    })
+
+    // Simulate double click
+    act(() => {
+      result.current.handleConfirmGroup()
+      result.current.handleConfirmGroup()
+    })
+
+    // Should only be called once
+    expect(mockAddNode).toHaveBeenCalledTimes(1)
+  })
+
+  it('should allow creating a second group after the first one completes', async () => {
+    const testNodes = [
+      { id: 'node1', type: 'box', position: { x: 0, y: 0 }, width: 200, height: 100 },
+      { id: 'node2', type: 'box', position: { x: 300, y: 0 }, width: 200, height: 100 },
+    ]
+    mockGetRFNodes.mockReturnValue(testNodes)
+
+    const { result } = renderHook(() =>
+      useGroupModeHandlers({
+        addNode: mockAddNode,
+        updateNode: mockUpdateNode,
+        getRFNodes: mockGetRFNodes,
+      })
+    )
+
+    // Create Group 1
+    act(() => {
+      result.current.handleToggleGroupMode()
+    })
+    act(() => {
+      result.current.handleGroupModeTap('node1')
+      result.current.handleGroupModeTap('node2')
+    })
+    act(() => {
+      result.current.handleConfirmGroup()
+    })
+
+    expect(mockAddNode).toHaveBeenCalledTimes(1)
+    expect(result.current.groupMode).toBe(false)
+
+    // Wait for timeout (though useEffect handles lock reset immediately on groupMode change)
+    await new Promise((resolve) => setTimeout(resolve, 60))
+
+    // Create Group 2
+    act(() => {
+      result.current.handleToggleGroupMode()
+    })
+    act(() => {
+      result.current.handleGroupModeTap('node1')
+      result.current.handleGroupModeTap('node2')
+    })
+    act(() => {
+      result.current.handleConfirmGroup()
+    })
+
+    expect(mockAddNode).toHaveBeenCalledTimes(2)
+  })
 })

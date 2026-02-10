@@ -2,6 +2,7 @@ import { useCallback, useRef, useEffect, useState } from 'react'
 
 import { INPUT_DEBOUNCE_DELAY } from './constants'
 import { DescriptionEditor } from './DescriptionEditor'
+import { resolveNodeTypeStyle } from '../../../core/nodeTypeStyles'
 import { ColorPicker } from '../../components'
 
 import type { TGraphDoc, TGraphNode } from '../../../core/graphSchema'
@@ -42,6 +43,9 @@ export interface NodeEditorProps {
   onShowUpstream?: (nodeId: string) => void
   onShowDownstream?: (nodeId: string) => void
   onExitLineage?: () => void
+  onOpenDetails?: () => void
+  previewMode?: boolean
+  previewEditorSide?: 'left' | 'right'
 }
 
 /**
@@ -56,6 +60,9 @@ export function NodeEditor({
   onShowUpstream,
   onShowDownstream,
   onExitLineage,
+  onOpenDetails,
+  previewMode = false,
+  previewEditorSide = 'left',
 }: NodeEditorProps) {
   // Use ref to access current node.data without triggering callback recreation
   const nodeDataRef = useRef(node.data)
@@ -83,7 +90,7 @@ export function NodeEditor({
   }, [])
 
   const allTypes = doc.configuration?.nodeTypes || []
-  const typeDef = allTypes.find((t) => t.type === node.data.kind)
+  const resolvedTypeStyle = resolveNodeTypeStyle(allTypes, node.data.kind, doc.theme)
   const isReferencedGraphNode = Boolean(node.data.graphId)
 
   // Check if node has custom colors (not inherited from type)
@@ -93,8 +100,8 @@ export function NodeEditor({
   const hasCustomColors = hasCustomBg || hasCustomText
 
   // Use effective colors (which include fallback to type definition)
-  const bg = node.data.bgColor || typeDef?.style?.bgColor || '#ffffff'
-  const tc = node.data.textColor || typeDef?.style?.textColor || '#111111'
+  const bg = node.data.bgColor || resolvedTypeStyle?.bgColor || '#ffffff'
+  const tc = node.data.textColor || resolvedTypeStyle?.textColor || '#111111'
 
   const handleTypeChange = useCallback(
     (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -217,22 +224,26 @@ export function NodeEditor({
         <label>Type</label>
         {node.type === 'group' ? (
           <div className="readonly-field">Group</div>
-        ) : isReferencedGraphNode ? (
-          <>
-            <div className="readonly-field remote-graph-type">
-              <span>Remote Graph</span>
-              <span className="readonly-lock">Locked</span>
-            </div>
-            <div className="field-hint">Reference node type is managed automatically.</div>
-          </>
         ) : (
-          <select className="input-field" value={node.data.kind} onChange={handleTypeChange}>
-            {allTypes.map((t) => (
-              <option key={t.type} value={t.type}>
-                {t.label}
-              </option>
-            ))}
-          </select>
+          <>
+            <select
+              className="input-field"
+              value={node.data.kind ?? node.type}
+              onChange={handleTypeChange}
+            >
+              {allTypes.map((t) => (
+                <option key={t.type} value={t.type}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+            {isReferencedGraphNode && (
+              <div className="field-hint remote-reference-hint">
+                <span className="remote-reference-dot" />
+                Remote reference is active; type still controls semantic styling.
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -251,6 +262,9 @@ export function NodeEditor({
         value={node.data.description ?? ''}
         onChange={handleDescriptionChange}
         doc={doc}
+        onOpenDetails={onOpenDetails}
+        previewMode={previewMode}
+        previewEditorSide={previewEditorSide}
       />
 
       {/* Node/Header Colors */}
@@ -384,25 +398,23 @@ export function NodeEditor({
           color: var(--ink, #333);
           font-size: 14px;
         }
-        .remote-graph-type {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          border-color: #047857;
-          background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(5, 150, 105, 0.08));
-          color: #065f46;
-        }
-        .readonly-lock {
-          font-size: 11px;
-          font-weight: 700;
-          letter-spacing: 0.04em;
-          text-transform: uppercase;
-          color: #047857;
-        }
         .field-hint {
           margin-top: 6px;
           font-size: 11px;
           color: var(--text-muted, #666);
+        }
+        .remote-reference-hint {
+          color: #047857;
+          display: flex;
+          align-items: center;
+          gap: 6px;
+        }
+        .remote-reference-dot {
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background: #10b981;
+          flex-shrink: 0;
         }
         .custom-indicator {
           margin-left: 4px;

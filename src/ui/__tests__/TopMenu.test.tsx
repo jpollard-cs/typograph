@@ -269,4 +269,34 @@ describe('TopMenu', () => {
       expect(minimapLabelOff).not.toHaveClass('active')
     })
   })
+
+  describe('View Menu - Theme Plugins', () => {
+    it('should render theme options from registered theme plugins when provided', () => {
+      const themePlugins = [
+        {
+          id: 'dark' as const,
+          label: 'Dark',
+          description: 'Dark theme',
+          sortOrder: 20,
+        },
+        {
+          id: 'light' as const,
+          label: 'Light',
+          description: 'Light theme',
+          sortOrder: 10,
+        },
+      ]
+
+      render(<TopMenu {...defaultProps} themePlugins={themePlugins} />)
+
+      // Open View menu
+      fireEvent.mouseEnter(screen.getByText('View'))
+
+      const themeSelect = screen.getByDisplayValue('Light')
+      const options = Array.from(themeSelect.querySelectorAll('option')).map((opt) => opt.value)
+
+      // Sorted by sortOrder
+      expect(options).toEqual(['light', 'dark'])
+    })
+  })
 })

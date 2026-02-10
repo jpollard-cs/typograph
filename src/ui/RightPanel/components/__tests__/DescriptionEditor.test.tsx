@@ -196,4 +196,67 @@ Text outside
 
     vi.useRealTimers()
   })
+
+  it('renders split editor/preview layout in preview mode', () => {
+    const { container } = render(
+      <DescriptionEditor value="**Hello** preview" onChange={() => {}} doc={mockDoc} previewMode />
+    )
+
+    const splitContainer = container.querySelector('.description-preview-split')
+    expect(splitContainer).not.toBeNull()
+    expect(splitContainer).toHaveClass('editor-left')
+    expect(splitContainer?.firstElementChild).toHaveClass('description-pane-editor')
+    expect(splitContainer?.lastElementChild).toHaveClass('description-preview-pane')
+    expect(container.querySelector('.description-preview-pane')).not.toBeNull()
+    expect(screen.getByText('Hello')).toBeInTheDocument()
+  })
+
+  it('supports swapping editor side in preview mode', () => {
+    const { container } = render(
+      <DescriptionEditor
+        value="Preview side swap"
+        onChange={() => {}}
+        doc={mockDoc}
+        previewMode
+        previewEditorSide="right"
+      />
+    )
+
+    const splitContainer = container.querySelector('.description-preview-split')
+    expect(splitContainer).not.toBeNull()
+    expect(splitContainer).toHaveClass('editor-right')
+    expect(splitContainer?.firstElementChild).toHaveClass('description-preview-pane')
+    expect(splitContainer?.lastElementChild).toHaveClass('description-pane-editor')
+  })
+
+  it('synchronizes live preview scroll with editor scroll in preview mode', () => {
+    const longText = Array.from({ length: 200 }, (_, idx) => `Line ${idx + 1}`).join('\n')
+    const { container } = render(
+      <DescriptionEditor value={longText} onChange={() => {}} doc={mockDoc} previewMode />
+    )
+
+    const editorTextarea = container.querySelector(
+      '.description-preview-textarea'
+    ) as HTMLTextAreaElement
+    const previewPane = container.querySelector('.description-preview-pane') as HTMLDivElement
+
+    Object.defineProperty(editorTextarea, 'scrollHeight', { configurable: true, value: 2000 })
+    Object.defineProperty(editorTextarea, 'clientHeight', { configurable: true, value: 500 })
+    Object.defineProperty(editorTextarea, 'scrollTop', {
+      configurable: true,
+      writable: true,
+      value: 750,
+    })
+
+    Object.defineProperty(previewPane, 'scrollHeight', { configurable: true, value: 1000 })
+    Object.defineProperty(previewPane, 'clientHeight', { configurable: true, value: 250 })
+    Object.defineProperty(previewPane, 'scrollTop', {
+      configurable: true,
+      writable: true,
+      value: 0,
+    })
+
+    fireEvent.scroll(editorTextarea)
+    expect(previewPane.scrollTop).toBeCloseTo(375, 0)
+  })
 })

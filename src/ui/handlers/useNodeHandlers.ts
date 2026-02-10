@@ -20,7 +20,16 @@ export interface UseNodeHandlersOptions {
   }) => boolean
   removeNode: (nodeId: string) => void
   removeNodes: (nodeIds: string[]) => void
-  updateNode: (id: string, data: Record<string, unknown>) => void
+  updateNode: (
+    id: string,
+    patch: {
+      type?: string
+      label?: string
+      data?: unknown
+      position?: { x: number; y: number }
+      parentId?: string | null
+    }
+  ) => void
   addEdge: (sourceId: string, targetId: string) => void
   rfNodes: Node[]
 }

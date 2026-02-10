@@ -79,6 +79,25 @@
   text-shadow: 0 0 8px rgba(0, 234, 255, 0.4);
 }
 
+/* Node box - dark content background matching tron aesthetic */
+.tron-theme .node-box {
+  background: var(--tron-surface);
+  border: 1px solid rgba(0, 234, 255, 0.6);
+  color: #e2e8f0;
+}
+
+/* Node header styling */
+.tron-theme .node-box .node-header {
+  background: rgba(0, 234, 255, 0.1);
+  border-bottom-color: rgba(0, 234, 255, 0.3);
+}
+
+/* Node badges/icons */
+.tron-theme .node-box .badge {
+  background: rgba(0, 234, 255, 0.15);
+  color: var(--tron-cyan);
+}
+
 /* Handles (connection points) with enhanced glow */
 .tron-theme .react-flow__handle {
   background: var(--tron-cyan);
@@ -187,6 +206,34 @@
     0 0 48px rgba(208, 147, 255, 0.18);
 }
 
+/* Group nodes - ensure glow wraps corners properly */
+.tron-theme .react-flow__node-group {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+/* The actual inner group node gets the tron styling with consistent border radius */
+.tron-theme .react-flow__node-group > div {
+  background: var(--tron-surface);
+  border: 1px solid rgba(0, 234, 255, 0.6);
+  border-radius: 8px;
+  box-shadow:
+    0 0 8px rgba(0, 234, 255, 0.3),
+    0 0 16px rgba(0, 234, 255, 0.15),
+    0 0 24px rgba(0, 234, 255, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.tron-theme .react-flow__node-group.selected > div {
+  border-color: var(--tron-cyan-bright);
+  box-shadow:
+    0 0 16px rgba(34, 255, 230, 0.6),
+    0 0 32px rgba(34, 255, 230, 0.35),
+    0 0 48px rgba(34, 255, 230, 0.18),
+    0 0 64px rgba(34, 255, 230, 0.08);
+}
+
 /* ================================
    SCANLINE → NODE INTERACTION
    Glass Glow Sweep Effect
@@ -246,6 +293,7 @@
       0 0 32px rgba(0, 234, 255, 0.5),
       0 0 48px rgba(0, 234, 255, 0.25);
   }
+
   100% {
     box-shadow:
       0 0 8px rgba(0, 234, 255, 0.3),

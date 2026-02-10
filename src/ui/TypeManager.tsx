@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 
+import { resolveNodeTypeStyle } from '../core/nodeTypeStyles'
 import { MAX_QUICK_ACTION_TYPES, sanitizeQuickActionTypeIds } from './utils/quickActionTypes'
 
 import type { TGraphDoc } from '../core/graphSchema'
@@ -13,6 +14,7 @@ type Props = {
     label: string
     style: { bgColor: string; textColor: string }
     icon?: string
+    remoteIcon?: string
   }) => void
   onDeleteType: (typeId: string) => void
   onSetQuickActionTypes?: (typeIds: string[]) => void
@@ -29,6 +31,7 @@ export function TypeManager({
   const [bgColor, setBgColor] = useState('#ffffff')
   const [textColor, setTextColor] = useState('#000000')
   const [icon, setIcon] = useState('📦')
+  const [remoteIcon, setRemoteIcon] = useState('')
   const [editingType, setEditingType] = useState<string | null>(null)
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -49,6 +52,7 @@ export function TypeManager({
       label,
       style: { bgColor, textColor },
       icon,
+      remoteIcon: remoteIcon.trim() || undefined,
     })
     onClose()
   }
@@ -58,11 +62,13 @@ export function TypeManager({
     label: string
     style?: { bgColor?: string; textColor?: string; borderColor?: string }
     icon?: string
+    remoteIcon?: string
   }) => {
     setLabel(t.label)
     setBgColor(t.style?.bgColor || '#ffffff')
     setTextColor(t.style?.textColor || '#000000')
     setIcon(t.icon || '')
+    setRemoteIcon(t.remoteIcon || '')
     setEditingType(t.type)
   }
 
@@ -71,10 +77,11 @@ export function TypeManager({
     setBgColor('#ffffff')
     setTextColor('#000000')
     setIcon('📦')
+    setRemoteIcon('')
     setEditingType(null)
   }
 
-  const allTypes = doc.configuration?.nodeTypes || []
+  const allTypes = useMemo(() => doc.configuration?.nodeTypes || [], [doc.configuration?.nodeTypes])
   const defaultQuickActionTypeIds = useMemo(
     () => allTypes.slice(0, MAX_QUICK_ACTION_TYPES).map((typeDef) => typeDef.type),
     [allTypes]
@@ -270,14 +277,15 @@ export function TypeManager({
             <h4>Existing Types</h4>
             <div className="type-grid">
               {allTypes.map((t) => {
+                const effectiveStyle = resolveNodeTypeStyle(allTypes, t.type, doc.theme)
                 return (
                   <div
                     key={t.type}
                     className="type-card custom"
                     style={{
-                      backgroundColor: t.style?.bgColor,
-                      color: t.style?.textColor,
-                      border: `1px solid ${t.style?.borderColor || 'transparent'}`,
+                      backgroundColor: effectiveStyle?.bgColor || t.style?.bgColor,
+                      color: effectiveStyle?.textColor || t.style?.textColor,
+                      border: `1px solid ${effectiveStyle?.borderColor || t.style?.borderColor || 'transparent'}`,
                     }}
                     onClick={() => handleEdit(t)}
                   >
@@ -442,6 +450,21 @@ export function TypeManager({
                     </button>
                   ))}
                   {filteredIcons.length === 0 && <div className="no-icons">No icons found</div>}
+                </div>
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label>Remote Icon (Optional)</label>
+              <div className="icon-input-wrapper">
+                <input
+                  className="input-field"
+                  value={remoteIcon}
+                  onChange={(e) => setRemoteIcon(e.target.value)}
+                  placeholder="Optional icon for remote references of this type"
+                />
+                <div className="icon-preview">
+                  {remoteIcon?.startsWith('fa') ? <i className={remoteIcon} /> : remoteIcon || '↗'}
                 </div>
               </div>
             </div>

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 
 import { MenuToggle } from './components/MenuToggle'
 import { SettingSelect } from './components/SettingSelect'
@@ -11,7 +11,7 @@ import type {
   TLayoutDirection,
   TEdgeRouting,
 } from '../core/graphSchema'
-import type { IExportPlugin, IImportPlugin } from '../core/plugins/types'
+import type { IExportPlugin, IImportPlugin, IThemePlugin } from '../core/plugins/types'
 
 type Props = {
   onLayout: () => void
@@ -38,10 +38,13 @@ type Props = {
   importPlugins?: IImportPlugin[]
   onExport?: (format: string) => void
   onImport?: (format: string, file: File) => void
+  onExportPreferences?: () => void
+  onImportPreferences?: (file: File) => void
   onManageDocuments?: () => void
   onInsertGraph?: () => void
 
   // Theme and appearance
+  themePlugins?: IThemePlugin[]
   theme: TTheme
   onThemeChange: (theme: TTheme) => void
   background: TBackgroundPattern
@@ -62,9 +65,14 @@ type Props = {
   autoLayoutOnGroup?: boolean
   onAutoLayoutOnGroupChange?: (enabled: boolean) => void
 
+  // Debugging
+  onStressTest?: () => void
+
+  // View toggles
+  hideUnlinked?: boolean
+  onToggleHideUnlinked?: () => void
+
   // Filters
-  hideOrphans?: boolean
-  onToggleHideOrphans?: () => void
   filterText?: string
   onFilterChange?: (text: string) => void
 }
@@ -72,6 +80,7 @@ type Props = {
 export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) => void }) {
   const [activeMenu, setActiveMenu] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const preferencesFileInputRef = useRef<HTMLInputElement>(null)
   const importFileInputRefs = useRef<Record<string, HTMLInputElement | null>>({})
   const menuRef = useRef<HTMLDivElement>(null)
   const [isMobile, setIsMobile] = useState(false)
@@ -181,6 +190,28 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
       (!filter ? !quickTypes.includes(t) : true)
   )
 
+  const themeOptions: Array<{ id: TTheme; label: string }> = useMemo(() => {
+    if (props.themePlugins && props.themePlugins.length > 0) {
+      return [...props.themePlugins]
+        .sort(
+          (a, b) =>
+            (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER) ||
+            a.label.localeCompare(b.label)
+        )
+        .map((plugin) => ({ id: plugin.id, label: plugin.label }))
+    }
+
+    return [
+      { id: 'light', label: 'Light' },
+      { id: 'dark', label: 'Dark' },
+      { id: 'neutral', label: 'Neutral' },
+      { id: 'blueprint', label: 'Blueprint' },
+      { id: 'pastel', label: 'Pastel' },
+      { id: 'tron', label: '✨ Tron Glow' },
+      { id: 'tron-music', label: '☝🏻 that, but with music' },
+    ]
+  }, [props.themePlugins])
+
   return (
     <div className={`top-menu ${isMobile && activeMenu ? 'menu-open' : ''}`} ref={menuRef}>
       {/* Mobile overlay for tap-outside dismiss */}
@@ -264,6 +295,26 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 </button>
               )}
 
+              {(props.onExportPreferences || props.onImportPreferences) && (
+                <div className="separator" />
+              )}
+              {props.onExportPreferences && (
+                <button onClick={() => handleMenuItemClick(() => props.onExportPreferences?.())}>
+                  Export Preferences...
+                </button>
+              )}
+              {props.onImportPreferences && (
+                <button
+                  onClick={() =>
+                    handleMenuItemClick(() => {
+                      preferencesFileInputRef.current?.click()
+                    })
+                  }
+                >
+                  Import Preferences...
+                </button>
+              )}
+
               <button
                 onClick={() => handleMenuItemClick(props.onPurge)}
                 className="danger"
@@ -271,6 +322,16 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
               >
                 Clear All
               </button>
+
+              {props.onStressTest && (
+                <button
+                  onClick={() => handleMenuItemClick(props.onStressTest!)}
+                  className="warning"
+                  style={{ marginTop: 8, borderTop: '1px solid #eee' }}
+                >
+                  ⚡ Stress Test (1k Nodes)
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -355,16 +416,19 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 />
               </div>
 
-              {/* Hide Orphans Toggle */}
-              <div style={{ padding: '4px 8px' }}>
-                <MenuToggle
-                  id="toggle-orphans"
-                  label="Hide Orphans"
-                  icon={<i className="fa-solid fa-filter" />}
-                  value={props.hideOrphans || false}
-                  onChange={(_) => handleMenuItemClick(() => props.onToggleHideOrphans?.())}
-                />
-              </div>
+              {/* Hide Unlinked Nodes Toggle */}
+              {props.onToggleHideUnlinked && (
+                <div style={{ padding: '4px 8px' }}>
+                  <MenuToggle
+                    id="toggle-hide-unlinked"
+                    label="Hide Unlinked Nodes"
+                    icon={<i className="fa-solid fa-eye-slash" />}
+                    value={props.hideUnlinked ?? false}
+                    onChange={(_) => handleMenuItemClick(() => props.onToggleHideUnlinked!())}
+                    variant="prominent"
+                  />
+                </div>
+              )}
 
               <div className="separator" />
 
@@ -410,12 +474,11 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                   onChange={(e) => props.onThemeChange(e.target.value as TTheme)}
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <option value="light">Light</option>
-                  <option value="dark">Dark</option>
-                  <option value="neutral">Neutral</option>
-                  <option value="blueprint">Blueprint</option>
-                  <option value="pastel">Pastel</option>
-                  <option value="tron">✨ Tron Glow</option>
+                  {themeOptions.map((themeOption) => (
+                    <option key={themeOption.id} value={themeOption.id}>
+                      {themeOption.label}
+                    </option>
+                  ))}
                 </SettingSelect>
               </div>
 
@@ -617,6 +680,21 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
           }
         }}
       />
+
+      {props.onImportPreferences && (
+        <input
+          type="file"
+          ref={preferencesFileInputRef}
+          style={{ display: 'none' }}
+          accept=".json"
+          onChange={(e) => {
+            if (e.target.files?.[0]) {
+              props.onImportPreferences?.(e.target.files[0])
+              e.target.value = ''
+            }
+          }}
+        />
+      )}
 
       {/* Persistent File Inputs for Plugins */}
       {props.importPlugins?.map((plugin) => (

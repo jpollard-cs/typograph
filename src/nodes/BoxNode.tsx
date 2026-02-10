@@ -30,6 +30,7 @@ interface NodeTypeDef {
   type: string
   label: string
   icon?: string
+  remoteIcon?: string
 }
 
 type Props = {
@@ -39,6 +40,11 @@ type Props = {
     description?: string
     bgColor?: string
     textColor?: string
+    borderColor?: string
+    renderBgColor?: string
+    renderTextColor?: string
+    renderMutedColor?: string
+    renderBorderColor?: string
     addNeighbor?: (kind: string, fromId: string, side: 'left' | 'right' | 'top' | 'bottom') => void
     onDeleteNode?: (nodeId: string) => void
     onAddReferencedNeighbor?: (nodeId: string) => void
@@ -48,11 +54,12 @@ type Props = {
     linkMode?: boolean
     isLinkModeFirstNode?: boolean
     id?: string
-    availableTypes?: Array<{ type: string; label: string; icon?: string }>
+    availableTypes?: Array<{ type: string; label: string; icon?: string; remoteIcon?: string }>
     quickActionTypeIds?: string[]
     onOpenDetails?: (id: string) => void
     mermaidTheme?: TMermaidTheme
     mermaidThemeVariables?: Record<string, string>
+    mermaidDarkMode?: boolean
     expanded?: boolean
     onToggleExpand?: (id: string, expanded: boolean) => void
     isGroupSelected?: boolean
@@ -62,6 +69,7 @@ type Props = {
       onExit?: () => void
     } | null
     graphId?: string
+    remoteIndicatorIcon?: string
   }
   selected?: boolean
   id: string
@@ -103,6 +111,12 @@ const badgeFor = (kind: string, types: NodeTypeDef[]) => {
   }
 }
 
+const iconGlyph = (icon: string | undefined, fallback: string) => {
+  if (!icon) return fallback
+  if (icon.startsWith('fa')) return <i className={icon} />
+  return icon
+}
+
 export const BoxNode = memo(({ data, selected, id }: Props) => {
   // Use ReactFlow's store to get selection count without causing re-renders of all nodes
   const selectionCount = useStore(selectionCountSelector)
@@ -112,17 +126,26 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   // Tron scanline interaction
   const scanState = useNodeScanState(id)
 
-  // Handle 'THEME_DEFAULT' or undefined by letting CSS class handle the background
-  const useCustomBg = data.bgColor && data.bgColor !== 'THEME_DEFAULT'
-  const bg = useCustomBg ? data.bgColor : undefined
+  // `render*` colors are contrast-safe runtime values from useGraphSync.
+  // Fall back to raw per-node overrides for compatibility.
+  const resolvedBgColor =
+    data.renderBgColor ||
+    (data.bgColor && data.bgColor !== 'THEME_DEFAULT' ? data.bgColor : undefined)
+  const resolvedTextColor =
+    data.renderTextColor ||
+    (data.textColor && data.textColor !== 'THEME_DEFAULT' ? data.textColor : undefined)
+  const resolvedBorderColor = data.renderBorderColor || data.borderColor
 
-  // Only apply custom text color if user has explicitly set one AND it's not default
-  // Otherwise, let CSS handle it with --node-ink for proper contrast
-  const hasCustomTextColor = !!data.textColor && data.textColor !== 'THEME_DEFAULT'
   const style: React.CSSProperties = {
-    ...(useCustomBg ? { background: bg } : {}),
-    // If user set a custom color, apply it to the whole node
-    ...(hasCustomTextColor ? { color: data.textColor } : {}),
+    ...(resolvedBgColor ? { background: resolvedBgColor } : {}),
+    ...(resolvedTextColor
+      ? {
+          color: resolvedTextColor,
+          ['--node-ink' as string]: resolvedTextColor,
+        }
+      : {}),
+    ...(data.renderMutedColor ? { ['--node-muted' as string]: data.renderMutedColor } : {}),
+    ...(resolvedBorderColor ? { borderColor: resolvedBorderColor } : {}),
     // Apply scan progress as CSS variable for glass sweep effect
     ...(scanState.isScanning
       ? { ['--scan-progress' as string]: scanState.progress.toFixed(3) }
@@ -269,6 +292,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
               onClick={(e) => e.stopPropagation()}
               theme={data.mermaidTheme}
               themeVariables={data.mermaidThemeVariables}
+              darkMode={data.mermaidDarkMode}
             />
           )
         }
@@ -280,12 +304,12 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
         )
       },
     }),
-    [selected, expanded, data.mermaidTheme, data.mermaidThemeVariables]
+    [selected, expanded, data.mermaidTheme, data.mermaidThemeVariables, data.mermaidDarkMode]
   )
 
   return (
     <div
-      className={`node-box kind-${data.kind} ${expanded ? 'expanded' : ''} ${isLongPressing ? 'long-pressing' : ''} ${data.isLinkModeFirstNode ? 'link-mode-first-node' : ''} ${selected || data.isGroupSelected ? nodeStyles['group-selected'] : ''} ${scanState.isScanning ? 'scanning' : ''} ${scanState.wasScanned ? 'scan-detected' : ''}`}
+      className={`node-box kind-${data.kind} ${data.graphId ? 'node-remote' : ''} ${expanded ? 'expanded' : ''} ${isLongPressing ? 'long-pressing' : ''} ${data.isLinkModeFirstNode ? 'link-mode-first-node' : ''} ${selected || data.isGroupSelected ? nodeStyles['group-selected'] : ''} ${scanState.isScanning ? 'scanning' : ''} ${scanState.wasScanned ? 'scan-detected' : ''}`}
       style={style}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
@@ -497,6 +521,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
                     onClick={(e) => e.stopPropagation()}
                     theme={data.mermaidTheme}
                     themeVariables={data.mermaidThemeVariables}
+                    darkMode={data.mermaidDarkMode}
                   />
                 )
               }
@@ -578,7 +603,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
       {/* Graph Reference Badge */}
       {data.graphId && (
         <div className={nodeStyles['graph-ref-badge']} title="Linked Graph (Double click to open)">
-          <i className="fa-solid fa-diagram-project" />
+          {iconGlyph(data.remoteIndicatorIcon, '↗')}
         </div>
       )}
     </div>

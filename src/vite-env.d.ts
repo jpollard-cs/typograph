@@ -6,6 +6,11 @@ interface ImportMetaEnv {
    * Set to 'true' for GitHub Pages and demo builds
    */
   readonly VITE_ENABLE_DEMO_PLUGINS?: string
+  /**
+   * Seed typograph-main with the architecture demo by default.
+   * URL `?demo=off` still forces empty/default behavior.
+   */
+  readonly VITE_ENABLE_DEMO_SEED?: string
 }
 
 // eslint-disable-next-line unused-imports/no-unused-vars

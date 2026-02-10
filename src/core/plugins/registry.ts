@@ -1,4 +1,10 @@
-import type { IExportPlugin, IImportPlugin, INodeActionPlugin, ICodeGeneratorPlugin } from './types'
+import type {
+  IExportPlugin,
+  IImportPlugin,
+  INodeActionPlugin,
+  ICodeGeneratorPlugin,
+  IThemePlugin,
+} from './types'
 
 /**
  * Central registry for all plugins
@@ -8,6 +14,7 @@ export class PluginRegistry {
   private importPlugins: Map<string, IImportPlugin> = new Map()
   private nodeActionPlugins: Map<string, INodeActionPlugin> = new Map()
   private codeGeneratorPlugins: Map<string, ICodeGeneratorPlugin> = new Map()
+  private themePlugins: Map<string, IThemePlugin> = new Map()
 
   /**
    * Register an export plugin
@@ -50,6 +57,16 @@ export class PluginRegistry {
   }
 
   /**
+   * Register a theme plugin
+   */
+  registerThemePlugin(plugin: IThemePlugin): void {
+    if (this.themePlugins.has(plugin.id)) {
+      console.warn(`Theme plugin '${plugin.id}' already registered. Overwriting.`)
+    }
+    this.themePlugins.set(plugin.id, plugin)
+  }
+
+  /**
    * Get an export plugin by format
    */
   getExportPlugin(format: string): IExportPlugin | undefined {
@@ -78,6 +95,13 @@ export class PluginRegistry {
   }
 
   /**
+   * Get a theme plugin by id
+   */
+  getThemePlugin(id: string): IThemePlugin | undefined {
+    return this.themePlugins.get(id)
+  }
+
+  /**
    * Get all registered export plugins
    */
   getAllExportPlugins(): IExportPlugin[] {
@@ -103,6 +127,13 @@ export class PluginRegistry {
    */
   getAllCodeGeneratorPlugins(): ICodeGeneratorPlugin[] {
     return Array.from(this.codeGeneratorPlugins.values())
+  }
+
+  /**
+   * Get all registered theme plugins
+   */
+  getAllThemePlugins(): IThemePlugin[] {
+    return Array.from(this.themePlugins.values())
   }
 
   /**

@@ -19,6 +19,7 @@ const baseNode: TGraphNode = {
 
 // Minimal mock doc
 const mockDoc: any = {
+  theme: 'light',
   configuration: {
     nodeTypes: [
       { type: 'service', label: 'Service' },
@@ -148,7 +149,7 @@ describe('NodeEditor', () => {
     expect(screen.getByRole('button', { name: 'Open Referenced Graph' })).toBeInTheDocument()
   })
 
-  it('shows remote graph type as locked for referenced nodes', () => {
+  it('keeps type editable for referenced nodes and shows remote hint', () => {
     const remoteRefNode: TGraphNode = {
       ...baseNode,
       data: {
@@ -159,9 +160,20 @@ describe('NodeEditor', () => {
 
     renderEditor(remoteRefNode)
 
-    expect(screen.getByText('Remote Graph')).toBeInTheDocument()
-    expect(screen.getByText('Locked')).toBeInTheDocument()
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    expect(screen.getByText(/Remote reference is active/i)).toBeInTheDocument()
+    const typeSelect = screen.getByRole('combobox')
+    expect(typeSelect).toHaveValue('service')
+
+    fireEvent.change(typeSelect, { target: { value: 'group' } })
+    expect(mockOnChange).toHaveBeenCalledWith(
+      'node-1',
+      expect.objectContaining({
+        type: 'group',
+        data: expect.objectContaining({
+          kind: 'group',
+        }),
+      })
+    )
   })
 
   it('navigates to referenced graph when open button is clicked', () => {
@@ -179,5 +191,33 @@ describe('NodeEditor', () => {
 
     expect(assignSpy).toHaveBeenCalledTimes(1)
     expect(assignSpy).toHaveBeenCalledWith(expect.stringContaining('doc=remote-doc-42'))
+  })
+
+  it('uses theme override colors from node type styles', () => {
+    const themedDoc = {
+      ...mockDoc,
+      theme: 'dark',
+      configuration: {
+        nodeTypes: [
+          {
+            type: 'service',
+            label: 'Service',
+            style: { bgColor: '#ffffff', textColor: '#111111' },
+            themeStyles: {
+              dark: { bgColor: '#111827', textColor: '#f9fafb' },
+            },
+          },
+          { type: 'group', label: 'Group' },
+        ],
+      },
+    }
+
+    const { container } = render(
+      <NodeEditor node={baseNode} onChange={mockOnChange} doc={themedDoc} />
+    )
+    const colorInputs = Array.from(container.querySelectorAll('input[type="color"]'))
+
+    expect((colorInputs[0] as HTMLInputElement).value).toBe('#111827')
+    expect((colorInputs[1] as HTMLInputElement).value).toBe('#f9fafb')
   })
 })

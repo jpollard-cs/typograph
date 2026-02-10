@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo, memo } from 'react'
 import { createPortal } from 'react-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
 import { MermaidDiagram } from './MermaidDiagram'
+import Prism from './utils/prism-setup'
 
 import type { TMermaidTheme } from '../core/graphSchema'
 
@@ -13,11 +14,13 @@ type Props = {
   onClose: () => void
   mermaidTheme?: TMermaidTheme
   mermaidThemeVariables?: Record<string, string>
+  mermaidDarkMode?: boolean
 }
 
 const createMarkdownComponents = (
   mermaidTheme: TMermaidTheme = 'default',
-  mermaidThemeVariables?: Record<string, string>
+  mermaidThemeVariables?: Record<string, string>,
+  mermaidDarkMode?: boolean
 ) => ({
   code({
     node: _node,
@@ -30,7 +33,8 @@ const createMarkdownComponents = (
     unknown
   >) {
     const match = /language-(\w+)/.exec(className || '')
-    const isMermaid = match && match[1] === 'mermaid'
+    const lang = match ? match[1] : ''
+    const isMermaid = lang === 'mermaid'
 
     if (!inline && isMermaid) {
       return (
@@ -39,8 +43,22 @@ const createMarkdownComponents = (
           code={String(children).replace(/\n$/, '')}
           theme={mermaidTheme}
           themeVariables={mermaidThemeVariables}
+          darkMode={mermaidDarkMode}
+          className="mermaid-modal-preview"
         />
       )
+    }
+
+    // Syntax Highlighting for other languages
+    if (!inline && match && Prism.languages[lang]) {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-base-to-string
+        const codeString = String(children).replace(/\n$/, '')
+        const html = Prism.highlight(codeString, Prism.languages[lang], lang)
+        return <code className={className} dangerouslySetInnerHTML={{ __html: html }} {...props} />
+      } catch (e) {
+        console.warn('Highlight error:', e)
+      }
     }
 
     return (
@@ -51,12 +69,13 @@ const createMarkdownComponents = (
   },
 })
 
-export function NodeDetailsModal({
+export const NodeDetailsModal = memo(function NodeDetailsModal({
   content,
   title,
   onClose,
   mermaidTheme = 'default',
   mermaidThemeVariables,
+  mermaidDarkMode,
 }: Props) {
   const [isMaximized, setIsMaximized] = useState(false)
 
@@ -68,6 +87,12 @@ export function NodeDetailsModal({
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [onClose])
+
+  // Memoize markdown components to prevent re-mounting on every render
+  const markdownComponents = useMemo(
+    () => createMarkdownComponents(mermaidTheme, mermaidThemeVariables, mermaidDarkMode),
+    [mermaidTheme, mermaidThemeVariables, mermaidDarkMode]
+  )
 
   // Use portal to render at document root for proper z-index
   return createPortal(
@@ -93,10 +118,7 @@ export function NodeDetailsModal({
           </div>
         </div>
         <div className="modal-body markdown-body">
-          <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
-            components={createMarkdownComponents(mermaidTheme, mermaidThemeVariables) as any}
-          >
+          <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents as any}>
             {content}
           </ReactMarkdown>
         </div>
@@ -123,15 +145,15 @@ export function NodeDetailsModal({
                     background: #f5f5f5;
                     color: #333;
                 }
-                @media (max-width: 768px) {
-                    .icon-btn {
-                        width: 44px;
-                        height: 44px;
-                        font-size: 16px;
+                    @media (max-width: 768px) {
+                        .icon-btn {
+                            width: 44px;
+                            height: 44px;
+                            font-size: 16px;
+                        }
                     }
-                }
             `}</style>
     </div>,
     document.body
   )
-}
+})

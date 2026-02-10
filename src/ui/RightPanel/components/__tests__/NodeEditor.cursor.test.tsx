@@ -11,6 +11,7 @@ vi.mock('../constants', () => ({
 }))
 
 const mockDoc: any = {
+  theme: 'light',
   configuration: {
     nodeTypes: [
       { type: 'service', label: 'Service', style: { bgColor: '#fff', textColor: '#000' } },

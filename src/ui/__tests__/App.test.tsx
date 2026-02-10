@@ -74,9 +74,9 @@ describe('App Integration', () => {
   it('starts with default document', async () => {
     render(<App />)
     await waitForLoad()
-    // Check for title input in RightPanel - now loads demo doc
+    // Check for title input in RightPanel (baseline default seed)
     const titleInput = screen.getByPlaceholderText('Untitled Diagram')
-    expect(titleInput).toHaveValue('AI Agent Orchestration Demo')
+    expect(titleInput).toHaveValue('Untitled Diagram')
   })
 
   // TODO: Fix this test - mock timing issues with node addition tracking

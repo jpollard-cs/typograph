@@ -48,7 +48,9 @@ describe('LocalStorageAdapter', () => {
     it('returns parsed preferences when stored', async () => {
       const prefs: UserPreferences = {
         showMinimap: false,
+        hideUnlinked: false,
         theme: 'dark',
+        documentPreviewEditorSide: 'left',
         layoutDefaults: { layered: { direction: 'DOWN' } },
       }
       mockStorage['diagram-manager.preferences'] = JSON.stringify(prefs)
@@ -126,7 +128,9 @@ describe('LocalStorageAdapter', () => {
     it('persists preferences to localStorage', async () => {
       const prefs: UserPreferences = {
         showMinimap: false,
+        hideUnlinked: false,
         theme: 'light',
+        documentPreviewEditorSide: 'left',
         layoutDefaults: {},
       }
 

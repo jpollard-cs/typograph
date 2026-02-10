@@ -6,14 +6,21 @@ import '@xyflow/react/dist/style.css'
 // New Domain Imports
 import { GroupModeBanner, LinkModeBanner, PostGroupBanner } from './banners'
 import { GraphCanvas } from './GraphCanvas'
+import { STRESS_TEST_ENABLED } from '../../core/config'
 import { TGraphDoc } from '../../core/graphSchema'
 import { cryptoRandomId } from '../../core/history'
 import { pluginRegistry } from '../../core/plugins'
-import { applyThemeToDOM, getEffectiveTheme } from '../../core/themeUtils'
+import {
+  applyThemeToDOM,
+  getEffectiveTheme,
+  resolveMermaidAppearanceConfig,
+} from '../../core/themeUtils'
 import { useUserPreferences, useUpdatePreferences } from '../../hooks/useUserPreferences'
 import { documentRegistry } from '../../modules/diagram/application/services/DocumentRegistryService'
 import { Node as DomainNode } from '../../modules/diagram/domain/models/Node'
+import { preferencesService } from '../../services/preferences'
 import { AppNode, AppEdge } from '../../types/reactflow'
+import { FPSMonitor } from '../components/FPSMonitor'
 import { DocumentManagerModal } from '../DocumentManagerModal'
 import { EventLogViewer } from '../EventLogViewer'
 import { useDragGrouping } from '../handlers/useDragGrouping'
@@ -28,11 +35,13 @@ import { useGraphDocument } from '../hooks/useGraphDocument'
 import { useGraphSync } from '../hooks/useGraphSync'
 import { useGroupAutoResize } from '../hooks/useGroupAutoResize'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
+import { useStressTest } from '../hooks/useStressTest'
 import { MobileControlBar } from '../MobileControlBar'
 import { NodeDetailsModal } from '../NodeDetailsModal'
 import { QuickActionsFab } from '../QuickActionsFab'
 import { DesktopPanelMode, RightPanel } from '../RightPanel'
 import { TopMenu } from '../TopMenu'
+import { TronAudioControls } from '../TronAudioControls'
 import { TronBackground } from '../TronBackground'
 import { isDAG } from '../utils/lineageUtils'
 import { findConnectedNodePosition, findOpenPositionNearPoint } from '../utils/nodePlacement'
@@ -57,6 +66,8 @@ export function Shell() {
     redo,
     jumpTo,
     updateNode,
+    batchUpdateNodes,
+    createGroupWithChildren,
     updateTitle,
     updateConfiguration,
     updateTheme,
@@ -67,6 +78,9 @@ export function Shell() {
     // isSaving, // Unused
     isLoading,
   } = useGraphDocument()
+
+  // Stress Test Hook
+  const { generateStressTestGraph } = useStressTest(replaceDocument)
 
   // User preferences from consolidated storage
   const userPrefs = useUserPreferences()
@@ -93,6 +107,9 @@ export function Shell() {
   // Note: isTopMenuOpen is currently always false but used by QuickActionsFab's hidden prop
   // TODO: Wire this to actual TopMenu open state if needed in future
   const isTopMenuOpen = false
+
+  // Audio frequency data from TronAudioControls
+  const [frequencyData, setFrequencyData] = useState<Uint8Array | null>(null)
 
   // Lineage mode state - for viewing node ancestry/descendants
   const [lineageMode, setLineageMode] = useState<{
@@ -173,7 +190,6 @@ export function Shell() {
   }, [])
 
   // Filter State
-  const [hideOrphans, setHideOrphans] = useState(false)
   const [filterText, setFilterText] = useState('')
 
   // Compute visible nodes based on filters
@@ -181,21 +197,9 @@ export function Shell() {
     if (!doc) return { nodes: [], nodeIds: new Set<string>() }
 
     const nodeIds = new Set<string>()
-    const edgeNodeIds = new Set<string>()
-
-    // If hiding orphans, identify nodes with edges
-    if (hideOrphans) {
-      doc.edges.forEach((e) => {
-        edgeNodeIds.add(String(e.source))
-        edgeNodeIds.add(String(e.target))
-      })
-    }
 
     const filtered = doc.nodes.filter((n) => {
-      // 1. Orphan check
-      if (hideOrphans && !edgeNodeIds.has(String(n.id))) return false
-
-      // 2. Search check
+      // Search check
       if (filterText) {
         const term = filterText.toLowerCase()
         const matchLabel = n.label.toLowerCase().includes(term)
@@ -211,7 +215,6 @@ export function Shell() {
     // Debug filtering
     if (doc.nodes.length > 0 && filtered.length === 0) {
       console.warn('Filtering hidden all nodes!', {
-        hideOrphans,
         filterText,
         total: doc.nodes.length,
       })
@@ -219,14 +222,12 @@ export function Shell() {
       console.log('Visible nodes calculated:', {
         total: doc.nodes.length,
         visible: filtered.length,
-        hideOrphans,
         filterText,
       })
     }
 
     return { nodes: filtered, nodeIds }
-  }, [doc, version, hideOrphans, filterText])
-
+  }, [doc, version, filterText])
   const { handleLayout } = useLayoutHandlers({
     doc,
     applyLayout,
@@ -268,6 +269,30 @@ export function Shell() {
     },
   })
 
+  const handleExportPreferences = useCallback(() => {
+    const serialized = preferencesService.exportToJson()
+    const blob = new Blob([serialized], { type: 'application/json' })
+    const href = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = href
+    anchor.download = `typograph-preferences-${new Date().toISOString().slice(0, 10)}.json`
+    document.body.appendChild(anchor)
+    anchor.click()
+    document.body.removeChild(anchor)
+    URL.revokeObjectURL(href)
+  }, [])
+
+  const handleImportPreferences = useCallback(async (file: File) => {
+    try {
+      const serialized = await file.text()
+      await preferencesService.importFromJson(serialized)
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Unable to import preferences from this file.'
+      window.alert(message)
+    }
+  }, [])
+
   const { handleThemeChange, handleBackgroundChange } = useThemeHandlers({
     doc,
     updateTheme,
@@ -307,6 +332,8 @@ export function Shell() {
   } = useGroupModeHandlers({
     addNode,
     updateNode,
+    batchUpdateNodes,
+    createGroupWithChildren,
     getRFNodes: () => rfNodes,
     onGroupCreated: () => {
       // Check if auto-layout is enabled
@@ -380,12 +407,10 @@ export function Shell() {
   const combinedOnNodeDrag = useCallback(
     (event: React.MouseEvent, node: AppNode, nodes: AppNode[]) => {
       const allowResize = onDragGroupingDrag(event, node, nodes)
-      // Only auto-resize if node is initialized (allowResize !== undefined)
-      // If allowResize is false (detaching), we STILL call auto-resize to allow the group
-      // to "shrink back" (ignore the escaping node).
-      if (allowResize !== undefined) {
-        onAutoResizeDrag(event, node, nodes, allowResize === false)
-      }
+      // Always auto-resize. The hook handles parentId checks.
+      // If allowResize is explicitly false, it means we are escaping, so we pass that flag.
+      const isEscaping = allowResize === false
+      onAutoResizeDrag(event, node, nodes, isEscaping)
     },
     [onDragGroupingDrag, onAutoResizeDrag]
   )
@@ -424,6 +449,7 @@ export function Shell() {
       label: string
       style: { bgColor: string; textColor: string }
       icon?: string
+      remoteIcon?: string
     }) => {
       const currentTypes = doc?.configuration?.nodeTypes || []
       const exists = currentTypes.find((ct) => ct.type === t.type)
@@ -506,6 +532,7 @@ export function Shell() {
     dragLeavingGroupId,
     lineageMode,
     onExitLineageMode: handleExitLineageMode,
+    hideUnlinked: userPrefs.hideUnlinked,
   })
 
   // --- Render ---
@@ -616,6 +643,7 @@ export function Shell() {
       setLinkModeFirstNode,
     ]
   )
+  // ...
 
   // Handle inserting a graph reference
   const handleInsertGraphRef = useCallback(
@@ -733,10 +761,24 @@ export function Shell() {
     [addNode, addEdge, getIntersectingNodes, rfNodes, screenToFlowPosition]
   )
 
+  const mermaidAppearanceConfig = useMemo(
+    () =>
+      resolveMermaidAppearanceConfig(doc?.theme || 'light', {
+        mermaidTheme: doc?.configuration?.appearance?.mermaidTheme,
+        mermaidThemeVariables: doc?.configuration?.appearance?.mermaidThemeVariables,
+      }),
+    [
+      doc?.theme,
+      doc?.configuration?.appearance?.mermaidTheme,
+      doc?.configuration?.appearance?.mermaidThemeVariables,
+    ]
+  )
+
   if (!doc || isLoading) return <div className="loading">Loading Diagram...</div>
 
   return (
     <div className="app">
+      <FPSMonitor />
       {/* Recovery Alert omitted for now - repo handles it */}
 
       {activeNodeDetails && (
@@ -744,8 +786,9 @@ export function Shell() {
           title={activeNodeDetails.label}
           content={activeNodeDetails.data.description || '*No description provided*'}
           onClose={() => setActiveNodeDetails(null)}
-          mermaidTheme={doc?.configuration?.appearance?.mermaidTheme || 'default'}
-          mermaidThemeVariables={doc?.configuration?.appearance?.mermaidThemeVariables}
+          mermaidTheme={mermaidAppearanceConfig.theme}
+          mermaidThemeVariables={mermaidAppearanceConfig.themeVariables}
+          mermaidDarkMode={mermaidAppearanceConfig.darkMode}
         />
       )}
 
@@ -771,15 +814,16 @@ export function Shell() {
           availableTypes={doc.configuration?.nodeTypes || []}
           exportPlugins={pluginRegistry.getAllExportPlugins()}
           importPlugins={pluginRegistry.getAllImportPlugins()}
+          themePlugins={pluginRegistry.getAllThemePlugins()}
           onExport={(format) => void handlePluginExport(format)}
           onImport={(format, file) => void handlePluginImport(format, file)}
+          onExportPreferences={handleExportPreferences}
+          onImportPreferences={(file) => void handleImportPreferences(file)}
           theme={doc.theme}
           onThemeChange={handleThemeChange}
           background={doc.configuration?.appearance?.background || 'dots'}
           onBackgroundChange={handleBackgroundChange}
           // Filter Props
-          hideOrphans={hideOrphans}
-          onToggleHideOrphans={() => setHideOrphans(!hideOrphans)}
           filterText={filterText}
           onFilterChange={setFilterText}
           // Mermaid theme is now synced with global theme
@@ -795,6 +839,10 @@ export function Shell() {
           onLayerSpacingChange={(s) => handleConfigChange('layerSpacing', s)}
           autoLayoutOnGroup={doc.configuration?.layout?.autoLayoutOnGroup || false}
           onAutoLayoutOnGroupChange={(e) => handleConfigChange('autoLayoutOnGroup', e)}
+          onStressTest={STRESS_TEST_ENABLED ? () => void generateStressTestGraph(1000) : undefined}
+          nodeCount={doc.nodes.length}
+          hideUnlinked={userPrefs.hideUnlinked}
+          onToggleHideUnlinked={() => updatePrefs({ hideUnlinked: !userPrefs.hideUnlinked })}
           onManageDocuments={() => setShowDocManager(true)}
           onInsertGraph={() => setShowDocPicker(true)}
         />
@@ -836,13 +884,22 @@ export function Shell() {
           />
         )}
 
-        <div className={`canvas-container ${doc.theme === 'tron' ? 'tron-theme' : ''}`}>
-          {doc.theme === 'tron' && (
+        <div
+          className={`canvas-container ${doc.theme === 'tron' || doc.theme === 'tron-music' ? 'tron-theme' : ''}`}
+        >
+          {(doc.theme === 'tron' || doc.theme === 'tron-music') && (
             <TronBackground
-              particleCount={100}
+              particleCount={120}
               showScanline={true}
               showHorizonGlow={true}
               reducedMotion={prefersReducedMotion}
+              frequencyData={doc.theme === 'tron-music' ? frequencyData : null}
+            />
+          )}
+          {doc.theme === 'tron-music' && (
+            <TronAudioControls
+              audioSrc="/tron_theme_audio.mp3"
+              onFrequencyData={setFrequencyData}
             />
           )}
           {(() => {
@@ -953,12 +1010,15 @@ export function Shell() {
         onPanelModeChange={setMobilePanelMode}
         desktopPanelMode={desktopPanelMode}
         onDesktopPanelModeChange={setDesktopPanelMode}
+        previewEditorSide={userPrefs.documentPreviewEditorSide}
+        onPreviewEditorSideChange={(side) => updatePrefs({ documentPreviewEditorSide: side })}
         onAddType={handleAddNodeType}
         onDeleteType={handleDeleteNodeType}
         onSetQuickActionTypes={handleSetQuickActionTypes}
         lineageMode={lineageMode}
         onShowLineage={setLineageMode}
         onExitLineage={handleExitLineageMode}
+        onOpenDetails={onOpenDetails}
       />
 
       {showEventLog && doc && (

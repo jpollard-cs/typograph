@@ -1,6 +1,19 @@
 import 'fake-indexeddb/auto'
 import '@testing-library/jest-dom'
 import { vi } from 'vitest'
+// Mock Prism setup to avoid loading all languages and plugins during tests
+vi.mock('./ui/utils/prism-setup', () => ({
+  default: {
+    highlight: (code: string) => code,
+    languages: {
+      markdown: {},
+      javascript: {},
+      typescript: {},
+      extend: () => ({}),
+      insertBefore: () => {},
+    },
+  },
+}))
 
 // Mock Three.js dependencies to avoid runtime errors in environment
 vi.mock('@react-three/fiber', () => ({

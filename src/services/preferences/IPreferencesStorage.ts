@@ -7,8 +7,12 @@ import type { TLayoutAlgorithm, TLayoutDirection, TEdgeRouting } from '../../cor
 export interface UserPreferences {
   /** Whether the minimap is visible */
   showMinimap: boolean
+  /** Whether to hide nodes without any edges */
+  hideUnlinked: boolean
   /** App-level theme preference: explicit choice or follow system */
   theme: 'light' | 'dark' | 'system'
+  /** Description editor side in desktop document preview mode */
+  documentPreviewEditorSide: 'left' | 'right'
   /** Per-algorithm layout defaults (remembered across sessions) */
   layoutDefaults: Partial<
     Record<

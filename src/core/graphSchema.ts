@@ -6,6 +6,13 @@ import { elkLayout } from './elkLayout'
  * HINT: Node type identifier - can be any string representing a domain concept
  * Examples: 'agent', 'service', 'tool', 'repo', 'queue', 'storage', 'domain', 'eventbus'
  */
+export interface NodeTypeDef {
+  type: string
+  label: string
+  icon?: string
+  remoteIcon?: string
+}
+
 export const NodeTypeEnum = z.string()
 
 /**
@@ -64,6 +71,8 @@ export const GraphNode = z.object({
         .optional(),
       /** ID of referenced graph (for graph-ref nodes) */
       graphId: z.string().optional(),
+      /** Optional remote indicator icon override for this node */
+      remoteIcon: z.string().optional(),
       bgColor: z.string().optional(),
       bgOpacity: z.number().optional(),
       textColor: z.string().optional(),
@@ -176,10 +185,59 @@ export const GraphEvent: z.ZodType<TGraphEvent> = z.lazy(() =>
  * - 'blueprint': Engineering blueprint style (good for technical diagrams)
  * - 'pastel': Soft pastel colors (good for creative/design work)
  * - 'tron': Futuristic Tron-inspired theme with glowing effects and 3D background
+ * - 'tron-music': Tron theme with audio-reactive waveforms
  */
 export const ThemeEnum = z
-  .enum(['light', 'dark', 'neutral', 'blueprint', 'pastel', 'tron'])
+  .enum(['light', 'dark', 'neutral', 'blueprint', 'pastel', 'tron', 'tron-music'])
   .default('light')
+
+/**
+ * Shared node type style schema.
+ * `themeScope` is legacy and retained for backward compatibility with older docs.
+ */
+export const NodeTypeStyleSchema = z.object({
+  bgColor: z.string().optional(),
+  textColor: z.string().optional(),
+  borderColor: z.string().optional(),
+  /** HINT: Default shape for all nodes of this type */
+  shape: NodeShapeEnum.optional(),
+  /** HINT: Legacy field - scoped style override for one theme */
+  themeScope: ThemeEnum.optional(),
+})
+
+/**
+ * Theme-specific style override values.
+ * These are merged on top of the base `style`.
+ */
+export const ThemeNodeTypeStyleSchema = NodeTypeStyleSchema.omit({ themeScope: true })
+
+/**
+ * Optional per-theme overrides for a node type.
+ * Any missing field falls back to base `style`.
+ */
+export const NodeTypeThemeStylesSchema = z
+  .object({
+    light: ThemeNodeTypeStyleSchema.optional(),
+    dark: ThemeNodeTypeStyleSchema.optional(),
+    neutral: ThemeNodeTypeStyleSchema.optional(),
+    blueprint: ThemeNodeTypeStyleSchema.optional(),
+    pastel: ThemeNodeTypeStyleSchema.optional(),
+    tron: ThemeNodeTypeStyleSchema.optional(),
+    'tron-music': ThemeNodeTypeStyleSchema.optional(),
+  })
+  .partial()
+
+/**
+ * Node type definition with base style and optional per-theme overrides.
+ */
+export const NodeTypeDefinitionSchema = z.object({
+  type: z.string(),
+  label: z.string(),
+  style: NodeTypeStyleSchema.optional(),
+  themeStyles: NodeTypeThemeStylesSchema.optional(),
+  icon: z.string().optional(),
+  remoteIcon: z.string().optional(),
+})
 
 /**
  * HINT: Mermaid diagram theme options
@@ -237,24 +295,7 @@ export const GraphDoc = z.object({
   events: z.array(GraphEvent).default([]),
   configuration: z
     .object({
-      nodeTypes: z
-        .array(
-          z.object({
-            type: z.string(),
-            label: z.string(),
-            style: z
-              .object({
-                bgColor: z.string().optional(),
-                textColor: z.string().optional(),
-                borderColor: z.string().optional(),
-                /** HINT: Default shape for all nodes of this type */
-                shape: NodeShapeEnum.optional(),
-              })
-              .optional(),
-            icon: z.string().optional(),
-          })
-        )
-        .optional(),
+      nodeTypes: z.array(NodeTypeDefinitionSchema).optional(),
       /** Type IDs shown in quick add menus (max 4) */
       quickActionTypes: z.array(z.string()).max(4).optional(),
       /** HINT: Visual preferences for diagram presentation */
@@ -313,6 +354,10 @@ export type TGraphState = z.infer<typeof GraphState>
 // TGraphEvent is defined above as interface
 export type TGraphDoc = z.infer<typeof GraphDoc>
 export type TTheme = z.infer<typeof ThemeEnum>
+export type TNodeTypeStyle = z.infer<typeof NodeTypeStyleSchema>
+export type TThemeNodeTypeStyle = z.infer<typeof ThemeNodeTypeStyleSchema>
+export type TNodeTypeThemeStyles = z.infer<typeof NodeTypeThemeStylesSchema>
+export type TNodeTypeDefinition = z.infer<typeof NodeTypeDefinitionSchema>
 export type TLayoutAlgorithm = z.infer<typeof LayoutAlgorithmEnum>
 export type TLayoutDirection = z.infer<typeof LayoutDirectionEnum>
 export type TEdgeRouting = z.infer<typeof EdgeRoutingEnum>
@@ -321,81 +366,654 @@ export type TNodeShape = z.infer<typeof NodeShapeEnum>
 export type TEdgeType = z.infer<typeof EdgeTypeEnum>
 export type TMermaidTheme = z.infer<typeof MermaidThemeEnum>
 
-export const DEFAULT_DOC: TGraphDoc = {
+export const DEMO_REFERENCE_DOC: TGraphDoc = {
   kind: 'orchestrator.graph',
-  version: '1.0.0',
-  title: 'AI Agent Orchestration Demo',
-  theme: 'pastel',
+  version: '1.1.0',
+  title: 'Typograph Architecture',
+  theme: 'light',
   snapshot: {
     nodes: [
+      // ========== UI LAYER ==========
       {
-        id: 'n1',
-        type: 'agent',
-        label: 'AI Orchestrator',
+        id: 'app',
+        type: 'component',
+        label: 'App',
+        position: { x: 0, y: 0 },
+        data: { description: 'Root React component. Initializes providers and routes.' },
+      },
+      {
+        id: 'shell',
+        type: 'component',
+        label: 'Shell',
         position: { x: 0, y: 0 },
         data: {
-          expanded: false,
-          description:
-            'Central orchestrator that coordinates all services and manages workflow.\n\n```mermaid\nflowchart LR\n    A[Request] --> B[Route]\n    B --> C[Execute]\n    C --> D[Response]\n```',
+          description: `Main layout orchestrator that coordinates all major UI components.
+
+## Responsibilities
+- **Layout Management**: Orchestrates GraphCanvas, RightPanel, TopMenu
+- **Mode Handling**: Link mode, Group mode, Lineage mode
+- **Keyboard Shortcuts**: Global hotkeys via useKeyboardShortcuts
+- **Modal Coordination**: NodeDetails, ManageTypes modals
+
+\`\`\`mermaid
+flowchart TB
+    Shell --> TopMenu
+    Shell --> GraphCanvas
+    Shell --> RightPanel
+    Shell --> Modals[Modal Layer]
+    Shell --> FAB[QuickActionsFab]
+\`\`\``,
         },
       },
-      { id: 'n2', type: 'eventbus', label: 'Event Bus', position: { x: 0, y: 0 }, data: {} },
       {
-        id: 'n3',
+        id: 'top_menu',
+        type: 'component',
+        label: 'TopMenu',
+        position: { x: 0, y: 0 },
+        data: { description: 'Application menu bar with File, Edit, View, Insert dropdowns.' },
+      },
+      {
+        id: 'right_panel',
+        type: 'component',
+        label: 'RightPanel',
+        position: { x: 0, y: 0 },
+        data: { description: 'Collapsible side panel for node editing and document properties.' },
+      },
+      {
+        id: 'node_editor',
+        type: 'component',
+        label: 'NodeEditor',
+        position: { x: 0, y: 0 },
+        data: {
+          description: 'Form for editing node properties: label, type, description, colors.',
+        },
+      },
+      {
+        id: 'description_editor',
+        type: 'component',
+        label: 'DescriptionEditor',
+        position: { x: 0, y: 0 },
+        data: { description: 'Markdown editor with preview and Mermaid support.' },
+      },
+      {
+        id: 'graph_canvas',
+        type: 'component',
+        label: 'GraphCanvas',
+        position: { x: 0, y: 0 },
+        data: {
+          description: 'React Flow wrapper. Handles node/edge rendering, selection, and pan/zoom.',
+        },
+      },
+      {
+        id: 'box_node',
+        type: 'component',
+        label: 'BoxNode',
+        position: { x: 0, y: 0 },
+        data: {
+          description: 'Custom node component with handles, expand/collapse, and Mermaid diagrams.',
+        },
+      },
+      {
+        id: 'group_node',
+        type: 'component',
+        label: 'GroupNode',
+        position: { x: 0, y: 0 },
+        data: { description: 'Container node for grouping related nodes with elastic bounds.' },
+      },
+      {
+        id: 'mermaid_diagram',
+        type: 'component',
+        label: 'MermaidDiagram',
+        position: { x: 0, y: 0 },
+        data: { description: 'Renders Mermaid diagrams from markdown code blocks.' },
+      },
+      {
+        id: 'quick_actions',
+        type: 'component',
+        label: 'QuickActionsFab',
+        position: { x: 0, y: 0 },
+        data: { description: 'Floating action button for quick node creation and linking.' },
+      },
+      {
+        id: 'control_panel',
+        type: 'component',
+        label: 'ControlPanel',
+        position: { x: 0, y: 0 },
+        data: { description: 'Bottom controls for zoom, fit view, and layout options.' },
+      },
+      {
+        id: 'node_details_modal',
+        type: 'component',
+        label: 'NodeDetailsModal',
+        position: { x: 0, y: 0 },
+        data: { description: 'Full-screen modal for viewing node details and Mermaid diagrams.' },
+      },
+      {
+        id: 'manage_types_modal',
+        type: 'component',
+        label: 'ManageTypesModal',
+        position: { x: 0, y: 0 },
+        data: {
+          description:
+            'Modal for adding, editing, and deleting custom node types with per-theme style overrides.',
+        },
+      },
+
+      // ========== HOOKS LAYER ==========
+      {
+        id: 'use_graph_document',
+        type: 'hook',
+        label: 'useGraphDocument',
+        position: { x: 0, y: 0 },
+        data: {
+          description: `The primary hook for graph state management.
+
+## API Surface
+| Method | Description |
+|--------|-------------|
+| \`addNode\` | Create new node with auto-positioning |
+| \`updateNode\` | Modify node properties |
+| \`removeNode\` | Delete node and orphaned edges |
+| \`addEdge\` | Connect two nodes |
+| \`undo/redo\` | History navigation |
+| \`replaceDocument\` | Replace active doc with imported content |
+| \`purgeAndReset\` | Recreate the current doc from seed data |
+
+\`\`\`mermaid
+sequenceDiagram
+    participant UI as Shell
+    participant Hook as useGraphDocument
+    participant Service as CollaborativeDiagramService
+    participant Repo as YjsGraphRepository
+    
+    UI->>Hook: addNode(props)
+    Hook->>Service: addNode(props)
+    Service->>Repo: saveNode(dto)
+    Repo-->>Service: change event
+    Service-->>Hook: updated doc
+    Hook-->>UI: re-render
+\`\`\``,
+        },
+      },
+      {
+        id: 'use_graph_sync',
+        type: 'hook',
+        label: 'useGraphSync',
+        position: { x: 0, y: 0 },
+        data: {
+          description: `Bridges domain model with React Flow's internal state.
+
+## Key Mappings
+- \`DomainNode\` → \`RFNode\` (with positions, dimensions, selection)
+- \`DomainEdge\` → \`RFEdge\` (with markers, animation, styling)
+
+## Responsibilities
+- Selection state preservation during re-renders
+- Parent-child ordering for React Flow
+- Lineage visibility filtering
+- Z-index management for drag/select
+
+\`\`\`mermaid
+flowchart LR
+    Domain[Domain Model] --> Sync[useGraphSync]
+    Sync --> RF[React Flow State]
+    RF --> Canvas[Visual Rendering]
+\`\`\``,
+        },
+      },
+      {
+        id: 'use_keyboard_shortcuts',
+        type: 'hook',
+        label: 'useKeyboardShortcuts',
+        position: { x: 0, y: 0 },
+        data: {
+          description: 'Registers global keyboard shortcuts (Ctrl+Z, Delete, Escape, etc.).',
+        },
+      },
+      {
+        id: 'use_node_drag',
+        type: 'hook',
+        label: 'useNodeDrag',
+        position: { x: 0, y: 0 },
+        data: { description: 'Handles node dragging with group containment and elastic bounds.' },
+      },
+      {
+        id: 'use_elastic_bounds',
+        type: 'hook',
+        label: 'useElasticGroupBounds',
+        position: { x: 0, y: 0 },
+        data: {
+          description: 'Calculates elastic shrink-back behavior for group nodes after drag.',
+        },
+      },
+      {
+        id: 'use_lineage',
+        type: 'hook',
+        label: 'useLineageMode',
+        position: { x: 0, y: 0 },
+        data: {
+          description: 'Manages lineage visualization mode for upstream/downstream highlighting.',
+        },
+      },
+      {
+        id: 'use_user_preferences',
+        type: 'hook',
+        label: 'useUserPreferences',
+        position: { x: 0, y: 0 },
+        data: {
+          description:
+            'React hook facade over UserPreferencesService using useSyncExternalStore semantics.',
+        },
+      },
+
+      // ========== DOMAIN LAYER ==========
+      {
+        id: 'diagram_service',
         type: 'service',
-        label: 'Code Analysis',
+        label: 'CollaborativeDiagramService',
         position: { x: 0, y: 0 },
         data: {
-          expanded: false,
-          description:
-            'Analyzes code structure and quality.\n\n```mermaid\nflowchart TB\n    Parse --> AST\n    AST --> Analyze\n    Analyze --> Report\n```',
+          description: `Application service coordinating graph mutations with CRDT persistence.
+
+## Architecture Pattern
+Coordinates **domain model mutations** with **repository-backed CRDT sync**:
+- **Writes**: validate DTOs, persist via \`IGraphStateRepository\`
+- **Reads**: expose projected domain state to UI hooks
+- **Sync**: react to repository change events (local + remote)
+- **Undo/Redo**: delegate to repository UndoManager when connected
+
+\`\`\`mermaid
+flowchart LR
+    UI[UI Action] --> Hook[useGraphDocument]
+    Hook --> Service[CollaborativeDiagramService]
+    Service --> Repo[IGraphStateRepository]
+    Repo --> CRDT[Yjs Doc]
+    CRDT --> Storage[(IndexedDB)]
+    CRDT --> Sync[Remote Peers]
+\`\`\`
+
+## Event Types
+- \`NodeAdded\`, \`NodeUpdated\`, \`NodeRemoved\`
+- \`EdgeAdded\`, \`EdgeRemoved\`
+- \`NodesGrouped\`, \`NodeUngrouped\``,
         },
       },
-      { id: 'n4', type: 'service', label: 'Documentation', position: { x: 0, y: 0 }, data: {} },
       {
-        id: 'n5',
-        type: 'tool',
-        label: 'GitHub API',
+        id: 'graph_document',
+        type: 'module',
+        label: 'GraphDocument',
         position: { x: 0, y: 0 },
         data: {
-          expanded: false,
           description:
-            'Interface to GitHub repositories and metadata.\n\n```mermaid\nsequenceDiagram\n    Client->>API: Request\n    API->>GitHub: Fetch\n    GitHub-->>API: Data\n    API-->>Client: Response\n```',
+            'Domain aggregate root. Supports legacy event mode and repository-backed collaborative mode.',
         },
       },
-      { id: 'n6', type: 'storage', label: 'Embeddings Store', position: { x: 0, y: 0 }, data: {} },
-      { id: 'n7', type: 'tool', label: 'Search Engine', position: { x: 0, y: 0 }, data: {} },
-      { id: 'n8', type: 'repo', label: 'Code Repository', position: { x: 0, y: 0 }, data: {} },
-      { id: 'n9', type: 'queue', label: 'Task Queue', position: { x: 0, y: 0 }, data: {} },
-      { id: 'n10', type: 'domain', label: 'Auth Service', position: { x: 0, y: 0 }, data: {} },
+      {
+        id: 'graph_state_repo',
+        type: 'schema',
+        label: 'IGraphStateRepository',
+        position: { x: 0, y: 0 },
+        data: {
+          description:
+            'Domain interface for CRDT repositories (saveNode, saveEdge, metadata, undo/redo, subscriptions).',
+        },
+      },
+      {
+        id: 'graph_mapper',
+        type: 'module',
+        label: 'GraphDocumentMapper',
+        position: { x: 0, y: 0 },
+        data: {
+          description:
+            'Maps between GraphDocument domain entities and serializable GraphDoc/DTO payloads.',
+        },
+      },
+      {
+        id: 'document_registry',
+        type: 'service',
+        label: 'DocumentRegistryService',
+        position: { x: 0, y: 0 },
+        data: {
+          description:
+            'Maintains the local list of documents (id/title/lastModified) separately from graph CRDT payloads.',
+        },
+      },
+      {
+        id: 'preferences_service',
+        type: 'service',
+        label: 'UserPreferencesService',
+        position: { x: 0, y: 0 },
+        data: {
+          description:
+            'Centralized user preference storage and subscription model (theme mode, minimap, preview split side).',
+        },
+      },
+      {
+        id: 'plugin_registry',
+        type: 'service',
+        label: 'PluginRegistry',
+        position: { x: 0, y: 0 },
+        data: {
+          description:
+            'Runtime registry for export, import, node-action, codegen, and theme plugins.',
+        },
+      },
+      {
+        id: 'builtin_theme_plugins',
+        type: 'module',
+        label: 'BuiltInThemePlugins',
+        position: { x: 0, y: 0 },
+        data: {
+          description:
+            'Default theme plugin pack (light, dark, neutral, blueprint, pastel, tron, tron-music).',
+        },
+      },
+      {
+        id: 'graph_schema',
+        type: 'schema',
+        label: 'GraphSchema',
+        position: { x: 0, y: 0 },
+        data: {
+          description: 'Zod schemas for GraphDoc, GraphNode, GraphEdge, and configuration types.',
+        },
+      },
+      {
+        id: 'lineage_utils',
+        type: 'module',
+        label: 'lineageUtils',
+        position: { x: 0, y: 0 },
+        data: {
+          description: 'Graph traversal utilities for computing upstream/downstream node sets.',
+        },
+      },
+      {
+        id: 'theme_utils',
+        type: 'module',
+        label: 'themeUtils',
+        position: { x: 0, y: 0 },
+        data: { description: 'Theme resolution and Mermaid theme variable computation.' },
+      },
+      {
+        id: 'elk_layout',
+        type: 'module',
+        label: 'elkLayout',
+        position: { x: 0, y: 0 },
+        data: {
+          description: `ELK.js wrapper for automatic graph layout algorithms.
+
+## Supported Algorithms
+| Algorithm | Use Case |
+|-----------|----------|
+| \`layered\` | Hierarchical DAGs (dependency graphs) |
+| \`mrtree\` | Multi-root trees (org charts) |
+| \`force\` | Organic clusters (social networks) |
+| \`radial\` | Centered networks (impact analysis) |
+
+\`\`\`mermaid
+flowchart TD
+    Input[Graph Nodes/Edges] --> ELK[ELK.js Engine]
+    ELK --> Positions[Computed Positions]
+    Positions --> RF[React Flow Update]
+\`\`\``,
+        },
+      },
+
+      // ========== INFRASTRUCTURE LAYER ==========
+      {
+        id: 'yjs_repo',
+        type: 'repository',
+        label: 'YjsGraphRepository',
+        position: { x: 0, y: 0 },
+        data: {
+          description:
+            'CRDT-based repository for graph persistence with real-time collaboration support.',
+        },
+      },
+      {
+        id: 'indexed_db',
+        type: 'storage',
+        label: 'IndexedDB',
+        position: { x: 0, y: 0 },
+        data: { description: 'Browser-local storage for offline-first persistence.' },
+      },
+
+      // ========== EXTERNAL LIBRARIES ==========
+      {
+        id: 'react_flow',
+        type: 'library',
+        label: 'React Flow',
+        position: { x: 0, y: 0 },
+        data: {
+          description: 'Core graph visualization library with pan, zoom, and node/edge rendering.',
+        },
+      },
+      {
+        id: 'yjs',
+        type: 'library',
+        label: 'Yjs',
+        position: { x: 0, y: 0 },
+        data: { description: 'CRDT engine for conflict-free real-time collaboration.' },
+      },
+      {
+        id: 'elkjs',
+        type: 'library',
+        label: 'ELK.js',
+        position: { x: 0, y: 0 },
+        data: { description: 'Eclipse Layout Kernel for automatic graph layout algorithms.' },
+      },
+      {
+        id: 'mermaid',
+        type: 'library',
+        label: 'Mermaid.js',
+        position: { x: 0, y: 0 },
+        data: { description: 'Diagram rendering from text-based definitions.' },
+      },
+      {
+        id: 'zod',
+        type: 'library',
+        label: 'Zod',
+        position: { x: 0, y: 0 },
+        data: { description: 'TypeScript-first schema validation library.' },
+      },
     ],
     edges: [
-      { id: 'e2-1', source: 'n2', target: 'n1', label: 'triggers', style: { animated: true } },
-      { id: 'e2-3', source: 'n2', target: 'n3', style: { animated: true } },
-      { id: 'e2-4', source: 'n2', target: 'n4', style: { animated: true } },
-      { id: 'e1-3', source: 'n1', target: 'n3', label: 'delegates', style: { animated: true } },
-      { id: 'e1-4', source: 'n1', target: 'n4', label: 'delegates', style: { animated: true } },
-      { id: 'e3-5', source: 'n3', target: 'n5', label: 'queries', style: { animated: true } },
-      { id: 'e1-6', source: 'n1', target: 'n6', label: 'stores', style: { animated: true } },
-      { id: 'e4-7', source: 'n4', target: 'n7', label: 'searches', style: { animated: true } },
-      { id: 'e5-8', source: 'n5', target: 'n8', label: 'reads', style: { animated: true } },
-      { id: 'e7-9', source: 'n7', target: 'n9', label: 'enqueues', style: { animated: true } },
+      // UI composition
+      { id: 'e1', source: 'app', target: 'shell', label: 'renders' },
+      { id: 'e2', source: 'shell', target: 'top_menu', label: 'contains' },
+      { id: 'e3', source: 'shell', target: 'right_panel', label: 'contains' },
+      { id: 'e4', source: 'shell', target: 'graph_canvas', label: 'contains' },
+      { id: 'e5', source: 'shell', target: 'quick_actions', label: 'contains' },
+      { id: 'e6', source: 'shell', target: 'control_panel', label: 'contains' },
+      { id: 'e7', source: 'right_panel', target: 'node_editor', label: 'renders' },
+      { id: 'e8', source: 'node_editor', target: 'description_editor', label: 'uses' },
+      { id: 'e9', source: 'graph_canvas', target: 'box_node', label: 'renders' },
+      { id: 'e10', source: 'graph_canvas', target: 'group_node', label: 'renders' },
+      { id: 'e11', source: 'box_node', target: 'mermaid_diagram', label: 'embeds' },
+      { id: 'e12', source: 'shell', target: 'node_details_modal', label: 'opens' },
+      { id: 'e13', source: 'shell', target: 'manage_types_modal', label: 'opens' },
+
+      // Hook usage
       {
-        id: 'e1-10',
-        source: 'n1',
-        target: 'n10',
-        label: 'authenticates',
+        id: 'e14',
+        source: 'shell',
+        target: 'use_graph_document',
+        label: 'uses',
         style: { animated: true },
       },
-      { id: 'e10-6', source: 'n10', target: 'n6', style: { animated: true } },
       {
-        id: 'e6-3',
-        source: 'n6',
-        target: 'n3',
-        label: 'embeddings',
-        style: { animated: true, color: '#94a3b8' },
+        id: 'e15',
+        source: 'shell',
+        target: 'use_graph_sync',
+        label: 'uses',
+        style: { animated: true },
+      },
+      { id: 'e16', source: 'shell', target: 'use_keyboard_shortcuts', label: 'uses' },
+      { id: 'e17', source: 'graph_canvas', target: 'use_node_drag', label: 'uses' },
+      { id: 'e18', source: 'use_node_drag', target: 'use_elastic_bounds', label: 'calls' },
+      { id: 'e19', source: 'shell', target: 'use_lineage', label: 'uses' },
+
+      // Hook to service
+      {
+        id: 'e20',
+        source: 'use_graph_document',
+        target: 'diagram_service',
+        label: 'delegates to',
+        style: { animated: true, width: 2 },
+      },
+      {
+        id: 'e21',
+        source: 'use_graph_sync',
+        target: 'react_flow',
+        label: 'syncs with',
+        style: { dashed: true },
+      },
+
+      // Domain layer
+      { id: 'e22', source: 'diagram_service', target: 'graph_document', label: 'mutates' },
+      {
+        id: 'e23',
+        source: 'diagram_service',
+        target: 'graph_state_repo',
+        label: 'persists via',
+        style: { animated: true },
+      },
+      { id: 'e24', source: 'diagram_service', target: 'elk_layout', label: 'computes layout' },
+      { id: 'e25', source: 'use_lineage', target: 'lineage_utils', label: 'uses' },
+      {
+        id: 'e26',
+        source: 'shell',
+        target: 'theme_utils',
+        label: 'resolves theme',
+        style: { dashed: true },
+      },
+      { id: 'e27', source: 'use_graph_document', target: 'graph_mapper', label: 'maps with' },
+      {
+        id: 'e28',
+        source: 'use_graph_document',
+        target: 'document_registry',
+        label: 'syncs metadata',
+        style: { dashed: true },
+      },
+      { id: 'e29', source: 'shell', target: 'use_user_preferences', label: 'uses' },
+      {
+        id: 'e30',
+        source: 'use_user_preferences',
+        target: 'preferences_service',
+        label: 'subscribes to',
+      },
+      { id: 'e31', source: 'shell', target: 'plugin_registry', label: 'queries plugins' },
+      { id: 'e32', source: 'plugin_registry', target: 'builtin_theme_plugins', label: 'registers' },
+      { id: 'e33', source: 'shell', target: 'document_registry', label: 'opens docs' },
+      {
+        id: 'e34',
+        source: 'graph_document',
+        target: 'graph_schema',
+        label: 'validates with',
+      },
+      {
+        id: 'e35',
+        source: 'diagram_service',
+        target: 'graph_mapper',
+        label: 'serializes with',
+      },
+
+      // Infrastructure
+      {
+        id: 'e36',
+        source: 'graph_state_repo',
+        target: 'yjs_repo',
+        label: 'implemented by',
+        style: { dashed: true },
+      },
+      { id: 'e37', source: 'yjs_repo', target: 'yjs', label: 'wraps' },
+      { id: 'e38', source: 'yjs_repo', target: 'indexed_db', label: 'persists to' },
+      { id: 'e39', source: 'yjs_repo', target: 'graph_schema', label: 'validates dto' },
+
+      // External library usage
+      { id: 'e40', source: 'graph_canvas', target: 'react_flow', label: 'built on' },
+      { id: 'e41', source: 'elk_layout', target: 'elkjs', label: 'wraps' },
+      { id: 'e42', source: 'mermaid_diagram', target: 'mermaid', label: 'uses' },
+      { id: 'e43', source: 'graph_schema', target: 'zod', label: 'built with' },
+    ],
+  },
+  events: [],
+  configuration: {
+    quickActionTypes: ['component', 'hook', 'service', 'module'],
+    nodeTypes: [
+      {
+        type: 'component',
+        label: 'Component',
+        style: { bgColor: '#dbeafe', textColor: '#1e40af' },
+        icon: 'fa-brands fa-react',
+      },
+      {
+        type: 'hook',
+        label: 'Hook',
+        style: { bgColor: '#dcfce7', textColor: '#166534' },
+        icon: 'fa-solid fa-code',
+      },
+      {
+        type: 'service',
+        label: 'Service',
+        style: { bgColor: '#f3e8ff', textColor: '#7c3aed' },
+        icon: 'fa-solid fa-gears',
+      },
+      {
+        type: 'module',
+        label: 'Module',
+        style: { bgColor: '#fef3c7', textColor: '#b45309' },
+        icon: 'fa-solid fa-cube',
+      },
+      {
+        type: 'schema',
+        label: 'Schema',
+        style: { bgColor: '#fef9c3', textColor: '#a16207' },
+        icon: 'fa-solid fa-file-contract',
+      },
+      {
+        type: 'repository',
+        label: 'Repository',
+        style: { bgColor: '#ffedd5', textColor: '#c2410c' },
+        icon: 'fa-solid fa-database',
+      },
+      {
+        type: 'storage',
+        label: 'Storage',
+        style: { bgColor: '#fee2e2', textColor: '#b91c1c' },
+        icon: 'fa-solid fa-hard-drive',
+      },
+      {
+        type: 'library',
+        label: 'Library',
+        style: { bgColor: '#f1f5f9', textColor: '#475569' },
+        icon: 'fa-solid fa-book',
       },
     ],
+    appearance: {
+      background: 'dots',
+      defaultNodeShape: 'rounded',
+      defaultEdgeType: 'default',
+      mermaidTheme: 'default',
+    },
+    layout: {
+      algorithm: 'mrtree',
+      direction: 'RIGHT',
+      edgeRouting: 'POLYLINE',
+      nodeSpacing: 200,
+      layerSpacing: 250,
+      autoLayoutOnGroup: true,
+    },
+  },
+}
+
+export const DEFAULT_DOC: TGraphDoc = {
+  kind: 'orchestrator.graph',
+  version: '1.1.0',
+  title: 'Untitled Diagram',
+  theme: 'light',
+  snapshot: {
+    nodes: [],
+    edges: [],
   },
   events: [],
   configuration: {
@@ -466,29 +1084,38 @@ export const DEFAULT_DOC: TGraphDoc = {
   },
 }
 
-// Apply auto-layout to default doc on initialization
-export async function getDefaultDocWithLayout(): Promise<TGraphDoc> {
+async function getDocWithAutoLayout(seedDoc: TGraphDoc): Promise<TGraphDoc> {
   const { positions, edgeHandles } = await elkLayout(
-    DEFAULT_DOC.snapshot,
-    DEFAULT_DOC.configuration?.layout
+    seedDoc.snapshot,
+    seedDoc.configuration?.layout
   )
-  const layoutedNodes = DEFAULT_DOC.snapshot.nodes.map((node) => ({
+  const layoutedNodes = seedDoc.snapshot.nodes.map((node) => ({
     ...node,
     position: positions[node.id] || node.position,
   }))
 
-  const layoutedEdges = DEFAULT_DOC.snapshot.edges.map((edge) => ({
+  const layoutedEdges = seedDoc.snapshot.edges.map((edge) => ({
     ...edge,
     sourceHandle: edgeHandles[edge.id]?.sourceHandle,
     targetHandle: edgeHandles[edge.id]?.targetHandle,
   }))
 
   return {
-    ...DEFAULT_DOC,
+    ...seedDoc,
     snapshot: {
-      ...DEFAULT_DOC.snapshot,
+      ...seedDoc.snapshot,
       nodes: layoutedNodes,
       edges: layoutedEdges,
     },
   }
+}
+
+// Baseline seed used for regular documents
+export async function getDefaultDocWithLayout(): Promise<TGraphDoc> {
+  return getDocWithAutoLayout(DEFAULT_DOC)
+}
+
+// Architecture seed used in explicit demo mode
+export async function getDemoReferenceDocWithLayout(): Promise<TGraphDoc> {
+  return getDocWithAutoLayout(DEMO_REFERENCE_DOC)
 }
