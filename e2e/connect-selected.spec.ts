@@ -25,7 +25,7 @@ test.describe('Connect Selected Nodes', () => {
     await page.waitForTimeout(300)
   })
 
-  test('Link Mode can connect two nodes via clicks', async ({ page }) => {
+  test('Link Mode can connect two nodes via clicks', { tag: '@smoke' }, async ({ page }) => {
     // Get initial edge count
     const initialEdgeCount = await page.locator('.react-flow__edge').count()
 

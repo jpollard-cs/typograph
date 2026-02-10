@@ -24,6 +24,13 @@ npm run dev
 
 Then open http://localhost:5173. Use **Import JSON** to load an existing doc, or start from scratch and **Export JSON** when done.
 
+## Testing
+
+```bash
+pnpm test:ci
+pnpm test:e2e:smoke
+```
+
 ## Themes and Appearance
 
 ### Themes

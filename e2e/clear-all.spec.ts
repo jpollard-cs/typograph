@@ -22,7 +22,7 @@ test.describe('Clear All Functionality', () => {
     await page.evaluate(() => localStorage.clear())
   })
 
-  test('Clear All removes all nodes and edges', async ({ page }) => {
+  test('Clear All removes all nodes and edges', { tag: '@smoke' }, async ({ page }) => {
     // Verify initial state has some nodes (demo graph)
     const initialNodeCount = await page.locator('.react-flow__node').count()
     expect(initialNodeCount).toBeGreaterThan(0)
