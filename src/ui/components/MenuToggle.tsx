@@ -5,7 +5,7 @@ interface MenuToggleProps {
   icon?: React.ReactNode
   value: boolean
   onChange: (val: boolean) => void
-  variant?: 'default' | 'prominent' // Added variant
+  variant?: 'default' | 'prominent'
 }
 
 export function MenuToggle({
@@ -42,22 +42,22 @@ export function MenuToggle({
           align-items: center;
           justify-content: space-between;
           padding: 10px 14px;
-          background: #ffffff;
-          border: 1px solid #d1d5db;
+          background: var(--panel, #ffffff);
+          border: 1px solid var(--border, #d1d5db);
           border-radius: 8px;
           cursor: pointer;
           transition: all 0.2s ease;
           width: 100%;
           box-sizing: border-box;
-          color: #374151;
+          color: var(--ink, #374151);
           font-family: inherit;
           box-shadow: 0 1px 2px rgba(0,0,0,0.05);
           gap: 16px;
         }
 
-        /* Prominent Variant (Dark) */
+        /* Prominent variant */
         .menu-toggle.prominent {
-          background: #18191b; /* Dark background */
+          background: #18191b;
           border-color: #27272a;
           color: #ffffff;
         }
@@ -66,20 +66,14 @@ export function MenuToggle({
           border-color: #3f3f46;
         }
 
-        /* Default Hover */
+        /* Default hover */
         .menu-toggle:not(.prominent):hover {
-          background: #f9fafb;
-          border-color: #9ca3af;
+          background: var(--bg-subtle, #f9fafb);
+          border-color: var(--border-hover, #9ca3af);
           transform: translateY(-1px);
           box-shadow: 0 2px 4px rgba(0,0,0,0.08);
         }
 
-        .menu-toggle.active {
-          /* background: #ecfdf5; Removed generic active background for consistent theme */
-          /* border-color: #10b981; Keep border? */
-        }
-        
-        /* Prominent Active: Keep Dark background, maybe subtle tint? */
         .menu-toggle.prominent.active {
             background: #18191b;
             border-color: #3f3f46;
@@ -95,10 +89,9 @@ export function MenuToggle({
 
         .icon {
           display: flex;
-          color: #6b7280;
+          color: var(--muted, #6b7280);
         }
-        
-         /* Update Icon color dynamically if needed via CSS? */
+
          .menu-toggle.prominent .icon {
             color: #10b981;
          }

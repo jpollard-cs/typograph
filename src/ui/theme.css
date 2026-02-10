@@ -21,6 +21,11 @@
   --default-node-text: #202124;
   --default-node-border: #e4e4e7;
 
+  /* Remote graph reference style (theme-dependent) */
+  --remote-node-bg: #ecf3ff;
+  --remote-node-text: #1e3a5f;
+  --remote-node-border: #93c5fd;
+
   /* Layout */
   --node-radius: 12px;
   --shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
@@ -634,35 +639,59 @@ select.input-field {
 }
 
 .node-box.kind-agent {
+  --node-ink: #202124;
+  --node-muted: #5f6368;
   background: var(--agent);
+  color: var(--node-ink);
 }
 
 .node-box.kind-service {
+  --node-ink: #202124;
+  --node-muted: #5f6368;
   background: var(--service);
+  color: var(--node-ink);
 }
 
 .node-box.kind-tool {
+  --node-ink: #202124;
+  --node-muted: #5f6368;
   background: var(--tool);
+  color: var(--node-ink);
 }
 
 .node-box.kind-repo {
+  --node-ink: #202124;
+  --node-muted: #5f6368;
   background: var(--repo);
+  color: var(--node-ink);
 }
 
 .node-box.kind-queue {
+  --node-ink: #202124;
+  --node-muted: #5f6368;
   background: var(--queue);
+  color: var(--node-ink);
 }
 
 .node-box.kind-storage {
+  --node-ink: #202124;
+  --node-muted: #5f6368;
   background: var(--storage);
+  color: var(--node-ink);
 }
 
 .node-box.kind-domain {
+  --node-ink: #202124;
+  --node-muted: #5f6368;
   background: var(--domain);
+  color: var(--node-ink);
 }
 
 .node-box.kind-eventbus {
+  --node-ink: #202124;
+  --node-muted: #5f6368;
   background: var(--eventbus);
+  color: var(--node-ink);
 }
 
 /* Default background for nodes without a defined type - use theme variable */
@@ -673,40 +702,64 @@ select.input-field {
   ):not(.kind-method):not(.kind-module):not(.kind-package):not(.kind-component):not(.kind-hook):not(
     .kind-adapter
   ):not(.kind-repository):not(.kind-type) {
-  background: var(--node-bg);
+  background: var(--default-node-bg);
+  color: var(--default-node-text);
+  border-color: var(--default-node-border);
 }
 
 /* Additional common code types - map to theme variable for consistency */
 .node-box.kind-class,
 .node-box.kind-type,
 .node-box.kind-interface {
-  background: var(--node-bg);
+  background: var(--default-node-bg);
+  color: var(--default-node-text);
+  border-color: var(--default-node-border);
 }
 
 .node-box.kind-function,
 .node-box.kind-method {
-  background: var(--node-bg);
+  background: var(--default-node-bg);
+  color: var(--default-node-text);
+  border-color: var(--default-node-border);
 }
 
 .node-box.kind-module,
 .node-box.kind-package {
-  background: var(--node-bg);
+  background: var(--default-node-bg);
+  color: var(--default-node-text);
+  border-color: var(--default-node-border);
 }
 
 .node-box.kind-component {
-  background: var(--node-bg);
+  background: var(--default-node-bg);
+  color: var(--default-node-text);
+  border-color: var(--default-node-border);
 }
 
 .node-box.kind-hook {
-  background: var(--node-bg);
+  background: var(--default-node-bg);
+  color: var(--default-node-text);
+  border-color: var(--default-node-border);
 }
 
 .node-box.kind-adapter {
-  background: var(--node-bg);
+  background: var(--default-node-bg);
+  color: var(--default-node-text);
+  border-color: var(--default-node-border);
 }
 
 .node-box.kind-repository {
-  background: var(--node-bg);
+  background: var(--default-node-bg);
+  color: var(--default-node-text);
+  border-color: var(--default-node-border);
+}
+
+/* Remote references use dedicated defaults so they remain readable across themes */
+.node-box.node-remote,
+.node-box.graph-ref {
+  background: var(--remote-node-bg);
+  color: var(--remote-node-text);
+  border-color: var(--remote-node-border);
 }
 
 /* Link mode first node indicator */

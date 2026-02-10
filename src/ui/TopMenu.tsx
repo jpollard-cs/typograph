@@ -418,6 +418,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                     icon={<i className="fa-solid fa-filter" />}
                     value={props.hideOrphans || false}
                     onChange={(_) => handleMenuItemClick(() => props.onToggleHideOrphans?.())}
+                    variant="prominent"
                   />
                 </div>
               )}

@@ -50,9 +50,8 @@ export const GraphRefNode = memo(({ data, id, selected }: Props) => {
     <div
       className={`node-box graph-ref ${selected ? nodeStyles['group-selected'] : ''}`}
       style={{
-        background: data.bgColor || '#f0fdf4', // Light green default for graphs
-        borderColor: selected ? '#22c55e' : '#86efac',
-        color: data.textColor || '#14532d',
+        background: data.bgColor,
+        color: data.textColor,
         padding: '12px',
         borderRadius: '8px',
         borderWidth: '2px',
