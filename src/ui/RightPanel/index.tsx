@@ -143,6 +143,7 @@ export function RightPanel({
   const [internalPreviewEditorSide, setInternalPreviewEditorSide] = useState<'left' | 'right'>(
     'left'
   )
+  const [previewFocusMode, setPreviewFocusMode] = useState(false)
 
   // Use external control if provided, otherwise internal
   const currentMode = panelMode ?? internalMode
@@ -241,6 +242,12 @@ export function RightPanel({
       setDesktopMode('full')
     }
   }, [previewEligible, currentDesktopMode, setDesktopMode])
+
+  useEffect(() => {
+    if (currentDesktopMode !== 'preview' && previewFocusMode) {
+      setPreviewFocusMode(false)
+    }
+  }, [currentDesktopMode, previewFocusMode])
 
   const isDesktopPreview = currentDesktopMode === 'preview' && previewEligible
 
@@ -411,6 +418,20 @@ export function RightPanel({
                 <i className="fa-solid fa-left-right" />
               </button>
             )}
+            {currentDesktopMode === 'preview' && (
+              <button
+                className={`mode-btn preview-focus-btn ${previewFocusMode ? 'active' : ''}`}
+                onClick={() => setPreviewFocusMode((prev) => !prev)}
+                title={
+                  previewFocusMode ? 'Exit description focus mode' : 'Enter description focus mode'
+                }
+                aria-label={
+                  previewFocusMode ? 'Exit description focus mode' : 'Enter description focus mode'
+                }
+              >
+                <i className={`fa-solid ${previewFocusMode ? 'fa-minimize' : 'fa-maximize'}`} />
+              </button>
+            )}
             <button
               className="mode-btn close-btn"
               onClick={() => setDesktopMode('hidden')}
@@ -487,7 +508,9 @@ export function RightPanel({
       )}
 
       {showPanel && (
-        <div className="right-panel">
+        <div
+          className={`right-panel ${isDesktopPreview && previewFocusMode ? 'preview-focus-locked' : ''}`}
+        >
           {showTypeManager && (
             <TypeManager
               doc={doc}
@@ -548,6 +571,7 @@ export function RightPanel({
                 onOpenDetails={() => onOpenDetails?.(selectedNode.id)}
                 previewMode={isDesktopPreview}
                 previewEditorSide={previewEditorSide}
+                previewFocusMode={isDesktopPreview && previewFocusMode}
               />
             )}
 

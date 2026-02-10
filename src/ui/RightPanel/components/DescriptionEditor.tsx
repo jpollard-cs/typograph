@@ -24,6 +24,7 @@ export interface DescriptionEditorProps {
   onOpenDetails?: () => void
   previewMode?: boolean
   previewEditorSide?: 'left' | 'right'
+  previewFocusMode?: boolean
   height?: number
   onHeightChange?: (height: number) => void
 }
@@ -35,6 +36,9 @@ export const MIN_DESCRIPTION_HEIGHT = 300
 const MAX_DESCRIPTION_HEIGHT = 1800
 const RESIZE_HEIGHT_STEP = 24
 const SYNC_MODE_HYSTERESIS_MS = 180
+const PREVIEW_FOCUS_TOP_GUTTER = 12
+const PREVIEW_FOCUS_BOTTOM_GUTTER = 16
+const PREVIEW_FOCUS_VIEWPORT_FIT_RATIO = 0.95
 
 type PreviewSyncMode = 'scroll' | 'cursor'
 
@@ -104,6 +108,7 @@ export function DescriptionEditor({
   onOpenDetails,
   previewMode = false,
   previewEditorSide = 'left',
+  previewFocusMode = false,
   height,
   onHeightChange,
 }: DescriptionEditorProps) {
@@ -119,12 +124,14 @@ export function DescriptionEditor({
   const timeoutRef = useRef<NodeJS.Timeout | null>(null)
   const editorWrapperRef = useRef<HTMLDivElement | null>(null)
   const livePreviewRef = useRef<HTMLDivElement | null>(null)
+  const splitPaneRef = useRef<HTMLDivElement | null>(null)
   const resizeStartRef = useRef<{ pointerY: number; height: number } | null>(null)
   const resizePendingHeightRef = useRef(panelHeight)
   const syncModeRef = useRef<PreviewSyncMode>('scroll')
   const lastSyncIntentAtRef = useRef(0)
   const syncAnimationFrameRef = useRef<number | null>(null)
   const syncPreviewScrollRef = useRef<() => void>(() => {})
+  const focusLockFrameRef = useRef<number | null>(null)
 
   // Sync from props only when not actively editing
   useEffect(() => {
@@ -134,10 +141,98 @@ export function DescriptionEditor({
   }, [value, isEditing])
 
   useEffect(() => {
+    if (previewMode && previewFocusMode) return
     const nextHeight = clampDescriptionPanelHeight(height ?? DEFAULT_DESCRIPTION_HEIGHT)
     setPanelHeight(nextHeight)
     resizePendingHeightRef.current = nextHeight
-  }, [height])
+  }, [height, previewMode, previewFocusMode])
+
+  useEffect(() => {
+    if (!previewMode || !previewFocusMode) return
+
+    const splitPane = splitPaneRef.current
+    if (!splitPane) return
+    const scrollContainer = splitPane?.closest('.right-panel')
+
+    const updateFocusHeight = (alignToTop: boolean) => {
+      if (scrollContainer instanceof HTMLElement) {
+        if (alignToTop) {
+          const containerRect = scrollContainer.getBoundingClientRect()
+          const splitRect = splitPane.getBoundingClientRect()
+          const desiredTop = containerRect.top + PREVIEW_FOCUS_TOP_GUTTER
+          const delta = splitRect.top - desiredTop
+          if (Math.abs(delta) > 1) {
+            const maxScrollTop = Math.max(
+              0,
+              scrollContainer.scrollHeight - scrollContainer.clientHeight
+            )
+            scrollContainer.scrollTop = Math.max(
+              0,
+              Math.min(maxScrollTop, scrollContainer.scrollTop + delta)
+            )
+          }
+        }
+
+        const availableHeight =
+          (scrollContainer.clientHeight - PREVIEW_FOCUS_TOP_GUTTER - PREVIEW_FOCUS_BOTTOM_GUTTER) *
+          PREVIEW_FOCUS_VIEWPORT_FIT_RATIO
+        const nextHeight = clampDescriptionPanelHeight(availableHeight)
+        setPanelHeight((previousHeight) =>
+          previousHeight === nextHeight ? previousHeight : nextHeight
+        )
+        resizePendingHeightRef.current = nextHeight
+        return
+      }
+
+      const splitTop = splitPane.getBoundingClientRect().top + PREVIEW_FOCUS_TOP_GUTTER
+      const availableHeight =
+        (window.innerHeight - splitTop - PREVIEW_FOCUS_BOTTOM_GUTTER) *
+        PREVIEW_FOCUS_VIEWPORT_FIT_RATIO
+      const nextHeight = clampDescriptionPanelHeight(availableHeight)
+      setPanelHeight((previousHeight) =>
+        previousHeight === nextHeight ? previousHeight : nextHeight
+      )
+      resizePendingHeightRef.current = nextHeight
+    }
+
+    const frameId = window.requestAnimationFrame(() => {
+      updateFocusHeight(true)
+    })
+
+    const requestFocusLockRefresh = (alignToTop: boolean) => {
+      if (focusLockFrameRef.current !== null) {
+        window.cancelAnimationFrame(focusLockFrameRef.current)
+      }
+      focusLockFrameRef.current = window.requestAnimationFrame(() => {
+        focusLockFrameRef.current = null
+        updateFocusHeight(alignToTop)
+      })
+    }
+
+    const handleResize = () => {
+      requestFocusLockRefresh(false)
+    }
+    const handleContainerScroll = () => {
+      requestFocusLockRefresh(true)
+    }
+
+    window.addEventListener('resize', handleResize)
+    if (scrollContainer instanceof HTMLElement) {
+      scrollContainer.addEventListener('scroll', handleContainerScroll)
+    }
+
+    return () => {
+      window.cancelAnimationFrame(frameId)
+      if (focusLockFrameRef.current !== null) {
+        window.cancelAnimationFrame(focusLockFrameRef.current)
+        focusLockFrameRef.current = null
+      }
+      window.removeEventListener('resize', handleResize)
+      if (scrollContainer instanceof HTMLElement) {
+        scrollContainer.removeEventListener('scroll', handleContainerScroll)
+      }
+    }
+  }, [previewMode, previewFocusMode, previewEditorSide])
 
   // Debounced onChange to parent
   const handleChange = useCallback(
@@ -811,7 +906,8 @@ export function DescriptionEditor({
 
       {previewMode ? (
         <div
-          className={`description-preview-split ${previewEditorSide === 'right' ? 'editor-right' : 'editor-left'}`}
+          ref={splitPaneRef}
+          className={`description-preview-split ${previewEditorSide === 'right' ? 'editor-right' : 'editor-left'} ${previewFocusMode ? 'focus-mode' : ''}`}
           style={splitPaneStyle}
         >
           {previewEditorSide === 'right' ? (
@@ -830,22 +926,24 @@ export function DescriptionEditor({
         editorPane
       )}
 
-      <button
-        type="button"
-        className={`description-resize-handle ${isResizing ? 'is-resizing' : ''}`}
-        onMouseDown={handleResizeMouseDown}
-        onTouchStart={handleResizeTouchStart}
-        onKeyDown={handleResizeKeyDown}
-        aria-label="Resize description panel"
-        role="separator"
-        aria-orientation="horizontal"
-        aria-valuemin={MIN_DESCRIPTION_HEIGHT}
-        aria-valuemax={panelMaxHeight}
-        aria-valuenow={panelHeight}
-        title="Drag or use Arrow keys to resize description area"
-      >
-        <span className="description-resize-handle-grip" aria-hidden="true" />
-      </button>
+      {!(previewMode && previewFocusMode) && (
+        <button
+          type="button"
+          className={`description-resize-handle ${isResizing ? 'is-resizing' : ''}`}
+          onMouseDown={handleResizeMouseDown}
+          onTouchStart={handleResizeTouchStart}
+          onKeyDown={handleResizeKeyDown}
+          aria-label="Resize description panel"
+          role="separator"
+          aria-orientation="horizontal"
+          aria-valuemin={MIN_DESCRIPTION_HEIGHT}
+          aria-valuemax={panelMaxHeight}
+          aria-valuenow={panelHeight}
+          title="Drag or use Arrow keys to resize description area"
+        >
+          <span className="description-resize-handle-grip" aria-hidden="true" />
+        </button>
+      )}
 
       {!previewMode && activeMermaidCode && (
         <div className="mermaid-preview-container">
