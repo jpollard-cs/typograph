@@ -1,8 +1,8 @@
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import Editor from 'react-simple-code-editor'
 
 import { INPUT_DEBOUNCE_DELAY } from './constants'
-import { getMermaidThemeConfig } from '../../../core/themeUtils'
+import { resolveMermaidAppearanceConfig } from '../../../core/themeUtils'
 import { MermaidDiagram } from '../../MermaidDiagram'
 import Prism from '../../utils/prism-setup'
 
@@ -98,6 +98,18 @@ export function DescriptionEditor({ value, onChange, doc, onOpenDetails }: Descr
   }
 
   const activeMermaidCode = findActiveMermaidBlock(localValue, cursorOffset)
+  const mermaidConfig = useMemo(
+    () =>
+      resolveMermaidAppearanceConfig(doc.theme, {
+        mermaidTheme: doc.configuration?.appearance?.mermaidTheme,
+        mermaidThemeVariables: doc.configuration?.appearance?.mermaidThemeVariables,
+      }),
+    [
+      doc.theme,
+      doc.configuration?.appearance?.mermaidTheme,
+      doc.configuration?.appearance?.mermaidThemeVariables,
+    ]
+  )
 
   return (
     <div className="form-group description-group">
@@ -169,9 +181,9 @@ export function DescriptionEditor({ value, onChange, doc, onOpenDetails }: Descr
           <MermaidDiagram
             code={activeMermaidCode}
             className="mermaid-render-area"
-            theme={getMermaidThemeConfig(doc.theme).theme}
-            themeVariables={getMermaidThemeConfig(doc.theme).themeVariables}
-            darkMode={getMermaidThemeConfig(doc.theme).darkMode}
+            theme={mermaidConfig.theme}
+            themeVariables={mermaidConfig.themeVariables}
+            darkMode={mermaidConfig.darkMode}
           />
         </div>
       )}

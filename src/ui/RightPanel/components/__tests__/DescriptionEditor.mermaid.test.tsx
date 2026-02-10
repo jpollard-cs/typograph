@@ -44,11 +44,12 @@ describe('DescriptionEditor Mermaid Integration', () => {
     // Parse the data attribute
     const variables = JSON.parse(mock.getAttribute('data-theme-variables') || '{}')
 
-    // Pastel Mermaid styling uses tinted node/actor backgrounds.
+    // Pastel Mermaid styling uses white cards with pink accent borders.
     expect(variables).toEqual(
       expect.objectContaining({
-        primaryColor: '#e3f2fd',
-        actorBkg: '#e3f2fd',
+        primaryColor: '#ffffff',
+        actorBkg: '#ffffff',
+        nodeBorder: '#fb7185',
       })
     )
 

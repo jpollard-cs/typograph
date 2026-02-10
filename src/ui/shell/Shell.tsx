@@ -10,7 +10,11 @@ import { STRESS_TEST_ENABLED } from '../../core/config'
 import { TGraphDoc } from '../../core/graphSchema'
 import { cryptoRandomId } from '../../core/history'
 import { pluginRegistry } from '../../core/plugins'
-import { applyThemeToDOM, getEffectiveTheme, getMermaidThemeConfig } from '../../core/themeUtils'
+import {
+  applyThemeToDOM,
+  getEffectiveTheme,
+  resolveMermaidAppearanceConfig,
+} from '../../core/themeUtils'
 import { useUserPreferences, useUpdatePreferences } from '../../hooks/useUserPreferences'
 import { documentRegistry } from '../../modules/diagram/application/services/DocumentRegistryService'
 import { Node as DomainNode } from '../../modules/diagram/domain/models/Node'
@@ -746,6 +750,19 @@ export function Shell() {
     [addNode, addEdge, getIntersectingNodes, rfNodes, screenToFlowPosition]
   )
 
+  const mermaidAppearanceConfig = useMemo(
+    () =>
+      resolveMermaidAppearanceConfig(doc?.theme || 'light', {
+        mermaidTheme: doc?.configuration?.appearance?.mermaidTheme,
+        mermaidThemeVariables: doc?.configuration?.appearance?.mermaidThemeVariables,
+      }),
+    [
+      doc?.theme,
+      doc?.configuration?.appearance?.mermaidTheme,
+      doc?.configuration?.appearance?.mermaidThemeVariables,
+    ]
+  )
+
   if (!doc || isLoading) return <div className="loading">Loading Diagram...</div>
 
   return (
@@ -758,15 +775,9 @@ export function Shell() {
           title={activeNodeDetails.label}
           content={activeNodeDetails.data.description || '*No description provided*'}
           onClose={() => setActiveNodeDetails(null)}
-          mermaidTheme={
-            doc?.configuration?.appearance?.mermaidTheme ||
-            getMermaidThemeConfig(doc?.theme || 'light').theme
-          }
-          mermaidThemeVariables={
-            doc?.configuration?.appearance?.mermaidThemeVariables ||
-            getMermaidThemeConfig(doc?.theme || 'light').themeVariables
-          }
-          mermaidDarkMode={getMermaidThemeConfig(doc?.theme || 'light').darkMode}
+          mermaidTheme={mermaidAppearanceConfig.theme}
+          mermaidThemeVariables={mermaidAppearanceConfig.themeVariables}
+          mermaidDarkMode={mermaidAppearanceConfig.darkMode}
         />
       )}
 

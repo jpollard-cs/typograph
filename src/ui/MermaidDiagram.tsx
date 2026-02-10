@@ -82,6 +82,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
   const lastRenderedCodeRef = useRef<string>('')
   const lastRenderedThemeRef = useRef<string>('')
   const lastRenderedVariablesRef = useRef<string>('')
+  const lastRenderedDarkModeRef = useRef<boolean | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -119,6 +120,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
         processedCode === lastRenderedCodeRef.current &&
         theme === lastRenderedThemeRef.current &&
         variablesJson === lastRenderedVariablesRef.current &&
+        darkMode === lastRenderedDarkModeRef.current &&
         svg &&
         !error
       ) {
@@ -142,6 +144,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
         lastRenderedCodeRef.current = processedCode
         lastRenderedThemeRef.current = theme
         lastRenderedVariablesRef.current = JSON.stringify(themeVariables || {})
+        lastRenderedDarkModeRef.current = darkMode
         setSvg(renderedSvg)
         setError(null)
         hasRenderedRef.current = true
@@ -166,7 +169,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
       cancelled = true
       clearTimeout(timeoutId)
     }
-  }, [code, reactId, theme, themeVariables, svg, error])
+  }, [code, reactId, theme, themeVariables, darkMode, svg, error])
 
   if (error) {
     return (
