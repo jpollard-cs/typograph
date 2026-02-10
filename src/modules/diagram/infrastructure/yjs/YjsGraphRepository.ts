@@ -9,7 +9,7 @@
  * All CRDT details are hidden from the domain layer.
  */
 
-import { IndexeddbPersistence } from 'y-indexeddb'
+import { IndexeddbPersistence, storeState } from 'y-indexeddb'
 import * as Y from 'yjs'
 
 import { GraphNode, GraphEdge } from '../../../../core/graphSchema'
@@ -244,6 +244,14 @@ export class YjsGraphRepository implements IGraphStateRepository {
       if (patch.theme !== undefined) this.yMeta.set('theme', patch.theme)
       if (patch.configuration !== undefined) this.yMeta.set('configuration', patch.configuration)
     }, this.currentOrigin)
+
+    // Metadata-only writes can race a rapid reload in tests and manual usage.
+    // Trigger an explicit IndexedDB flush so the latest metadata is durable.
+    if (this.persistence) {
+      void storeState(this.persistence, true).catch((error: unknown) => {
+        console.warn('Failed to flush metadata update to IndexedDB', error)
+      })
+    }
   }
 
   // ===========================================================================
