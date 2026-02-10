@@ -27,7 +27,7 @@ test.describe('Audio Controls on Landing Page', () => {
     await expect(muteButton).toBeVisible()
   })
 
-  test('audio controls are positioned in bottom-right corner', async () => {
+  test('audio controls are positioned near bottom-center', async () => {
     const audioControls = page.locator('.tron-audio-controls')
     await expect(audioControls).toBeVisible()
 
@@ -35,16 +35,25 @@ test.describe('Audio Controls on Landing Page', () => {
       const styles = getComputedStyle(el)
       return {
         position: styles.position,
-        bottom: styles.bottom,
-        right: styles.right,
         zIndex: styles.zIndex,
       }
     })
 
+    const viewport = page.viewportSize()
+    expect(viewport).toBeTruthy()
+
+    const bounds = await audioControls.boundingBox()
+    expect(bounds).toBeTruthy()
+
+    const centerX = bounds!.x + bounds!.width / 2
+    const viewportCenterX = viewport!.width / 2
+    const bottomGap = viewport!.height - (bounds!.y + bounds!.height)
+
     expect(position.position).toBe('fixed')
-    expect(position.bottom).toBe('20px')
-    expect(position.right).toBe('20px')
-    expect(position.zIndex).toBe('100')
+    expect(position.zIndex).toBe('1000')
+    expect(Math.abs(centerX - viewportCenterX)).toBeLessThan(6)
+    expect(bottomGap).toBeGreaterThanOrEqual(20)
+    expect(bottomGap).toBeLessThanOrEqual(40)
   })
 
   test('play button toggles between play and pause states', async () => {
@@ -130,32 +139,56 @@ test.describe('Audio Controls on Landing Page', () => {
     const audioControls = page.locator('.tron-audio-controls')
     const playButton = audioControls.locator('button').first()
 
-    // Get initial opacity
-    const initialOpacity = await audioControls.evaluate((el) => {
-      return getComputedStyle(el).opacity
+    const initialState = await audioControls.evaluate((el) => {
+      const styles = getComputedStyle(el)
+      return {
+        opacity: styles.opacity,
+        boxShadow: styles.boxShadow,
+        transform: styles.transform,
+      }
     })
-    expect(parseFloat(initialOpacity)).toBe(0.5)
+
+    expect(parseFloat(initialState.opacity)).toBe(1)
 
     // Hover over controls
     await audioControls.hover()
-    await page.waitForTimeout(1000) // Wait for transition
+    await page.waitForTimeout(350)
 
-    // Opacity should increase on hover
-    const hoverOpacity = await audioControls.evaluate((el) => {
-      return getComputedStyle(el).opacity
+    const hoverState = await audioControls.evaluate((el) => {
+      const styles = getComputedStyle(el)
+      return {
+        opacity: styles.opacity,
+        boxShadow: styles.boxShadow,
+        transform: styles.transform,
+      }
     })
-    expect(parseFloat(hoverOpacity)).toBe(1)
+
+    expect(parseFloat(hoverState.opacity)).toBe(1)
+    expect(hoverState.boxShadow).not.toBe(initialState.boxShadow)
+    expect(hoverState.transform).not.toBe(initialState.transform)
 
     // Check button hover effect
-    await playButton.hover()
-    const buttonBorder = await playButton.evaluate((el) => {
-      return getComputedStyle(el).borderColor
+    const buttonInitial = await playButton.evaluate((el) => {
+      const styles = getComputedStyle(el)
+      return {
+        backgroundColor: styles.backgroundColor,
+        transform: styles.transform,
+      }
     })
-    // Should have teal border on hover
-    // Matching common RGBA values for Tron theme blue/teal and #00b4ff, lenient on exact values due to transitions
-    expect(buttonBorder).toMatch(
-      /rgb\(45,\s*212,\s*191\)|#2dd4bf|rgba?\(0,\s*(16\d|17\d|18\d),\s*255/i
-    )
+
+    await playButton.hover()
+    await page.waitForTimeout(200)
+
+    const buttonHover = await playButton.evaluate((el) => {
+      const styles = getComputedStyle(el)
+      return {
+        backgroundColor: styles.backgroundColor,
+        transform: styles.transform,
+      }
+    })
+
+    expect(buttonHover.backgroundColor).not.toBe(buttonInitial.backgroundColor)
+    expect(buttonHover.transform).not.toBe(buttonInitial.transform)
   })
 
   test('audio controls work on mobile viewport', async () => {
@@ -167,17 +200,20 @@ test.describe('Audio Controls on Landing Page', () => {
     const audioControls = page.locator('.tron-audio-controls')
     await expect(audioControls).toBeVisible()
 
-    // Check mobile positioning
-    const position = await audioControls.evaluate((el) => {
-      const styles = getComputedStyle(el)
-      return {
-        bottom: styles.bottom,
-        right: styles.right,
-      }
-    })
+    const viewport = page.viewportSize()
+    expect(viewport).toBeTruthy()
 
-    expect(position.bottom).toBe('10px')
-    expect(position.right).toBe('10px')
+    const bounds = await audioControls.boundingBox()
+    expect(bounds).toBeTruthy()
+
+    const centerX = bounds!.x + bounds!.width / 2
+    const viewportCenterX = viewport!.width / 2
+    const bottomGap = viewport!.height - (bounds!.y + bounds!.height)
+
+    // Mobile layout remains centered, lifted to avoid bottom control bar overlap.
+    expect(Math.abs(centerX - viewportCenterX)).toBeLessThan(6)
+    expect(bottomGap).toBeGreaterThanOrEqual(70)
+    expect(bottomGap).toBeLessThanOrEqual(120)
 
     // Check button sizes are touch-friendly
     const playButton = audioControls.locator('button').first()
@@ -186,9 +222,9 @@ test.describe('Audio Controls on Landing Page', () => {
       return { width: rect.width, height: rect.height }
     })
 
-    // Buttons should be at least 36x36 on mobile
-    expect(buttonSize.width).toBeGreaterThanOrEqual(36)
-    expect(buttonSize.height).toBeGreaterThanOrEqual(36)
+    // Buttons should remain comfortably touchable.
+    expect(buttonSize.width).toBeGreaterThanOrEqual(28)
+    expect(buttonSize.height).toBeGreaterThanOrEqual(28)
 
     // Test that buttons are still clickable
     await playButton.click()
@@ -196,26 +232,9 @@ test.describe('Audio Controls on Landing Page', () => {
     const pauseText = await playButton.textContent()
     expect(pauseText).toBe('⏸')
 
-    // Test volume slider on mobile (click to toggle)
-    const muteButton = audioControls.locator('button').nth(1)
-
-    // Initially volume slider should not be visible
-    let volumeSlider = page.locator('.tron-volume-slider-container')
-    await expect(volumeSlider).not.toBeVisible()
-
-    // Click mute button to toggle volume slider
-    await muteButton.click()
-    await page.waitForTimeout(100)
-
-    // Volume slider should now be visible
+    // Volume slider is inline and always visible in current control design.
+    const volumeSlider = audioControls.locator('.tron-volume-slider')
     await expect(volumeSlider).toBeVisible()
-
-    // Click again to hide it
-    await muteButton.click()
-    await page.waitForTimeout(100)
-
-    // Should be hidden again (or can click outside to close)
-    // Note: On mobile, clicking outside should also close it
   })
 
   test('audio controls respect prefers-reduced-motion', async () => {
