@@ -370,10 +370,6 @@ export function useGroupAutoResize({ updateNode, getRFNodes, nodes }: UseGroupAu
         const isOscillation = Math.abs(diffW - 60) < 1 || Math.abs(diffH - 60) < 1
 
         if ((diffW > 5 || diffH > 5) && !isOscillation) {
-          console.log('[AutoResize] Child dim change detected:', n.id, {
-            prev: prevState.width,
-            cur: dims.width,
-          })
           changedParents.add(n.parentId)
         }
       }

@@ -64,6 +64,17 @@ const mockDoc: TGraphDoc = {
 }
 
 describe('DescriptionEditor', () => {
+  it('does not render preview split panes when preview mode is disabled', () => {
+    const { container } = render(
+      <DescriptionEditor value="Normal editor mode" onChange={() => {}} doc={mockDoc} />
+    )
+
+    expect(container.querySelector('.description-preview-split')).toBeNull()
+    expect(container.querySelector('.description-preview-pane')).toBeNull()
+    expect(container.querySelector('.description-preview-textarea')).toBeNull()
+    expect(screen.getByTestId('code-editor')).toBeInTheDocument()
+  })
+
   it('updates mermaid preview when cursor moves between blocks', () => {
     const markdownContent = `
 # Header
@@ -371,7 +382,7 @@ Text outside
 
   it('emits height changes when using keyboard resize controls', () => {
     const onHeightChange = vi.fn()
-    render(
+    const { container } = render(
       <DescriptionEditor
         value="Resize me"
         onChange={() => {}}
@@ -384,5 +395,45 @@ Text outside
     fireEvent.keyDown(resizeHandle, { key: 'ArrowDown' })
 
     expect(onHeightChange).toHaveBeenCalledWith(DEFAULT_DESCRIPTION_HEIGHT + 24)
+    const editorWrapper = container.querySelector('.editor-wrapper') as HTMLDivElement
+    expect(editorWrapper.style.height).toBe(`${DEFAULT_DESCRIPTION_HEIGHT + 24}px`)
+  })
+
+  it('resizes description area via pointer drag', async () => {
+    const onHeightChange = vi.fn()
+    const { container } = render(
+      <DescriptionEditor
+        value="Drag resize"
+        onChange={() => {}}
+        doc={mockDoc}
+        onHeightChange={onHeightChange}
+      />
+    )
+
+    const resizeHandle = screen.getByRole('separator', { name: /resize description panel/i })
+
+    fireEvent.pointerDown(resizeHandle, {
+      pointerId: 1,
+      clientY: 300,
+      button: 0,
+      pointerType: 'mouse',
+    })
+    fireEvent.pointerMove(window, {
+      pointerId: 1,
+      clientY: 340,
+      pointerType: 'mouse',
+    })
+    fireEvent.pointerUp(window, {
+      pointerId: 1,
+      clientY: 340,
+      pointerType: 'mouse',
+    })
+
+    await waitFor(() => {
+      expect(onHeightChange).toHaveBeenCalledWith(DEFAULT_DESCRIPTION_HEIGHT + 40)
+    })
+
+    const editorWrapper = container.querySelector('.editor-wrapper') as HTMLDivElement
+    expect(editorWrapper.style.height).toBe(`${DEFAULT_DESCRIPTION_HEIGHT + 40}px`)
   })
 })

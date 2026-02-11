@@ -9,6 +9,28 @@ type Props = {
   currentIndex?: number
 }
 
+function formatEventPayload(event: GraphDomainEvent): string {
+  const seen = new WeakSet<object>()
+
+  try {
+    return JSON.stringify(
+      event,
+      (key, value) => {
+        if (key === 'type' || key === 'timestamp') return undefined
+        if (typeof value === 'bigint') return value.toString()
+        if (typeof value === 'object' && value !== null) {
+          if (seen.has(value)) return '[Circular]'
+          seen.add(value)
+        }
+        return value as unknown
+      },
+      2
+    )
+  } catch (error) {
+    return `Unable to render event payload: ${error instanceof Error ? error.message : 'Unknown serialization error'}`
+  }
+}
+
 export function EventLogViewer({ events, onClose, onRestore: _onRestore, currentIndex }: Props) {
   return (
     <div className="event-log-overlay">
@@ -31,16 +53,7 @@ export function EventLogViewer({ events, onClose, onRestore: _onRestore, current
                   <span className="time">{new Date(e.timestamp).toLocaleTimeString()}</span>
                   {/* Jump Here removed for collaborative mode consistency */}
                 </div>
-                <div className="payload">
-                  {JSON.stringify(
-                    e,
-                    (key, value) => {
-                      if (key === 'type' || key === 'timestamp') return undefined
-                      return value as unknown
-                    },
-                    2
-                  )}
-                </div>
+                <div className="payload">{formatEventPayload(e)}</div>
               </div>
             )
           })}
@@ -61,8 +74,9 @@ export function EventLogViewer({ events, onClose, onRestore: _onRestore, current
         }
         .event-log-modal {
           background: var(--panel);
-          width: 600px;
-          height: 80vh;
+          width: min(600px, calc(100vw - 24px));
+          max-width: calc(100vw - 24px);
+          height: min(80vh, 900px);
           border-radius: 8px;
           display: flex;
           flex-direction: column;
@@ -102,6 +116,7 @@ export function EventLogViewer({ events, onClose, onRestore: _onRestore, current
           overflow-y: auto;
           padding: 16px;
           background: var(--bg);
+          -webkit-overflow-scrolling: touch;
         }
         .log-entry {
           background: var(--panel);
@@ -138,6 +153,7 @@ export function EventLogViewer({ events, onClose, onRestore: _onRestore, current
           font-family: monospace;
           color: var(--ink);
           white-space: pre-wrap;
+          word-break: break-word;
           font-size: 11px;
           background: var(--bg-subtle);
           padding: 4px;
@@ -150,6 +166,49 @@ export function EventLogViewer({ events, onClose, onRestore: _onRestore, current
           text-align: center;
           color: var(--muted);
           padding: 40px;
+        }
+        @media (max-width: 768px) {
+          .event-log-overlay {
+            align-items: flex-end;
+            padding: 0;
+          }
+          .event-log-modal {
+            width: 100vw;
+            max-width: 100vw;
+            height: min(92vh, 100vh);
+            border-radius: 16px 16px 0 0;
+            border-left: none;
+            border-right: none;
+            border-bottom: none;
+          }
+          .header {
+            padding: 12px 14px;
+          }
+          .header h3 {
+            font-size: 15px;
+          }
+          .close-btn {
+            width: 36px;
+            height: 36px;
+            font-size: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+          }
+          .log-list {
+            padding: 12px;
+          }
+          .entry-header {
+            flex-wrap: wrap;
+            row-gap: 4px;
+          }
+          .type {
+            width: 100%;
+            flex: unset;
+          }
+          .payload {
+            max-height: 140px;
+          }
         }
       `}</style>
     </div>

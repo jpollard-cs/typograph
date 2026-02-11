@@ -7,6 +7,7 @@ import type { TTheme } from '../graphSchema'
 
 const BUILTIN_THEME_IDS = Object.keys(BUILTIN_THEME_COLORS) as TTheme[]
 const NODE_KINDS = ['agent', 'service', 'tool', 'repo', 'queue', 'storage', 'domain', 'eventbus']
+const ADMONITION_KINDS = ['note', 'tip', 'info', 'warning', 'danger', 'caution'] as const
 
 function expectContrastAtLeast(
   foreground: string,
@@ -99,6 +100,31 @@ describe('theme contrast safety', () => {
       for (const check of checks) {
         if (!check.fg || !check.bg) continue
         expectContrastAtLeast(check.fg, check.bg, 4.5, `${theme} mermaid ${check.label}`)
+      }
+    }
+  })
+
+  it('keeps admonition title and body text readable across built-in themes', () => {
+    for (const theme of BUILTIN_THEME_IDS) {
+      const backdrop = BUILTIN_THEME_COLORS[theme].bg
+      const admonitions = BUILTIN_THEME_COLORS[theme].admonitions
+
+      for (const kind of ADMONITION_KINDS) {
+        const palette = admonitions[kind]
+        expectContrastAtLeast(
+          palette.text,
+          palette.bg,
+          4.5,
+          `${theme} ${kind} admonition body`,
+          backdrop
+        )
+        expectContrastAtLeast(
+          palette.title,
+          palette.bg,
+          4.5,
+          `${theme} ${kind} admonition title`,
+          backdrop
+        )
       }
     }
   })

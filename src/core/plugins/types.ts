@@ -78,6 +78,17 @@ export interface INodeStyleTokens {
   borderColor?: string
 }
 
+export type TAdmonitionKind = 'note' | 'tip' | 'info' | 'warning' | 'danger' | 'caution'
+
+export interface IAdmonitionStyleTokens {
+  bg: string
+  border: string
+  text: string
+  title: string
+}
+
+export type IThemeAdmonitionTokens = Record<TAdmonitionKind, IAdmonitionStyleTokens>
+
 export interface IThemeColorTokens {
   /** Background color for the canvas */
   bg: string
@@ -117,6 +128,8 @@ export interface IThemeColorTokens {
   /** Button colors */
   buttonBg: string
   buttonInk: string
+  /** Markdown admonition palettes */
+  admonitions: IThemeAdmonitionTokens
 }
 
 export interface IThemeMermaidConfig {

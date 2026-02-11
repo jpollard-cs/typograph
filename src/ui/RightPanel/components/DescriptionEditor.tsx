@@ -6,6 +6,10 @@ import remarkGfm from 'remark-gfm'
 import { INPUT_DEBOUNCE_DELAY } from './constants'
 import { resolveMermaidAppearanceConfig } from '../../../core/themeUtils'
 import { MermaidDiagram } from '../../MermaidDiagram'
+import {
+  createMarkdownEnhancementComponents,
+  preprocessMarkdownExtensions,
+} from '../../utils/markdownEnhancements'
 import Prism from '../../utils/prism-setup'
 
 import type { TGraphDoc } from '../../../core/graphSchema'
@@ -14,6 +18,7 @@ import type {
   CSSProperties,
   KeyboardEvent as ReactKeyboardEvent,
   MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
   TouchEvent as ReactTouchEvent,
 } from 'react'
 
@@ -126,6 +131,7 @@ export function DescriptionEditor({
   const livePreviewRef = useRef<HTMLDivElement | null>(null)
   const splitPaneRef = useRef<HTMLDivElement | null>(null)
   const resizeStartRef = useRef<{ pointerY: number; height: number } | null>(null)
+  const activeResizePointerIdRef = useRef<number | null>(null)
   const resizePendingHeightRef = useRef(panelHeight)
   const syncModeRef = useRef<PreviewSyncMode>('scroll')
   const lastSyncIntentAtRef = useRef(0)
@@ -322,54 +328,158 @@ export function DescriptionEditor({
     onHeightChange?.(resizePendingHeightRef.current)
   }, [onHeightChange])
 
-  useEffect(() => {
-    if (!isResizing) return
+  const finishResize = useCallback(() => {
+    activeResizePointerIdRef.current = null
+    stopResize()
+  }, [stopResize])
 
-    const handleMouseMove = (event: globalThis.MouseEvent) => {
-      event.preventDefault()
-      updatePanelHeightDuringResize(event.clientY)
-    }
-    const handleMouseUp = () => stopResize()
-    const handleTouchMove = (event: globalThis.TouchEvent) => {
-      if (event.touches.length === 0) return
-      event.preventDefault()
-      updatePanelHeightDuringResize(event.touches[0].clientY)
-    }
-    const handleTouchEnd = () => stopResize()
-
-    window.addEventListener('mousemove', handleMouseMove)
-    window.addEventListener('mouseup', handleMouseUp)
-    window.addEventListener('touchmove', handleTouchMove, { passive: false })
-    window.addEventListener('touchend', handleTouchEnd)
-
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove)
-      window.removeEventListener('mouseup', handleMouseUp)
-      window.removeEventListener('touchmove', handleTouchMove)
-      window.removeEventListener('touchend', handleTouchEnd)
-    }
-  }, [isResizing, stopResize, updatePanelHeightDuringResize])
-
-  const handleResizeMouseDown = useCallback(
-    (event: ReactMouseEvent<HTMLButtonElement>) => {
-      event.preventDefault()
-      resizeStartRef.current = { pointerY: event.clientY, height: panelHeight }
+  const startResizeAt = useCallback(
+    (pointerY: number, pointerId: number | null) => {
+      activeResizePointerIdRef.current = pointerId
+      resizeStartRef.current = { pointerY, height: panelHeight }
       resizePendingHeightRef.current = panelHeight
       setIsResizing(true)
     },
     [panelHeight]
+  )
+
+  const handleResizePointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLButtonElement>) => {
+      event.preventDefault()
+      event.currentTarget.setPointerCapture?.(event.pointerId)
+      startResizeAt(event.clientY, event.pointerId)
+    },
+    [startResizeAt]
+  )
+
+  const handleResizeMouseDown = useCallback(
+    (event: ReactMouseEvent<HTMLButtonElement>) => {
+      if (event.button !== 0) return
+      event.preventDefault()
+      startResizeAt(event.clientY, null)
+    },
+    [startResizeAt]
   )
 
   const handleResizeTouchStart = useCallback(
     (event: ReactTouchEvent<HTMLButtonElement>) => {
-      if (event.touches.length === 0) return
+      const touch = event.touches[0]
+      if (!touch) return
       event.preventDefault()
-      resizeStartRef.current = { pointerY: event.touches[0].clientY, height: panelHeight }
-      resizePendingHeightRef.current = panelHeight
-      setIsResizing(true)
+      startResizeAt(touch.clientY, null)
     },
-    [panelHeight]
+    [startResizeAt]
   )
+
+  const handleResizePointerMove = useCallback(
+    (event: ReactPointerEvent<HTMLButtonElement>) => {
+      if (!isResizing) return
+      if (
+        activeResizePointerIdRef.current !== null &&
+        event.pointerId !== activeResizePointerIdRef.current
+      ) {
+        return
+      }
+      event.preventDefault()
+      updatePanelHeightDuringResize(event.clientY)
+    },
+    [isResizing, updatePanelHeightDuringResize]
+  )
+
+  const handleResizePointerUp = useCallback(
+    (event: ReactPointerEvent<HTMLButtonElement>) => {
+      if (
+        activeResizePointerIdRef.current !== null &&
+        event.pointerId !== activeResizePointerIdRef.current
+      ) {
+        return
+      }
+      if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId)
+      }
+      finishResize()
+    },
+    [finishResize]
+  )
+
+  const handleResizePointerCancel = useCallback(
+    (event: ReactPointerEvent<HTMLButtonElement>) => {
+      if (
+        activeResizePointerIdRef.current !== null &&
+        event.pointerId !== activeResizePointerIdRef.current
+      ) {
+        return
+      }
+      if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId)
+      }
+      finishResize()
+    },
+    [finishResize]
+  )
+
+  const handleResizeLostPointerCapture = useCallback(() => {
+    if (!isResizing) return
+    finishResize()
+  }, [finishResize, isResizing])
+
+  useEffect(() => {
+    if (!isResizing) return
+
+    const shouldIgnorePointer = (pointerId: number) =>
+      activeResizePointerIdRef.current !== null && pointerId !== activeResizePointerIdRef.current
+
+    const handleWindowPointerMove = (event: PointerEvent) => {
+      if (shouldIgnorePointer(event.pointerId)) return
+      if (event.cancelable) event.preventDefault()
+      updatePanelHeightDuringResize(event.clientY)
+    }
+
+    const handleWindowPointerEnd = (event: PointerEvent) => {
+      if (shouldIgnorePointer(event.pointerId)) return
+      finishResize()
+    }
+
+    const handleWindowMouseMove = (event: MouseEvent) => {
+      if (event.cancelable) event.preventDefault()
+      updatePanelHeightDuringResize(event.clientY)
+    }
+
+    const handleWindowMouseUp = () => {
+      finishResize()
+    }
+
+    const handleWindowTouchMove = (event: TouchEvent) => {
+      const touch = event.touches[0]
+      if (!touch) return
+      if (event.cancelable) event.preventDefault()
+      updatePanelHeightDuringResize(touch.clientY)
+    }
+
+    const handleWindowTouchEnd = () => {
+      finishResize()
+    }
+
+    window.addEventListener('pointermove', handleWindowPointerMove)
+    window.addEventListener('pointerup', handleWindowPointerEnd)
+    window.addEventListener('pointercancel', handleWindowPointerEnd)
+    window.addEventListener('mousemove', handleWindowMouseMove)
+    window.addEventListener('mouseup', handleWindowMouseUp)
+    window.addEventListener('touchmove', handleWindowTouchMove, { passive: false })
+    window.addEventListener('touchend', handleWindowTouchEnd)
+    window.addEventListener('touchcancel', handleWindowTouchEnd)
+
+    return () => {
+      window.removeEventListener('pointermove', handleWindowPointerMove)
+      window.removeEventListener('pointerup', handleWindowPointerEnd)
+      window.removeEventListener('pointercancel', handleWindowPointerEnd)
+      window.removeEventListener('mousemove', handleWindowMouseMove)
+      window.removeEventListener('mouseup', handleWindowMouseUp)
+      window.removeEventListener('touchmove', handleWindowTouchMove)
+      window.removeEventListener('touchend', handleWindowTouchEnd)
+      window.removeEventListener('touchcancel', handleWindowTouchEnd)
+    }
+  }, [finishResize, isResizing, updatePanelHeightDuringResize])
 
   const handleResizeKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLButtonElement>) => {
@@ -430,6 +540,7 @@ export function DescriptionEditor({
 
   const markdownComponents = useMemo(
     () => ({
+      ...createMarkdownEnhancementComponents(),
       code({
         inline,
         className,
@@ -492,6 +603,8 @@ export function DescriptionEditor({
     }),
     [mermaidConfig.theme, mermaidConfig.themeVariables, mermaidConfig.darkMode]
   )
+
+  const renderedMarkdown = useMemo(() => preprocessMarkdownExtensions(localValue), [localValue])
 
   const isRawMermaidDocument = useMemo(() => {
     const trimmed = localValue.trim()
@@ -869,7 +982,7 @@ export function DescriptionEditor({
             remarkPlugins={[remarkGfm, annotateMarkdownSourceLines]}
             components={markdownComponents}
           >
-            {localValue || '*No description yet.*'}
+            {renderedMarkdown || '*No description yet.*'}
           </ReactMarkdown>
         </div>
       )}
@@ -930,8 +1043,13 @@ export function DescriptionEditor({
         <button
           type="button"
           className={`description-resize-handle ${isResizing ? 'is-resizing' : ''}`}
+          onPointerDown={handleResizePointerDown}
           onMouseDown={handleResizeMouseDown}
           onTouchStart={handleResizeTouchStart}
+          onPointerMove={handleResizePointerMove}
+          onPointerUp={handleResizePointerUp}
+          onPointerCancel={handleResizePointerCancel}
+          onLostPointerCapture={handleResizeLostPointerCapture}
           onKeyDown={handleResizeKeyDown}
           aria-label="Resize description panel"
           role="separator"

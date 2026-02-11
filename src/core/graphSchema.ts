@@ -412,14 +412,55 @@ flowchart TB
         type: 'component',
         label: 'TopMenu',
         position: { x: 0, y: 0 },
-        data: { description: 'Application menu bar with File, Edit, View, Insert dropdowns.' },
+        data: {
+          description: `Primary command surface for File, Edit, View, History, and Insert actions.
+
+:::info UX rule
+TopMenu keeps destructive actions discoverable but never one-click destructive.
+:::
+
+## High-frequency flows
+1. Import or replace a graph document
+2. Export via plugin targets (JSON, Mermaid, HTML)
+3. Toggle editor modes and visual debugging aids
+4. Open type/theme management tools
+
+\`\`\`mermaid
+flowchart LR
+    User[User Intent] --> Menu[TopMenu]
+    Menu --> Handlers[Menu Handlers]
+    Handlers --> Hook[useGraphDocument]
+    Handlers --> Prefs[UserPreferencesService]
+\`\`\``,
+        },
       },
       {
         id: 'right_panel',
         type: 'component',
         label: 'RightPanel',
         position: { x: 0, y: 0 },
-        data: { description: 'Collapsible side panel for node editing and document properties.' },
+        data: {
+          description: `Collapsible editing surface for document-level and node-level workflows.
+
+## Modes
+| Mode | Primary Goal |
+|------|--------------|
+| Document | Manage title, node types, topology stats |
+| Node | Edit id/type/label/description/styles |
+| Edge | Edit label/style/lineage context |
+
+:::tip Power use
+Preview mode can lock into full-screen split editing on desktop for deep docs work.
+:::
+
+\`\`\`mermaid
+flowchart TB
+    Selection[Canvas Selection] --> Panel[RightPanel]
+    Panel --> NodeTab[Node Editing]
+    Panel --> EdgeTab[Edge Editing]
+    Panel --> DocTab[Document Controls]
+\`\`\``,
+        },
       },
       {
         id: 'node_editor',
@@ -427,7 +468,17 @@ flowchart TB
         label: 'NodeEditor',
         position: { x: 0, y: 0 },
         data: {
-          description: 'Form for editing node properties: label, type, description, colors.',
+          description: `Form-driven editor for mutable node metadata.
+
+## Editable fields
+- Label and description markdown
+- Semantic type selection
+- Type-level and per-node color overrides
+- Remote reference metadata presentation
+
+:::warning Validation
+Node IDs are immutable once created to preserve edge integrity and undo semantics.
+:::`,
         },
       },
       {
@@ -435,7 +486,20 @@ flowchart TB
         type: 'component',
         label: 'DescriptionEditor',
         position: { x: 0, y: 0 },
-        data: { description: 'Markdown editor with preview and Mermaid support.' },
+        data: {
+          description: `Markdown workspace with synchronized editor and preview panes.
+
+:::note Supported content
+- GitHub-style markdown tables and fenced code blocks
+- Mermaid flowchart and sequence diagrams
+- Docusaurus-style admonitions (\`:::tip\`, \`:::warning\`, etc.)
+- Inline images and gifs
+:::
+
+Markdown links are rendered with theme-aware styles. Try [Mermaid docs](https://mermaid.js.org/intro/) for syntax references.
+
+![minions yay](https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExeXE4bTBoY3pzZWp5c2pob3ltY2kydzAzNTVuZm5iZmk0YzgxMXI2eCZlcD12MV9naWZzX3NlYXJjaCZjdD1n/11sBLVxNs7v6WA/giphy.gif)`,
+        },
       },
       {
         id: 'graph_canvas',
@@ -443,7 +507,25 @@ flowchart TB
         label: 'GraphCanvas',
         position: { x: 0, y: 0 },
         data: {
-          description: 'React Flow wrapper. Handles node/edge rendering, selection, and pan/zoom.',
+          description: `React Flow host surface for rendering, interaction, and layout state.
+
+## Responsibilities
+- Node and edge rendering with custom themes
+- Selection, pan/zoom, and keyboard affordances
+- Group containment interactions
+- Minimap and control overlay behavior
+
+\`\`\`mermaid
+sequenceDiagram
+    participant User
+    participant Canvas as GraphCanvas
+    participant Sync as useGraphSync
+    participant RF as ReactFlow
+    User->>Canvas: drag/select/connect
+    Canvas->>Sync: emit interaction intent
+    Sync->>RF: apply node/edge updates
+    RF-->>Canvas: re-render graph state
+\`\`\``,
         },
       },
       {
@@ -467,7 +549,24 @@ flowchart TB
         type: 'component',
         label: 'MermaidDiagram',
         position: { x: 0, y: 0 },
-        data: { description: 'Renders Mermaid diagrams from markdown code blocks.' },
+        data: {
+          description: `Renders Mermaid code blocks with theme-synchronized variables.
+
+:::caution Render safety
+Invalid Mermaid syntax should fail closed with a readable error block, not break the node.
+:::
+
+## Supported diagrams
+- \`flowchart\`
+- \`sequenceDiagram\`
+
+\`\`\`mermaid
+flowchart LR
+    Markdown[Markdown Source] --> Parse[Mermaid Parser]
+    Parse --> Theming[Theme Variables]
+    Theming --> SVG[Rendered SVG]
+\`\`\``,
+        },
       },
       {
         id: 'quick_actions',
@@ -696,8 +795,21 @@ flowchart LR
         label: 'PluginRegistry',
         position: { x: 0, y: 0 },
         data: {
-          description:
-            'Runtime registry for export, import, node-action, codegen, and theme plugins.',
+          description: `Runtime registry for export/import, node-action, codegen, and theme plugins.
+
+## Design goals
+- Deterministic plugin registration order
+- Explicit capability discovery (no hidden globals)
+- Safe fallback when optional plugin packs are missing
+
+\`\`\`mermaid
+flowchart LR
+    Boot[App Boot] --> Registry[PluginRegistry]
+    Registry --> ThemePack[Theme Plugins]
+    Registry --> IO[Import/Export Plugins]
+    Registry --> Actions[Node Action Plugins]
+    Registry --> UI[TopMenu + Shell Consumers]
+\`\`\``,
         },
       },
       {
@@ -767,8 +879,30 @@ flowchart TD
         label: 'YjsGraphRepository',
         position: { x: 0, y: 0 },
         data: {
-          description:
-            'CRDT-based repository for graph persistence with real-time collaboration support.',
+          description: `CRDT-backed repository for local-first persistence and collaborative sync.
+
+:::danger Consistency boundary
+Repository operations must preserve deterministic shape for node/edge projections consumed by UI hooks.
+:::
+
+## Core capabilities
+- Map node/edge DTOs into Yjs maps
+- Publish change events for local and remote updates
+- Support undo/redo via Yjs UndoManager
+- Hydrate from IndexedDB when offline
+
+\`\`\`mermaid
+sequenceDiagram
+    participant Service as CollaborativeDiagramService
+    participant Repo as YjsGraphRepository
+    participant Doc as Yjs Doc
+    participant Store as IndexedDB
+    Service->>Repo: saveNode(dto)
+    Repo->>Doc: upsert map entry
+    Doc-->>Repo: update event
+    Repo->>Store: persist update
+    Repo-->>Service: onChange(snapshot)
+\`\`\``,
         },
       },
       {

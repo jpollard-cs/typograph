@@ -202,14 +202,17 @@ export function DocumentManagerModal({ onClose, currentDocId, mode = 'manage', o
             display: flex; align-items: center; justify-content: center;
             z-index: 10000;
             backdrop-filter: blur(2px);
+            padding: 12px;
+            box-sizing: border-box;
         }
         .doc-modal-content {
             background: var(--panel);
-            width: 600px; max-height: 80vh;
+            width: min(600px, calc(100vw - 24px)); max-height: min(80vh, 900px);
             border-radius: 12px; display: flex; flex-direction: column;
             box-shadow: 0 10px 40px rgba(0,0,0,0.2);
             border: 1px solid var(--border);
             color: var(--ink);
+            overflow: hidden;
         }
         .doc-modal-header {
             padding: 16px 20px;
@@ -312,6 +315,75 @@ export function DocumentManagerModal({ onClose, currentDocId, mode = 'manage', o
         .no-btn { background: var(--bg-subtle); border: 1px solid var(--border); padding: 4px 8px; border-radius: 4px; cursor: pointer; }
 
         .empty-state { text-align: center; color: var(--muted); padding: 40px; }
+
+        @media (max-width: 768px) {
+          .doc-modal-overlay {
+            align-items: flex-end;
+            padding: 0;
+          }
+          .doc-modal-content {
+            width: 100vw;
+            max-width: 100vw;
+            max-height: min(92vh, 100vh);
+            border-radius: 16px 16px 0 0;
+            border-left: none;
+            border-right: none;
+            border-bottom: none;
+          }
+          .doc-modal-header {
+            padding: 12px 14px;
+          }
+          .doc-modal-header h3 {
+            font-size: 15px;
+          }
+          .doc-close-btn {
+            width: 36px;
+            height: 36px;
+            font-size: 20px;
+          }
+          .doc-modal-subheader {
+            padding: 10px 14px;
+          }
+          .create-btn {
+            min-height: 36px;
+            padding: 8px 12px;
+          }
+          .create-form {
+            padding: 10px 14px;
+            flex-direction: column;
+          }
+          .create-actions {
+            justify-content: flex-end;
+          }
+          .doc-modal-body {
+            padding: 12px;
+            min-height: 40vh;
+            -webkit-overflow-scrolling: touch;
+            padding-bottom: calc(12px + env(safe-area-inset-bottom));
+          }
+          .doc-list.grid {
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 10px;
+          }
+          .doc-list.list .doc-card {
+            padding-right: 40px;
+          }
+          .delete-icon-btn {
+            opacity: 1;
+            position: absolute;
+            top: 8px;
+            right: 8px;
+          }
+          .delete-confirm {
+            position: absolute;
+            right: 8px;
+            top: 8px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 4px 6px;
+          }
+        }
       `}</style>
     </div>,
     document.body
