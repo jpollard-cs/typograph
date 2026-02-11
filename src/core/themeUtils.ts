@@ -3,7 +3,7 @@ import { BackgroundVariant } from '@xyflow/react'
 import { getBuiltinMermaidConfig, getBuiltinThemeColors } from './plugins/themes/builtinThemes'
 
 import type { TBackgroundPattern, TMermaidTheme as GraphMermaidTheme, TTheme } from './graphSchema'
-import type { IThemeColorTokens } from './plugins/types'
+import type { IThemeColorTokens, TAdmonitionKind } from './plugins/types'
 
 export type TMermaidTheme = GraphMermaidTheme
 export type ThemeColors = IThemeColorTokens
@@ -22,6 +22,15 @@ export const THEME_COLORS: Record<TTheme, ThemeColors> = {
   tron: getBuiltinThemeColors('tron'),
   'tron-music': getBuiltinThemeColors('tron-music'),
 }
+
+const ADMONITION_KINDS: readonly TAdmonitionKind[] = [
+  'note',
+  'tip',
+  'info',
+  'warning',
+  'danger',
+  'caution',
+]
 
 export function detectDeviceThemePreference(): 'dark' | 'light' {
   if (typeof window === 'undefined' || !window.matchMedia) {
@@ -99,6 +108,14 @@ export function applyThemeToDOM(theme: TTheme): void {
   root.style.setProperty('--storage', colors.storage)
   root.style.setProperty('--domain', colors.domain)
   root.style.setProperty('--eventbus', colors.eventbus)
+
+  for (const kind of ADMONITION_KINDS) {
+    const palette = colors.admonitions[kind]
+    root.style.setProperty(`--admonition-${kind}-bg`, palette.bg)
+    root.style.setProperty(`--admonition-${kind}-border`, palette.border)
+    root.style.setProperty(`--admonition-${kind}-text`, palette.text)
+    root.style.setProperty(`--admonition-${kind}-title`, palette.title)
+  }
 }
 
 export function getBackgroundConfig(pattern: TBackgroundPattern) {

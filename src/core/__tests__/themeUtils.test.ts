@@ -170,6 +170,31 @@ describe('themeUtils', () => {
       )
     })
 
+    it('should set admonition CSS variables for each built-in theme', () => {
+      const kinds = ['note', 'tip', 'info', 'warning', 'danger', 'caution'] as const
+
+      for (const theme of Object.keys(THEME_COLORS) as TTheme[]) {
+        applyThemeToDOM(theme)
+        const root = document.documentElement
+        const colors = THEME_COLORS[theme]
+
+        for (const kind of kinds) {
+          expect(root.style.getPropertyValue(`--admonition-${kind}-bg`)).toBe(
+            colors.admonitions[kind].bg
+          )
+          expect(root.style.getPropertyValue(`--admonition-${kind}-border`)).toBe(
+            colors.admonitions[kind].border
+          )
+          expect(root.style.getPropertyValue(`--admonition-${kind}-text`)).toBe(
+            colors.admonitions[kind].text
+          )
+          expect(root.style.getPropertyValue(`--admonition-${kind}-title`)).toBe(
+            colors.admonitions[kind].title
+          )
+        }
+      }
+    })
+
     it('should ensure node text colors match node background for readability', () => {
       // Light-ish node themes use dark text.
       const lightNodeThemes: TTheme[] = ['light', 'neutral', 'pastel']

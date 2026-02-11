@@ -143,9 +143,6 @@ export function EdgeEditor({ edge, onChange }: EdgeEditorProps) {
     // Apply override - this should always win
     const result = { ...baseStyle, ...override }
 
-    // Debug log to trace what's being sent
-    console.log('[EdgeEditor] getDomainStyle result:', result)
-
     return result
   }
 
@@ -209,10 +206,7 @@ export function EdgeEditor({ edge, onChange }: EdgeEditorProps) {
           value={arrowDirection}
           onChange={(ev) => {
             const newDirection = ev.target.value as 'to-target' | 'to-source' | 'both' | 'none'
-            console.log('[EdgeEditor] Arrow direction changing to:', newDirection)
-            const styleUpdate = getDomainStyle({ arrowDirection: newDirection })
-            console.log('[EdgeEditor] Style update with arrowDirection:', styleUpdate)
-            onChange(edge.id, { style: styleUpdate })
+            onChange(edge.id, { style: getDomainStyle({ arrowDirection: newDirection }) })
           }}
         >
           <option value="to-target">To Target (→)</option>

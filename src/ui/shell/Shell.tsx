@@ -142,9 +142,22 @@ export function Shell() {
   }, [graphIsDAG, lineageMode])
 
   const [mobilePanelMode, setMobilePanelMode] = useState<'hidden' | 'half' | 'full'>('hidden')
+  const [isMobileViewport, setIsMobileViewport] = useState(
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  )
 
   const [rfNodes, setRFNodes, onNodesChangeRF] = useNodesState<AppNode>([])
   const [rfEdges, setRFEdges, onEdgesChangeRF] = useEdgesState<AppEdge>([])
+
+  useEffect(() => {
+    const handleResize = () => {
+      setIsMobileViewport(window.innerWidth < 768)
+    }
+
+    handleResize()
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [])
 
   /**
    * INITIAL FIT VIEW AFTER LOADING
@@ -211,20 +224,6 @@ export function Shell() {
     })
 
     filtered.forEach((n) => nodeIds.add(String(n.id)))
-
-    // Debug filtering
-    if (doc.nodes.length > 0 && filtered.length === 0) {
-      console.warn('Filtering hidden all nodes!', {
-        filterText,
-        total: doc.nodes.length,
-      })
-    } else {
-      console.log('Visible nodes calculated:', {
-        total: doc.nodes.length,
-        visible: filtered.length,
-        filterText,
-      })
-    }
 
     return { nodes: filtered, nodeIds }
   }, [doc, version, filterText])
@@ -889,9 +888,9 @@ export function Shell() {
         >
           {(doc.theme === 'tron' || doc.theme === 'tron-music') && (
             <TronBackground
-              particleCount={120}
+              particleCount={isMobileViewport ? 36 : 120}
               showScanline={true}
-              showHorizonGlow={true}
+              showHorizonGlow={!isMobileViewport}
               reducedMotion={prefersReducedMotion}
               frequencyData={doc.theme === 'tron-music' ? frequencyData : null}
             />
@@ -908,10 +907,6 @@ export function Shell() {
               (e) =>
                 visibleNodesData.nodeIds.has(e.source) && visibleNodesData.nodeIds.has(e.target)
             )
-            console.log('GraphCanvas Render:', {
-              rfNodes: rfNodes.length,
-              visibleNodes: visibleNodes.length,
-            })
 
             return (
               <GraphCanvas

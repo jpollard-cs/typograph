@@ -4,6 +4,10 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
 import { MermaidDiagram } from './MermaidDiagram'
+import {
+  createMarkdownEnhancementComponents,
+  preprocessMarkdownExtensions,
+} from './utils/markdownEnhancements'
 import Prism from './utils/prism-setup'
 
 import type { TMermaidTheme } from '../core/graphSchema'
@@ -22,6 +26,7 @@ const createMarkdownComponents = (
   mermaidThemeVariables?: Record<string, string>,
   mermaidDarkMode?: boolean
 ) => ({
+  ...createMarkdownEnhancementComponents(),
   code({
     node: _node,
     inline,
@@ -93,6 +98,7 @@ export const NodeDetailsModal = memo(function NodeDetailsModal({
     () => createMarkdownComponents(mermaidTheme, mermaidThemeVariables, mermaidDarkMode),
     [mermaidTheme, mermaidThemeVariables, mermaidDarkMode]
   )
+  const renderedContent = useMemo(() => preprocessMarkdownExtensions(content), [content])
 
   // Use portal to render at document root for proper z-index
   return createPortal(
@@ -119,7 +125,7 @@ export const NodeDetailsModal = memo(function NodeDetailsModal({
         </div>
         <div className="modal-body markdown-body">
           <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents as any}>
-            {content}
+            {renderedContent}
           </ReactMarkdown>
         </div>
       </div>

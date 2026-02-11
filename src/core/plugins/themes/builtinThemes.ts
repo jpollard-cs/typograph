@@ -1,5 +1,10 @@
 import type { TTheme } from '../../graphSchema'
-import type { IThemeColorTokens, IThemeMermaidConfig, IThemePlugin } from '../types'
+import type {
+  IThemeAdmonitionTokens,
+  IThemeColorTokens,
+  IThemeMermaidConfig,
+  IThemePlugin,
+} from '../types'
 
 const LIGHT_NODE_COLORS = {
   agent: '#e3f2fd',
@@ -15,6 +20,60 @@ const LIGHT_NODE_COLORS = {
 const NODE_TEXT_COLORS = {
   ink: '#202124',
   muted: '#5f6368',
+}
+
+const LIGHT_ADMONITIONS: IThemeAdmonitionTokens = {
+  note: { bg: '#f3f4f6', border: '#e5e7eb', text: '#374151', title: '#111827' },
+  tip: { bg: '#ecfdf3', border: '#22c55e', text: '#14532d', title: '#166534' },
+  info: { bg: '#e0f2fe', border: '#38bdf8', text: '#0c4a6e', title: '#075985' },
+  warning: { bg: '#fef3c7', border: '#f59e0b', text: '#78350f', title: '#92400e' },
+  danger: { bg: '#fee2e2', border: '#ef4444', text: '#7f1d1d', title: '#991b1b' },
+  caution: { bg: '#ffedd5', border: '#fb923c', text: '#7c2d12', title: '#9a3412' },
+}
+
+const DARK_ADMONITIONS: IThemeAdmonitionTokens = {
+  note: { bg: '#3f3f46', border: '#e4e4e7', text: '#f4f4f5', title: '#fafafa' },
+  tip: { bg: '#14532d', border: '#22c55e', text: '#dcfce7', title: '#bbf7d0' },
+  info: { bg: '#0c4a6e', border: '#38bdf8', text: '#e0f2fe', title: '#bae6fd' },
+  warning: { bg: '#78350f', border: '#facc15', text: '#fef3c7', title: '#fde68a' },
+  danger: { bg: '#7f1d1d', border: '#f87171', text: '#fee2e2', title: '#fecaca' },
+  caution: { bg: '#7c2d12', border: '#fb923c', text: '#ffedd5', title: '#fed7aa' },
+}
+
+const NEUTRAL_ADMONITIONS: IThemeAdmonitionTokens = {
+  note: { bg: '#e5e7eb', border: '#9ca3af', text: '#1f2937', title: '#111827' },
+  tip: { bg: '#dcfce7', border: '#34d399', text: '#14532d', title: '#166534' },
+  info: { bg: '#e0f2fe', border: '#60a5fa', text: '#1e3a8a', title: '#1d4ed8' },
+  warning: { bg: '#fef3c7', border: '#f59e0b', text: '#78350f', title: '#92400e' },
+  danger: { bg: '#fee2e2', border: '#ef4444', text: '#7f1d1d', title: '#991b1b' },
+  caution: { bg: '#ffedd5', border: '#fb923c', text: '#7c2d12', title: '#9a3412' },
+}
+
+const BLUEPRINT_ADMONITIONS: IThemeAdmonitionTokens = {
+  note: { bg: '#334155', border: '#e2e8f0', text: '#f1f5f9', title: '#f8fafc' },
+  tip: { bg: '#065f46', border: '#34d399', text: '#ecfdf5', title: '#d1fae5' },
+  info: { bg: '#164e63', border: '#22d3ee', text: '#ecfeff', title: '#cffafe' },
+  warning: { bg: '#713f12', border: '#facc15', text: '#fef9c3', title: '#fef08a' },
+  danger: { bg: '#7f1d1d', border: '#fb7185', text: '#ffe4e6', title: '#fecdd3' },
+  caution: { bg: '#7c2d12', border: '#fb923c', text: '#ffedd5', title: '#fed7aa' },
+}
+
+const PASTEL_ADMONITIONS: IThemeAdmonitionTokens = {
+  note: { bg: '#f1f5f9', border: '#cbd5e1', text: '#334155', title: '#1e293b' },
+  tip: { bg: '#dcfce7', border: '#86efac', text: '#166534', title: '#15803d' },
+  info: { bg: '#e0f2fe', border: '#7dd3fc', text: '#075985', title: '#0c4a6e' },
+  warning: { bg: '#fef9c3', border: '#fcd34d', text: '#854d0e', title: '#92400e' },
+  danger: { bg: '#fecdd3', border: '#fb7185', text: '#9f1239', title: '#9f1239' },
+  caution: { bg: '#ffedd5', border: '#fdba74', text: '#9a3412', title: '#c2410c' },
+}
+
+const TRON_ADMONITIONS: IThemeAdmonitionTokens = {
+  note: { bg: 'rgba(15, 23, 42, 0.88)', border: '#a3e0ff', text: '#e0f2fe', title: '#ffffff' },
+  tip: { bg: 'rgba(6, 95, 70, 0.86)', border: '#2dd4bf', text: '#d1fae5', title: '#ecfeff' },
+  info: { bg: 'rgba(8, 47, 73, 0.9)', border: '#00b4ff', text: '#e0f2fe', title: '#67e8f9' },
+  warning: { bg: 'rgba(113, 63, 18, 0.9)', border: '#facc15', text: '#fef3c7', title: '#fde68a' },
+  danger: { bg: 'rgba(127, 29, 29, 0.9)', border: '#fb7185', text: '#ffe4e6', title: '#fecdd3' },
+  caution: { bg: 'rgba(124, 45, 18, 0.9)', border: '#fb923c', text: '#ffedd5', title: '#fed7aa' },
 }
 
 export const BUILTIN_THEME_COLORS: Record<TTheme, IThemeColorTokens> = {
@@ -43,6 +102,7 @@ export const BUILTIN_THEME_COLORS: Record<TTheme, IThemeColorTokens> = {
     ...LIGHT_NODE_COLORS,
     buttonBg: '#ffffff',
     buttonInk: '#202124',
+    admonitions: LIGHT_ADMONITIONS,
   },
   dark: {
     bg: '#1a1a1a',
@@ -69,6 +129,7 @@ export const BUILTIN_THEME_COLORS: Record<TTheme, IThemeColorTokens> = {
     ...LIGHT_NODE_COLORS,
     buttonBg: '#e4e4e7',
     buttonInk: '#18181b',
+    admonitions: DARK_ADMONITIONS,
   },
   neutral: {
     bg: '#f5f5f5',
@@ -102,6 +163,7 @@ export const BUILTIN_THEME_COLORS: Record<TTheme, IThemeColorTokens> = {
     eventbus: '#f0f6f8',
     buttonBg: '#ffffff',
     buttonInk: '#333333',
+    admonitions: NEUTRAL_ADMONITIONS,
   },
   blueprint: {
     bg: '#0f172a',
@@ -135,6 +197,7 @@ export const BUILTIN_THEME_COLORS: Record<TTheme, IThemeColorTokens> = {
     eventbus: '#ecfeff',
     buttonBg: '#334155',
     buttonInk: '#f8fafc',
+    admonitions: BLUEPRINT_ADMONITIONS,
   },
   pastel: {
     bg: '#fef3f2',
@@ -168,6 +231,7 @@ export const BUILTIN_THEME_COLORS: Record<TTheme, IThemeColorTokens> = {
     eventbus: '#bae6fd',
     buttonBg: '#ffffff',
     buttonInk: '#44403c',
+    admonitions: PASTEL_ADMONITIONS,
   },
   tron: {
     bg: '#0a0a0f',
@@ -194,6 +258,7 @@ export const BUILTIN_THEME_COLORS: Record<TTheme, IThemeColorTokens> = {
     ...LIGHT_NODE_COLORS,
     buttonBg: 'rgba(0, 136, 255, 0.2)',
     buttonInk: '#e2e8f0',
+    admonitions: TRON_ADMONITIONS,
   },
   'tron-music': {
     bg: '#0a0a0f',
@@ -220,6 +285,7 @@ export const BUILTIN_THEME_COLORS: Record<TTheme, IThemeColorTokens> = {
     ...LIGHT_NODE_COLORS,
     buttonBg: 'rgba(0, 136, 255, 0.2)',
     buttonInk: '#e2e8f0',
+    admonitions: TRON_ADMONITIONS,
   },
 }
 

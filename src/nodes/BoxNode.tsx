@@ -17,6 +17,10 @@ import { useToolbarState } from '../hooks/useToolbarState'
 import { documentRegistry } from '../modules/diagram/application/services/DocumentRegistryService'
 import { useNodeScanState } from '../ui/hooks/useNodeScanState'
 import { MermaidDiagram } from '../ui/MermaidDiagram'
+import {
+  createMarkdownEnhancementComponents,
+  preprocessMarkdownExtensions,
+} from '../ui/utils/markdownEnhancements'
 import nodeStyles from './BoxNode/styles/node.module.css'
 import toolbarStyles from './BoxNode/styles/toolbar.module.css'
 
@@ -266,6 +270,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
 
   const markdownComponents = React.useMemo(
     () => ({
+      ...createMarkdownEnhancementComponents(),
       code({
         inline,
         className,
@@ -305,6 +310,10 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
       },
     }),
     [selected, expanded, data.mermaidTheme, data.mermaidThemeVariables, data.mermaidDarkMode]
+  )
+  const renderedDescription = React.useMemo(
+    () => preprocessMarkdownExtensions(data.description || ''),
+    [data.description]
   )
 
   return (
@@ -528,7 +537,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
 
               return (
                 <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-                  {data.description || ''}
+                  {renderedDescription}
                 </ReactMarkdown>
               )
             })()}
