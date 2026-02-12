@@ -84,6 +84,10 @@
   box-shadow: -4px 0 16px rgba(0, 0, 0, 0.05);
 }
 
+.app-right-panel.disable-width-transition {
+  transition: none !important;
+}
+
 .app-right-panel.desktop-hidden {
   width: 0 !important;
   min-width: 0 !important;
@@ -124,7 +128,7 @@
 .panel-mode-buttons .mode-btn {
   width: 36px;
   height: 32px;
-  border: none;
+  border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
   color: var(--ink, #666);
@@ -139,6 +143,7 @@
 
 .panel-mode-buttons .mode-btn:hover {
   background: var(--panel, #fff);
+  border-color: var(--border, #d4d4d8);
 }
 
 .panel-mode-buttons .mode-btn:disabled {
@@ -147,9 +152,18 @@
 }
 
 .panel-mode-buttons .mode-btn.active {
-  background: var(--panel, #fff);
-  color: var(--accent, #16a34a);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  background: var(--icon-button-active-bg, var(--accent-soft, rgba(0, 0, 0, 0.08)));
+  color: var(--icon-button-active-ink, var(--accent, #16a34a));
+  border-color: var(--icon-button-active-border, var(--accent, #16a34a));
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.1),
+    0 0 0 1px color-mix(in oklab, var(--icon-button-active-border, #16a34a), transparent 60%);
+}
+
+.panel-mode-buttons .mode-btn.active i,
+.panel-mode-buttons .mode-btn.active svg {
+  color: inherit;
+  stroke: currentColor;
 }
 
 .panel-mode-buttons .mode-btn.preview-btn,
@@ -166,6 +180,15 @@
 .panel-mode-buttons .mode-btn.close-btn:hover {
   color: #dc2626;
   background: #fee2e2;
+}
+
+.restoring-selection-state {
+  min-height: 84px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted, #6b7280);
+  font-style: italic;
 }
 
 /* Mobile panel controls */

@@ -7,7 +7,14 @@ import type { UserPreferences } from './IPreferencesStorage'
 export const DEFAULT_PREFERENCES: UserPreferences = {
   showMinimap: true,
   hideUnlinked: false,
+  preventBrowserZoom: true,
   theme: 'system',
   documentPreviewEditorSide: 'left',
+  documentPanelDesktopMode: 'quarter',
+  documentPanelMobileMode: 'hidden',
+  documentPreviewFocusMode: false,
+  documentPanelSelectionDocId: null,
+  documentPanelSelectedNodeId: null,
+  documentPanelSelectedEdgeId: null,
   layoutDefaults: {},
 }

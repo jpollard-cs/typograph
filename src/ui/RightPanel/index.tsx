@@ -43,6 +43,10 @@ type Props = {
   onDesktopPanelModeChange?: (mode: DesktopPanelMode) => void
   previewEditorSide?: 'left' | 'right'
   onPreviewEditorSideChange?: (side: 'left' | 'right') => void
+  previewFocusMode?: boolean
+  onPreviewFocusModeChange?: (enabled: boolean) => void
+  isRestoringSelection?: boolean
+  disableWidthTransition?: boolean
   // When rendered inside MobileBottomSheet, hide internal mobile controls
   isMobileSheet?: boolean
   // Lineage mode props
@@ -70,6 +74,10 @@ export function RightPanel({
   onDesktopPanelModeChange,
   previewEditorSide: previewEditorSideProp,
   onPreviewEditorSideChange,
+  previewFocusMode: previewFocusModeProp,
+  onPreviewFocusModeChange,
+  isRestoringSelection = false,
+  disableWidthTransition = false,
   isMobileSheet,
   lineageMode,
   onShowLineage,
@@ -143,7 +151,7 @@ export function RightPanel({
   const [internalPreviewEditorSide, setInternalPreviewEditorSide] = useState<'left' | 'right'>(
     'left'
   )
-  const [previewFocusMode, setPreviewFocusMode] = useState(false)
+  const [internalPreviewFocusMode, setInternalPreviewFocusMode] = useState(false)
 
   // Use external control if provided, otherwise internal
   const currentMode = panelMode ?? internalMode
@@ -152,6 +160,8 @@ export function RightPanel({
   const setDesktopMode = onDesktopPanelModeChange ?? setInternalDesktopMode
   const previewEditorSide = previewEditorSideProp ?? internalPreviewEditorSide
   const setPreviewEditorSide = onPreviewEditorSideChange ?? setInternalPreviewEditorSide
+  const previewFocusMode = previewFocusModeProp ?? internalPreviewFocusMode
+  const setPreviewFocusMode = onPreviewFocusModeChange ?? setInternalPreviewFocusMode
 
   // Calculate width based on desktop mode
   const getDesktopWidth = useCallback(() => {
@@ -247,7 +257,7 @@ export function RightPanel({
     if (currentDesktopMode !== 'preview' && previewFocusMode) {
       setPreviewFocusMode(false)
     }
-  }, [currentDesktopMode, previewFocusMode])
+  }, [currentDesktopMode, previewFocusMode, setPreviewFocusMode])
 
   const isDesktopPreview = currentDesktopMode === 'preview' && previewEligible
 
@@ -301,38 +311,48 @@ export function RightPanel({
         <div className="panel-section properties-section">
           <h3 className="panel-title">Properties</h3>
 
-          {!selectedNode && !selectedEdge && (
+          {isRestoringSelection ? (
+            <div className="empty-state restoring-selection-state">
+              Restoring previously selected item...
+            </div>
+          ) : (
             <>
-              <div className="empty-state">Select a node or edge to edit its properties.</div>
-              <div className="panel-divider" />
-              <CycleDetectionPanel doc={domainDoc || null} version={version} />
-              <div className="panel-divider" />
-              <GraphConstraintsPanel />
+              {!selectedNode && !selectedEdge && (
+                <>
+                  <div className="empty-state">Select a node or edge to edit its properties.</div>
+                  <div className="panel-divider" />
+                  <CycleDetectionPanel doc={domainDoc || null} version={version} />
+                  <div className="panel-divider" />
+                  <GraphConstraintsPanel />
+                </>
+              )}
+
+              {selectedNode && (
+                <NodeEditor
+                  key={selectedNode.id}
+                  node={selectedNode}
+                  onChange={onNodeChange}
+                  doc={doc}
+                  isDAG={graphIsDAG}
+                  lineageMode={lineageMode}
+                  onShowUpstream={(nodeId) => onShowLineage?.({ nodeId, direction: 'upstream' })}
+                  onShowDownstream={(nodeId) =>
+                    onShowLineage?.({ nodeId, direction: 'downstream' })
+                  }
+                  onExitLineage={onExitLineage}
+                  previewMode={false}
+                  previewEditorSide={previewEditorSide}
+                />
+              )}
+
+              {selectedEdge && (
+                <EdgeEditor
+                  key={selectedEdge.id}
+                  edge={selectedEdge as unknown as EditorEdge}
+                  onChange={onEdgeChange}
+                />
+              )}
             </>
-          )}
-
-          {selectedNode && (
-            <NodeEditor
-              key={selectedNode.id}
-              node={selectedNode}
-              onChange={onNodeChange}
-              doc={doc}
-              isDAG={graphIsDAG}
-              lineageMode={lineageMode}
-              onShowUpstream={(nodeId) => onShowLineage?.({ nodeId, direction: 'upstream' })}
-              onShowDownstream={(nodeId) => onShowLineage?.({ nodeId, direction: 'downstream' })}
-              onExitLineage={onExitLineage}
-              previewMode={false}
-              previewEditorSide={previewEditorSide}
-            />
-          )}
-
-          {selectedEdge && (
-            <EdgeEditor
-              key={selectedEdge.id}
-              edge={selectedEdge as unknown as EditorEdge}
-              onChange={onEdgeChange}
-            />
           )}
         </div>
       </div>
@@ -341,7 +361,7 @@ export function RightPanel({
 
   return (
     <div
-      className={`app-right-panel ${currentDesktopMode === 'hidden' && !isMobile ? 'desktop-hidden' : ''} ${(currentDesktopMode === 'full' || currentDesktopMode === 'preview') && !isMobile ? 'desktop-full' : ''} ${currentDesktopMode === 'preview' && !isMobile ? 'desktop-preview' : ''} ${isMobile ? `mobile-mode-${currentMode}` : ''}`}
+      className={`app-right-panel ${currentDesktopMode === 'hidden' && !isMobile ? 'desktop-hidden' : ''} ${(currentDesktopMode === 'full' || currentDesktopMode === 'preview') && !isMobile ? 'desktop-full' : ''} ${currentDesktopMode === 'preview' && !isMobile ? 'desktop-preview' : ''} ${isMobile ? `mobile-mode-${currentMode}` : ''} ${disableWidthTransition ? 'disable-width-transition' : ''}`}
       style={{
         width: isMobile ? undefined : currentDesktopMode === 'hidden' ? 0 : desktopWidth,
         minWidth: isMobile ? undefined : currentDesktopMode === 'hidden' ? 0 : undefined,
@@ -421,7 +441,7 @@ export function RightPanel({
             {currentDesktopMode === 'preview' && (
               <button
                 className={`mode-btn preview-focus-btn ${previewFocusMode ? 'active' : ''}`}
-                onClick={() => setPreviewFocusMode((prev) => !prev)}
+                onClick={() => setPreviewFocusMode(!previewFocusMode)}
                 title={
                   previewFocusMode ? 'Exit description focus mode' : 'Enter description focus mode'
                 }
@@ -547,43 +567,53 @@ export function RightPanel({
           <div className="panel-section properties-section">
             <h3 className="panel-title">Properties</h3>
 
-            {!selectedNode && !selectedEdge && (
+            {isRestoringSelection ? (
+              <div className="empty-state restoring-selection-state">
+                Restoring previously selected item...
+              </div>
+            ) : (
               <>
-                <div className="empty-state">Select a node or edge to edit its properties.</div>
-                <div className="panel-divider" />
-                <CycleDetectionPanel doc={domainDoc || null} version={version} />
-                <div className="panel-divider" />
-                <GraphConstraintsPanel />
-              </>
-            )}
+                {!selectedNode && !selectedEdge && (
+                  <>
+                    <div className="empty-state">Select a node or edge to edit its properties.</div>
+                    <div className="panel-divider" />
+                    <CycleDetectionPanel doc={domainDoc || null} version={version} />
+                    <div className="panel-divider" />
+                    <GraphConstraintsPanel />
+                  </>
+                )}
 
-            {selectedNode && (
-              <NodeEditor
-                key={selectedNode.id}
-                node={selectedNode}
-                onChange={onNodeChange}
-                doc={doc}
-                isDAG={graphIsDAG}
-                lineageMode={lineageMode}
-                onShowUpstream={(nodeId) => onShowLineage?.({ nodeId, direction: 'upstream' })}
-                onShowDownstream={(nodeId) => onShowLineage?.({ nodeId, direction: 'downstream' })}
-                onExitLineage={onExitLineage}
-                onOpenDetails={() => onOpenDetails?.(selectedNode.id)}
-                previewMode={isDesktopPreview}
-                previewEditorSide={previewEditorSide}
-                previewFocusMode={isDesktopPreview && previewFocusMode}
-              />
-            )}
+                {selectedNode && (
+                  <NodeEditor
+                    key={selectedNode.id}
+                    node={selectedNode}
+                    onChange={onNodeChange}
+                    doc={doc}
+                    isDAG={graphIsDAG}
+                    lineageMode={lineageMode}
+                    onShowUpstream={(nodeId) => onShowLineage?.({ nodeId, direction: 'upstream' })}
+                    onShowDownstream={(nodeId) =>
+                      onShowLineage?.({ nodeId, direction: 'downstream' })
+                    }
+                    onExitLineage={onExitLineage}
+                    onOpenDetails={() => onOpenDetails?.(selectedNode.id)}
+                    previewMode={isDesktopPreview}
+                    previewEditorSide={previewEditorSide}
+                    previewFocusMode={isDesktopPreview && previewFocusMode}
+                  />
+                )}
 
-            {selectedEdge && (
-              <>
-                <EdgeEditor
-                  key={selectedEdge.id}
-                  edge={selectedEdge as unknown as EditorEdge}
-                  onChange={onEdgeChange}
-                />
-                <div className="panel-divider" />
-                <CycleDetectionPanel doc={domainDoc || null} version={version} />
+                {selectedEdge && (
+                  <>
+                    <EdgeEditor
+                      key={selectedEdge.id}
+                      edge={selectedEdge as unknown as EditorEdge}
+                      onChange={onEdgeChange}
+                    />
+                    <div className="panel-divider" />
+                    <CycleDetectionPanel doc={domainDoc || null} version={version} />
+                  </>
+                )}
               </>
             )}
           </div>

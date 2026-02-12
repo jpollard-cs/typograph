@@ -4,9 +4,15 @@ import { LocalStorageAdapter } from './LocalStorageAdapter'
 import type { IPreferencesStorage, UserPreferences } from './IPreferencesStorage'
 
 type Subscriber = (prefs: UserPreferences) => void
+type LayoutDefaults = NonNullable<UserPreferences['layoutDefaults']>
+type LayoutDefaultsEntry = Exclude<LayoutDefaults[keyof LayoutDefaults], undefined>
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object')
+}
+
+function isLayoutDefaultsEntry(value: unknown): value is LayoutDefaultsEntry {
+  return isRecord(value)
 }
 
 function normalizeImportedPreferences(
@@ -23,6 +29,10 @@ function normalizeImportedPreferences(
       typeof imported.showMinimap === 'boolean' ? imported.showMinimap : current.showMinimap,
     hideUnlinked:
       typeof imported.hideUnlinked === 'boolean' ? imported.hideUnlinked : current.hideUnlinked,
+    preventBrowserZoom:
+      typeof imported.preventBrowserZoom === 'boolean'
+        ? imported.preventBrowserZoom
+        : current.preventBrowserZoom,
     theme:
       imported.theme === 'light' || imported.theme === 'dark' || imported.theme === 'system'
         ? imported.theme
@@ -32,6 +42,39 @@ function normalizeImportedPreferences(
       imported.documentPreviewEditorSide === 'right'
         ? imported.documentPreviewEditorSide
         : current.documentPreviewEditorSide,
+    documentPanelDesktopMode:
+      imported.documentPanelDesktopMode === 'hidden' ||
+      imported.documentPanelDesktopMode === 'quarter' ||
+      imported.documentPanelDesktopMode === 'half' ||
+      imported.documentPanelDesktopMode === 'full' ||
+      imported.documentPanelDesktopMode === 'preview'
+        ? imported.documentPanelDesktopMode
+        : current.documentPanelDesktopMode,
+    documentPanelMobileMode:
+      imported.documentPanelMobileMode === 'hidden' ||
+      imported.documentPanelMobileMode === 'half' ||
+      imported.documentPanelMobileMode === 'full'
+        ? imported.documentPanelMobileMode
+        : current.documentPanelMobileMode,
+    documentPreviewFocusMode:
+      typeof imported.documentPreviewFocusMode === 'boolean'
+        ? imported.documentPreviewFocusMode
+        : current.documentPreviewFocusMode,
+    documentPanelSelectionDocId:
+      typeof imported.documentPanelSelectionDocId === 'string' ||
+      imported.documentPanelSelectionDocId === null
+        ? imported.documentPanelSelectionDocId
+        : current.documentPanelSelectionDocId,
+    documentPanelSelectedNodeId:
+      typeof imported.documentPanelSelectedNodeId === 'string' ||
+      imported.documentPanelSelectedNodeId === null
+        ? imported.documentPanelSelectedNodeId
+        : current.documentPanelSelectedNodeId,
+    documentPanelSelectedEdgeId:
+      typeof imported.documentPanelSelectedEdgeId === 'string' ||
+      imported.documentPanelSelectedEdgeId === null
+        ? imported.documentPanelSelectedEdgeId
+        : current.documentPanelSelectedEdgeId,
     layoutDefaults: { ...(current.layoutDefaults ?? {}) },
   }
 
@@ -118,19 +161,22 @@ export class UserPreferencesService {
     }
 
     if (patch.layoutDefaults) {
-      const currentLayoutDefaults = (this.currentPrefs.layoutDefaults ?? {}) as any
-      const patchLayoutDefaults = patch.layoutDefaults as any
+      const currentLayoutDefaults: LayoutDefaults = this.currentPrefs.layoutDefaults ?? {}
+      const patchLayoutDefaults: LayoutDefaults = patch.layoutDefaults
+      const mergedLayoutDefaults: LayoutDefaults = { ...currentLayoutDefaults }
 
-      newPrefs.layoutDefaults = { ...currentLayoutDefaults }
+      for (const algo of Object.keys(patchLayoutDefaults) as Array<keyof LayoutDefaults>) {
+        const incoming = patchLayoutDefaults[algo]
+        if (!isLayoutDefaultsEntry(incoming)) continue
 
-      for (const [algo, settings] of Object.entries(patchLayoutDefaults)) {
-        if (settings && typeof settings === 'object') {
-          ;(newPrefs.layoutDefaults as any)[algo] = {
-            ...(currentLayoutDefaults[algo] ?? {}),
-            ...settings,
-          }
+        const existing = currentLayoutDefaults[algo]
+        mergedLayoutDefaults[algo] = {
+          ...(isLayoutDefaultsEntry(existing) ? existing : {}),
+          ...incoming,
         }
       }
+
+      newPrefs.layoutDefaults = mergedLayoutDefaults
     }
 
     this.currentPrefs = newPrefs

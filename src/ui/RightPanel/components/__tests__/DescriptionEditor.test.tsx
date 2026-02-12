@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { describe, it, expect, vi } from 'vitest'
+import { beforeEach, describe, it, expect, vi } from 'vitest'
 
 import { DescriptionEditor, DEBOUNCE_DELAY, DEFAULT_DESCRIPTION_HEIGHT } from '../DescriptionEditor'
 
@@ -64,6 +64,10 @@ const mockDoc: TGraphDoc = {
 }
 
 describe('DescriptionEditor', () => {
+  beforeEach(() => {
+    MockMermaidDiagram.mockClear()
+  })
+
   it('does not render preview split panes when preview mode is disabled', () => {
     const { container } = render(
       <DescriptionEditor value="Normal editor mode" onChange={() => {}} doc={mockDoc} />
@@ -220,6 +224,32 @@ Text outside
     expect(splitContainer?.lastElementChild).toHaveClass('description-preview-pane')
     expect(container.querySelector('.description-preview-pane')).not.toBeNull()
     expect(screen.getByText('Hello')).toBeInTheDocument()
+  })
+
+  it('renders plain markdown docs in preview mode instead of treating markdown separators as raw mermaid', () => {
+    const markdownContent = [
+      '# ADR-001',
+      '',
+      'This is regular markdown.',
+      '',
+      '## Section',
+      '',
+      '- item one',
+      '- item two',
+      '',
+      '---',
+      '',
+      'After separator.',
+    ].join('\n')
+
+    const { container } = render(
+      <DescriptionEditor value={markdownContent} onChange={() => {}} doc={mockDoc} previewMode />
+    )
+
+    expect(container.querySelector('.description-markdown-preview')).not.toBeNull()
+    expect(screen.getByText('ADR-001')).toBeInTheDocument()
+    expect(screen.getByText('After separator.')).toBeInTheDocument()
+    expect(MockMermaidDiagram).not.toHaveBeenCalled()
   })
 
   it('supports swapping editor side in preview mode', () => {
