@@ -207,10 +207,16 @@ export function preprocessMarkdownExtensions(markdown: string): string {
 type ParsedAdmonition = {
   kind: AdmonitionKind
   title: string
+  remainder: string
 }
 
 function parseAdmonitionMarker(text: string): ParsedAdmonition | null {
-  const match = text.match(ADMONITION_MARKER_REGEX)
+  const normalized = text.replace(/\r\n?/g, '\n')
+  const newlineIndex = normalized.indexOf('\n')
+  const markerLine = newlineIndex >= 0 ? normalized.slice(0, newlineIndex) : normalized
+  const remainder = newlineIndex >= 0 ? normalized.slice(newlineIndex + 1) : ''
+
+  const match = markerLine.match(ADMONITION_MARKER_REGEX)
   if (!match) return null
 
   const kind = match[1].toLowerCase()
@@ -219,6 +225,7 @@ function parseAdmonitionMarker(text: string): ParsedAdmonition | null {
   return {
     kind,
     title: match[2]?.trim() ?? '',
+    remainder,
   }
 }
 
@@ -258,9 +265,18 @@ function extractAdmonitionFromFirstParagraph(paragraph: ReactElement<{ children?
 
   if (markerIndex < 0 || !parsedMarker) return null
 
-  const updatedChildren = parsedMarker.title
-    ? paragraphChildren.map((entry, index) => (index === markerIndex ? '' : entry))
-    : paragraphChildren.filter((_, index) => index !== markerIndex)
+  const markerReplacement =
+    parsedMarker.remainder.trim().length > 0
+      ? parsedMarker.remainder
+      : parsedMarker.title
+        ? ''
+        : null
+
+  const updatedChildren = paragraphChildren.flatMap((entry, index) => {
+    if (index !== markerIndex) return [entry]
+    if (markerReplacement === null) return []
+    return [markerReplacement]
+  })
 
   const hasRemaining = updatedChildren.some(hasRenderableContent)
   const restParagraph = hasRemaining ? cloneElement(paragraph, undefined, ...updatedChildren) : null

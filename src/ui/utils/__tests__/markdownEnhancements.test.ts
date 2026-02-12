@@ -59,6 +59,49 @@ describe('preprocessMarkdownExtensions', () => {
     expect(screen.getByText('Content here')).toBeInTheDocument()
   })
 
+  it('renders native GitHub alert syntax with multi-line quoted body', () => {
+    const markdown = ['> [!NOTE]', '> First line', '> Second line', '> Third line'].join('\n')
+
+    const { container } = render(
+      React.createElement(
+        ReactMarkdown,
+        {
+          remarkPlugins: [remarkGfm],
+          components: createMarkdownEnhancementComponents(),
+        },
+        markdown
+      )
+    )
+
+    const admonition = container.querySelector('.admonition.admonition-note')
+    expect(admonition).not.toBeNull()
+    expect(screen.getByText('NOTE')).toBeInTheDocument()
+    expect(admonition).toHaveTextContent('First line')
+    expect(admonition).toHaveTextContent('Second line')
+    expect(admonition).toHaveTextContent('Third line')
+  })
+
+  it('renders native GitHub alert syntax when marker paragraph contains multiple lines', () => {
+    const markdown = ['> [!TIP]', '> First line', '> Still same paragraph'].join('\n')
+
+    const { container } = render(
+      React.createElement(
+        ReactMarkdown,
+        {
+          remarkPlugins: [remarkGfm],
+          components: createMarkdownEnhancementComponents(),
+        },
+        markdown
+      )
+    )
+
+    const admonition = container.querySelector('.admonition.admonition-tip')
+    expect(admonition).not.toBeNull()
+    expect(screen.getByText('TIP')).toBeInTheDocument()
+    expect(admonition).toHaveTextContent('First line')
+    expect(admonition).toHaveTextContent('Still same paragraph')
+  })
+
   it('converts :::details blocks into expandable details sections', () => {
     const markdown = [':::details Expand me', 'Hidden content', ':::'].join('\n')
     const processed = preprocessMarkdownExtensions(markdown)
