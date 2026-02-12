@@ -35,3 +35,4 @@ public/temp_arch.json
 lint_*.txt
 debug-*.ts
 scripts/debug-*.ts
+blob-report/

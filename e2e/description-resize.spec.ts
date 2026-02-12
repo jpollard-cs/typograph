@@ -93,4 +93,242 @@ test.describe('Description Resize', () => {
       )
       .toBeGreaterThan(40)
   })
+
+  test('mermaid fullscreen popout opens from focus mode', async ({ page }) => {
+    await page.locator('.react-flow__node').first().click()
+
+    await page.locator('.desktop-panel-controls .preview-btn').click()
+    await page.locator('.desktop-panel-controls .preview-focus-btn').click()
+
+    const textarea = page.locator('.description-preview-textarea')
+    await expect(textarea).toBeVisible()
+    await textarea.fill(['## Preview', '', '```mermaid', 'graph TD', '  A --> B', '```'].join('\n'))
+
+    const openFullscreenButton = page
+      .locator('.description-preview-pane .mermaid-rendered')
+      .getByLabel('Open mermaid fullscreen preview')
+      .first()
+    await expect(openFullscreenButton).toBeVisible()
+    await openFullscreenButton.click()
+
+    const dialog = page.getByRole('dialog', { name: 'Mermaid fullscreen preview' })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByText('Mermaid Preview')).toBeVisible()
+
+    await dialog.getByRole('button', { name: 'Close' }).click()
+    await expect(dialog).toBeHidden()
+  })
+
+  test('mermaid fullscreen lock resets pan and zoom state', async ({ page }) => {
+    await page.locator('.react-flow__node').first().click()
+    await page.locator('.desktop-panel-controls .preview-btn').click()
+    await page.locator('.desktop-panel-controls .preview-focus-btn').click()
+
+    const textarea = page.locator('.description-preview-textarea')
+    await expect(textarea).toBeVisible()
+    await textarea.fill(['## Preview', '', '```mermaid', 'graph TD', '  A --> B', '```'].join('\n'))
+
+    const openFullscreenButton = page
+      .locator('.description-preview-pane .mermaid-rendered')
+      .getByLabel('Open mermaid fullscreen preview')
+      .first()
+    await expect(openFullscreenButton).toBeVisible()
+    await openFullscreenButton.click()
+
+    const dialog = page.getByRole('dialog', { name: 'Mermaid fullscreen preview' })
+    await expect(dialog).toBeVisible()
+
+    await dialog.getByRole('button', { name: /unlock mermaid zoom controls/i }).click()
+    const zoomIn = dialog.getByRole('button', { name: /zoom in mermaid diagram/i })
+    await expect(zoomIn).toBeVisible()
+    await zoomIn.click()
+    await zoomIn.click()
+
+    const viewport = dialog.locator('.mermaid-viewport').first()
+    const canvas = dialog.locator('.mermaid-canvas-transform').first()
+    await expect(viewport).toBeVisible()
+    await expect(canvas).toHaveAttribute('style', /scale\(1\.5\)/)
+
+    const viewportBox = await viewport.boundingBox()
+    if (!viewportBox) throw new Error('Viewport is not interactable')
+    await page.mouse.move(
+      viewportBox.x + viewportBox.width * 0.55,
+      viewportBox.y + viewportBox.height * 0.55
+    )
+    await page.mouse.down()
+    await page.mouse.move(
+      viewportBox.x + viewportBox.width * 0.72,
+      viewportBox.y + viewportBox.height * 0.68,
+      {
+        steps: 8,
+      }
+    )
+    await page.mouse.up()
+
+    await dialog.getByRole('button', { name: /lock mermaid zoom controls/i }).click()
+    await expect(
+      dialog.getByRole('button', { name: /unlock mermaid zoom controls/i })
+    ).toBeVisible()
+    await expect(canvas).toHaveAttribute('style', /translate\(0px, 0px\) scale\(1\)/)
+
+    await dialog.getByRole('button', { name: 'Close' }).click()
+    await expect(dialog).toBeHidden()
+  })
+
+  for (const theme of ['dark', 'tron'] as const) {
+    test(`mermaid fullscreen zoom lock preserves readable styles in ${theme} theme`, async ({
+      page,
+    }) => {
+      await page.evaluate((nextTheme) => {
+        localStorage.setItem('diagram-manager.theme', nextTheme)
+      }, theme)
+      await page.reload()
+      await expect(page.locator('.react-flow__renderer')).toBeVisible()
+      await page.waitForSelector('.react-flow__node', { timeout: 10000 })
+
+      await page.locator('.react-flow__node').first().click()
+      await page.locator('.desktop-panel-controls .preview-btn').click()
+      await page.locator('.desktop-panel-controls .preview-focus-btn').click()
+
+      const textarea = page.locator('.description-preview-textarea')
+      await expect(textarea).toBeVisible()
+      await textarea.fill(
+        [
+          '## Preview',
+          '',
+          '```mermaid',
+          '---',
+          'config:',
+          '  theme: neutral',
+          '  layout: elk',
+          '  look: handDrawn',
+          '---',
+          'flowchart TB',
+          '  subgraph app["application"]',
+          '    O["✨ Orchestrator"]',
+          '    PL["📆 PlannerService"]',
+          '    EX["fa:fa-tasks TaskGroupExecutorService"]',
+          '  end',
+          '  subgraph infra["infra"]',
+          '    MQ["MessageQueue<br>fa:fa-envelope"]',
+          '    EB["fa:fa-bolt EventBus"]',
+          '  end',
+          '  subgraph dom["domain"]',
+          '    CK(["fa:fa-database CheckpointRepository"])',
+          '    CWR(["fa:fa-database ContextWindowRepository"])',
+          '  end',
+          '  O -- PlanProposal (what/why + TaskGroups) --> PL',
+          '  O -- Execute TaskGroup --> EX',
+          '  O -- enqueue TOOL_RESULT --> MQ',
+          '  O -- emit metrics --> EB',
+          '  O -- persist messages + summaries + metadata (thread_id, checkpoint_id, plan_version, tg_id, tool_call_id) --> CK',
+          '  O -- distill/curate context given most recent inputs + previous checkpoint data --> CWR',
+          '  style app fill:#FBF9F6',
+          '  style infra fill:#FBF9F6',
+          '  style dom fill:#FBF9F6',
+          '```',
+        ].join('\n')
+      )
+
+      const openFullscreenButton = page
+        .locator('.description-preview-pane .mermaid-rendered')
+        .getByLabel('Open mermaid fullscreen preview')
+        .first()
+      await expect(openFullscreenButton).toBeVisible()
+      await openFullscreenButton.click()
+
+      const dialog = page.getByRole('dialog', { name: 'Mermaid fullscreen preview' })
+      await expect(dialog).toBeVisible()
+
+      const readEdgeStroke = async () =>
+        dialog
+          .locator('.mermaid-canvas svg')
+          .first()
+          .evaluate((svg) => {
+            const edge = svg.querySelector(
+              '.edgePath path, .flowchart-link, .messageLine0, .messageLine1, .relation'
+            ) as SVGElement | null
+            return edge ? getComputedStyle(edge).stroke : null
+          })
+
+      const readEdgeStrokeAttr = async () =>
+        dialog
+          .locator('.mermaid-canvas svg')
+          .first()
+          .evaluate((svg) => {
+            const edge = svg.querySelector(
+              '.edgePath path, .flowchart-link, .messageLine0, .messageLine1, .relation'
+            ) as SVGElement | null
+            return edge?.getAttribute('stroke') || null
+          })
+
+      const readSampleLabelColor = async () =>
+        dialog
+          .locator('.mermaid-canvas svg')
+          .first()
+          .evaluate((svg) => {
+            const label =
+              (svg.querySelector('.nodeLabel, .edgeLabel, .cluster-label') as HTMLElement | null) ||
+              (svg.querySelector(
+                'foreignObject span, foreignObject div, foreignObject p'
+              ) as HTMLElement | null)
+            if (!label) return null
+            return getComputedStyle(label).color
+          })
+
+      const readSvgBackground = async () =>
+        dialog
+          .locator('.mermaid-canvas svg')
+          .first()
+          .evaluate((svg) => getComputedStyle(svg).backgroundColor)
+
+      const initialStroke = await readEdgeStroke()
+      expect(initialStroke).not.toBeNull()
+      expect(initialStroke || '').not.toMatch(/rgb\(248,\s*250,\s*252\)|rgb\(255,\s*255,\s*255\)/i)
+      const initialStrokeAttr = await readEdgeStrokeAttr()
+      expect(initialStrokeAttr || '').not.toMatch(
+        /rgb\(248,\s*250,\s*252\)|rgb\(255,\s*255,\s*255\)/i
+      )
+      const initialLabelColor = await readSampleLabelColor()
+      expect(initialLabelColor).not.toBeNull()
+      expect(initialLabelColor || '').not.toMatch(
+        /rgb\(248,\s*250,\s*252\)|rgb\(255,\s*255,\s*255\)/i
+      )
+      const initialSvgBackground = await readSvgBackground()
+      expect(initialSvgBackground || 'transparent').not.toMatch(
+        /rgb\(255,\s*255,\s*255\)|rgb\(248,\s*250,\s*252\)/i
+      )
+
+      await dialog.getByRole('button', { name: /unlock mermaid zoom controls/i }).click()
+      const zoomIn = dialog.getByRole('button', { name: /zoom in mermaid diagram/i })
+      await expect(zoomIn).toBeVisible()
+      await zoomIn.click()
+      await zoomIn.click()
+
+      await dialog.getByRole('button', { name: /lock mermaid zoom controls/i }).click()
+      await expect(
+        dialog.getByRole('button', { name: /unlock mermaid zoom controls/i })
+      ).toBeVisible()
+
+      const lockedStroke = await readEdgeStroke()
+      expect(lockedStroke).not.toBeNull()
+      expect(lockedStroke || '').not.toMatch(/rgb\(248,\s*250,\s*252\)|rgb\(255,\s*255,\s*255\)/i)
+      const lockedStrokeAttr = await readEdgeStrokeAttr()
+      expect(lockedStrokeAttr || '').not.toMatch(
+        /rgb\(248,\s*250,\s*252\)|rgb\(255,\s*255,\s*255\)/i
+      )
+      const lockedLabelColor = await readSampleLabelColor()
+      expect(lockedLabelColor).not.toBeNull()
+      expect(lockedLabelColor || '').not.toMatch(
+        /rgb\(248,\s*250,\s*252\)|rgb\(255,\s*255,\s*255\)/i
+      )
+      const lockedSvgBackground = await readSvgBackground()
+      expect(lockedSvgBackground || 'transparent').not.toMatch(
+        /rgb\(255,\s*255,\s*255\)|rgb\(248,\s*250,\s*252\)/i
+      )
+
+      await dialog.getByRole('button', { name: 'Close' }).click()
+      await expect(dialog).toBeHidden()
+    })
+  }
 })
