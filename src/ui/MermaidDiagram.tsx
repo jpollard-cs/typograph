@@ -1,5 +1,6 @@
 import mermaid from 'mermaid'
 import { useState, useEffect, useRef, useId, memo, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 
 import { buildMermaidErrorDiagnostic } from './utils/mermaidErrorDiagnostics'
 
@@ -18,6 +19,10 @@ type Props = {
   darkMode?: boolean
   /** Emits parsed Mermaid diagnostics for parent-level UX (line jump, highlighting, etc.) */
   onErrorChange?: (diagnostic: MermaidErrorDiagnostic | null) => void
+  /** Show or hide the fullscreen popout entry point */
+  allowFullscreen?: boolean
+  /** Height behavior for the render viewport */
+  fitMode?: 'adaptive' | 'fill'
 }
 
 type MermaidViewTransform = {
@@ -113,6 +118,8 @@ export const MermaidDiagram = memo(function MermaidDiagram({
   themeVariables,
   darkMode = false,
   onErrorChange,
+  allowFullscreen = true,
+  fitMode = 'adaptive',
 }: Props) {
   const [svg, setSvg] = useState('')
   const [diagnostic, setDiagnostic] = useState<MermaidErrorDiagnostic | null>(null)
@@ -123,6 +130,12 @@ export const MermaidDiagram = memo(function MermaidDiagram({
   const [zoomDraft, setZoomDraft] = useState('100')
   const [isEditingZoom, setIsEditingZoom] = useState(false)
   const [isPanning, setIsPanning] = useState(false)
+  const [fullscreenSnapshot, setFullscreenSnapshot] = useState<{
+    code: string
+    theme: TMermaidTheme
+    themeVariables?: Record<string, string>
+    darkMode: boolean
+  } | null>(null)
   const viewportRef = useRef<HTMLDivElement | null>(null)
   const zoomInputRef = useRef<HTMLInputElement | null>(null)
   const dragStateRef = useRef<{
@@ -246,7 +259,65 @@ export const MermaidDiagram = memo(function MermaidDiagram({
     }
   }, [isEditingZoom, viewTransform.scale])
 
+  const isFullscreenOpen = Boolean(fullscreenSnapshot)
+  const hasFullscreenSnapshotDrift =
+    Boolean(fullscreenSnapshot) &&
+    (fullscreenSnapshot?.code !== code ||
+      fullscreenSnapshot?.theme !== theme ||
+      fullscreenSnapshot?.darkMode !== darkMode ||
+      JSON.stringify(fullscreenSnapshot?.themeVariables || {}) !== themeVariablesKey)
+
+  const openFullscreen = useCallback(() => {
+    setFullscreenSnapshot({
+      code,
+      theme,
+      themeVariables: themeVariables ? { ...themeVariables } : undefined,
+      darkMode,
+    })
+  }, [code, darkMode, theme, themeVariables])
+
+  const refreshFullscreenSnapshot = useCallback(() => {
+    setFullscreenSnapshot((previous) => {
+      if (!previous) return previous
+      return {
+        code,
+        theme,
+        themeVariables: themeVariables ? { ...themeVariables } : undefined,
+        darkMode,
+      }
+    })
+  }, [code, darkMode, theme, themeVariables])
+
+  const closeFullscreen = useCallback(() => {
+    setFullscreenSnapshot(null)
+  }, [])
+
+  useEffect(() => {
+    if (!isFullscreenOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        closeFullscreen()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [closeFullscreen, isFullscreenOpen])
+
+  useEffect(() => {
+    if (!isFullscreenOpen || typeof document === 'undefined') return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = previousOverflow
+    }
+  }, [isFullscreenOpen])
+
   const recalculateViewportHeight = useCallback(() => {
+    if (fitMode === 'fill') {
+      setViewportHeight(null)
+      return
+    }
     if (!svgDimensions) {
       setViewportHeight(null)
       return
@@ -254,7 +325,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
     const viewportWidth = viewportRef.current?.clientWidth ?? svgDimensions.width
     const nextHeight = computeAdaptiveViewportHeight(svgDimensions, viewportWidth)
     setViewportHeight((previous) => (previous === nextHeight ? previous : nextHeight))
-  }, [svgDimensions])
+  }, [fitMode, svgDimensions])
 
   useEffect(() => {
     recalculateViewportHeight()
@@ -571,7 +642,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
     )
   }
 
-  return (
+  const diagramContent = (
     <div
       className={`mermaid-rendered ${className || ''} ${isZoomed ? 'is-zoomed' : ''} ${isPanning ? 'is-panning' : ''} ${isZoomUnlocked ? 'is-zoom-unlocked' : 'is-zoom-locked'}`}
       onClick={handleContainerClick}
@@ -581,6 +652,17 @@ export const MermaidDiagram = memo(function MermaidDiagram({
         onClick={(event) => event.stopPropagation()}
         onPointerDown={(event) => event.stopPropagation()}
       >
+        {allowFullscreen && (
+          <button
+            type="button"
+            className="mermaid-zoom-btn mermaid-fullscreen-btn"
+            onClick={openFullscreen}
+            aria-label="Open mermaid fullscreen preview"
+            title="Open fullscreen preview"
+          >
+            <i className="fa-solid fa-expand" />
+          </button>
+        )}
         <button
           type="button"
           className={`mermaid-zoom-lock-btn ${isZoomUnlocked ? 'is-unlocked' : 'is-locked'}`}
@@ -673,7 +755,13 @@ export const MermaidDiagram = memo(function MermaidDiagram({
       <div
         ref={viewportRef}
         className="mermaid-viewport"
-        style={viewportHeight ? { height: `${viewportHeight}px` } : undefined}
+        style={
+          fitMode === 'fill'
+            ? { height: '100%' }
+            : viewportHeight
+              ? { height: `${viewportHeight}px` }
+              : undefined
+        }
         onWheel={handleViewportWheel}
         onPointerDown={handleViewportPointerDown}
         onPointerMove={handleViewportPointerMove}
@@ -689,5 +777,68 @@ export const MermaidDiagram = memo(function MermaidDiagram({
         />
       </div>
     </div>
+  )
+
+  return (
+    <>
+      {diagramContent}
+      {allowFullscreen &&
+        fullscreenSnapshot &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="mermaid-fullscreen-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mermaid fullscreen preview"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) {
+                closeFullscreen()
+              }
+            }}
+          >
+            <div className="mermaid-fullscreen-modal">
+              <div className="mermaid-fullscreen-header">
+                <div className="mermaid-fullscreen-title-wrap">
+                  <strong className="mermaid-fullscreen-title">Mermaid Preview</strong>
+                  <span className="mermaid-fullscreen-subtitle">
+                    Snapshot is frozen while this view is open.
+                  </span>
+                </div>
+                <div className="mermaid-fullscreen-actions">
+                  <button
+                    type="button"
+                    className="mermaid-fullscreen-action-btn"
+                    onClick={refreshFullscreenSnapshot}
+                    disabled={!hasFullscreenSnapshotDrift}
+                    title="Refresh snapshot from latest editor content"
+                  >
+                    Refresh Snapshot
+                  </button>
+                  <button
+                    type="button"
+                    className="mermaid-fullscreen-action-btn"
+                    onClick={closeFullscreen}
+                    title="Close fullscreen preview"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+              <div className="mermaid-fullscreen-body">
+                <MermaidDiagram
+                  code={fullscreenSnapshot.code}
+                  theme={fullscreenSnapshot.theme}
+                  themeVariables={fullscreenSnapshot.themeVariables}
+                  darkMode={fullscreenSnapshot.darkMode}
+                  allowFullscreen={false}
+                  fitMode="fill"
+                />
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+    </>
   )
 })

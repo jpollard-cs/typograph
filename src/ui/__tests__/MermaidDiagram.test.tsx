@@ -162,4 +162,22 @@ A --> C`}
     })
     expect(screen.queryByLabelText('Zoom in mermaid diagram')).not.toBeInTheDocument()
   })
+
+  it('opens and closes fullscreen mermaid preview', async () => {
+    await renderDiagram()
+
+    fireEvent.click(screen.getByLabelText('Open mermaid fullscreen preview'))
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog', { name: 'Mermaid fullscreen preview' })).toBeInTheDocument()
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', { name: 'Mermaid fullscreen preview' })
+      ).not.toBeInTheDocument()
+    })
+  })
 })

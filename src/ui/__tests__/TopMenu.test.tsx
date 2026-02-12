@@ -3,6 +3,47 @@ import { describe, it, expect, vi } from 'vitest'
 
 import { TopMenu } from '../TopMenu'
 
+vi.mock('../LayoutSettings', () => ({
+  LayoutSettings: (props: any) => (
+    <div data-testid="layout-settings-mock">
+      <label htmlFor="mock-layout-algorithm">Algorithm</label>
+      <select
+        id="mock-layout-algorithm"
+        value={props.algorithm}
+        onChange={(event) => props.onAlgorithmChange?.(event.target.value)}
+      >
+        <option value="layered">Layered (Hierarchical)</option>
+        <option value="force">Force (Network)</option>
+        <option value="radial">Radial</option>
+        <option value="tree">Tree</option>
+        <option value="mrtree">Multi-Root Tree</option>
+        <option value="box">Box</option>
+        <option value="stress">Stress</option>
+      </select>
+
+      <label htmlFor="mock-layout-direction">Direction</label>
+      <select
+        id="mock-layout-direction"
+        value={props.direction}
+        onChange={(event) => props.onDirectionChange?.(event.target.value)}
+      >
+        <option value="RIGHT">Left → Right</option>
+        <option value="DOWN">Top → Bottom</option>
+      </select>
+
+      <label htmlFor="mock-edge-routing">Edge Routing</label>
+      <select
+        id="mock-edge-routing"
+        value={props.edgeRouting}
+        onChange={(event) => props.onEdgeRoutingChange?.(event.target.value)}
+      >
+        <option value="ORTHOGONAL">Orthogonal</option>
+        <option value="POLYLINE">Polyline (Straight)</option>
+      </select>
+    </div>
+  ),
+}))
+
 describe('TopMenu', () => {
   const defaultProps = {
     onLayout: vi.fn(),

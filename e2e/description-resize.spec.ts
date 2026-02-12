@@ -93,4 +93,26 @@ test.describe('Description Resize', () => {
       )
       .toBeGreaterThan(40)
   })
+
+  test('mermaid fullscreen popout opens from focus mode', async ({ page }) => {
+    await page.locator('.react-flow__node').first().click()
+
+    await page.locator('.desktop-panel-controls .preview-btn').click()
+    await page.locator('.desktop-panel-controls .preview-focus-btn').click()
+
+    const textarea = page.locator('.description-preview-textarea')
+    await expect(textarea).toBeVisible()
+    await textarea.fill(['## Preview', '', '```mermaid', 'graph TD', '  A --> B', '```'].join('\n'))
+
+    const openFullscreenButton = page.getByLabel('Open mermaid fullscreen preview').first()
+    await expect(openFullscreenButton).toBeVisible()
+    await openFullscreenButton.click()
+
+    const dialog = page.getByRole('dialog', { name: 'Mermaid fullscreen preview' })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByText('Mermaid Preview')).toBeVisible()
+
+    await dialog.getByRole('button', { name: 'Close' }).click()
+    await expect(dialog).toBeHidden()
+  })
 })
