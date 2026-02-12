@@ -1368,7 +1368,7 @@ textarea {
   flex-direction: column;
   margin: 20px 0;
   background: var(--panel, #fff);
-  padding: 10px;
+  padding: 12px;
   border-radius: 8px;
   border: 1px solid var(--border, #e4e4e7);
   overflow: hidden;
@@ -1376,17 +1376,49 @@ textarea {
 
 .mermaid-zoom-controls {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: 10px;
+  right: 10px;
   z-index: 2;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   padding: 4px;
   border-radius: 999px;
   border: 1px solid var(--border, #d4d4d8);
   background: var(--panel, #ffffff);
   box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+}
+
+.mermaid-zoom-lock-btn {
+  border: 1px solid var(--border, #d4d4d8);
+  background: var(--panel, #ffffff);
+  color: var(--ink, #202124);
+  border-radius: 999px;
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.mermaid-zoom-lock-btn:hover {
+  border-color: var(--border-hover, #a1a1aa);
+  background: var(--bg-subtle, #f4f4f5);
+}
+
+.mermaid-zoom-lock-btn.is-unlocked {
+  color: var(--accent, #2563eb);
+  border-color: color-mix(in oklab, var(--accent, #2563eb), transparent 30%);
+  background: color-mix(in oklab, var(--accent, #2563eb), transparent 92%);
 }
 
 .mermaid-zoom-btn {
@@ -1489,12 +1521,22 @@ textarea {
 .mermaid-viewport {
   width: 100%;
   min-height: 120px;
-  max-height: 560px;
+  max-height: 640px;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
+  padding: 18px 14px 14px;
   overflow: hidden;
   touch-action: none;
+}
+
+.mermaid-rendered.is-zoom-unlocked .mermaid-viewport {
+  padding-top: 54px;
+}
+
+.mermaid-rendered.is-zoom-locked .mermaid-viewport {
+  touch-action: pan-y;
 }
 
 .mermaid-rendered.is-zoomed .mermaid-viewport {
@@ -1506,6 +1548,11 @@ textarea {
 }
 
 .mermaid-canvas {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   transform-origin: center center;
   transition: transform 120ms ease-out;
   will-change: transform;
@@ -1518,8 +1565,9 @@ textarea {
 .mermaid-canvas > svg {
   display: block;
   width: 100%;
+  height: 100%;
   max-width: 100%;
-  height: auto;
+  max-height: 100%;
 }
 
 .mermaid-error {

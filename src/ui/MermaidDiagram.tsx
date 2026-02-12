@@ -40,6 +40,7 @@ const DEFAULT_TRANSFORM: MermaidViewTransform = {
 const MIN_ZOOM = 0.2
 const MAX_ZOOM = 8
 const ZOOM_STEP = 0.25
+const VIEWPORT_HORIZONTAL_PADDING = 28
 
 function parseSvgDimension(value: string | undefined): number | null {
   if (!value) return null
@@ -81,15 +82,14 @@ function computeAdaptiveViewportHeight(
   dimensions: MermaidSvgDimensions,
   viewportWidth: number
 ): number {
-  const safeWidth = Math.max(240, viewportWidth - 24)
-  const fitScale = safeWidth / dimensions.width
-  const renderedHeight = dimensions.height * fitScale
-  const isVeryWide = dimensions.aspect >= 3
-  const isWide = dimensions.aspect >= 1.8
+  const safeWidth = Math.max(220, viewportWidth - VIEWPORT_HORIZONTAL_PADDING)
+  const renderedHeight = safeWidth / Math.max(dimensions.aspect, 0.01)
+  const isUltraWide = dimensions.aspect >= 4
+  const isVeryWide = dimensions.aspect >= 2.4
 
-  const minHeight = isVeryWide ? 130 : isWide ? 170 : 220
-  const maxHeight = isVeryWide ? 300 : isWide ? 420 : 560
-  const padding = isVeryWide ? 20 : isWide ? 32 : 48
+  const minHeight = isUltraWide ? 170 : isVeryWide ? 210 : 250
+  const maxHeight = isUltraWide ? 360 : isVeryWide ? 460 : 640
+  const padding = isUltraWide ? 20 : isVeryWide ? 30 : 42
 
   return Math.round(clamp(renderedHeight + padding, minHeight, maxHeight))
 }
@@ -119,6 +119,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
   const [svgDimensions, setSvgDimensions] = useState<MermaidSvgDimensions | null>(null)
   const [viewportHeight, setViewportHeight] = useState<number | null>(null)
   const [viewTransform, setViewTransform] = useState<MermaidViewTransform>(DEFAULT_TRANSFORM)
+  const [isZoomUnlocked, setIsZoomUnlocked] = useState(false)
   const [zoomDraft, setZoomDraft] = useState('100')
   const [isEditingZoom, setIsEditingZoom] = useState(false)
   const [isPanning, setIsPanning] = useState(false)
@@ -138,20 +139,20 @@ export const MermaidDiagram = memo(function MermaidDiagram({
 
   // Re-initialize mermaid when theme or themeVariables change
   // Only re-initialize if the theme actually changed (not just reference)
-  useEffect(() => {
-    const variablesKey = themeVariables ? JSON.stringify(themeVariables) : ''
+  const themeVariablesKey = themeVariables ? JSON.stringify(themeVariables) : ''
 
+  useEffect(() => {
     // Skip if already initialized with same values
     if (
       lastInitializedTheme === theme &&
-      lastInitializedVariables === variablesKey &&
+      lastInitializedVariables === themeVariablesKey &&
       lastInitializedDarkMode === darkMode
     ) {
       return
     }
 
     lastInitializedTheme = theme
-    lastInitializedVariables = variablesKey
+    lastInitializedVariables = themeVariablesKey
     lastInitializedDarkMode = darkMode
 
     mermaid.initialize({
@@ -162,7 +163,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
       themeVariables: themeVariables || {},
       darkMode,
     })
-  }, [theme, themeVariables, darkMode])
+  }, [theme, themeVariables, darkMode, themeVariablesKey])
 
   // Track the last rendered code to avoid re-rendering the same diagram
   const lastRenderedCodeRef = useRef<string>('')
@@ -232,6 +233,12 @@ export const MermaidDiagram = memo(function MermaidDiagram({
   const resetView = useCallback(() => {
     setViewTransform(DEFAULT_TRANSFORM)
   }, [])
+
+  useEffect(() => {
+    setIsZoomUnlocked(false)
+    setIsEditingZoom(false)
+    resetView()
+  }, [code, darkMode, resetView, theme, themeVariablesKey])
 
   useEffect(() => {
     if (!isEditingZoom) {
@@ -342,7 +349,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
       }
 
       // Skip re-rendering if NO inputs have changed (code, theme, or variables)
-      const variablesJson = JSON.stringify(themeVariables || {})
+      const variablesJson = themeVariablesKey
       if (
         processedCode === lastRenderedCodeRef.current &&
         theme === lastRenderedThemeRef.current &&
@@ -371,12 +378,12 @@ export const MermaidDiagram = memo(function MermaidDiagram({
         const shouldResetView =
           processedCode !== lastRenderedCodeRef.current ||
           theme !== lastRenderedThemeRef.current ||
-          JSON.stringify(themeVariables || {}) !== lastRenderedVariablesRef.current ||
+          themeVariablesKey !== lastRenderedVariablesRef.current ||
           darkMode !== lastRenderedDarkModeRef.current
 
         lastRenderedCodeRef.current = processedCode
         lastRenderedThemeRef.current = theme
-        lastRenderedVariablesRef.current = JSON.stringify(themeVariables || {})
+        lastRenderedVariablesRef.current = themeVariablesKey
         lastRenderedDarkModeRef.current = darkMode
         setSvg(renderedSvg)
         setSvgDimensions(extractSvgDimensions(renderedSvg))
@@ -411,13 +418,24 @@ export const MermaidDiagram = memo(function MermaidDiagram({
       cancelled = true
       clearTimeout(timeoutId)
     }
-  }, [code, reactId, theme, themeVariables, darkMode, svg, diagnostic, onErrorChange, resetView])
+  }, [
+    code,
+    reactId,
+    theme,
+    themeVariables,
+    darkMode,
+    svg,
+    diagnostic,
+    onErrorChange,
+    resetView,
+    themeVariablesKey,
+  ])
 
   const isZoomed = viewTransform.scale > 1.001
 
   const handleViewportWheel = useCallback(
     (event: React.WheelEvent<HTMLDivElement>) => {
-      if (!svg) return
+      if (!svg || !isZoomUnlocked) return
       event.preventDefault()
       event.stopPropagation()
       adjustScale(event.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP, {
@@ -426,12 +444,12 @@ export const MermaidDiagram = memo(function MermaidDiagram({
         viewport: event.currentTarget,
       })
     },
-    [adjustScale, svg]
+    [adjustScale, isZoomUnlocked, svg]
   )
 
   const handleViewportPointerDown = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
-      if (!isZoomed || event.button !== 0) return
+      if (!isZoomUnlocked || !isZoomed || event.button !== 0) return
       event.preventDefault()
       event.stopPropagation()
       dragStateRef.current = {
@@ -447,7 +465,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
         // Ignore capture failures in unsupported environments.
       }
     },
-    [isZoomed]
+    [isZoomUnlocked, isZoomed]
   )
 
   const handleViewportPointerMove = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
@@ -508,6 +526,16 @@ export const MermaidDiagram = memo(function MermaidDiagram({
     [isPanning, onClick]
   )
 
+  const handleZoomLockToggle = useCallback(() => {
+    if (isZoomUnlocked) {
+      setIsZoomUnlocked(false)
+      setIsEditingZoom(false)
+      resetView()
+      return
+    }
+    setIsZoomUnlocked(true)
+  }, [isZoomUnlocked, resetView])
+
   if (diagnostic) {
     return (
       <div className={`mermaid-error ${className || ''}`} onClick={onClick}>
@@ -545,7 +573,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
 
   return (
     <div
-      className={`mermaid-rendered ${className || ''} ${isZoomed ? 'is-zoomed' : ''} ${isPanning ? 'is-panning' : ''}`}
+      className={`mermaid-rendered ${className || ''} ${isZoomed ? 'is-zoomed' : ''} ${isPanning ? 'is-panning' : ''} ${isZoomUnlocked ? 'is-zoom-unlocked' : 'is-zoom-locked'}`}
       onClick={handleContainerClick}
     >
       <div
@@ -555,73 +583,91 @@ export const MermaidDiagram = memo(function MermaidDiagram({
       >
         <button
           type="button"
-          className="mermaid-zoom-btn"
-          onClick={() => {
-            if (isEditingZoom) cancelZoomEdit()
-            adjustScale(-ZOOM_STEP)
-          }}
-          disabled={viewTransform.scale <= MIN_ZOOM + 0.001}
-          aria-label="Zoom out mermaid diagram"
-          title="Zoom out"
+          className={`mermaid-zoom-lock-btn ${isZoomUnlocked ? 'is-unlocked' : 'is-locked'}`}
+          onClick={handleZoomLockToggle}
+          aria-label={
+            isZoomUnlocked ? 'Lock mermaid zoom controls' : 'Unlock mermaid zoom controls'
+          }
+          title={isZoomUnlocked ? 'Lock zoom interactions' : 'Unlock zoom interactions'}
+          aria-pressed={isZoomUnlocked}
         >
-          <i className="fa-solid fa-minus" />
+          <i className={`fa-solid ${isZoomUnlocked ? 'fa-lock-open' : 'fa-lock'}`} />
+          <span>{isZoomUnlocked ? 'Zoom unlocked' : 'Zoom locked'}</span>
         </button>
-        <div className={`mermaid-zoom-value ${isEditingZoom ? 'is-editing' : ''}`}>
-          <button
-            type="button"
-            className="mermaid-zoom-value-btn"
-            aria-label="Edit mermaid zoom percentage"
-            title="Click to edit zoom percentage"
-            tabIndex={isEditingZoom ? -1 : 0}
-            aria-hidden={isEditingZoom}
-            onClick={() => setIsEditingZoom(true)}
-          >
-            {`${Math.round(viewTransform.scale * 100)}%`}
-          </button>
-          <label className="sr-only" htmlFor={`${reactId}-mermaid-zoom`}>
-            Mermaid zoom percentage
-          </label>
-          <input
-            ref={zoomInputRef}
-            id={`${reactId}-mermaid-zoom`}
-            type="number"
-            inputMode="numeric"
-            className="mermaid-zoom-inline-input"
-            min={Math.round(MIN_ZOOM * 100)}
-            max={Math.round(MAX_ZOOM * 100)}
-            step={25}
-            value={zoomDraft}
-            disabled={!isEditingZoom}
-            tabIndex={isEditingZoom ? 0 : -1}
-            aria-hidden={!isEditingZoom}
-            aria-label="Mermaid zoom percentage"
-            title="Set zoom percentage"
-            onChange={(event) => setZoomDraft(event.target.value)}
-            onBlur={(event) => commitZoomDraft(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault()
-                event.currentTarget.blur()
-              } else if (event.key === 'Escape') {
-                event.preventDefault()
-                cancelZoomEdit()
-              }
-            }}
-          />
-        </div>
-        <button
-          type="button"
-          className="mermaid-zoom-btn"
-          onClick={() => {
-            if (isEditingZoom) cancelZoomEdit()
-            adjustScale(ZOOM_STEP)
-          }}
-          disabled={viewTransform.scale >= MAX_ZOOM - 0.001}
-          aria-label="Zoom in mermaid diagram"
-          title="Zoom in"
-        >
-          <i className="fa-solid fa-plus" />
-        </button>
+
+        {isZoomUnlocked && (
+          <>
+            <button
+              type="button"
+              className="mermaid-zoom-btn"
+              onClick={() => {
+                if (isEditingZoom) cancelZoomEdit()
+                adjustScale(-ZOOM_STEP)
+              }}
+              disabled={viewTransform.scale <= MIN_ZOOM + 0.001}
+              aria-label="Zoom out mermaid diagram"
+              title="Zoom out"
+            >
+              <i className="fa-solid fa-minus" />
+            </button>
+            <div className={`mermaid-zoom-value ${isEditingZoom ? 'is-editing' : ''}`}>
+              <button
+                type="button"
+                className="mermaid-zoom-value-btn"
+                aria-label="Edit mermaid zoom percentage"
+                title="Click to edit zoom percentage"
+                tabIndex={isEditingZoom ? -1 : 0}
+                aria-hidden={isEditingZoom}
+                onClick={() => setIsEditingZoom(true)}
+              >
+                {`${Math.round(viewTransform.scale * 100)}%`}
+              </button>
+              <label className="sr-only" htmlFor={`${reactId}-mermaid-zoom`}>
+                Mermaid zoom percentage
+              </label>
+              <input
+                ref={zoomInputRef}
+                id={`${reactId}-mermaid-zoom`}
+                type="number"
+                inputMode="numeric"
+                className="mermaid-zoom-inline-input"
+                min={Math.round(MIN_ZOOM * 100)}
+                max={Math.round(MAX_ZOOM * 100)}
+                step={25}
+                value={zoomDraft}
+                disabled={!isEditingZoom}
+                tabIndex={isEditingZoom ? 0 : -1}
+                aria-hidden={!isEditingZoom}
+                aria-label="Mermaid zoom percentage"
+                title="Set zoom percentage"
+                onChange={(event) => setZoomDraft(event.target.value)}
+                onBlur={(event) => commitZoomDraft(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    event.currentTarget.blur()
+                  } else if (event.key === 'Escape') {
+                    event.preventDefault()
+                    cancelZoomEdit()
+                  }
+                }}
+              />
+            </div>
+            <button
+              type="button"
+              className="mermaid-zoom-btn"
+              onClick={() => {
+                if (isEditingZoom) cancelZoomEdit()
+                adjustScale(ZOOM_STEP)
+              }}
+              disabled={viewTransform.scale >= MAX_ZOOM - 0.001}
+              aria-label="Zoom in mermaid diagram"
+              title="Zoom in"
+            >
+              <i className="fa-solid fa-plus" />
+            </button>
+          </>
+        )}
       </div>
 
       <div

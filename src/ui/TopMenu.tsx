@@ -435,7 +435,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                     }
                   >
                     <i className="fa-solid fa-sliders" aria-hidden="true" />
-                    <span>App Preferences...</span>
+                    <span>Advanced View Settings</span>
                   </button>
                 )}
               </div>

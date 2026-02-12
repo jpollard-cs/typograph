@@ -80,7 +80,7 @@
   flex-direction: column;
   background: var(--panel, #fff);
   border-left: 1px solid var(--border, #e5e7eb);
-  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: none;
   box-shadow: -4px 0 16px rgba(0, 0, 0, 0.05);
 }
 
