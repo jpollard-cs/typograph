@@ -306,7 +306,7 @@ describe('TopMenu', () => {
       render(<TopMenu {...defaultProps} onOpenAdvancedSettings={onOpenAdvancedSettings} />)
 
       fireEvent.mouseEnter(screen.getByText('View'))
-      const button = screen.getByText('App Preferences...')
+      const button = screen.getByRole('button', { name: /advanced view settings/i })
       expect(button).toBeInTheDocument()
 
       fireEvent.click(button)
@@ -332,10 +332,10 @@ describe('TopMenu', () => {
       fireEvent.click(screen.getByText('View'))
 
       await waitFor(() => {
-        expect(screen.getByText('App Preferences...')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /advanced view settings/i })).toBeInTheDocument()
       })
 
-      fireEvent.click(screen.getByText('App Preferences...'))
+      fireEvent.click(screen.getByRole('button', { name: /advanced view settings/i }))
       expect(onOpenAdvancedSettings).toHaveBeenCalledTimes(1)
       expect(onOpenAdvancedSettings).toHaveBeenCalledWith('view')
 

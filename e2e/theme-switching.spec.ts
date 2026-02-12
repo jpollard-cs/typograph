@@ -143,7 +143,9 @@ test.describe('Theme Switching', () => {
     await nodes.nth(1).click({ modifiers: ['Shift'] })
 
     // 3. Check that action buttons are visible
-    await expect(page.locator('.toolbar-actions .action-btn')).toBeVisible()
+    const actionButtons = page.locator('.toolbar-actions .action-btn')
+    await expect(actionButtons.first()).toBeVisible()
+    await expect(actionButtons).toHaveCount(2)
 
     // 4. Switch to dark theme
     await page.getByRole('button', { name: 'View', exact: true }).hover()

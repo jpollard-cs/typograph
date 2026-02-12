@@ -23,10 +23,17 @@ A --> B`}
   )
 
   await waitFor(() => {
-    expect(screen.getByLabelText('Zoom in mermaid diagram')).toBeInTheDocument()
+    expect(screen.getByLabelText('Unlock mermaid zoom controls')).toBeInTheDocument()
   })
 
   return rendered
+}
+
+async function unlockZoomControls() {
+  fireEvent.click(screen.getByLabelText('Unlock mermaid zoom controls'))
+  await waitFor(() => {
+    expect(screen.getByLabelText('Zoom in mermaid diagram')).toBeInTheDocument()
+  })
 }
 
 describe('MermaidDiagram zoom controls', () => {
@@ -44,6 +51,7 @@ describe('MermaidDiagram zoom controls', () => {
 
   it('zooms in and out in 25% steps', async () => {
     await renderDiagram()
+    await unlockZoomControls()
 
     const zoomIn = screen.getByLabelText('Zoom in mermaid diagram')
     const zoomOut = screen.getByLabelText('Zoom out mermaid diagram')
@@ -63,6 +71,7 @@ describe('MermaidDiagram zoom controls', () => {
 
   it('supports wheel zoom in the viewport', async () => {
     const { container } = await renderDiagram()
+    await unlockZoomControls()
 
     const zoomIn = screen.getByLabelText('Zoom in mermaid diagram')
     fireEvent.click(zoomIn)
@@ -107,6 +116,7 @@ describe('MermaidDiagram zoom controls', () => {
 
   it('supports manual zoom entry', async () => {
     await renderDiagram()
+    await unlockZoomControls()
 
     const zoomValue = screen.getByLabelText('Edit mermaid zoom percentage')
     fireEvent.click(zoomValue)
@@ -128,5 +138,28 @@ describe('MermaidDiagram zoom controls', () => {
     fireEvent.change(cancelledZoomInput, { target: { value: '350' } })
     fireEvent.keyDown(cancelledZoomInput, { key: 'Escape' })
     expect(screen.getByLabelText('Edit mermaid zoom percentage')).toHaveTextContent('225%')
+  })
+
+  it('locks zoom by default and re-locks after diagram content changes', async () => {
+    const { rerender } = await renderDiagram()
+
+    expect(screen.queryByLabelText('Zoom in mermaid diagram')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Unlock mermaid zoom controls'))
+    await waitFor(() => {
+      expect(screen.getByLabelText('Lock mermaid zoom controls')).toBeInTheDocument()
+    })
+    expect(screen.getByLabelText('Zoom in mermaid diagram')).toBeInTheDocument()
+
+    rerender(
+      <MermaidDiagram
+        code={`graph TD
+A --> C`}
+      />
+    )
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Unlock mermaid zoom controls')).toBeInTheDocument()
+    })
+    expect(screen.queryByLabelText('Zoom in mermaid diagram')).not.toBeInTheDocument()
   })
 })
