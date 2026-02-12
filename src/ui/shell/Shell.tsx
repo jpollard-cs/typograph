@@ -538,7 +538,8 @@ export function Shell() {
     filtered.forEach((n) => nodeIds.add(String(n.id)))
 
     return { nodes: filtered, nodeIds }
-  }, [doc, filterText])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- doc mutates in place; version is required as the change signal
+  }, [doc, filterText, version])
   const { handleLayout } = useLayoutHandlers({
     doc,
     applyLayout,
