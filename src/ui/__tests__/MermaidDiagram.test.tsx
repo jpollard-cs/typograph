@@ -2,14 +2,19 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import mermaid from 'mermaid'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { MermaidDiagram } from '../MermaidDiagram'
+import { __resetMermaidLayoutCacheForTests, MermaidDiagram } from '../MermaidDiagram'
 
 vi.mock('mermaid', () => ({
   default: {
     initialize: vi.fn(),
+    registerLayoutLoaders: vi.fn(),
     parse: vi.fn(),
     render: vi.fn(),
   },
+}))
+
+vi.mock('@mermaid-js/layout-elk', () => ({
+  default: [{ name: 'elk-layout-loader-mock' }],
 }))
 
 const mockedMermaid = vi.mocked(mermaid, true)
@@ -39,6 +44,7 @@ async function unlockZoomControls() {
 describe('MermaidDiagram zoom controls', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    __resetMermaidLayoutCacheForTests()
     mockedMermaid.parse.mockResolvedValue({
       diagramType: 'flowchart-v2',
       config: {},
@@ -67,6 +73,54 @@ describe('MermaidDiagram zoom controls', () => {
     fireEvent.click(zoomIn)
     fireEvent.click(zoomIn)
     expect(zoomValue).toHaveTextContent('150%')
+  })
+
+  it('defaults flowcharts to ELK renderer when no layout override is provided', async () => {
+    await renderDiagram()
+
+    const parseInput = mockedMermaid.parse.mock.calls.at(-1)?.[0]
+    expect(typeof parseInput).toBe('string')
+    expect(parseInput as string).toContain('"flowchart":{"defaultRenderer":"elk"}')
+    expect(mockedMermaid.registerLayoutLoaders).toHaveBeenCalled()
+  })
+
+  it('does not inject ELK defaults when a flowchart layout is explicitly configured', async () => {
+    render(
+      <MermaidDiagram
+        code={`---
+config:
+  layout: custom-layout
+---
+flowchart TD
+A --> B`}
+      />
+    )
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Unlock mermaid zoom controls')).toBeInTheDocument()
+    })
+
+    const parseInput = mockedMermaid.parse.mock.calls.at(-1)?.[0]
+    expect(typeof parseInput).toBe('string')
+    expect(parseInput as string).not.toContain('"flowchart":{"defaultRenderer":"elk"}')
+    expect(mockedMermaid.registerLayoutLoaders).not.toHaveBeenCalled()
+  })
+
+  it('does not inject flowchart renderer defaults for non-flowchart diagrams', async () => {
+    render(
+      <MermaidDiagram
+        code={`sequenceDiagram
+Alice->>Bob: hello`}
+      />
+    )
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Unlock mermaid zoom controls')).toBeInTheDocument()
+    })
+
+    const parseInput = mockedMermaid.parse.mock.calls.at(-1)?.[0]
+    expect(typeof parseInput).toBe('string')
+    expect(parseInput as string).not.toContain('"flowchart":{"defaultRenderer":"elk"}')
   })
 
   it('supports wheel zoom in the viewport', async () => {
@@ -460,6 +514,9 @@ A --> B`}
     mockedMermaid.render.mockResolvedValueOnce({
       svg: '<svg viewBox="0 0 120 60"><text x="8" y="18">A</text></svg>',
       diagramType: 'flowchart-v2',
+    })
+    mockedMermaid.registerLayoutLoaders.mockImplementationOnce(() => {
+      throw new Error('elk loader unavailable')
     })
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 

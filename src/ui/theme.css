@@ -1776,23 +1776,6 @@ textarea {
 
 /* ... existing styles ... */
 
-.editor-wrapper {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  overflow: auto;
-  border: 1px solid var(--border, #ddd);
-  border-radius: 8px;
-  background: var(--bg);
-  height: 300px;
-  min-height: 300px;
-  max-height: min(95vh, 1800px);
-  resize: none;
-}
-
-/* ... existing styles ... */
-
 .mermaid-node-preview {
   max-height: 300px;
   /* Increased from 60px */
@@ -2079,10 +2062,6 @@ textarea {
     height: min(70vh, 760px);
   }
 
-  .editor-wrapper {
-    height: 200px;
-  }
-
   /* ReactFlow controls - hide on mobile since we have canvas controls in mobile control bar */
   .canvas-container .react-flow__controls {
     display: none !important;
@@ -2179,10 +2158,6 @@ textarea {
     padding: 8px;
     padding-bottom: 80px;
     gap: 12px;
-  }
-
-  .editor-wrapper {
-    height: 180px;
   }
 
   /* Smaller panel title */

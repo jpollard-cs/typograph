@@ -52,6 +52,13 @@ let elkLayoutReady: boolean | null = null
 let elkLayoutPromise: Promise<boolean> | null = null
 let hasWarnedMissingElkLayout = false
 
+// Test hook: reset module-level layout loader cache to keep unit tests isolated.
+export function __resetMermaidLayoutCacheForTests() {
+  elkLayoutReady = null
+  elkLayoutPromise = null
+  hasWarnedMissingElkLayout = false
+}
+
 function requestsElkLayout(source: string): boolean {
   return (
     /^\s*flowchart-elk\b/m.test(source) ||
@@ -73,6 +80,7 @@ function appendThemeInitDirective(
     theme: TMermaidTheme
     themeVariables?: Record<string, string>
     darkMode: boolean
+    flowchartDefaultRenderer?: 'elk'
   }
 ): string {
   const init: Record<string, unknown> = {
@@ -81,6 +89,11 @@ function appendThemeInitDirective(
   }
   if (options.themeVariables && Object.keys(options.themeVariables).length > 0) {
     init.themeVariables = options.themeVariables
+  }
+  if (options.flowchartDefaultRenderer) {
+    init.flowchart = {
+      defaultRenderer: options.flowchartDefaultRenderer,
+    }
   }
   const directive = `%%{init: ${JSON.stringify(init)}}%%`
   return `${source.trimEnd()}\n${directive}`
@@ -495,6 +508,19 @@ function stripLeadingMermaidFrontmatter(source: string): string {
   const closingMatch = source.match(/^---\s*\n[\s\S]*?\n---\s*\n?/)
   if (!closingMatch) return source
   return source.slice(closingMatch[0].length).trimStart()
+}
+
+function isFlowchartDiagram(source: string): boolean {
+  const declarationSource = stripLeadingMermaidFrontmatter(source)
+  return /^\s*(graph|flowchart|flowchart-elk)\b/m.test(declarationSource)
+}
+
+function hasExplicitFlowchartLayoutConfig(source: string): boolean {
+  return (
+    /^\s*flowchart-elk\b/m.test(source) ||
+    /^\s*layout\s*:/im.test(source) ||
+    /\bdefaultRenderer\s*:/i.test(source)
+  )
 }
 
 function hasMermaidDiagramDeclaration(source: string): boolean {
@@ -1027,22 +1053,31 @@ export const MermaidDiagram = memo(function MermaidDiagram({
       }
 
       let renderCode = processedCode
-      if (requestsElkLayout(renderCode)) {
-        const hasElkLayout = await ensureElkLayoutSupport()
-        if (!hasElkLayout) {
-          if (!hasWarnedMissingElkLayout) {
-            hasWarnedMissingElkLayout = true
-            console.warn(
-              '[MermaidDiagram] `layout: elk` requested but `@mermaid-js/layout-elk` is not installed. Falling back to dagre.'
-            )
-          }
-          renderCode = fallbackElkLayoutToDagre(renderCode)
-        }
+      const explicitElkRequest = requestsElkLayout(renderCode)
+      const shouldDefaultFlowchartToElk =
+        isFlowchartDiagram(renderCode) && !hasExplicitFlowchartLayoutConfig(renderCode)
+      const needsElkSupport = explicitElkRequest || shouldDefaultFlowchartToElk
+
+      let hasElkLayout = false
+      if (needsElkSupport) {
+        hasElkLayout = await ensureElkLayoutSupport()
       }
+
+      if (explicitElkRequest && !hasElkLayout) {
+        if (!hasWarnedMissingElkLayout) {
+          hasWarnedMissingElkLayout = true
+          console.warn(
+            '[MermaidDiagram] `layout: elk` requested but `@mermaid-js/layout-elk` is not installed. Falling back to dagre.'
+          )
+        }
+        renderCode = fallbackElkLayoutToDagre(renderCode)
+      }
+
       renderCode = appendThemeInitDirective(renderCode, {
         theme,
         themeVariables,
         darkMode,
+        flowchartDefaultRenderer: shouldDefaultFlowchartToElk && hasElkLayout ? 'elk' : undefined,
       })
 
       // Skip re-rendering if NO inputs have changed (code, theme, or variables)
