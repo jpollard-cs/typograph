@@ -79,6 +79,9 @@ export function applyThemeToDOM(theme: TTheme): void {
   root.style.setProperty('--border', colors.border)
   root.style.setProperty('--accent', colors.accent)
   root.style.setProperty('--accent-soft', colors.accentSoft)
+  root.style.setProperty('--icon-button-active-bg', colors.accentSoft)
+  root.style.setProperty('--icon-button-active-ink', colors.accent)
+  root.style.setProperty('--icon-button-active-border', colors.accent)
   root.style.setProperty('--btn-bg', colors.buttonBg)
   root.style.setProperty('--btn-ink', colors.buttonInk)
 

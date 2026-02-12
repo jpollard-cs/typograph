@@ -150,6 +150,9 @@ describe('themeUtils', () => {
       expect(root.style.getPropertyValue('--muted')).toBe(colors.muted)
       expect(root.style.getPropertyValue('--accent')).toBe(colors.accent)
       expect(root.style.getPropertyValue('--accent-soft')).toBe(colors.accentSoft)
+      expect(root.style.getPropertyValue('--icon-button-active-bg')).toBe(colors.accentSoft)
+      expect(root.style.getPropertyValue('--icon-button-active-ink')).toBe(colors.accent)
+      expect(root.style.getPropertyValue('--icon-button-active-border')).toBe(colors.accent)
 
       // Check node-specific text colors (always dark for readability)
       expect(root.style.getPropertyValue('--node-ink')).toBe(colors.nodeInk)

@@ -260,42 +260,54 @@ export function LayoutSettings({
         </SettingSelect>
       )}
 
-      {/* Advanced Settings Toggle */}
-      <button className="advanced-toggle" onClick={() => setShowAdvanced(!showAdvanced)}>
-        {showAdvanced ? '▼' : '▶'} Advanced Settings
-      </button>
-
-      {showAdvanced && (
-        <div className="advanced-settings">
-          {/* Node Spacing - all algorithms */}
-          <div className="setting-group">
-            <label className="setting-label">Node Spacing: {nodeSpacing}px</label>
-            <input
-              type="range"
-              min="40"
-              max="400"
-              value={nodeSpacing}
-              onChange={(e) => onNodeSpacingChange?.(Number(e.target.value))}
-              className="setting-slider"
+      <div className={`layout-advanced ${showAdvanced ? 'open' : ''}`}>
+        <button
+          className="advanced-toggle"
+          onClick={() => setShowAdvanced(!showAdvanced)}
+          aria-expanded={showAdvanced}
+        >
+          <span className="advanced-toggle-label">
+            <i
+              className={`fa-solid fa-chevron-right advanced-toggle-icon ${showAdvanced ? 'open' : ''}`}
+              aria-hidden="true"
             />
-          </div>
+            <span>Advanced Layout Options</span>
+          </span>
+          <span className="advanced-toggle-state">{showAdvanced ? 'Collapse' : 'Expand'}</span>
+        </button>
 
-          {/* Layer Spacing - only for hierarchical algorithms */}
-          {info.supportsLayerSpacing && (
-            <div className="setting-group">
-              <label className="setting-label">Layer Spacing: {layerSpacing}px</label>
+        {showAdvanced && (
+          <div className="advanced-settings">
+            {/* Node Spacing - all algorithms */}
+            <div className="setting-group advanced-setting-group">
+              <label className="setting-label">Node Spacing: {nodeSpacing}px</label>
               <input
                 type="range"
-                min="60"
-                max="500"
-                value={layerSpacing}
-                onChange={(e) => onLayerSpacingChange?.(Number(e.target.value))}
+                min="40"
+                max="400"
+                value={nodeSpacing}
+                onChange={(e) => onNodeSpacingChange?.(Number(e.target.value))}
                 className="setting-slider"
               />
             </div>
-          )}
-        </div>
-      )}
+
+            {/* Layer Spacing - only for hierarchical algorithms */}
+            {info.supportsLayerSpacing && (
+              <div className="setting-group advanced-setting-group">
+                <label className="setting-label">Layer Spacing: {layerSpacing}px</label>
+                <input
+                  type="range"
+                  min="60"
+                  max="500"
+                  value={layerSpacing}
+                  onChange={(e) => onLayerSpacingChange?.(Number(e.target.value))}
+                  className="setting-slider"
+                />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Apply Button */}
       <div className="setting-group">
@@ -318,16 +330,16 @@ export function LayoutSettings({
       </button>
 
       <style>{`
-
+        .layout-settings {
           display: flex;
           flex-direction: column;
-          gap: 16px;
-          padding: 8px 0;
+          gap: 12px;
+          padding: 6px 0 8px;
         }
         
         .layout-settings.compact {
-          gap: 12px;
-          padding: 4px 0;
+          gap: 10px;
+          padding: 4px 0 8px;
         }
         
         /* Utility styles that might still be used by sliders/buttons not yet refactored */
@@ -360,33 +372,85 @@ export function LayoutSettings({
         }
         
         .advanced-toggle {
-          background: none;
+          width: 100%;
+          background: transparent;
           border: none;
-          color: var(--muted, #6b7280);
+          color: var(--ink, #374151);
           font-size: 13px;
-          font-weight: 500;
+          font-weight: 600;
           cursor: pointer;
           text-align: left;
-          padding: 8px 0;
+          padding: 12px 14px;
           display: flex;
           align-items: center;
-          gap: 6px;
-          transition: color 0.15s ease;
+          justify-content: space-between;
+          gap: 8px;
+          transition: background-color 0.15s ease;
         }
-        
+
+        .advanced-toggle-label {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          flex: 1;
+          min-width: 0;
+        }
+
+        .advanced-toggle-icon {
+          transition: transform 0.18s ease;
+          color: var(--muted, #6b7280);
+          font-size: 12px;
+        }
+
+        .advanced-toggle-icon.open {
+          transform: rotate(90deg);
+        }
+
+        .advanced-toggle-state {
+          display: inline-flex;
+          align-items: center;
+          justify-content: flex-end;
+          flex-shrink: 0;
+          margin-left: 12px;
+          padding-left: 8px;
+          font-size: 11px;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          color: var(--muted, #6b7280);
+        }
+
         .advanced-toggle:hover {
-          color: var(--ink, #374151);
+          background: var(--bg-subtle, #f9fafb);
         }
-        
+
+        .layout-advanced {
+          border: 1px solid var(--border, #e5e7eb);
+          border-radius: 12px;
+          overflow: hidden;
+          background: var(--panel, #fff);
+        }
+
+        .layout-advanced.open {
+          border-color: var(--border-hover, #cbd5e1);
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+        }
+
         .advanced-settings {
           display: flex;
           flex-direction: column;
           gap: 14px;
-          padding: 14px;
-          background: var(--bg-subtle, #f9fafb);
-          border-radius: 12px;
-          border: 1px solid var(--border, rgba(0,0,0,0.04));
-          margin-bottom: 16px;
+          padding: 12px 14px 14px;
+          background: var(--bg-subtle, #f8fafc);
+          border-top: 1px solid var(--border, #e5e7eb);
+          margin-bottom: 0;
+        }
+
+        .advanced-setting-group {
+          padding: 10px 12px;
+          border: 1px solid var(--border, #e5e7eb);
+          border-radius: 10px;
+          background: var(--panel, #ffffff);
         }
         
         .setting-warning {
@@ -417,6 +481,7 @@ export function LayoutSettings({
           justify-content: center;
           gap: 8px;
           width: 100%;
+          margin-bottom: 4px;
           padding: 12px 16px;
           background: var(--accent, #16a34a);
           color: white;
@@ -465,7 +530,7 @@ export function LayoutSettings({
           
           .advanced-toggle {
             font-size: 14px;
-            padding: 12px 0;
+            padding: 12px 14px;
           }
           
           .advanced-settings {

@@ -9,10 +9,24 @@ export interface UserPreferences {
   showMinimap: boolean
   /** Whether to hide nodes without any edges */
   hideUnlinked: boolean
+  /** Whether to block browser-level zoom shortcuts/gestures and keep zoom in-app */
+  preventBrowserZoom: boolean
   /** App-level theme preference: explicit choice or follow system */
   theme: 'light' | 'dark' | 'system'
   /** Description editor side in desktop document preview mode */
   documentPreviewEditorSide: 'left' | 'right'
+  /** Persisted desktop document panel mode */
+  documentPanelDesktopMode: 'hidden' | 'quarter' | 'half' | 'full' | 'preview'
+  /** Persisted mobile document panel mode */
+  documentPanelMobileMode: 'hidden' | 'half' | 'full'
+  /** Whether preview mode focus-lock is enabled */
+  documentPreviewFocusMode: boolean
+  /** Document id associated with the last selected panel entity */
+  documentPanelSelectionDocId: string | null
+  /** Last selected node id in the document panel (if any) */
+  documentPanelSelectedNodeId: string | null
+  /** Last selected edge id in the document panel (if any) */
+  documentPanelSelectedEdgeId: string | null
   /** Per-algorithm layout defaults (remembered across sessions) */
   layoutDefaults: Partial<
     Record<

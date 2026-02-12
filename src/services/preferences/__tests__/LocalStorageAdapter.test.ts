@@ -49,8 +49,15 @@ describe('LocalStorageAdapter', () => {
       const prefs: UserPreferences = {
         showMinimap: false,
         hideUnlinked: false,
+        preventBrowserZoom: true,
         theme: 'dark',
         documentPreviewEditorSide: 'left',
+        documentPanelDesktopMode: 'quarter',
+        documentPanelMobileMode: 'hidden',
+        documentPreviewFocusMode: false,
+        documentPanelSelectionDocId: null,
+        documentPanelSelectedNodeId: null,
+        documentPanelSelectedEdgeId: null,
         layoutDefaults: { layered: { direction: 'DOWN' } },
       }
       mockStorage['diagram-manager.preferences'] = JSON.stringify(prefs)
@@ -129,8 +136,15 @@ describe('LocalStorageAdapter', () => {
       const prefs: UserPreferences = {
         showMinimap: false,
         hideUnlinked: false,
+        preventBrowserZoom: true,
         theme: 'light',
         documentPreviewEditorSide: 'left',
+        documentPanelDesktopMode: 'quarter',
+        documentPanelMobileMode: 'hidden',
+        documentPreviewFocusMode: false,
+        documentPanelSelectionDocId: null,
+        documentPanelSelectedNodeId: null,
+        documentPanelSelectedEdgeId: null,
         layoutDefaults: {},
       }
 

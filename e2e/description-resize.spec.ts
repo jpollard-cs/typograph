@@ -47,4 +47,50 @@ test.describe('Description Resize', () => {
       )
       .toBeGreaterThan(initialHeight + 80)
   })
+
+  test('preview mode TOC links scroll the live preview pane', async ({ page }) => {
+    await page.locator('.react-flow__node').first().click()
+    await page.locator('button.preview-btn').click()
+
+    const split = page.locator('.description-preview-split')
+    await expect(split).toBeVisible()
+
+    const textarea = page.locator('.description-preview-textarea')
+    await expect(textarea).toBeVisible()
+
+    const introLines = Array.from({ length: 90 }, (_, i) => `Intro line ${i + 1}`).join('\n')
+    const deepLines = Array.from({ length: 160 }, (_, i) => `Deep line ${i + 1}`).join('\n')
+    const markdown = [
+      '# Architecture',
+      '',
+      '[TOC]',
+      '',
+      '## Intro',
+      introLines,
+      '',
+      '## Deep Section',
+      deepLines,
+    ].join('\n')
+
+    await textarea.fill(markdown)
+
+    const previewPane = page.locator('.description-preview-pane')
+    await expect(previewPane).toBeVisible()
+    await expect(previewPane.locator('.markdown-toc')).toBeVisible()
+
+    await previewPane.locator('.markdown-toc a', { hasText: 'Intro' }).click()
+    const introScrollTop = await previewPane.evaluate((el) => el.scrollTop)
+
+    await previewPane.locator('.markdown-toc a', { hasText: 'Deep Section' }).click()
+
+    await expect
+      .poll(
+        async () =>
+          previewPane.evaluate((el, start) => Math.abs(el.scrollTop - start), introScrollTop),
+        {
+          timeout: 3000,
+        }
+      )
+      .toBeGreaterThan(40)
+  })
 })

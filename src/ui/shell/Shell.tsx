@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import '@xyflow/react/dist/style.css'
 
 // New Domain Imports
+import { AdvancedSettingsModal, type AdvancedSettingsTab } from '../AdvancedSettingsModal'
 import { GroupModeBanner, LinkModeBanner, PostGroupBanner } from './banners'
 import { GraphCanvas } from './GraphCanvas'
 import { STRESS_TEST_ENABLED } from '../../core/config'
@@ -35,6 +36,7 @@ import { useGraphDocument } from '../hooks/useGraphDocument'
 import { useGraphSync } from '../hooks/useGraphSync'
 import { useGroupAutoResize } from '../hooks/useGroupAutoResize'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
+import { usePageZoomGuard } from '../hooks/usePageZoomGuard'
 import { useStressTest } from '../hooks/useStressTest'
 import { MobileControlBar } from '../MobileControlBar'
 import { NodeDetailsModal } from '../NodeDetailsModal'
@@ -45,6 +47,67 @@ import { TronAudioControls } from '../TronAudioControls'
 import { TronBackground } from '../TronBackground'
 import { isDAG } from '../utils/lineageUtils'
 import { findConnectedNodePosition, findOpenPositionNearPoint } from '../utils/nodePlacement'
+
+type MobilePanelMode = 'hidden' | 'half' | 'full'
+
+type InitialPanelState = {
+  desktopMode: DesktopPanelMode
+  mobileMode: MobilePanelMode
+  previewFocusMode: boolean
+  fromStorage: boolean
+}
+
+function getInitialPanelStateFromStorage(): InitialPanelState {
+  const fallback: InitialPanelState = {
+    desktopMode: 'quarter',
+    mobileMode: 'hidden',
+    previewFocusMode: false,
+    fromStorage: false,
+  }
+
+  if (typeof window === 'undefined' || typeof localStorage === 'undefined') return fallback
+
+  try {
+    const raw = localStorage.getItem('diagram-manager.preferences')
+    if (!raw) return fallback
+
+    const parsed = JSON.parse(raw) as Partial<{
+      documentPanelDesktopMode: unknown
+      documentPanelMobileMode: unknown
+      documentPreviewFocusMode: unknown
+    }>
+
+    const desktopMode =
+      parsed.documentPanelDesktopMode === 'hidden' ||
+      parsed.documentPanelDesktopMode === 'quarter' ||
+      parsed.documentPanelDesktopMode === 'half' ||
+      parsed.documentPanelDesktopMode === 'full' ||
+      parsed.documentPanelDesktopMode === 'preview'
+        ? parsed.documentPanelDesktopMode
+        : fallback.desktopMode
+
+    const mobileMode =
+      parsed.documentPanelMobileMode === 'hidden' ||
+      parsed.documentPanelMobileMode === 'half' ||
+      parsed.documentPanelMobileMode === 'full'
+        ? parsed.documentPanelMobileMode
+        : fallback.mobileMode
+
+    const previewFocusMode =
+      typeof parsed.documentPreviewFocusMode === 'boolean'
+        ? parsed.documentPreviewFocusMode
+        : fallback.previewFocusMode
+
+    return {
+      desktopMode,
+      mobileMode,
+      previewFocusMode,
+      fromStorage: true,
+    }
+  } catch {
+    return fallback
+  }
+}
 
 export function Shell() {
   const { fitView, screenToFlowPosition, getIntersectingNodes } = useReactFlow()
@@ -98,12 +161,28 @@ export function Shell() {
   )
 
   const [showDocManager, setShowDocManager] = useState(false)
+  const [showAdvancedSettings, setShowAdvancedSettings] = useState(false)
+  const [advancedSettingsInitialTab, setAdvancedSettingsInitialTab] =
+    useState<AdvancedSettingsTab>('accessibility')
   const [showDocPicker, setShowDocPicker] = useState(false)
   const [showLinkedDocPicker, setShowLinkedDocPicker] = useState(false)
   const [graphRefLinkSourceId, setGraphRefLinkSourceId] = useState<string | null>(null)
   const [showEventLog, setShowEventLog] = useState(false)
   const [activeNodeDetails, setActiveNodeDetails] = useState<DomainNode | null>(null)
-  const [desktopPanelMode, setDesktopPanelMode] = useState<DesktopPanelMode>('quarter')
+  const initialPanelStateRef = useRef<InitialPanelState | null>(null)
+  if (initialPanelStateRef.current === null) {
+    initialPanelStateRef.current = getInitialPanelStateFromStorage()
+  }
+  const initialPanelState = initialPanelStateRef.current
+  const [desktopPanelMode, setDesktopPanelMode] = useState<DesktopPanelMode>(
+    initialPanelState.desktopMode
+  )
+  const [mobilePanelMode, setMobilePanelMode] = useState<MobilePanelMode>(
+    initialPanelState.mobileMode
+  )
+  const [previewFocusMode, setPreviewFocusMode] = useState(initialPanelState.previewFocusMode)
+  const [panelUiReady, setPanelUiReady] = useState(false)
+  const deferInitialPrefsHydrationRef = useRef(initialPanelState.fromStorage)
   // Note: isTopMenuOpen is currently always false but used by QuickActionsFab's hidden prop
   // TODO: Wire this to actual TopMenu open state if needed in future
   const isTopMenuOpen = false
@@ -141,13 +220,15 @@ export function Shell() {
     }
   }, [graphIsDAG, lineageMode])
 
-  const [mobilePanelMode, setMobilePanelMode] = useState<'hidden' | 'half' | 'full'>('hidden')
   const [isMobileViewport, setIsMobileViewport] = useState(
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
   )
 
   const [rfNodes, setRFNodes, onNodesChangeRF] = useNodesState<AppNode>([])
   const [rfEdges, setRFEdges, onEdgesChangeRF] = useEdgesState<AppEdge>([])
+
+  // Keep browser/page zoom from hijacking the app layout when enabled.
+  usePageZoomGuard(userPrefs.preventBrowserZoom)
 
   useEffect(() => {
     const handleResize = () => {
@@ -157,6 +238,79 @@ export function Shell() {
     handleResize()
     window.addEventListener('resize', handleResize)
     return () => window.removeEventListener('resize', handleResize)
+  }, [])
+
+  // Hydrate panel UI state from user preferences as they load/update.
+  // If we bootstrapped from localStorage synchronously, ignore the initial
+  // default snapshot from useSyncExternalStore until it catches up.
+  useEffect(() => {
+    if (deferInitialPrefsHydrationRef.current) {
+      const prefsMatchInitialState =
+        userPrefs.documentPanelDesktopMode === initialPanelState.desktopMode &&
+        userPrefs.documentPanelMobileMode === initialPanelState.mobileMode &&
+        userPrefs.documentPreviewFocusMode === initialPanelState.previewFocusMode
+
+      if (!prefsMatchInitialState) {
+        return
+      }
+
+      deferInitialPrefsHydrationRef.current = false
+      return
+    }
+
+    setDesktopPanelMode((prev) =>
+      prev === userPrefs.documentPanelDesktopMode ? prev : userPrefs.documentPanelDesktopMode
+    )
+    setMobilePanelMode((prev) =>
+      prev === userPrefs.documentPanelMobileMode ? prev : userPrefs.documentPanelMobileMode
+    )
+    setPreviewFocusMode((prev) =>
+      prev === userPrefs.documentPreviewFocusMode ? prev : userPrefs.documentPreviewFocusMode
+    )
+  }, [
+    initialPanelState.desktopMode,
+    initialPanelState.mobileMode,
+    initialPanelState.previewFocusMode,
+    userPrefs.documentPanelDesktopMode,
+    userPrefs.documentPanelMobileMode,
+    userPrefs.documentPreviewFocusMode,
+  ])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const raf = window.requestAnimationFrame(() => setPanelUiReady(true))
+    return () => window.cancelAnimationFrame(raf)
+  }, [])
+
+  const handleDesktopPanelModeChange = useCallback(
+    (mode: DesktopPanelMode) => {
+      setDesktopPanelMode(mode)
+      updatePrefs({ documentPanelDesktopMode: mode })
+    },
+    [updatePrefs]
+  )
+
+  const handleMobilePanelModeChange = useCallback(
+    (mode: MobilePanelMode) => {
+      setMobilePanelMode(mode)
+      updatePrefs({ documentPanelMobileMode: mode })
+    },
+    [updatePrefs]
+  )
+
+  const handlePreviewFocusModeChange = useCallback(
+    (enabled: boolean) => {
+      setPreviewFocusMode(enabled)
+      updatePrefs({ documentPreviewFocusMode: enabled })
+    },
+    [updatePrefs]
+  )
+
+  const currentDocId = useMemo(() => {
+    if (typeof window === 'undefined') return 'typograph-main'
+    // Persist against the stable repository/document key in the URL,
+    // not GraphDocument.id (which may be regenerated across sessions).
+    return new URLSearchParams(window.location.search).get('doc') || 'typograph-main'
   }, [])
 
   /**
@@ -170,10 +324,26 @@ export function Shell() {
     if (!isLoading && rfNodes.length > 0 && !initialFitDoneRef.current) {
       initialFitDoneRef.current = true
       setTimeout(() => {
-        void fitView({ padding: 0.2, duration: 0 })
+        void fitView({
+          padding: 0.2,
+          duration: 0,
+          ...(userPrefs.preventBrowserZoom ? {} : { maxZoom: 1 }),
+        })
       }, 50)
     }
-  }, [isLoading, rfNodes.length, fitView])
+  }, [isLoading, rfNodes.length, fitView, userPrefs.preventBrowserZoom])
+
+  // When browser zoom is allowed, keep initial graph zoom at or below 100%
+  // so refreshes cannot reopen into an over-zoomed canvas state.
+  useEffect(() => {
+    if (isLoading || rfNodes.length === 0 || userPrefs.preventBrowserZoom) return
+
+    const timer = setTimeout(() => {
+      void fitView({ padding: 0.2, duration: 200, maxZoom: 1 })
+    }, 50)
+
+    return () => clearTimeout(timer)
+  }, [isLoading, rfNodes.length, fitView, userPrefs.preventBrowserZoom])
 
   // Handler Hooks
   const {
@@ -196,6 +366,148 @@ export function Shell() {
     const selectedNodes = rfNodes.filter((node) => node.selected)
     return selectedNodes.length === 1 ? selectedNodes[0].id : null
   }, [rfNodes])
+
+  const selectedEdgeId = useMemo(() => {
+    const selectedEdges = rfEdges.filter((edge) => edge.selected)
+    return selectedEdges.length === 1 ? selectedEdges[0].id : null
+  }, [rfEdges])
+
+  const restoredSelectionDocRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (restoredSelectionDocRef.current === currentDocId) return
+    restoredSelectionDocRef.current = null
+  }, [currentDocId])
+
+  useEffect(() => {
+    if (isLoading) return
+    if (!doc) return
+    if (restoredSelectionDocRef.current === currentDocId) return
+
+    const savedDocId = userPrefs.documentPanelSelectionDocId
+    const savedNodeId = userPrefs.documentPanelSelectedNodeId
+    const savedEdgeId = userPrefs.documentPanelSelectedEdgeId
+    const docIdsMatch = savedDocId === currentDocId
+    const shouldApplyLegacySelectionForMainDoc =
+      currentDocId === 'typograph-main' &&
+      typeof savedDocId === 'string' &&
+      savedDocId.startsWith('graph_')
+    const shouldAttemptRestore = docIdsMatch || shouldApplyLegacySelectionForMainDoc
+
+    if (shouldAttemptRestore) {
+      // Wait for React Flow nodes/edges to hydrate before attempting restore.
+      // Otherwise we can miss the saved selection and incorrectly mark restore complete.
+      if (savedNodeId && doc.nodes.length > 0 && rfNodes.length === 0) return
+      if (!savedNodeId && savedEdgeId && doc.edges.length > 0 && rfEdges.length === 0) return
+    }
+
+    if (shouldAttemptRestore) {
+      if (savedNodeId && rfNodes.some((node) => node.id === savedNodeId)) {
+        setRFNodes((nodes) => {
+          let changed = false
+          const next = nodes.map((node) => {
+            const shouldSelect = node.id === savedNodeId
+            if (node.selected === shouldSelect) return node
+            changed = true
+            return { ...node, selected: shouldSelect }
+          })
+          return changed ? next : nodes
+        })
+        setRFEdges((edges) => {
+          let changed = false
+          const next = edges.map((edge) => {
+            if (!edge.selected) return edge
+            changed = true
+            return { ...edge, selected: false }
+          })
+          return changed ? next : edges
+        })
+      } else if (savedEdgeId && rfEdges.some((edge) => edge.id === savedEdgeId)) {
+        setRFEdges((edges) => {
+          let changed = false
+          const next = edges.map((edge) => {
+            const shouldSelect = edge.id === savedEdgeId
+            if (edge.selected === shouldSelect) return edge
+            changed = true
+            return { ...edge, selected: shouldSelect }
+          })
+          return changed ? next : edges
+        })
+        setRFNodes((nodes) => {
+          let changed = false
+          const next = nodes.map((node) => {
+            if (!node.selected) return node
+            changed = true
+            return { ...node, selected: false }
+          })
+          return changed ? next : nodes
+        })
+      }
+    }
+
+    restoredSelectionDocRef.current = currentDocId
+  }, [
+    doc,
+    currentDocId,
+    isLoading,
+    rfEdges,
+    rfNodes,
+    setRFEdges,
+    setRFNodes,
+    userPrefs.documentPanelSelectedEdgeId,
+    userPrefs.documentPanelSelectedNodeId,
+    userPrefs.documentPanelSelectionDocId,
+  ])
+
+  useEffect(() => {
+    if (isLoading) return
+    if (!doc) return
+    if (restoredSelectionDocRef.current !== currentDocId) return
+
+    if (
+      userPrefs.documentPanelSelectionDocId === currentDocId &&
+      userPrefs.documentPanelSelectedNodeId === selectedNodeId &&
+      userPrefs.documentPanelSelectedEdgeId === selectedEdgeId
+    ) {
+      return
+    }
+
+    updatePrefs({
+      documentPanelSelectionDocId: currentDocId,
+      documentPanelSelectedNodeId: selectedNodeId,
+      documentPanelSelectedEdgeId: selectedEdgeId,
+    })
+  }, [
+    doc,
+    currentDocId,
+    isLoading,
+    selectedEdgeId,
+    selectedNodeId,
+    updatePrefs,
+    userPrefs.documentPanelSelectedEdgeId,
+    userPrefs.documentPanelSelectedNodeId,
+    userPrefs.documentPanelSelectionDocId,
+  ])
+
+  const hasSavedSelectionForCurrentDoc = useMemo(
+    () =>
+      userPrefs.documentPanelSelectionDocId === currentDocId &&
+      Boolean(userPrefs.documentPanelSelectedNodeId || userPrefs.documentPanelSelectedEdgeId),
+    [
+      currentDocId,
+      userPrefs.documentPanelSelectedEdgeId,
+      userPrefs.documentPanelSelectedNodeId,
+      userPrefs.documentPanelSelectionDocId,
+    ]
+  )
+
+  const isSelectionRestorePending =
+    !isLoading &&
+    Boolean(doc) &&
+    hasSavedSelectionForCurrentDoc &&
+    restoredSelectionDocRef.current !== currentDocId
+
+  const disablePanelTransition = !panelUiReady || isSelectionRestorePending
 
   const handleOpenLinkedGraphPickerFromNode = useCallback((sourceId: string) => {
     setGraphRefLinkSourceId(sourceId)
@@ -226,7 +538,7 @@ export function Shell() {
     filtered.forEach((n) => nodeIds.add(String(n.id)))
 
     return { nodes: filtered, nodeIds }
-  }, [doc, version, filterText])
+  }, [doc, filterText])
   const { handleLayout } = useLayoutHandlers({
     doc,
     applyLayout,
@@ -791,6 +1103,15 @@ export function Shell() {
         />
       )}
 
+      {showAdvancedSettings && (
+        <AdvancedSettingsModal
+          preventBrowserZoom={userPrefs.preventBrowserZoom}
+          onPreventBrowserZoomChange={(enabled) => updatePrefs({ preventBrowserZoom: enabled })}
+          initialTab={advancedSettingsInitialTab}
+          onClose={() => setShowAdvancedSettings(false)}
+        />
+      )}
+
       <div className="main-content">
         <TopMenu
           onLayout={() => void handleLayout()}
@@ -842,6 +1163,13 @@ export function Shell() {
           nodeCount={doc.nodes.length}
           hideUnlinked={userPrefs.hideUnlinked}
           onToggleHideUnlinked={() => updatePrefs({ hideUnlinked: !userPrefs.hideUnlinked })}
+          onOpenAdvancedSettings={(preferredTab) => {
+            setAdvancedSettingsInitialTab(preferredTab ?? 'accessibility')
+            setShowAdvancedSettings(true)
+          }}
+          hideDeleteAction={
+            !isMobileViewport && (desktopPanelMode === 'full' || desktopPanelMode === 'preview')
+          }
           onManageDocuments={() => setShowDocManager(true)}
           onInsertGraph={() => setShowDocPicker(true)}
         />
@@ -920,6 +1248,7 @@ export function Shell() {
                 onNodeClick={onNodeClick}
                 showMinimap={showMinimap}
                 background={doc.configuration?.appearance?.background || 'dots'}
+                preventBrowserZoom={userPrefs.preventBrowserZoom}
               />
             )
           })()}
@@ -984,7 +1313,7 @@ export function Shell() {
         onDeleteSelected={handleDeleteSelection}
         selectionCount={selectionCount}
         panelMode={mobilePanelMode}
-        onPanelModeChange={setMobilePanelMode}
+        onPanelModeChange={handleMobilePanelModeChange}
         linkMode={linkMode}
         onConnect={handleToggleLinkModeExclusive}
         onInsertGraphRefLinked={handleOpenLinkedGraphPicker}
@@ -1002,11 +1331,15 @@ export function Shell() {
         onNodeChange={updateNode}
         onEdgeChange={handleEdgeChange}
         panelMode={mobilePanelMode}
-        onPanelModeChange={setMobilePanelMode}
+        onPanelModeChange={handleMobilePanelModeChange}
         desktopPanelMode={desktopPanelMode}
-        onDesktopPanelModeChange={setDesktopPanelMode}
+        onDesktopPanelModeChange={handleDesktopPanelModeChange}
         previewEditorSide={userPrefs.documentPreviewEditorSide}
         onPreviewEditorSideChange={(side) => updatePrefs({ documentPreviewEditorSide: side })}
+        previewFocusMode={previewFocusMode}
+        onPreviewFocusModeChange={handlePreviewFocusModeChange}
+        isRestoringSelection={isSelectionRestorePending}
+        disableWidthTransition={disablePanelTransition}
         onAddType={handleAddNodeType}
         onDeleteType={handleDeleteNodeType}
         onSetQuickActionTypes={handleSetQuickActionTypes}

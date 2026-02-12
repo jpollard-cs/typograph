@@ -37,6 +37,7 @@ interface GraphCanvasProps {
   onNodeClick: (event: React.MouseEvent, node: AppNode) => void
   showMinimap: boolean
   background: string
+  preventBrowserZoom: boolean
 }
 
 export const GraphCanvas = memo(function GraphCanvas({
@@ -50,6 +51,7 @@ export const GraphCanvas = memo(function GraphCanvas({
   onNodeClick,
   showMinimap,
   background,
+  preventBrowserZoom,
 }: GraphCanvasProps) {
   return (
     <ReactFlow
@@ -72,7 +74,11 @@ export const GraphCanvas = memo(function GraphCanvas({
         },
       }}
       minZoom={0.1}
-      maxZoom={4}
+      maxZoom={preventBrowserZoom ? 4 : 1}
+      zoomOnScroll={preventBrowserZoom}
+      zoomOnPinch={preventBrowserZoom}
+      zoomOnDoubleClick={preventBrowserZoom}
+      preventScrolling={preventBrowserZoom}
       // Start zoomed out so user sees the graph while fitView calculates
       defaultViewport={{ x: 0, y: 0, zoom: 0.5 }}
       // Note: We don't use fitView prop here because nodes load asynchronously.

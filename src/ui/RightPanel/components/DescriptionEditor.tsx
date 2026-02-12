@@ -4,6 +4,23 @@ import Editor from 'react-simple-code-editor'
 import remarkGfm from 'remark-gfm'
 
 import { INPUT_DEBOUNCE_DELAY } from './constants'
+import {
+  annotateMarkdownSourceLines,
+  clampDescriptionPanelHeight,
+  DEFAULT_DESCRIPTION_HEIGHT,
+  getCursorLineNumber,
+  getDescriptionPanelMaxHeight,
+  getLineOffsetRange,
+  isRawMermaidMarkdown,
+  MIN_DESCRIPTION_HEIGHT,
+  parseSourceLineValue,
+  PREVIEW_FOCUS_BOTTOM_GUTTER,
+  PREVIEW_FOCUS_TOP_GUTTER,
+  PREVIEW_FOCUS_VIEWPORT_FIT_RATIO,
+  resolveAbsoluteLineFromFencedBlock,
+  RESIZE_HEIGHT_STEP,
+  SYNC_MODE_HYSTERESIS_MS,
+} from './descriptionEditor/shared'
 import { resolveMermaidAppearanceConfig } from '../../../core/themeUtils'
 import { MermaidDiagram } from '../../MermaidDiagram'
 import {
@@ -12,7 +29,9 @@ import {
 } from '../../utils/markdownEnhancements'
 import Prism from '../../utils/prism-setup'
 
+import type { MermaidBlock, PreviewSyncMode } from './descriptionEditor/shared'
 import type { TGraphDoc } from '../../../core/graphSchema'
+import type { MermaidErrorDiagnostic } from '../../utils/mermaidErrorDiagnostics'
 import type {
   ComponentProps,
   CSSProperties,
@@ -36,72 +55,7 @@ export interface DescriptionEditorProps {
 
 // Export constant for testing
 export const DEBOUNCE_DELAY = INPUT_DEBOUNCE_DELAY
-export const DEFAULT_DESCRIPTION_HEIGHT = 300
-export const MIN_DESCRIPTION_HEIGHT = 300
-const MAX_DESCRIPTION_HEIGHT = 1800
-const RESIZE_HEIGHT_STEP = 24
-const SYNC_MODE_HYSTERESIS_MS = 180
-const PREVIEW_FOCUS_TOP_GUTTER = 12
-const PREVIEW_FOCUS_BOTTOM_GUTTER = 16
-const PREVIEW_FOCUS_VIEWPORT_FIT_RATIO = 0.95
-
-type PreviewSyncMode = 'scroll' | 'cursor'
-
-function getDescriptionPanelMaxHeight(): number {
-  if (typeof window === 'undefined') {
-    return MAX_DESCRIPTION_HEIGHT
-  }
-  const viewportCap = Math.floor(window.innerHeight * 0.95)
-  return Math.max(MIN_DESCRIPTION_HEIGHT, Math.min(MAX_DESCRIPTION_HEIGHT, viewportCap))
-}
-
-function clampDescriptionPanelHeight(height: number): number {
-  const maxHeight = getDescriptionPanelMaxHeight()
-  return Math.min(maxHeight, Math.max(MIN_DESCRIPTION_HEIGHT, Math.round(height)))
-}
-
-function getCursorLineNumber(text: string, cursor: number): number {
-  return text.slice(0, Math.max(0, cursor)).split('\n').length
-}
-
-function parseSourceLineValue(value: string | undefined): number | null {
-  if (!value) return null
-  const parsed = Number.parseInt(value, 10)
-  return Number.isFinite(parsed) ? parsed : null
-}
-
-interface MarkdownAstNode {
-  position?: {
-    start?: { line?: number }
-    end?: { line?: number }
-  }
-  data?: {
-    hProperties?: Record<string, unknown>
-  }
-  children?: MarkdownAstNode[]
-}
-
-const annotateMarkdownSourceLines = () => {
-  const annotate = (node: MarkdownAstNode) => {
-    const startLine = node.position?.start?.line
-    const endLine = node.position?.end?.line
-    if (typeof startLine === 'number' && typeof endLine === 'number') {
-      if (!node.data) node.data = {}
-      if (!node.data.hProperties) node.data.hProperties = {}
-      node.data.hProperties['data-source-start'] = String(startLine)
-      node.data.hProperties['data-source-end'] = String(endLine)
-    }
-
-    if (!Array.isArray(node.children)) return
-    for (const child of node.children) {
-      annotate(child)
-    }
-  }
-
-  return (tree: MarkdownAstNode) => {
-    annotate(tree)
-  }
-}
+export { DEFAULT_DESCRIPTION_HEIGHT, MIN_DESCRIPTION_HEIGHT }
 
 /**
  * Markdown editor with live Mermaid diagram preview
@@ -138,6 +92,11 @@ export function DescriptionEditor({
   const syncAnimationFrameRef = useRef<number | null>(null)
   const syncPreviewScrollRef = useRef<() => void>(() => {})
   const focusLockFrameRef = useRef<number | null>(null)
+  const [activeMermaidError, setActiveMermaidError] = useState<{
+    line: number
+    title: string
+    message: string
+  } | null>(null)
 
   // Sync from props only when not actively editing
   useEffect(() => {
@@ -506,25 +465,40 @@ export function DescriptionEditor({
     [commitPanelHeight, panelHeight]
   )
 
-  // Find the mermaid block that contains the cursor
-  const findActiveMermaidBlock = (text: string, cursor: number) => {
-    // Relaxed regex: allows optional newline before closing backticks
-    const regex = /```mermaid\n([\s\S]*?)```/g
-    let match
-    while ((match = regex.exec(text)) !== null) {
-      const start = match.index
-      const end = start + match[0].length
-      // If cursor is inside this block (or just after it), show this one
-      if (cursor >= start && cursor <= end) {
-        return match[1]
-      }
-    }
-    // Fallback: if no cursor-active block, show the first one found (if any)
-    const firstMatch = text.match(/```mermaid\n([\s\S]*?)```/)
-    return firstMatch ? firstMatch[1] : ''
-  }
+  const findActiveMermaidBlock = useCallback(
+    (text: string, cursor: number): MermaidBlock | null => {
+      const regex = /```mermaid[^\n]*\n([\s\S]*?)```/gi
+      let match: RegExpExecArray | null = regex.exec(text)
+      let fallback: MermaidBlock | null = null
 
-  const activeMermaidCode = findActiveMermaidBlock(localValue, cursorOffset)
+      while (match) {
+        const blockStart = match.index
+        const blockEnd = blockStart + match[0].length
+        const content = match[1]
+        const contentOffsetInBlock = match[0].indexOf(content)
+        const contentStartOffset = blockStart + Math.max(0, contentOffsetInBlock)
+        const contentStartLine = getCursorLineNumber(text, contentStartOffset)
+        const block: MermaidBlock = {
+          key: `inline-${contentStartOffset}`,
+          code: content,
+          contentStartLine,
+        }
+
+        if (!fallback) fallback = block
+        if (cursor >= blockStart && cursor <= blockEnd) return block
+        match = regex.exec(text)
+      }
+
+      return fallback
+    },
+    []
+  )
+
+  const activeMermaidBlock = useMemo(
+    () => findActiveMermaidBlock(localValue, cursorOffset),
+    [findActiveMermaidBlock, localValue, cursorOffset]
+  )
+  const activeMermaidCode = activeMermaidBlock?.code ?? ''
   const mermaidConfig = useMemo(
     () =>
       resolveMermaidAppearanceConfig(doc.theme, {
@@ -540,7 +514,9 @@ export function DescriptionEditor({
 
   const markdownComponents = useMemo(
     () => ({
-      ...createMarkdownEnhancementComponents(),
+      ...createMarkdownEnhancementComponents({
+        sourceMarkdown: localValue,
+      }),
       code({
         inline,
         className,
@@ -601,24 +577,93 @@ export function DescriptionEditor({
         )
       },
     }),
-    [mermaidConfig.theme, mermaidConfig.themeVariables, mermaidConfig.darkMode]
+    [localValue, mermaidConfig.theme, mermaidConfig.themeVariables, mermaidConfig.darkMode]
   )
 
   const renderedMarkdown = useMemo(() => preprocessMarkdownExtensions(localValue), [localValue])
 
   const isRawMermaidDocument = useMemo(() => {
-    const trimmed = localValue.trim()
-    const hasBackticks = trimmed.includes('```')
-    if (!trimmed || hasBackticks) return false
-
-    return Boolean(
-      trimmed.match(
-        /^(graph|flowchart|sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|gitGraph|journey|mindmap|quadrantChart|requirementDiagram|c4Context)/m
-      ) ||
-      trimmed.includes('-->') ||
-      trimmed.includes('---')
-    )
+    return isRawMermaidMarkdown(localValue)
   }, [localValue])
+
+  const getEditorTextInputElement = useCallback((): HTMLTextAreaElement | null => {
+    const wrapper = editorWrapperRef.current
+    if (!wrapper) return null
+
+    const previewTextarea = wrapper.querySelector<HTMLTextAreaElement>(
+      '.description-preview-textarea'
+    )
+    if (previewTextarea) return previewTextarea
+
+    const editorTextarea = wrapper.querySelector<HTMLTextAreaElement>('.code-editor-textarea')
+    if (editorTextarea) return editorTextarea
+
+    return null
+  }, [])
+
+  const focusEditorLine = useCallback(
+    (line: number) => {
+      const input = getEditorTextInputElement()
+      if (!input) return
+      const { start, end } = getLineOffsetRange(localValue, line)
+      input.focus()
+      input.setSelectionRange(start, end)
+      setCursorOffset(start)
+      setCursorSyncIntent()
+
+      const computed = window.getComputedStyle(input)
+      const parsedLineHeight = Number.parseFloat(computed.lineHeight)
+      const fallbackLineHeight = Number.parseFloat(computed.fontSize) * 1.5
+      const lineHeight = Number.isFinite(parsedLineHeight)
+        ? parsedLineHeight
+        : Number.isFinite(fallbackLineHeight)
+          ? fallbackLineHeight
+          : 18
+      const targetScrollTop = Math.max(0, (line - 1) * lineHeight - input.clientHeight * 0.35)
+      input.scrollTop = targetScrollTop
+    },
+    [getEditorTextInputElement, localValue, setCursorSyncIntent]
+  )
+
+  const handleRawMermaidErrorChange = useCallback((diagnostic: MermaidErrorDiagnostic | null) => {
+    if (!diagnostic?.line) {
+      setActiveMermaidError(null)
+      return
+    }
+
+    setActiveMermaidError({
+      line: Math.max(1, diagnostic.line),
+      title: diagnostic.title,
+      message: diagnostic.message,
+    })
+  }, [])
+
+  const handleInlineMermaidErrorChange = useCallback(
+    (diagnostic: MermaidErrorDiagnostic | null) => {
+      if (!diagnostic?.line || !activeMermaidBlock) {
+        setActiveMermaidError(null)
+        return
+      }
+
+      const absoluteLine = resolveAbsoluteLineFromFencedBlock(
+        localValue,
+        activeMermaidBlock.contentStartLine,
+        diagnostic.line
+      )
+      setActiveMermaidError({
+        line: absoluteLine,
+        title: diagnostic.title,
+        message: diagnostic.message,
+      })
+    },
+    [activeMermaidBlock, localValue]
+  )
+
+  useEffect(() => {
+    if (!isRawMermaidDocument && !(!previewMode && activeMermaidCode)) {
+      setActiveMermaidError(null)
+    }
+  }, [activeMermaidCode, isRawMermaidDocument, previewMode])
 
   const getEditorScrollElement = useCallback(() => {
     const wrapper = editorWrapperRef.current
@@ -975,6 +1020,7 @@ export function DescriptionEditor({
           theme={mermaidConfig.theme}
           themeVariables={mermaidConfig.themeVariables}
           darkMode={mermaidConfig.darkMode}
+          onErrorChange={handleRawMermaidErrorChange}
         />
       ) : (
         <div className="markdown-body description-markdown-preview">
@@ -1016,6 +1062,22 @@ export function DescriptionEditor({
           </button>
         )}
       </div>
+
+      {activeMermaidError && (
+        <div className="description-mermaid-error-banner" role="status" aria-live="polite">
+          <div className="description-mermaid-error-copy">
+            <strong>{activeMermaidError.title}</strong>
+            <span>{activeMermaidError.message}</span>
+          </div>
+          <button
+            type="button"
+            className="description-mermaid-error-jump"
+            onClick={() => focusEditorLine(activeMermaidError.line)}
+          >
+            {`Jump to line ${activeMermaidError.line}`}
+          </button>
+        </div>
+      )}
 
       {previewMode ? (
         <div
@@ -1077,6 +1139,7 @@ export function DescriptionEditor({
             theme={mermaidConfig.theme}
             themeVariables={mermaidConfig.themeVariables}
             darkMode={mermaidConfig.darkMode}
+            onErrorChange={handleInlineMermaidErrorChange}
           />
         </div>
       )}

@@ -13,6 +13,8 @@ import type {
 } from '../core/graphSchema'
 import type { IExportPlugin, IImportPlugin, IThemePlugin } from '../core/plugins/types'
 
+type AdvancedSettingsTargetTab = 'accessibility' | 'view'
+
 type Props = {
   onLayout: () => void
   onFit: () => void
@@ -71,6 +73,8 @@ type Props = {
   // View toggles
   hideUnlinked?: boolean
   onToggleHideUnlinked?: () => void
+  onOpenAdvancedSettings?: (preferredTab?: AdvancedSettingsTargetTab) => void
+  hideDeleteAction?: boolean
 
   // Filters
   filterText?: string
@@ -403,9 +407,8 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 </div>
               )}
 
-              {/* Minimap Toggle - Moved to top for visibility */}
-              {/* Minimap Toggle - Moved to top for visibility */}
-              <div style={{ padding: '4px 8px' }}>
+              <div className="view-subpanel view-subpanel-display">
+                <div className="view-subpanel-title">Display</div>
                 <MenuToggle
                   id="toggle-minimap"
                   label="Minimap"
@@ -414,11 +417,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                   onChange={(_) => handleMenuItemClick(() => props.onToggleMinimap())}
                   variant="prominent"
                 />
-              </div>
-
-              {/* Hide Unlinked Nodes Toggle */}
-              {props.onToggleHideUnlinked && (
-                <div style={{ padding: '4px 8px' }}>
+                {props.onToggleHideUnlinked && (
                   <MenuToggle
                     id="toggle-hide-unlinked"
                     label="Hide Unlinked Nodes"
@@ -427,34 +426,41 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                     onChange={(_) => handleMenuItemClick(() => props.onToggleHideUnlinked!())}
                     variant="prominent"
                   />
-                </div>
-              )}
-
-              <div className="separator" />
-
-              {/* Layout Settings Section */}
-              <div className="section-label">Layout</div>
-              <div className="layout-settings-container" onClick={(e) => e.stopPropagation()}>
-                <LayoutSettings
-                  algorithm={props.layoutAlgorithm}
-                  direction={props.layoutDirection}
-                  edgeRouting={props.edgeRouting}
-                  nodeSpacing={props.nodeSpacing}
-                  layerSpacing={props.layerSpacing}
-                  nodeCount={props.nodeCount}
-                  onAlgorithmChange={props.onLayoutAlgorithmChange}
-                  onDirectionChange={props.onLayoutDirectionChange}
-                  onEdgeRoutingChange={props.onEdgeRoutingChange}
-                  onNodeSpacingChange={props.onNodeSpacingChange}
-                  onLayerSpacingChange={props.onLayerSpacingChange}
-                  autoLayoutOnGroup={props.autoLayoutOnGroup}
-                  onAutoLayoutOnGroupChange={props.onAutoLayoutOnGroupChange}
-                  onApplyLayout={() => handleMenuItemClick(props.onLayout)}
-                  compact={isMobile}
-                />
+                )}
+                {props.onOpenAdvancedSettings && (
+                  <button
+                    className="dropdown-item advanced-settings-menu-item"
+                    onClick={() =>
+                      handleMenuItemClick(() => props.onOpenAdvancedSettings?.('view'))
+                    }
+                  >
+                    <i className="fa-solid fa-sliders" aria-hidden="true" />
+                    <span>App Preferences...</span>
+                  </button>
+                )}
               </div>
 
-              <div style={{ padding: '8px 16px' }}>
+              <div className="view-subpanel view-subpanel-layout">
+                <div className="view-subpanel-title">Layout</div>
+                <div className="layout-settings-container" onClick={(e) => e.stopPropagation()}>
+                  <LayoutSettings
+                    algorithm={props.layoutAlgorithm}
+                    direction={props.layoutDirection}
+                    edgeRouting={props.edgeRouting}
+                    nodeSpacing={props.nodeSpacing}
+                    layerSpacing={props.layerSpacing}
+                    nodeCount={props.nodeCount}
+                    onAlgorithmChange={props.onLayoutAlgorithmChange}
+                    onDirectionChange={props.onLayoutDirectionChange}
+                    onEdgeRoutingChange={props.onEdgeRoutingChange}
+                    onNodeSpacingChange={props.onNodeSpacingChange}
+                    onLayerSpacingChange={props.onLayerSpacingChange}
+                    autoLayoutOnGroup={props.autoLayoutOnGroup}
+                    onAutoLayoutOnGroupChange={props.onAutoLayoutOnGroupChange}
+                    onApplyLayout={() => handleMenuItemClick(props.onLayout)}
+                    compact={isMobile}
+                  />
+                </div>
                 <button
                   className="btn-secondary fit-view-btn"
                   onClick={() => handleMenuItemClick(props.onFit)}
@@ -465,9 +471,8 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 </button>
               </div>
 
-              <div className="separator" />
-
-              <div style={{ padding: '0 14px' }}>
+              <div className="view-subpanel view-subpanel-appearance">
+                <div className="view-subpanel-title">Appearance</div>
                 <SettingSelect
                   label="Theme"
                   value={props.theme}
@@ -480,9 +485,6 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                     </option>
                   ))}
                 </SettingSelect>
-              </div>
-
-              <div style={{ padding: '0 14px', marginTop: 12 }}>
                 <SettingSelect
                   label="Background"
                   value={props.background}
@@ -495,6 +497,8 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                   <option value="none">None</option>
                 </SettingSelect>
               </div>
+
+              <div className="view-dropdown-spacer" aria-hidden="true" />
             </div>
           )}
         </div>
@@ -651,6 +655,16 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
       </div>
 
       <div className="toolbar-actions">
+        {props.onOpenAdvancedSettings && (
+          <button
+            className="action-btn settings-btn toolbar-settings-btn"
+            onClick={() => props.onOpenAdvancedSettings?.('view')}
+            title="Open advanced view settings"
+            aria-label="Open advanced settings"
+          >
+            <i className="fa-solid fa-sliders" aria-hidden="true" />
+          </button>
+        )}
         {props.selectionCount === 2 && (
           <button className="action-btn primary" onClick={props.onConnect}>
             Connect Nodes
@@ -661,7 +675,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
             Group Nodes
           </button>
         )}
-        {props.selectionCount > 0 && (
+        {props.selectionCount > 0 && !props.hideDeleteAction && (
           <button className="action-btn" onClick={props.onDelete}>
             Delete ({props.selectionCount})
           </button>
@@ -793,7 +807,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
         }
         .menu-btn {
           background: none;
-          border: none;
+          border: 1px solid transparent;
           padding: 8px 12px;
           border-radius: 4px;
           cursor: pointer;
@@ -802,9 +816,16 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
           height: 32px;
           display: flex;
           align-items: center;
+          transition: all 0.15s ease;
         }
-        .menu-btn:hover, .menu-btn.active {
+        .menu-btn:hover {
           background: var(--bg, #f0f0f0);
+        }
+        .menu-btn.active {
+          background: var(--icon-button-active-bg, var(--accent-soft, rgba(0, 0, 0, 0.08)));
+          color: var(--icon-button-active-ink, var(--accent, #16a34a));
+          border-color: var(--icon-button-active-border, var(--accent, #16a34a));
+          box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
         }
         .dropdown {
           position: absolute;
@@ -1283,16 +1304,31 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 min-width: 100%;
                 max-height: calc(100vh - 48px - 70px);
                 padding-top: 0 !important; /* Fix gap caused by global rule */
+                padding-bottom: 18px !important;
+            }
+
+            .view-subpanel {
+                margin: 8px 10px 0;
+                padding: 10px 10px 14px;
+                border-radius: 14px;
+            }
+
+            .view-subpanel-layout {
+                padding-bottom: 20px;
+            }
+
+            .view-dropdown-spacer {
+                height: 18px;
             }
             
             .menu-btn {
-                padding: 8px 10px;
+                padding: 8px 4px;
                 font-size: 14px;
             }
             
             /* Layout settings container in mobile */
             .layout-settings-container {
-                padding: 4px 8px;
+                padding: 0 0 4px;
             }
             
             /* Override for Apply Layout button */
@@ -1317,11 +1353,11 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                /* Clean up */
             }
         }
-        .dropdown button:not(.apply-layout-btn):not(.btn-secondary), .dropdown-item {
+        .dropdown button:not(.apply-layout-btn):not(.btn-secondary):not(.advanced-toggle), .dropdown-item {
           background: none;
           border: none;
           text-align: left;
-          padding: 8px 16px;
+          padding: 8px 8px;
           cursor: pointer;
           color: var(--ink, #333);
           font-size: 14px;
@@ -1330,11 +1366,11 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
           box-sizing: border-box;
         }
         
-        .dropdown button:not(.apply-layout-btn):not(.minimap-toggle):not(.btn-secondary), .dropdown-item {
+        .dropdown button:not(.apply-layout-btn):not(.minimap-toggle):not(.btn-secondary):not(.advanced-toggle), .dropdown-item {
           background: none;
           border: none;
           text-align: left;
-          padding: 8px 16px;
+          padding: 8px 8px;
           cursor: pointer;
           color: var(--ink, #333);
           font-size: 14px;
@@ -1344,6 +1380,19 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
         }
         .dropdown button:not(.apply-layout-btn):not(.minimap-toggle):not(.btn-secondary):hover, .dropdown-item:hover {
           background: var(--bg, #f5f5f5);
+        }
+        .advanced-settings-menu-item {
+          display: flex !important;
+          align-items: center;
+          gap: 8px;
+          margin: 0 !important;
+          padding: 8px 5px !important;
+          border-radius: 10px !important;
+        }
+        .advanced-settings-menu-item i {
+          width: 16px;
+          text-align: center;
+          color: inherit;
         }
         .dropdown button:not(.apply-layout-btn):not(.minimap-toggle):not(.btn-secondary):disabled {
           color: var(--muted, #aaa);
@@ -1380,16 +1429,49 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
         }
         
         .view-dropdown {
-          padding: 12px 0;
+          padding: 10px 0 20px;
+        }
+
+        .view-subpanel {
+          margin: 8px 12px 0;
+          padding: 10px 10px 10px;
+          border-radius: 12px;
+          border: 1px solid var(--border, #e4e4e7);
+          background: var(--bg-subtle, #f8fafc);
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+
+        .view-subpanel:last-child {
+          margin-bottom: 8px;
+        }
+
+        .view-subpanel-layout {
+          padding-bottom: 5px;
+        }
+
+        .view-dropdown-spacer {
+          height: 14px;
+          flex: 0 0 auto;
+        }
+
+        .view-subpanel-title {
+          font-size: 11px;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          color: var(--muted, #64748b);
+          padding: 0 2px;
         }
         
         /* Layout settings in desktop dropdown */
         .layout-settings-container {
-          padding: 8px 16px;
+          padding: 0 0 4px;
         }
         
         .layout-settings-container .setting-group {
-          margin-bottom: 8px;
+          margin-bottom: 2px;
         }
         
         .layout-settings-container .setting-label {
@@ -1449,6 +1531,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
           min-width: 280px;
           max-height: 80vh;
           overflow-y: auto;
+          padding-bottom: 18px;
         }
         .search-container {
             padding: 4px 8px;
@@ -1490,6 +1573,21 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
           color: var(--btn-ink, #333);
           cursor: pointer;
           font-size: 13px;
+        }
+        .action-btn.settings-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+        }
+        .action-btn.settings-btn i {
+          font-size: 13px;
+          color: inherit;
+        }
+        .action-btn.toolbar-settings-btn {
+          width: 34px;
+          height: 34px;
+          padding: 0;
+          justify-content: center;
         }
         .action-btn.primary {
           background: #0d47a1;

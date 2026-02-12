@@ -1,8 +1,8 @@
-import { Children, cloneElement, isValidElement } from 'react'
+import { Children, cloneElement, createElement, isValidElement } from 'react'
 
-import type { ComponentProps, ReactElement, ReactNode } from 'react'
+import type { ComponentProps, MouseEvent as ReactMouseEvent, ReactElement, ReactNode } from 'react'
 
-type AdmonitionKind = 'note' | 'tip' | 'info' | 'warning' | 'danger' | 'caution'
+type AdmonitionKind = 'note' | 'tip' | 'info' | 'warning' | 'danger' | 'caution' | 'details'
 
 const ADMONITION_KINDS = new Set<AdmonitionKind>([
   'note',
@@ -11,6 +11,7 @@ const ADMONITION_KINDS = new Set<AdmonitionKind>([
   'warning',
   'danger',
   'caution',
+  'details',
 ])
 
 const ADMONITION_LABELS: Record<AdmonitionKind, string> = {
@@ -20,6 +21,7 @@ const ADMONITION_LABELS: Record<AdmonitionKind, string> = {
   warning: 'WARNING',
   danger: 'DANGER',
   caution: 'CAUTION',
+  details: 'DETAILS',
 }
 
 const ADMONITION_ICON_CLASSES: Record<AdmonitionKind, string> = {
@@ -29,9 +31,11 @@ const ADMONITION_ICON_CLASSES: Record<AdmonitionKind, string> = {
   warning: 'fa-triangle-exclamation',
   danger: 'fa-fire',
   caution: 'fa-triangle-exclamation',
+  details: 'fa-angles-down',
 }
 
-const ADMONITION_MARKER_REGEX = /^\s*\[!(NOTE|TIP|INFO|WARNING|DANGER|CAUTION)\]\s*(.*)$/i
+const ADMONITION_MARKER_REGEX = /^\s*\[!(NOTE|TIP|INFO|WARNING|DANGER|CAUTION|DETAILS)\]\s*(.*)$/i
+const TOC_MARKER_REGEX = /^\s*(\[TOC\]|\[\[toc\]\]|<!--\s*toc\s*-->)\s*$/i
 
 const ADMONITION_OPEN_REGEX = /^:::\s*([a-zA-Z][a-zA-Z0-9_-]*)(?:\s+(.*))?\s*$/
 const ADMONITION_CLOSE_REGEX = /^:::\s*$/
@@ -49,15 +53,96 @@ function mergeClassNames(...values: Array<string | undefined>): string | undefin
   return merged.length > 0 ? merged : undefined
 }
 
+function toHeadingSlug(input: string): string {
+  const normalized = input
+    .trim()
+    .toLowerCase()
+    .replace(/`+/g, '')
+    .replace(/[*_~]/g, '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/[^\p{L}\p{N}\s-]/gu, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+  return normalized || 'section'
+}
+
+function stripHeadingText(headingText: string): string {
+  return headingText
+    .replace(/\s+#+\s*$/, '')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .trim()
+}
+
+type TocEntry = {
+  level: number
+  title: string
+  slug: string
+}
+
+type TocRenderEntry = TocEntry & {
+  depth: number
+}
+
+function collectHeadingEntries(markdown: string): TocEntry[] {
+  const lines = markdown.split('\n')
+  const headings: TocEntry[] = []
+  const slugCounts = new Map<string, number>()
+  let fenceMarker: '```' | '~~~' | null = null
+
+  for (const line of lines) {
+    const fenceMatch = line.match(/^(```|~~~)/)
+    if (fenceMatch) {
+      const marker = fenceMatch[1] as '```' | '~~~'
+      fenceMarker = fenceMarker === marker ? null : marker
+      continue
+    }
+
+    if (fenceMarker) continue
+
+    const headingMatch = line.match(/^\s*(#{1,6})\s+(.+?)\s*$/)
+    if (!headingMatch) continue
+
+    const level = headingMatch[1].length
+    const title = stripHeadingText(headingMatch[2])
+    if (!title) continue
+
+    const baseSlug = toHeadingSlug(title)
+    const count = slugCounts.get(baseSlug) ?? 0
+    slugCounts.set(baseSlug, count + 1)
+    const slug = count === 0 ? baseSlug : `${baseSlug}-${count + 1}`
+    headings.push({ level, title, slug })
+  }
+
+  return headings
+}
+
+function buildMarkdownTocEntries(markdown: string): TocRenderEntry[] {
+  const headings = collectHeadingEntries(markdown)
+  if (headings.length === 0) return []
+
+  const filtered = headings.some((heading) => heading.level >= 2)
+    ? headings.filter((heading) => heading.level >= 2)
+    : headings
+
+  const minLevel = Math.min(...filtered.map((heading) => heading.level))
+  return filtered.map((heading) => ({
+    ...heading,
+    depth: Math.max(0, heading.level - minLevel),
+  }))
+}
+
 /**
- * Adds lightweight support for Docusaurus-style admonitions.
+ * Adds lightweight support for markdown extras:
+ * - Docusaurus-style admonitions (`:::note`, etc.)
+ * - Collapsible details blocks (`:::details Title`)
+ * - Table of contents marker (`[TOC]`, `[[toc]]`, `<!-- toc -->`) rendered in component layer
  *
- * Converts:
- * :::note Optional title
- * body
- * :::
- *
- * Into GitHub-style alert blockquotes so ReactMarkdown can parse it without extra plugins.
+ * Admonitions/details are converted into GitHub-style alert blockquotes so ReactMarkdown can parse
+ * them without additional parser plugins.
  */
 export function preprocessMarkdownExtensions(markdown: string): string {
   const lines = markdown.split('\n')
@@ -107,14 +192,12 @@ export function preprocessMarkdownExtensions(markdown: string): string {
     if (bodyLines.length === 0) {
       output.push('>')
     } else {
-      // Force a paragraph break so the marker line stays isolated in the first paragraph.
       output.push('>')
       for (const bodyLine of bodyLines) {
         output.push(bodyLine.length > 0 ? `> ${bodyLine}` : '>')
       }
     }
 
-    // Preserve line count parity with the closing ::: line for source-line annotations.
     if (foundClose) output.push('')
   }
 
@@ -159,9 +242,7 @@ function extractAdmonitionFromFirstParagraph(paragraph: ReactElement<{ children?
 
   for (let i = 0; i < paragraphChildren.length; i += 1) {
     const child = paragraphChildren[i]
-    if (isWhitespaceTextNode(child)) {
-      continue
-    }
+    if (isWhitespaceTextNode(child)) continue
 
     if (typeof child !== 'string') {
       if (hasRenderableContent(child)) return null
@@ -175,9 +256,7 @@ function extractAdmonitionFromFirstParagraph(paragraph: ReactElement<{ children?
     break
   }
 
-  if (markerIndex < 0 || !parsedMarker) {
-    return null
-  }
+  if (markerIndex < 0 || !parsedMarker) return null
 
   const updatedChildren = parsedMarker.title
     ? paragraphChildren.map((entry, index) => (index === markerIndex ? '' : entry))
@@ -185,58 +264,46 @@ function extractAdmonitionFromFirstParagraph(paragraph: ReactElement<{ children?
 
   const hasRemaining = updatedChildren.some(hasRenderableContent)
   const restParagraph = hasRemaining ? cloneElement(paragraph, undefined, ...updatedChildren) : null
-  return {
-    admonition: parsedMarker,
-    restParagraph,
-  }
+  return { admonition: parsedMarker, restParagraph }
 }
 
-function admonitionBlockquoteRenderer({
-  children,
-  className,
-  ...props
-}: ComponentProps<'blockquote'>) {
-  const quoteChildren = Children.toArray(children)
-  const firstMeaningfulChildIndex = quoteChildren.findIndex((child) => !isWhitespaceTextNode(child))
-  if (firstMeaningfulChildIndex === -1) {
-    return (
-      <blockquote className={className} {...props}>
-        {children}
-      </blockquote>
-    )
-  }
-
-  const firstChild = quoteChildren[firstMeaningfulChildIndex]
-
-  if (
-    !isValidElement(firstChild) ||
-    typeof firstChild.type !== 'string' ||
-    firstChild.type !== 'p'
-  ) {
-    return (
-      <blockquote className={className} {...props}>
-        {children}
-      </blockquote>
-    )
-  }
-
-  const extracted = extractAdmonitionFromFirstParagraph(
-    firstChild as ReactElement<{ children?: ReactNode }>
-  )
-  if (!extracted) {
-    return (
-      <blockquote className={className} {...props}>
-        {children}
-      </blockquote>
-    )
-  }
-
-  const { admonition, restParagraph } = extracted
-  const bodyChildren = [
-    ...(restParagraph ? [restParagraph] : []),
-    ...quoteChildren.slice(firstMeaningfulChildIndex + 1),
-  ]
+function renderAdmonitionBlock(
+  admonition: ParsedAdmonition,
+  className: string | undefined,
+  props: ComponentProps<'blockquote'>,
+  bodyChildren: ReactNode[]
+) {
   const heading = admonition.title || ADMONITION_LABELS[admonition.kind]
+
+  if (admonition.kind === 'details') {
+    return (
+      <details
+        className={mergeClassNames(
+          'admonition',
+          'markdown-details',
+          toAdmonitionClass(admonition.kind),
+          className
+        )}
+        data-admonition-kind={admonition.kind}
+      >
+        <summary className="admonition-title markdown-details-summary">
+          <span className="markdown-details-chevron" aria-hidden="true">
+            <i className="fa-solid fa-chevron-right" />
+          </span>
+          <span className="admonition-title-text">{heading}</span>
+          <span className="markdown-details-state" aria-hidden="true">
+            <span className="is-closed">Collapsed</span>
+            <span className="is-open">Expanded</span>
+          </span>
+        </summary>
+        <div className="markdown-details-region">
+          <div className="markdown-details-content">
+            {bodyChildren.length > 0 ? bodyChildren : null}
+          </div>
+        </div>
+      </details>
+    )
+  }
 
   return (
     <blockquote
@@ -260,12 +327,137 @@ function admonitionBlockquoteRenderer({
   )
 }
 
+function admonitionBlockquoteRenderer({
+  children,
+  className,
+  ...props
+}: ComponentProps<'blockquote'>) {
+  const quoteChildren = Children.toArray(children)
+  const firstMeaningfulChildIndex = quoteChildren.findIndex((child) => !isWhitespaceTextNode(child))
+  if (firstMeaningfulChildIndex === -1) {
+    return (
+      <blockquote className={className} {...props}>
+        {children}
+      </blockquote>
+    )
+  }
+
+  const firstChild = quoteChildren[firstMeaningfulChildIndex]
+  if (!isValidElement(firstChild)) {
+    return (
+      <blockquote className={className} {...props}>
+        {children}
+      </blockquote>
+    )
+  }
+
+  const extracted = extractAdmonitionFromFirstParagraph(
+    firstChild as ReactElement<{ children?: ReactNode }>
+  )
+  if (!extracted) {
+    return (
+      <blockquote className={className} {...props}>
+        {children}
+      </blockquote>
+    )
+  }
+
+  const { admonition, restParagraph } = extracted
+  const bodyChildren = [
+    ...(restParagraph ? [restParagraph] : []),
+    ...quoteChildren.slice(firstMeaningfulChildIndex + 1),
+  ]
+
+  return renderAdmonitionBlock(admonition, className, props, bodyChildren)
+}
+
+function isTocMarkerText(value: string): boolean {
+  return TOC_MARKER_REGEX.test(value.trim())
+}
+
+function escapeCssIdentifier(value: string): string {
+  if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
+    return CSS.escape(value)
+  }
+  return value.replace(/([ !"#$%&'()*+,./:;<=>?@[\\\]^`{|}~])/g, '\\$1')
+}
+
+function resolveLocalAnchorTarget(anchorEl: HTMLAnchorElement, anchor: string): HTMLElement | null {
+  const escapedAnchor = escapeCssIdentifier(anchor)
+  const scopedRoots = [
+    anchorEl.closest<HTMLElement>('.description-preview-pane'),
+    anchorEl.closest<HTMLElement>('.modal-body'),
+    anchorEl.closest<HTMLElement>('.markdown-body'),
+  ]
+
+  for (const root of scopedRoots) {
+    if (!root) continue
+    const scopedTarget = root.querySelector<HTMLElement>(`#${escapedAnchor}`)
+    if (scopedTarget) return scopedTarget
+  }
+
+  return document.getElementById(anchor)
+}
+
+function resolveAnchorScrollContainer(
+  anchorEl: HTMLAnchorElement,
+  targetEl: HTMLElement
+): HTMLElement | null {
+  const nearestScrollable = anchorEl.closest<HTMLElement>('.description-preview-pane, .modal-body')
+  if (nearestScrollable && nearestScrollable.contains(targetEl)) {
+    return nearestScrollable
+  }
+
+  const targetScrollable = targetEl.closest<HTMLElement>('.description-preview-pane, .modal-body')
+  if (targetScrollable) return targetScrollable
+
+  return null
+}
+
+function handleLocalAnchorNavigation(event: ReactMouseEvent<HTMLAnchorElement>, href: string) {
+  if (!href.startsWith('#')) return
+  event.preventDefault()
+
+  const anchor = decodeURIComponent(href.slice(1)).trim()
+  if (!anchor) return
+
+  const targetEl = resolveLocalAnchorTarget(event.currentTarget, anchor)
+  if (!targetEl) return
+
+  const scrollContainer = resolveAnchorScrollContainer(event.currentTarget, targetEl)
+  if (scrollContainer) {
+    const top =
+      targetEl.getBoundingClientRect().top -
+      scrollContainer.getBoundingClientRect().top +
+      scrollContainer.scrollTop
+    scrollContainer.scrollTo({
+      top: Math.max(0, top - 8),
+      behavior: 'smooth',
+    })
+    return
+  }
+
+  targetEl.scrollIntoView({ behavior: 'smooth', block: 'start', inline: 'nearest' })
+}
+
 function markdownLinkRenderer({ href, rel, target, children, ...props }: ComponentProps<'a'>) {
   const isExternal = Boolean(href && /^(https?:)?\/\//i.test(href))
   const mergedRel = isExternal ? [rel, 'noopener', 'noreferrer'].filter(Boolean).join(' ') : rel
+  const isLocalAnchor = Boolean(href?.startsWith('#'))
+
+  const handleLocalAnchorClick = (event: ReactMouseEvent<HTMLAnchorElement>) => {
+    if (!href) return
+    handleLocalAnchorNavigation(event, href)
+  }
 
   return (
-    <a href={href} target={isExternal ? '_blank' : target} rel={mergedRel || undefined} {...props}>
+    <a
+      {...props}
+      href={href}
+      target={isExternal ? '_blank' : target}
+      rel={mergedRel || undefined}
+      onClick={isLocalAnchor ? handleLocalAnchorClick : props.onClick}
+    >
       {children}
     </a>
   )
@@ -291,10 +483,97 @@ function markdownImageRenderer({
   )
 }
 
-export function createMarkdownEnhancementComponents() {
+function flattenNodeText(node: ReactNode): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) {
+    const entries = node as ReactNode[]
+    return entries.map((entry) => flattenNodeText(entry)).join(' ')
+  }
+  if (isValidElement(node)) {
+    const children = (node as ReactElement<{ children?: ReactNode }>).props.children
+    return flattenNodeText(children)
+  }
+  return ''
+}
+
+function createHeadingRenderer(
+  tag: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6',
+  slugCounts: Map<string, number>
+) {
+  return function Heading({ children, ...props }: ComponentProps<'h1'>) {
+    const text = flattenNodeText(children).trim()
+    const baseSlug = toHeadingSlug(text || tag)
+    const count = slugCounts.get(baseSlug) ?? 0
+    slugCounts.set(baseSlug, count + 1)
+    const slug = count === 0 ? baseSlug : `${baseSlug}-${count + 1}`
+    return createElement(tag, { ...props, id: slug }, children)
+  }
+}
+
+function createTocParagraphRenderer(tocEntries: TocRenderEntry[], tocEnabled: boolean) {
+  return function TocParagraph({
+    children,
+    className,
+    ...props
+  }: ComponentProps<'p'> & { children?: ReactNode }) {
+    const text = flattenNodeText(children).trim()
+    if (!isTocMarkerText(text) || !tocEnabled) {
+      return (
+        <p className={className} {...props}>
+          {children}
+        </p>
+      )
+    }
+
+    return (
+      <nav
+        className={mergeClassNames('markdown-toc', className)}
+        aria-label="Table of contents"
+        {...props}
+      >
+        {tocEntries.length === 0 ? (
+          <p className="markdown-toc-empty">No headings found.</p>
+        ) : (
+          <ul className="markdown-toc-list">
+            {tocEntries.map((entry) => (
+              <li
+                key={`${entry.slug}-${entry.level}`}
+                className="markdown-toc-item"
+                style={{ paddingLeft: `${entry.depth * 14}px` }}
+              >
+                <a
+                  href={`#${entry.slug}`}
+                  onClick={(event) => handleLocalAnchorNavigation(event, `#${entry.slug}`)}
+                >
+                  {entry.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </nav>
+    )
+  }
+}
+
+type MarkdownEnhancementOptions = {
+  sourceMarkdown?: string
+}
+
+export function createMarkdownEnhancementComponents(options: MarkdownEnhancementOptions = {}) {
+  const headingSlugCounts = new Map<string, number>()
+  const tocEnabled = typeof options.sourceMarkdown === 'string'
+  const tocEntries = options.sourceMarkdown ? buildMarkdownTocEntries(options.sourceMarkdown) : []
   return {
     a: markdownLinkRenderer,
     blockquote: admonitionBlockquoteRenderer,
     img: markdownImageRenderer,
+    p: createTocParagraphRenderer(tocEntries, tocEnabled),
+    h1: createHeadingRenderer('h1', headingSlugCounts),
+    h2: createHeadingRenderer('h2', headingSlugCounts),
+    h3: createHeadingRenderer('h3', headingSlugCounts),
+    h4: createHeadingRenderer('h4', headingSlugCounts),
+    h5: createHeadingRenderer('h5', headingSlugCounts),
+    h6: createHeadingRenderer('h6', headingSlugCounts),
   }
 }

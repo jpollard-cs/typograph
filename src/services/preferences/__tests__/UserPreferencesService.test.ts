@@ -44,8 +44,15 @@ describe('UserPreferencesService', () => {
       mockStorage.data = {
         showMinimap: false,
         hideUnlinked: false,
+        preventBrowserZoom: true,
         theme: 'dark',
         documentPreviewEditorSide: 'left',
+        documentPanelDesktopMode: 'quarter',
+        documentPanelMobileMode: 'hidden',
+        documentPreviewFocusMode: false,
+        documentPanelSelectionDocId: null,
+        documentPanelSelectedNodeId: null,
+        documentPanelSelectedEdgeId: null,
         layoutDefaults: {},
       }
       service = new UserPreferencesService(mockStorage)
@@ -68,8 +75,15 @@ describe('UserPreferencesService', () => {
       mockStorage.data = {
         showMinimap: true,
         hideUnlinked: false,
+        preventBrowserZoom: true,
         theme: 'dark',
         documentPreviewEditorSide: 'left',
+        documentPanelDesktopMode: 'quarter',
+        documentPanelMobileMode: 'hidden',
+        documentPreviewFocusMode: false,
+        documentPanelSelectionDocId: null,
+        documentPanelSelectedNodeId: null,
+        documentPanelSelectedEdgeId: null,
         layoutDefaults: { layered: { direction: 'DOWN', nodeSpacing: 120 } },
       }
       service = new UserPreferencesService(mockStorage)

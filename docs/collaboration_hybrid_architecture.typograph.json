@@ -1,0 +1,780 @@
+{
+  "$schema": "./collaboration_hybrid_architecture.schema.json",
+  "kind": "orchestrator.graph",
+  "version": "1.0.0",
+  "title": "Collaboration Architecture: Current State and Hybrid Target",
+  "theme": "neutral",
+  "snapshot": {
+    "nodes": [
+      {
+        "id": "layer_current",
+        "type": "layer",
+        "label": "Current Runtime (Now)",
+        "position": { "x": 40, "y": 40 },
+        "data": {
+          "description": "Current collaboration path centered on CollaborativeDiagramService and YjsGraphRepository.",
+          "docSection": "ADR context",
+          "status": "current",
+          "references": [
+            {
+              "path": "docs/ADR_001_HYBRID_COLLABORATION_MODEL.md",
+              "summary": "Context and current architecture constraints."
+            }
+          ]
+        }
+      },
+      {
+        "id": "cur_ui_hooks",
+        "type": "component",
+        "label": "UI Hooks (useGraphDocument)",
+        "position": { "x": 80, "y": 180 },
+        "data": {
+          "description": "UI layer issues graph mutations and subscribes to projected state.",
+          "docSection": "Current architecture",
+          "status": "current"
+        }
+      },
+      {
+        "id": "cur_diagram_service",
+        "type": "service",
+        "label": "CollaborativeDiagramService",
+        "position": { "x": 370, "y": 180 },
+        "data": {
+          "description": "Current orchestration service. Handles command-like operations but not yet an explicit accepted/rejected protocol boundary.",
+          "docSection": "Current architecture",
+          "status": "current",
+          "risks": [
+            "Semantic conflict outcomes are implicit",
+            "No canonical ledger export for source-control workflows"
+          ]
+        }
+      },
+      {
+        "id": "cur_yjs_repo",
+        "type": "store",
+        "label": "YjsGraphRepository",
+        "position": { "x": 680, "y": 180 },
+        "data": {
+          "description": "Persistence and replication adapter currently acting as storage and sync backbone.",
+          "docSection": "Current architecture",
+          "status": "current",
+          "capabilities": ["CRDT convergence", "Local persistence", "Provider sync integration"]
+        }
+      },
+      {
+        "id": "cur_crdt_doc",
+        "type": "state",
+        "label": "Yjs Doc/Maps",
+        "position": { "x": 970, "y": 180 },
+        "data": {
+          "description": "Current source for replicated state convergence.",
+          "docSection": "Current architecture",
+          "status": "current"
+        }
+      },
+      {
+        "id": "cur_indexeddb",
+        "type": "store",
+        "label": "IndexedDB",
+        "position": { "x": 1210, "y": 80 },
+        "data": {
+          "description": "Local durable storage backing Yjs persistence.",
+          "docSection": "Current architecture",
+          "status": "current"
+        }
+      },
+      {
+        "id": "cur_remote_provider",
+        "type": "protocol",
+        "label": "Sync Provider / Remote Peers",
+        "position": { "x": 1210, "y": 260 },
+        "data": {
+          "description": "Current remote propagation path for collaborative updates.",
+          "docSection": "Current architecture",
+          "status": "current"
+        }
+      },
+      {
+        "id": "cur_limitations",
+        "type": "policy",
+        "label": "Current Gaps",
+        "position": { "x": 970, "y": 350 },
+        "data": {
+          "description": "Conflict policies and intent/audit semantics are not explicit enough for deterministic offline reconciliation and source-control ergonomics.",
+          "docSection": "Current architecture limitations",
+          "status": "current"
+        }
+      },
+      {
+        "id": "layer_proposed",
+        "type": "layer",
+        "label": "Proposed Hybrid Architecture (Target)",
+        "position": { "x": 40, "y": 520 },
+        "data": {
+          "description": "Hybrid model: canonical semantic ledger + CRDT projection + CRDT text islands.",
+          "docSection": "ADR decision",
+          "status": "proposed",
+          "references": [
+            {
+              "path": "docs/ADR_001_HYBRID_COLLABORATION_MODEL.md",
+              "summary": "Decision, protocol, commutativity classes, conflict matrix."
+            },
+            {
+              "path": "docs/OFFLINE_COLLABORATION_MODEL.md",
+              "summary": "Offline execution and reconnect reconciliation flows."
+            }
+          ]
+        }
+      },
+      {
+        "id": "prop_api_facade",
+        "type": "component",
+        "label": "Collaboration API Facade",
+        "position": { "x": 80, "y": 650 },
+        "data": {
+          "description": "Stable mutation/read API for UI hooks in both online and offline runtime modes.",
+          "docSection": "Offline execution flow",
+          "status": "proposed",
+          "changeSet": [
+            "Route graph mutations through one API boundary",
+            "Keep UI mostly event-source agnostic"
+          ]
+        }
+      },
+      {
+        "id": "prop_command_handler",
+        "type": "service",
+        "label": "Command Handler (Accepted/Rejected)",
+        "position": { "x": 370, "y": 650 },
+        "data": {
+          "description": "Validates command envelopes with baseVersion and invariants, then returns explicit Accepted/Rejected outcomes.",
+          "docSection": "Command protocol",
+          "status": "proposed",
+          "changeSet": [
+            "Add idempotent command envelope",
+            "Emit reason codes on rejection",
+            "Classify commands by commutativity"
+          ]
+        }
+      },
+      {
+        "id": "prop_semantic_ledger",
+        "type": "store",
+        "label": "Semantic Command/Event Ledger",
+        "position": { "x": 680, "y": 560 },
+        "data": {
+          "description": "Canonical record of semantic intent for replay, audit, and source-control friendly export.",
+          "docSection": "Hybrid architecture",
+          "status": "proposed",
+          "capabilities": [
+            "Replay and audit",
+            "Offline branch reconciliation",
+            "Semantic export/import support"
+          ]
+        }
+      },
+      {
+        "id": "prop_crdt_projection",
+        "type": "state",
+        "label": "CRDT Projection (Yjs)",
+        "position": { "x": 680, "y": 760 },
+        "data": {
+          "description": "Replicated convergence state derived from accepted semantic events.",
+          "docSection": "Hybrid architecture",
+          "status": "proposed",
+          "changeSet": [
+            "Treat Yjs as projection store, not canonical intent ledger",
+            "Apply authoritative projection updates from accepted events"
+          ]
+        }
+      },
+      {
+        "id": "prop_text_islands",
+        "type": "state",
+        "label": "CRDT Text Islands (Y.Text)",
+        "position": { "x": 970, "y": 760 },
+        "data": {
+          "description": "Node description markdown collaboration uses CRDT text structures for robust live/offline merge.",
+          "docSection": "Text collaboration",
+          "status": "proposed"
+        }
+      },
+      {
+        "id": "prop_outbox",
+        "type": "state",
+        "label": "Offline Outbox + Sync Cursor",
+        "position": { "x": 970, "y": 560 },
+        "data": {
+          "description": "Durable command queue and sync cursor state for reconnect replay.",
+          "docSection": "Offline model",
+          "status": "proposed",
+          "changeSet": [
+            "Store command_outbox",
+            "Store event_ledger status",
+            "Persist sync_state markers"
+          ]
+        }
+      },
+      {
+        "id": "prop_sync_engine",
+        "type": "sync",
+        "label": "Sync Engine",
+        "position": { "x": 1210, "y": 650 },
+        "data": {
+          "description": "Pushes pending commands to sequencer and reconciles accepted/rejected outcomes back into local ledger + projection.",
+          "docSection": "Reconnect flow",
+          "status": "proposed"
+        }
+      },
+      {
+        "id": "prop_jsonrpc",
+        "type": "protocol",
+        "label": "JSON-RPC Collaboration Protocol",
+        "position": { "x": 1450, "y": 560 },
+        "data": {
+          "description": "Transport contract for command envelopes, version checks, patches, and reason-coded rejections.",
+          "docSection": "Command protocol",
+          "status": "proposed"
+        }
+      },
+      {
+        "id": "prop_hosted_sequencer",
+        "type": "service",
+        "label": "Hosted Sequencer + Validator",
+        "position": { "x": 1700, "y": 560 },
+        "data": {
+          "description": "Authoritative acceptance ordering, invariant checks, and version monotonicity boundary.",
+          "docSection": "Hosted mode",
+          "status": "proposed",
+          "owner": "server"
+        }
+      },
+      {
+        "id": "prop_conflict_ux",
+        "type": "policy",
+        "label": "Conflict Reason Codes + UX",
+        "position": { "x": 1450, "y": 760 },
+        "data": {
+          "description": "Standardized machine-readable conflict reasons surfaced to UI and CLI reconciliation workflows.",
+          "docSection": "Conflict matrix",
+          "status": "proposed"
+        }
+      },
+      {
+        "id": "prop_cli",
+        "type": "service",
+        "label": "CLI Import/Export + Merge Helpers",
+        "position": { "x": 1700, "y": 760 },
+        "data": {
+          "description": "Tooling for semantic stream export/import and conflict-aware merge workflows.",
+          "docSection": "Migration phase 4",
+          "status": "proposed"
+        }
+      },
+      {
+        "id": "prop_aggregate_boundaries",
+        "type": "policy",
+        "label": "Aggregate Boundaries",
+        "position": { "x": 80, "y": 860 },
+        "data": {
+          "description": "Define GraphDocument, Node, and Edge invariant boundaries for safe command acceptance and replay.",
+          "docSection": "Commutative event sourcing",
+          "status": "proposed"
+        }
+      },
+      {
+        "id": "prop_commutativity",
+        "type": "policy",
+        "label": "Commutativity Classes",
+        "position": { "x": 370, "y": 860 },
+        "data": {
+          "description": "Classify each command as always commutative, conditionally commutative, or non-commutative. Default new commands to non-commutative until tested.",
+          "docSection": "Commutative event sourcing",
+          "status": "proposed"
+        }
+      },
+      {
+        "id": "layer_migration",
+        "type": "layer",
+        "label": "Implementation Phases",
+        "position": { "x": 40, "y": 1040 },
+        "data": {
+          "description": "Four-phase migration plan from current runtime to hybrid ledger/projection architecture.",
+          "docSection": "Migration plan",
+          "status": "migration"
+        }
+      },
+      {
+        "id": "phase_1",
+        "type": "phase",
+        "label": "Phase 1: Protocol + Policy",
+        "position": { "x": 80, "y": 1160 },
+        "data": {
+          "description": "Introduce command envelope, accepted/rejected outcomes, and v1 reason codes.",
+          "status": "migration"
+        }
+      },
+      {
+        "id": "phase_2",
+        "type": "phase",
+        "label": "Phase 2: Ledger Formalization",
+        "position": { "x": 430, "y": 1160 },
+        "data": {
+          "description": "Persist canonical semantic ledger in parallel with current projection behavior.",
+          "status": "migration"
+        }
+      },
+      {
+        "id": "phase_3",
+        "type": "phase",
+        "label": "Phase 3: CRDT Text Islands",
+        "position": { "x": 780, "y": 1160 },
+        "data": {
+          "description": "Move markdown description editing to CRDT text structures under same command protocol.",
+          "status": "migration"
+        }
+      },
+      {
+        "id": "phase_4",
+        "type": "phase",
+        "label": "Phase 4: Tooling + UX",
+        "position": { "x": 1130, "y": 1160 },
+        "data": {
+          "description": "Ship reconciliation UX and CLI merge/import/export helpers.",
+          "status": "migration"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e_cur_1",
+        "source": "cur_ui_hooks",
+        "target": "cur_diagram_service",
+        "label": "calls mutations"
+      },
+      {
+        "id": "e_cur_2",
+        "source": "cur_diagram_service",
+        "target": "cur_yjs_repo",
+        "label": "persists DTO"
+      },
+      {
+        "id": "e_cur_3",
+        "source": "cur_yjs_repo",
+        "target": "cur_crdt_doc",
+        "label": "updates Yjs state"
+      },
+      {
+        "id": "e_cur_4",
+        "source": "cur_yjs_repo",
+        "target": "cur_indexeddb",
+        "label": "persists local state"
+      },
+      {
+        "id": "e_cur_5",
+        "source": "cur_yjs_repo",
+        "target": "cur_remote_provider",
+        "label": "sync updates"
+      },
+      {
+        "id": "e_cur_6",
+        "source": "cur_limitations",
+        "target": "cur_diagram_service",
+        "label": "implicit conflict outcomes",
+        "style": { "dashed": true }
+      },
+      {
+        "id": "e_cur_7",
+        "source": "cur_limitations",
+        "target": "cur_yjs_repo",
+        "label": "intent not canonicalized",
+        "style": { "dashed": true }
+      },
+      {
+        "id": "e_prop_1",
+        "source": "prop_api_facade",
+        "target": "prop_command_handler",
+        "label": "execute(commandEnvelope)"
+      },
+      {
+        "id": "e_prop_2",
+        "source": "prop_command_handler",
+        "target": "prop_semantic_ledger",
+        "label": "append accepted event"
+      },
+      {
+        "id": "e_prop_3",
+        "source": "prop_command_handler",
+        "target": "prop_crdt_projection",
+        "label": "apply projection update"
+      },
+      {
+        "id": "e_prop_4",
+        "source": "prop_command_handler",
+        "target": "prop_outbox",
+        "label": "queue pending sync"
+      },
+      {
+        "id": "e_prop_5",
+        "source": "prop_crdt_projection",
+        "target": "prop_text_islands",
+        "label": "text collaboration"
+      },
+      {
+        "id": "e_prop_6",
+        "source": "prop_outbox",
+        "target": "prop_sync_engine",
+        "label": "replay pending queue"
+      },
+      {
+        "id": "e_prop_7",
+        "source": "prop_sync_engine",
+        "target": "prop_jsonrpc",
+        "label": "push/pull commands"
+      },
+      {
+        "id": "e_prop_8",
+        "source": "prop_jsonrpc",
+        "target": "prop_hosted_sequencer",
+        "label": "validate + sequence"
+      },
+      {
+        "id": "e_prop_9",
+        "source": "prop_hosted_sequencer",
+        "target": "prop_conflict_ux",
+        "label": "reason codes + hints"
+      },
+      {
+        "id": "e_prop_10",
+        "source": "prop_conflict_ux",
+        "target": "prop_api_facade",
+        "label": "surface outcomes"
+      },
+      {
+        "id": "e_prop_11",
+        "source": "prop_hosted_sequencer",
+        "target": "prop_cli",
+        "label": "semantic exports"
+      },
+      {
+        "id": "e_prop_12",
+        "source": "prop_aggregate_boundaries",
+        "target": "prop_command_handler",
+        "label": "invariant scope",
+        "style": { "dashed": true }
+      },
+      {
+        "id": "e_prop_13",
+        "source": "prop_commutativity",
+        "target": "prop_command_handler",
+        "label": "command classification",
+        "style": { "dashed": true }
+      },
+      {
+        "id": "e_prop_14",
+        "source": "prop_aggregate_boundaries",
+        "target": "prop_commutativity",
+        "label": "define independent boundaries",
+        "style": { "dashed": true }
+      },
+      { "id": "e_mig_1", "source": "phase_1", "target": "phase_2", "label": "then" },
+      { "id": "e_mig_2", "source": "phase_2", "target": "phase_3", "label": "then" },
+      { "id": "e_mig_3", "source": "phase_3", "target": "phase_4", "label": "then" },
+      {
+        "id": "e_mig_4",
+        "source": "phase_1",
+        "target": "prop_api_facade",
+        "label": "introduce protocol",
+        "style": { "dashed": true }
+      },
+      {
+        "id": "e_mig_5",
+        "source": "phase_2",
+        "target": "prop_semantic_ledger",
+        "label": "stand up ledger",
+        "style": { "dashed": true }
+      },
+      {
+        "id": "e_mig_6",
+        "source": "phase_3",
+        "target": "prop_text_islands",
+        "label": "migrate markdown",
+        "style": { "dashed": true }
+      },
+      {
+        "id": "e_mig_7",
+        "source": "phase_4",
+        "target": "prop_cli",
+        "label": "ship tooling",
+        "style": { "dashed": true }
+      },
+      {
+        "id": "e_mig_8",
+        "source": "phase_4",
+        "target": "prop_conflict_ux",
+        "label": "ship reconciliation UX",
+        "style": { "dashed": true }
+      }
+    ]
+  },
+  "events": [],
+  "configuration": {
+    "quickActionTypes": ["component", "service", "store", "policy"],
+    "nodeTypes": [
+      {
+        "type": "layer",
+        "label": "Layer",
+        "style": { "bgColor": "#eceff1", "textColor": "#37474f" },
+        "icon": "fa-solid fa-layer-group"
+      },
+      {
+        "type": "component",
+        "label": "Component",
+        "style": { "bgColor": "#dbeafe", "textColor": "#1e40af" },
+        "icon": "fa-solid fa-desktop"
+      },
+      {
+        "type": "service",
+        "label": "Service",
+        "style": { "bgColor": "#f3e8ff", "textColor": "#7c3aed" },
+        "icon": "fa-solid fa-gears"
+      },
+      {
+        "type": "store",
+        "label": "Store",
+        "style": { "bgColor": "#ffedd5", "textColor": "#c2410c" },
+        "icon": "fa-solid fa-database"
+      },
+      {
+        "type": "protocol",
+        "label": "Protocol",
+        "style": { "bgColor": "#e0f2fe", "textColor": "#075985" },
+        "icon": "fa-solid fa-plug"
+      },
+      {
+        "type": "state",
+        "label": "State",
+        "style": { "bgColor": "#dcfce7", "textColor": "#166534" },
+        "icon": "fa-solid fa-diagram-project"
+      },
+      {
+        "type": "sync",
+        "label": "Sync",
+        "style": { "bgColor": "#fef9c3", "textColor": "#854d0e" },
+        "icon": "fa-solid fa-arrows-rotate"
+      },
+      {
+        "type": "policy",
+        "label": "Policy",
+        "style": { "bgColor": "#fee2e2", "textColor": "#991b1b" },
+        "icon": "fa-solid fa-shield-halved"
+      },
+      {
+        "type": "phase",
+        "label": "Phase",
+        "style": { "bgColor": "#ede9fe", "textColor": "#5b21b6" },
+        "icon": "fa-solid fa-list-check"
+      }
+    ],
+    "appearance": {
+      "background": "dots",
+      "defaultNodeShape": "rounded",
+      "defaultEdgeType": "default",
+      "mermaidTheme": "neutral"
+    },
+    "layout": {
+      "algorithm": "layered",
+      "direction": "RIGHT",
+      "edgeRouting": "POLYLINE",
+      "nodeSpacing": 180,
+      "layerSpacing": 220,
+      "autoLayoutOnGroup": false
+    }
+  },
+  "metadata": {
+    "purpose": "Capture current collaboration architecture and the proposed hybrid ledger + CRDT projection model, including commutative event-sourcing boundaries and migration phases.",
+    "sources": [
+      {
+        "path": "docs/ADR_001_HYBRID_COLLABORATION_MODEL.md",
+        "focus": [
+          "Decision and rationale",
+          "Commutative event sourcing classes",
+          "Conflict policy matrix",
+          "Migration plan"
+        ]
+      },
+      {
+        "path": "docs/OFFLINE_COLLABORATION_MODEL.md",
+        "focus": [
+          "Portable backend contract",
+          "Offline command flow",
+          "Reconnect reconciliation flow",
+          "Critical component changes"
+        ]
+      }
+    ],
+    "currentArchitecture": {
+      "summary": "Mutations flow from UI hooks into CollaborativeDiagramService and YjsGraphRepository, which persists and syncs CRDT state.",
+      "strengths": [
+        "Strong convergence behavior for replicated state",
+        "Local-first persistence model already in place",
+        "Existing collaboration service and repository abstractions"
+      ],
+      "limitations": [
+        "Conflict outcomes are not explicitly reason-coded",
+        "Semantic intent history is not canonical for source-control workflows",
+        "Topology invariants need clearer deterministic enforcement boundaries"
+      ]
+    },
+    "proposedArchitecture": {
+      "summary": "Introduce canonical semantic command/event ledger and explicit acceptance protocol while retaining CRDT projection for state convergence and text collaboration islands.",
+      "keyChanges": [
+        "Move topology semantics behind accepted/rejected command boundary",
+        "Persist a canonical semantic ledger for replay/audit/export",
+        "Treat Yjs as projection and text-collaboration engine",
+        "Add durable outbox + sync cursor for offline replay",
+        "Use commutativity classes to drive deterministic conflict policy"
+      ],
+      "criticalComponentChanges": [
+        {
+          "component": "CollaborativeDiagramService",
+          "currentRole": "Mutation orchestration",
+          "targetRole": "Explicit command handler with acceptance/rejection and reason codes",
+          "requiredChanges": [
+            "Command envelope contract (commandId, baseVersion, payload, actorId)",
+            "Invariant validation before event acceptance",
+            "Machine-readable rejection reasons"
+          ]
+        },
+        {
+          "component": "YjsGraphRepository",
+          "currentRole": "Combined persistence + convergence store",
+          "targetRole": "Projection store for accepted semantic events",
+          "requiredChanges": [
+            "Separate canonical semantic ledger responsibility",
+            "Projection apply semantics from accepted events",
+            "Continue CRDT text support for markdown fields"
+          ]
+        },
+        {
+          "component": "UI hooks",
+          "currentRole": "Direct mutation orchestration",
+          "targetRole": "Facade consumer of collaboration API",
+          "requiredChanges": [
+            "Route mutations through collaboration API",
+            "Handle accepted/rejected responses",
+            "Display conflict reason hints when needed"
+          ]
+        }
+      ]
+    },
+    "commutativityModel": {
+      "classes": [
+        {
+          "name": "always",
+          "definition": "Result is equivalent regardless of command order.",
+          "examples": [
+            "Update NodeA.position and NodeB.label",
+            "Independent changes on separate aggregates"
+          ]
+        },
+        {
+          "name": "conditional",
+          "definition": "Commands commute only if invariants still hold.",
+          "examples": [
+            "Update different fields on same node when constraints are not violated",
+            "Concurrent metadata updates with field-level compatibility"
+          ]
+        },
+        {
+          "name": "non-commutative",
+          "definition": "Order changes the valid outcome; policy must be explicit.",
+          "examples": ["DeleteNode(A) vs AddEdge(B->A)", "DeleteNode(A) vs UpdateNode(A)"]
+        }
+      ],
+      "invariants": [
+        {
+          "name": "Entity identity stability",
+          "requirement": "Node and edge IDs are immutable and globally stable."
+        },
+        {
+          "name": "Referential integrity",
+          "requirement": "Edges must reference existing source and target nodes."
+        },
+        {
+          "name": "Aggregate atomicity",
+          "requirement": "Grouping/reparenting batches are accepted or rejected as a single unit."
+        },
+        {
+          "name": "Version monotonicity",
+          "requirement": "Accepted commands advance semantic version exactly once."
+        },
+        {
+          "name": "Idempotency",
+          "requirement": "Repeated commandId replays are no-ops."
+        }
+      ],
+      "defaultClassificationRule": "Any new command starts as non-commutative until explicitly classified and covered by concurrency tests.",
+      "conflictPolicies": [
+        {
+          "concurrentIntents": "DeleteNode(A) vs AddEdge(B->A)",
+          "policy": "Delete wins",
+          "outcome": "Reject or compensate edge creation with reason code."
+        },
+        {
+          "concurrentIntents": "DeleteNode(A) vs UpdateNode(A)",
+          "policy": "Delete wins",
+          "outcome": "Reject update with deterministic reason code."
+        },
+        {
+          "concurrentIntents": "UpdateNode(A.fieldX) vs UpdateNode(A.fieldY)",
+          "policy": "Field-level commutative merge",
+          "outcome": "Accept both if invariants still hold."
+        },
+        {
+          "concurrentIntents": "UpdateNode(A.fieldX) vs UpdateNode(A.fieldX)",
+          "policy": "Authoritative acceptance order",
+          "outcome": "Deterministic overwrite based on accepted sequence."
+        }
+      ]
+    },
+    "migrationPlan": [
+      {
+        "phase": 1,
+        "goal": "Protocol and policy boundary",
+        "deliverables": [
+          "Command envelope",
+          "Accepted/rejected response contract",
+          "v1 reason code set"
+        ]
+      },
+      {
+        "phase": 2,
+        "goal": "Ledger formalization",
+        "deliverables": [
+          "Durable semantic ledger",
+          "Outbox and sync cursor tables",
+          "Parallel projection flow retained"
+        ]
+      },
+      {
+        "phase": 3,
+        "goal": "CRDT text islands",
+        "deliverables": [
+          "Y.Text integration for markdown descriptions",
+          "Topology events remain semantic + validated"
+        ]
+      },
+      {
+        "phase": 4,
+        "goal": "Tooling and reconciliation UX",
+        "deliverables": [
+          "CLI semantic merge/import/export helpers",
+          "Conflict-reason UI affordances",
+          "Concurrency test matrix coverage"
+        ]
+      }
+    ],
+    "lastUpdated": "2026-02-11"
+  }
+}

@@ -11,6 +11,8 @@ import {
 import Prism from './utils/prism-setup'
 
 import type { TMermaidTheme } from '../core/graphSchema'
+import type { ReactNode } from 'react'
+import type { Components } from 'react-markdown'
 
 type Props = {
   content: string
@@ -24,16 +26,19 @@ type Props = {
 const createMarkdownComponents = (
   mermaidTheme: TMermaidTheme = 'default',
   mermaidThemeVariables?: Record<string, string>,
-  mermaidDarkMode?: boolean
+  mermaidDarkMode?: boolean,
+  sourceMarkdown?: string
 ) => ({
-  ...createMarkdownEnhancementComponents(),
+  ...createMarkdownEnhancementComponents({
+    sourceMarkdown,
+  }),
   code({
     node: _node,
     inline,
     className,
     children,
     ...props
-  }: { node?: unknown; inline?: boolean; className?: string; children?: React.ReactNode } & Record<
+  }: { node?: unknown; inline?: boolean; className?: string; children?: ReactNode } & Record<
     string,
     unknown
   >) {
@@ -95,8 +100,8 @@ export const NodeDetailsModal = memo(function NodeDetailsModal({
 
   // Memoize markdown components to prevent re-mounting on every render
   const markdownComponents = useMemo(
-    () => createMarkdownComponents(mermaidTheme, mermaidThemeVariables, mermaidDarkMode),
-    [mermaidTheme, mermaidThemeVariables, mermaidDarkMode]
+    () => createMarkdownComponents(mermaidTheme, mermaidThemeVariables, mermaidDarkMode, content),
+    [content, mermaidTheme, mermaidThemeVariables, mermaidDarkMode]
   )
   const renderedContent = useMemo(() => preprocessMarkdownExtensions(content), [content])
 
@@ -124,7 +129,10 @@ export const NodeDetailsModal = memo(function NodeDetailsModal({
           </div>
         </div>
         <div className="modal-body markdown-body">
-          <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents as any}>
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
+            components={markdownComponents as unknown as Components}
+          >
             {renderedContent}
           </ReactMarkdown>
         </div>

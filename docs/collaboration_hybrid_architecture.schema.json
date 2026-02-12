@@ -1,0 +1,491 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://typograph.dev/schemas/collaboration-hybrid-architecture.schema.json",
+  "title": "Typograph Collaboration Hybrid Architecture",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind", "version", "title", "theme", "snapshot", "events", "metadata"],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "kind": {
+      "const": "orchestrator.graph"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "theme": {
+      "enum": ["light", "dark", "neutral", "blueprint", "pastel", "tron", "tron-music"]
+    },
+    "snapshot": {
+      "$ref": "#/$defs/snapshot"
+    },
+    "events": {
+      "type": "array"
+    },
+    "configuration": {
+      "$ref": "#/$defs/configuration"
+    },
+    "metadata": {
+      "$ref": "#/$defs/metadata"
+    }
+  },
+  "$defs": {
+    "position": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      }
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "summary"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "summary": { "type": "string", "minLength": 1 }
+      }
+    },
+    "nodeData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description"],
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "docSection": {
+          "type": "string"
+        },
+        "status": {
+          "enum": ["current", "proposed", "migration"]
+        },
+        "owner": {
+          "type": "string"
+        },
+        "capabilities": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "risks": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "changeSet": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reference"
+          }
+        }
+      }
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "label", "position", "data"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "type": {
+          "enum": [
+            "layer",
+            "component",
+            "service",
+            "store",
+            "protocol",
+            "state",
+            "sync",
+            "policy",
+            "phase"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "position": {
+          "$ref": "#/$defs/position"
+        },
+        "parentId": {
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/nodeData"
+        }
+      }
+    },
+    "edgeStyle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dashed": { "type": "boolean" },
+        "animated": { "type": "boolean" },
+        "color": { "type": "string" },
+        "width": { "type": "number" },
+        "type": { "type": "string" },
+        "arrowDirection": {
+          "enum": ["to-target", "to-source", "both", "none"]
+        }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "source", "target"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "source": { "type": "string" },
+        "target": { "type": "string" },
+        "label": { "type": "string" },
+        "style": { "$ref": "#/$defs/edgeStyle" }
+      }
+    },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nodes", "edges"],
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/node"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/edge"
+          }
+        }
+      }
+    },
+    "nodeTypeStyle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "bgColor": { "type": "string" },
+        "textColor": { "type": "string" },
+        "borderColor": { "type": "string" },
+        "shape": {
+          "enum": ["rounded", "sharp", "pill", "card", "minimal"]
+        }
+      }
+    },
+    "nodeType": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "label"],
+      "properties": {
+        "type": { "type": "string" },
+        "label": { "type": "string" },
+        "style": {
+          "$ref": "#/$defs/nodeTypeStyle"
+        },
+        "icon": { "type": "string" },
+        "remoteIcon": { "type": "string" }
+      }
+    },
+    "configuration": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "quickActionTypes": {
+          "type": "array",
+          "items": { "type": "string" },
+          "maxItems": 4
+        },
+        "nodeTypes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nodeType"
+          }
+        },
+        "appearance": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "background": {
+              "enum": ["dots", "lines", "cross", "none"]
+            },
+            "defaultNodeShape": {
+              "enum": ["rounded", "sharp", "pill", "card", "minimal"]
+            },
+            "defaultEdgeType": {
+              "enum": ["default", "straight", "step", "smoothstep", "bezier"]
+            },
+            "mermaidTheme": {
+              "enum": ["default", "dark", "forest", "neutral", "base"]
+            }
+          }
+        },
+        "layout": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "algorithm": {
+              "enum": ["layered", "force", "radial", "tree", "mrtree", "box", "stress"]
+            },
+            "direction": {
+              "enum": ["RIGHT", "DOWN", "LEFT", "UP"]
+            },
+            "edgeRouting": {
+              "enum": ["ORTHOGONAL", "POLYLINE", "SPLINES"]
+            },
+            "nodeSpacing": { "type": "number" },
+            "layerSpacing": { "type": "number" },
+            "autoLayoutOnGroup": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "sourceDoc": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "focus"],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "focus": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "criticalComponentChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["component", "currentRole", "targetRole", "requiredChanges"],
+      "properties": {
+        "component": {
+          "type": "string",
+          "minLength": 1
+        },
+        "currentRole": {
+          "type": "string",
+          "minLength": 1
+        },
+        "targetRole": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requiredChanges": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "commutativityClass": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "definition", "examples"],
+      "properties": {
+        "name": {
+          "enum": ["always", "conditional", "non-commutative"]
+        },
+        "definition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "examples": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "commutativityInvariant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "requirement"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requirement": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "conflictPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["concurrentIntents", "policy", "outcome"],
+      "properties": {
+        "concurrentIntents": {
+          "type": "string",
+          "minLength": 1
+        },
+        "policy": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outcome": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "migrationPhase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["phase", "goal", "deliverables"],
+      "properties": {
+        "phase": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "goal": {
+          "type": "string",
+          "minLength": 1
+        },
+        "deliverables": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "purpose",
+        "sources",
+        "currentArchitecture",
+        "proposedArchitecture",
+        "commutativityModel",
+        "migrationPlan",
+        "lastUpdated"
+      ],
+      "properties": {
+        "purpose": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/sourceDoc"
+          }
+        },
+        "currentArchitecture": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["summary", "strengths", "limitations"],
+          "properties": {
+            "summary": { "type": "string", "minLength": 1 },
+            "strengths": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "string" }
+            },
+            "limitations": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "string" }
+            }
+          }
+        },
+        "proposedArchitecture": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["summary", "keyChanges", "criticalComponentChanges"],
+          "properties": {
+            "summary": { "type": "string", "minLength": 1 },
+            "keyChanges": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "string" }
+            },
+            "criticalComponentChanges": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/criticalComponentChange"
+              }
+            }
+          }
+        },
+        "commutativityModel": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["classes", "invariants", "defaultClassificationRule", "conflictPolicies"],
+          "properties": {
+            "classes": {
+              "type": "array",
+              "minItems": 3,
+              "items": {
+                "$ref": "#/$defs/commutativityClass"
+              }
+            },
+            "invariants": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/commutativityInvariant"
+              }
+            },
+            "defaultClassificationRule": {
+              "type": "string",
+              "minLength": 1
+            },
+            "conflictPolicies": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/conflictPolicy"
+              }
+            }
+          }
+        },
+        "migrationPlan": {
+          "type": "array",
+          "minItems": 4,
+          "items": {
+            "$ref": "#/$defs/migrationPhase"
+          }
+        },
+        "lastUpdated": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        }
+      }
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 
 import { TopMenu } from '../TopMenu'
@@ -297,6 +297,76 @@ describe('TopMenu', () => {
 
       // Sorted by sortOrder
       expect(options).toEqual(['light', 'dark'])
+    })
+  })
+
+  describe('View Menu - Advanced Settings', () => {
+    it('renders and triggers advanced settings entry when configured', () => {
+      const onOpenAdvancedSettings = vi.fn()
+      render(<TopMenu {...defaultProps} onOpenAdvancedSettings={onOpenAdvancedSettings} />)
+
+      fireEvent.mouseEnter(screen.getByText('View'))
+      const button = screen.getByText('App Preferences...')
+      expect(button).toBeInTheDocument()
+
+      fireEvent.click(button)
+      expect(onOpenAdvancedSettings).toHaveBeenCalledTimes(1)
+      expect(onOpenAdvancedSettings).toHaveBeenCalledWith('view')
+    })
+
+    it('opens advanced settings from the mobile View menu', async () => {
+      const onOpenAdvancedSettings = vi.fn()
+      const originalInnerWidth = window.innerWidth
+
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: 390,
+      })
+
+      render(<TopMenu {...defaultProps} onOpenAdvancedSettings={onOpenAdvancedSettings} />)
+      act(() => {
+        window.dispatchEvent(new Event('resize'))
+      })
+
+      fireEvent.click(screen.getByText('View'))
+
+      await waitFor(() => {
+        expect(screen.getByText('App Preferences...')).toBeInTheDocument()
+      })
+
+      fireEvent.click(screen.getByText('App Preferences...'))
+      expect(onOpenAdvancedSettings).toHaveBeenCalledTimes(1)
+      expect(onOpenAdvancedSettings).toHaveBeenCalledWith('view')
+
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: originalInnerWidth,
+      })
+      act(() => {
+        window.dispatchEvent(new Event('resize'))
+      })
+    })
+
+    it('shows a toolbar settings shortcut when advanced settings are enabled', () => {
+      const onOpenAdvancedSettings = vi.fn()
+      render(<TopMenu {...defaultProps} onOpenAdvancedSettings={onOpenAdvancedSettings} />)
+
+      const toolbarButton = screen.getByRole('button', { name: /open advanced settings/i })
+      expect(toolbarButton).toBeInTheDocument()
+
+      fireEvent.click(toolbarButton)
+      expect(onOpenAdvancedSettings).toHaveBeenCalledTimes(1)
+      expect(onOpenAdvancedSettings).toHaveBeenCalledWith('view')
+    })
+  })
+
+  describe('Toolbar delete action', () => {
+    it('hides delete quick action when hideDeleteAction is true', () => {
+      render(<TopMenu {...defaultProps} selectionCount={1} hideDeleteAction={true} />)
+
+      expect(screen.queryByText('Delete (1)')).not.toBeInTheDocument()
     })
   })
 })
