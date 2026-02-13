@@ -4,6 +4,22 @@ import { describe, expect, it, vi } from 'vitest'
 import { AdvancedSettingsModal } from '../AdvancedSettingsModal'
 
 describe('AdvancedSettingsModal', () => {
+  const setMatchMedia = (matches: boolean) => {
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: vi.fn().mockImplementation(() => ({
+        matches,
+        media: '(max-width: 768px)',
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    })
+  }
+
   it('renders tabbed groups and switches panels', () => {
     render(
       <AdvancedSettingsModal
@@ -57,5 +73,24 @@ describe('AdvancedSettingsModal', () => {
     fireEvent.click(checkbox)
 
     expect(onPreventBrowserZoomChange).toHaveBeenCalledWith(false)
+  })
+
+  it('uses a mobile-native tab select on small viewports', () => {
+    setMatchMedia(true)
+
+    render(
+      <AdvancedSettingsModal
+        preventBrowserZoom={true}
+        onPreventBrowserZoomChange={vi.fn()}
+        onClose={vi.fn()}
+      />
+    )
+
+    const selector = screen.getByLabelText('Section')
+    expect(selector).toBeInTheDocument()
+    expect(selector.tagName).toBe('SELECT')
+
+    fireEvent.change(selector, { target: { value: 'view' } })
+    expect(screen.getByRole('heading', { name: 'View Settings' })).toBeInTheDocument()
   })
 })

@@ -36,3 +36,4 @@ lint_*.txt
 debug-*.ts
 scripts/debug-*.ts
 blob-report/
+tmp/
