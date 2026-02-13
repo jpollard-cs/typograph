@@ -70,6 +70,26 @@ export interface ICodeGeneratorPlugin {
 }
 
 /**
+ * Plugin interface for formatting markdown fenced code blocks
+ */
+export interface ICodeBlockFormatterPlugin {
+  /** Formatter identifier */
+  id: string
+
+  /** Human-readable label */
+  label: string
+
+  /** Supported language aliases (e.g. ['json', 'js', 'ts']) */
+  languages: string[]
+
+  /** Optional custom matcher when language aliases need additional logic */
+  canFormat?: (language: string) => boolean
+
+  /** Return formatted source for the given code block */
+  format(source: string, context: { language: string }): Promise<string>
+}
+
+/**
  * Plugin interface for theme registration
  */
 export interface INodeStyleTokens {

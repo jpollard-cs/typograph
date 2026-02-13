@@ -3,6 +3,7 @@ import type {
   IImportPlugin,
   INodeActionPlugin,
   ICodeGeneratorPlugin,
+  ICodeBlockFormatterPlugin,
   IThemePlugin,
 } from './types'
 
@@ -14,6 +15,7 @@ export class PluginRegistry {
   private importPlugins: Map<string, IImportPlugin> = new Map()
   private nodeActionPlugins: Map<string, INodeActionPlugin> = new Map()
   private codeGeneratorPlugins: Map<string, ICodeGeneratorPlugin> = new Map()
+  private codeBlockFormatterPlugins: Map<string, ICodeBlockFormatterPlugin> = new Map()
   private themePlugins: Map<string, IThemePlugin> = new Map()
 
   /**
@@ -57,6 +59,16 @@ export class PluginRegistry {
   }
 
   /**
+   * Register a code block formatter plugin
+   */
+  registerCodeBlockFormatterPlugin(plugin: ICodeBlockFormatterPlugin): void {
+    if (this.codeBlockFormatterPlugins.has(plugin.id)) {
+      console.warn(`Code block formatter plugin '${plugin.id}' already registered. Overwriting.`)
+    }
+    this.codeBlockFormatterPlugins.set(plugin.id, plugin)
+  }
+
+  /**
    * Register a theme plugin
    */
   registerThemePlugin(plugin: IThemePlugin): void {
@@ -95,6 +107,23 @@ export class PluginRegistry {
   }
 
   /**
+   * Find a code block formatter plugin by markdown language id
+   */
+  findCodeBlockFormatterPlugin(language: string): ICodeBlockFormatterPlugin | undefined {
+    const normalizedLanguage = language.trim().toLowerCase()
+    if (!normalizedLanguage) return undefined
+
+    return Array.from(this.codeBlockFormatterPlugins.values()).find((plugin) => {
+      if (typeof plugin.canFormat === 'function') {
+        return plugin.canFormat(normalizedLanguage)
+      }
+      return plugin.languages.some(
+        (supported) => supported.trim().toLowerCase() === normalizedLanguage
+      )
+    })
+  }
+
+  /**
    * Get a theme plugin by id
    */
   getThemePlugin(id: string): IThemePlugin | undefined {
@@ -127,6 +156,13 @@ export class PluginRegistry {
    */
   getAllCodeGeneratorPlugins(): ICodeGeneratorPlugin[] {
     return Array.from(this.codeGeneratorPlugins.values())
+  }
+
+  /**
+   * Get all registered code block formatter plugins
+   */
+  getAllCodeBlockFormatterPlugins(): ICodeBlockFormatterPlugin[] {
+    return Array.from(this.codeBlockFormatterPlugins.values())
   }
 
   /**

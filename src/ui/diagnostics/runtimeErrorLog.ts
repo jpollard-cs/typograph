@@ -1,5 +1,28 @@
 export type RuntimeErrorKind = 'error' | 'unhandledrejection' | 'session-abort'
 
+export interface RuntimeLifecycleEvent {
+  event: string
+  at: number
+  visibilityState?: string
+  online?: boolean
+  persisted?: boolean
+}
+
+export interface RuntimeErrorDetails {
+  sessionId?: string
+  navigationType?: string
+  wasDiscarded?: boolean
+  visibilityState?: string
+  online?: boolean
+  previousSessionId?: string
+  previousStartedAt?: number
+  previousLastHeartbeat?: number
+  previousHeartbeatGapMs?: number
+  likelyCause?: string
+  previousTrail?: RuntimeLifecycleEvent[]
+  [key: string]: unknown
+}
+
 export interface RuntimeErrorEntry {
   id: string
   kind: RuntimeErrorKind
@@ -11,6 +34,7 @@ export interface RuntimeErrorEntry {
   column?: number
   url?: string
   userAgent?: string
+  details?: RuntimeErrorDetails
 }
 
 interface RuntimeSessionState {
@@ -18,6 +42,7 @@ interface RuntimeSessionState {
   startedAt: number
   lastHeartbeat: number
   cleanExit: boolean
+  trail: RuntimeLifecycleEvent[]
 }
 
 const RUNTIME_ERROR_LOG_KEY = 'diagram-manager.runtime-errors.v1'
@@ -25,6 +50,7 @@ const RUNTIME_SESSION_KEY = 'diagram-manager.runtime-session.v1'
 const RUNTIME_ERROR_LOG_LIMIT = 120
 const HEARTBEAT_MS = 15000
 const ABANDONED_SESSION_WINDOW_MS = 15 * 60 * 1000
+const SESSION_TRAIL_LIMIT = 40
 
 export const RUNTIME_ERROR_LOG_UPDATED_EVENT = 'diagram-runtime-error-log-updated'
 
@@ -51,6 +77,54 @@ function safeStringify(value: unknown): string {
   }
 }
 
+function getNavigationDetails(): Pick<RuntimeErrorDetails, 'navigationType' | 'wasDiscarded'> {
+  const details: Pick<RuntimeErrorDetails, 'navigationType' | 'wasDiscarded'> = {}
+
+  if (typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function') {
+    const navigationEntry = performance.getEntriesByType('navigation')[0]
+    if (
+      navigationEntry &&
+      'type' in navigationEntry &&
+      typeof (navigationEntry as PerformanceNavigationTiming).type === 'string'
+    ) {
+      details.navigationType = (navigationEntry as PerformanceNavigationTiming).type
+    }
+  }
+
+  if (typeof document !== 'undefined') {
+    const discardAwareDocument = document as Document & { wasDiscarded?: boolean }
+    if (typeof discardAwareDocument.wasDiscarded === 'boolean') {
+      details.wasDiscarded = discardAwareDocument.wasDiscarded
+    }
+  }
+
+  return details
+}
+
+function inferAbortCause(previousSession: RuntimeSessionState): string {
+  const lastEvent = previousSession.trail.at(-1)?.event
+
+  if (lastEvent === 'beforeunload' || lastEvent === 'pagehide') {
+    return 'unexpected-close-during-navigation'
+  }
+  if (lastEvent === 'visibility:hidden' || lastEvent === 'freeze') {
+    return 'likely-background-kill-or-crash'
+  }
+  if (lastEvent === 'offline') {
+    return 'terminated-while-offline'
+  }
+  return 'unknown'
+}
+
+function isRuntimeLifecycleEvent(value: unknown): value is RuntimeLifecycleEvent {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as RuntimeLifecycleEvent).event === 'string' &&
+    typeof (value as RuntimeLifecycleEvent).at === 'number'
+  )
+}
+
 function readSessionState(): RuntimeSessionState | null {
   if (typeof localStorage === 'undefined') return null
   try {
@@ -65,7 +139,16 @@ function readSessionState(): RuntimeSessionState | null {
     ) {
       return null
     }
-    return parsed as RuntimeSessionState
+    const trail =
+      Array.isArray(parsed.trail) && parsed.trail.every(isRuntimeLifecycleEvent) ? parsed.trail : []
+
+    return {
+      sessionId: parsed.sessionId,
+      startedAt: parsed.startedAt,
+      lastHeartbeat: parsed.lastHeartbeat,
+      cleanExit: parsed.cleanExit,
+      trail,
+    }
   } catch {
     return null
   }
@@ -141,9 +224,13 @@ export function appendRuntimeErrorLogEntry(
   emitLogUpdated()
 }
 
-function toSessionAbortMessage(previousSession: RuntimeSessionState): string {
+function toSessionAbortMessage(previousSession: RuntimeSessionState, currentTime: number): string {
   const started = new Date(previousSession.startedAt).toLocaleString()
-  return `Previous session likely terminated unexpectedly (started ${started}). This can indicate a crash, OS tab kill, or forced close.`
+  const gapMs = Math.max(0, currentTime - previousSession.lastHeartbeat)
+  const gapSeconds = Math.round(gapMs / 1000)
+  const lastEvent = previousSession.trail.at(-1)?.event
+  const lastEventSuffix = lastEvent ? ` Last lifecycle event: ${lastEvent}.` : ''
+  return `Previous session likely terminated unexpectedly (started ${started}; last heartbeat ${gapSeconds}s before this load). This can indicate a crash, OS tab kill, or forced close.${lastEventSuffix}`
 }
 
 export function installRuntimeErrorInstrumentation(): () => void {
@@ -155,16 +242,28 @@ export function installRuntimeErrorInstrumentation(): () => void {
 
   const previousSession = readSessionState()
   const currentTime = now()
+  const navigationDetails = getNavigationDetails()
+
   if (
     previousSession &&
     !previousSession.cleanExit &&
     currentTime - previousSession.lastHeartbeat <= ABANDONED_SESSION_WINDOW_MS
   ) {
+    const previousHeartbeatGapMs = Math.max(0, currentTime - previousSession.lastHeartbeat)
     appendRuntimeErrorLogEntry({
       kind: 'session-abort',
-      message: toSessionAbortMessage(previousSession),
+      message: toSessionAbortMessage(previousSession, currentTime),
       source: 'session',
       timestamp: currentTime,
+      details: {
+        ...navigationDetails,
+        previousSessionId: previousSession.sessionId,
+        previousStartedAt: previousSession.startedAt,
+        previousLastHeartbeat: previousSession.lastHeartbeat,
+        previousHeartbeatGapMs,
+        likelyCause: inferAbortCause(previousSession),
+        previousTrail: previousSession.trail,
+      },
     })
   }
 
@@ -173,18 +272,49 @@ export function installRuntimeErrorInstrumentation(): () => void {
     startedAt: currentTime,
     lastHeartbeat: currentTime,
     cleanExit: false,
+    trail: [],
   }
   writeSessionState(sessionState)
 
-  const markSessionState = (cleanExit: boolean) => {
+  const appendLifecycleEvent = (
+    event: string,
+    options?: Pick<RuntimeLifecycleEvent, 'persisted' | 'visibilityState' | 'online'>
+  ) => {
     const state = readSessionState()
     if (!state || state.sessionId !== sessionState.sessionId) return
+    const trailEntry: RuntimeLifecycleEvent = {
+      event,
+      at: now(),
+      visibilityState: options?.visibilityState ?? document.visibilityState,
+      online: options?.online ?? navigator.onLine,
+      persisted: options?.persisted,
+    }
+    writeSessionState({
+      ...state,
+      trail: [...state.trail, trailEntry].slice(-SESSION_TRAIL_LIMIT),
+      lastHeartbeat: trailEntry.at,
+    })
+  }
+
+  const markSessionState = (cleanExit: boolean, reason: string, persisted?: boolean) => {
+    const state = readSessionState()
+    if (!state || state.sessionId !== sessionState.sessionId) return
+    const trailEntry: RuntimeLifecycleEvent = {
+      event: reason,
+      at: now(),
+      visibilityState: document.visibilityState,
+      online: navigator.onLine,
+      persisted,
+    }
     writeSessionState({
       ...state,
       cleanExit,
-      lastHeartbeat: now(),
+      trail: [...state.trail, trailEntry].slice(-SESSION_TRAIL_LIMIT),
+      lastHeartbeat: trailEntry.at,
     })
   }
+
+  appendLifecycleEvent('session-start')
 
   const onWindowError = (event: ErrorEvent) => {
     const error = event.error instanceof Error ? event.error : null
@@ -204,6 +334,12 @@ export function installRuntimeErrorInstrumentation(): () => void {
       source: event.filename || target?.tagName?.toLowerCase(),
       line: typeof event.lineno === 'number' ? event.lineno : undefined,
       column: typeof event.colno === 'number' ? event.colno : undefined,
+      details: {
+        ...navigationDetails,
+        sessionId: sessionState.sessionId,
+        visibilityState: document.visibilityState,
+        online: navigator.onLine,
+      },
     })
   }
 
@@ -221,34 +357,82 @@ export function installRuntimeErrorInstrumentation(): () => void {
       message,
       stack,
       source: 'promise',
+      details: {
+        ...navigationDetails,
+        sessionId: sessionState.sessionId,
+        visibilityState: document.visibilityState,
+        online: navigator.onLine,
+      },
     })
   }
 
   const heartbeatTimer = window.setInterval(() => {
-    markSessionState(false)
+    const state = readSessionState()
+    if (!state || state.sessionId !== sessionState.sessionId) return
+    writeSessionState({
+      ...state,
+      lastHeartbeat: now(),
+    })
   }, HEARTBEAT_MS)
 
   const onBeforeUnload = () => {
-    markSessionState(true)
+    markSessionState(true, 'beforeunload')
   }
 
-  const onPageHide = () => {
-    markSessionState(true)
+  const onPageHide = (event: PageTransitionEvent) => {
+    markSessionState(true, 'pagehide', event.persisted)
   }
 
-  window.addEventListener('error', onWindowError)
+  const onPageShow = (event: PageTransitionEvent) => {
+    appendLifecycleEvent('pageshow', { persisted: event.persisted })
+  }
+
+  const onVisibilityChange = () => {
+    appendLifecycleEvent(`visibility:${document.visibilityState}`)
+  }
+
+  const onOnline = () => {
+    appendLifecycleEvent('online', { online: true })
+  }
+
+  const onOffline = () => {
+    appendLifecycleEvent('offline', { online: false })
+  }
+
+  const onFreeze = () => {
+    appendLifecycleEvent('freeze')
+  }
+
+  const onResume = () => {
+    appendLifecycleEvent('resume')
+  }
+
+  // Capture phase improves visibility into resource loading failures.
+  window.addEventListener('error', onWindowError, true)
   window.addEventListener('unhandledrejection', onUnhandledRejection)
   window.addEventListener('beforeunload', onBeforeUnload)
   window.addEventListener('pagehide', onPageHide)
+  window.addEventListener('pageshow', onPageShow)
+  window.addEventListener('online', onOnline)
+  window.addEventListener('offline', onOffline)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  window.addEventListener('freeze', onFreeze as EventListener)
+  window.addEventListener('resume', onResume as EventListener)
 
   return () => {
     window.clearInterval(heartbeatTimer)
-    window.removeEventListener('error', onWindowError)
+    window.removeEventListener('error', onWindowError, true)
     window.removeEventListener('unhandledrejection', onUnhandledRejection)
     window.removeEventListener('beforeunload', onBeforeUnload)
     window.removeEventListener('pagehide', onPageHide)
+    window.removeEventListener('pageshow', onPageShow)
+    window.removeEventListener('online', onOnline)
+    window.removeEventListener('offline', onOffline)
+    document.removeEventListener('visibilitychange', onVisibilityChange)
+    window.removeEventListener('freeze', onFreeze as EventListener)
+    window.removeEventListener('resume', onResume as EventListener)
     typedWindow.__diagramRuntimeInstrumentationInstalled = false
-    markSessionState(true)
+    markSessionState(true, 'instrumentation-cleanup')
   }
 }
 

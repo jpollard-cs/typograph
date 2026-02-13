@@ -1,9 +1,11 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { beforeEach, describe, it, expect, vi } from 'vitest'
 
+import { pluginRegistry } from '../../../../core/plugins/registry'
 import { DescriptionEditor, DEBOUNCE_DELAY, DEFAULT_DESCRIPTION_HEIGHT } from '../DescriptionEditor'
 
 import type { TGraphDoc } from '../../../../core/graphSchema'
+import type { ICodeBlockFormatterPlugin } from '../../../../core/plugins'
 
 // Mock dependencies
 vi.mock('prismjs', () => ({
@@ -224,6 +226,74 @@ Text outside
     expect(splitContainer?.lastElementChild).toHaveClass('description-preview-pane')
     expect(container.querySelector('.description-preview-pane')).not.toBeNull()
     expect(screen.getByText('Hello')).toBeInTheDocument()
+  })
+
+  it('shows a format action for supported fenced code blocks in preview mode', async () => {
+    const formatter: ICodeBlockFormatterPlugin = {
+      id: 'test-json-formatter',
+      label: 'Test JSON formatter',
+      languages: ['json'],
+      format: vi.fn((source: string) => {
+        const parsed = JSON.parse(source) as Record<string, unknown>
+        return Promise.resolve(JSON.stringify(parsed, null, 2))
+      }),
+    }
+
+    const formatterSpy = vi
+      .spyOn(pluginRegistry, 'findCodeBlockFormatterPlugin')
+      .mockReturnValue(formatter)
+    const onChange = vi.fn()
+    const markdownContent = ['```json', '{"name":"typograph","v":1}', '```'].join('\n')
+
+    render(
+      <DescriptionEditor value={markdownContent} onChange={onChange} doc={mockDoc} previewMode />
+    )
+
+    const button = screen.getByRole('button', { name: 'Format json code block' })
+    fireEvent.click(button)
+
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalledWith(
+        ['```json', '{', '  "name": "typograph",', '  "v": 1', '}', '```'].join('\n')
+      )
+    })
+
+    formatterSpy.mockRestore()
+  })
+
+  it('preserves multiline whitespace in preview after formatting a fenced code block', async () => {
+    const formatter: ICodeBlockFormatterPlugin = {
+      id: 'test-json-formatter-whitespace',
+      label: 'Test JSON formatter whitespace',
+      languages: ['json'],
+      format: vi.fn((source: string) => {
+        const parsed = JSON.parse(source) as Record<string, unknown>
+        return Promise.resolve(JSON.stringify(parsed, null, 2))
+      }),
+    }
+
+    const formatterSpy = vi
+      .spyOn(pluginRegistry, 'findCodeBlockFormatterPlugin')
+      .mockReturnValue(formatter)
+    const markdownContent = ['```json', '{"name":"typograph","v":1}', '```'].join('\n')
+
+    const { container } = render(
+      <DescriptionEditor value={markdownContent} onChange={() => {}} doc={mockDoc} previewMode />
+    )
+
+    const button = screen.getByRole('button', { name: 'Format json code block' })
+    fireEvent.click(button)
+
+    await waitFor(() => {
+      const codeElement = container.querySelector('.description-preview-pane code.language-json')
+      expect(codeElement).not.toBeNull()
+      const textContent = codeElement?.textContent ?? ''
+      expect(textContent).toContain('\n')
+      expect(textContent).toContain('  "name": "typograph"')
+      expect(textContent).toContain('  "v": 1')
+    })
+
+    formatterSpy.mockRestore()
   })
 
   it('renders plain markdown docs in preview mode instead of treating markdown separators as raw mermaid', () => {

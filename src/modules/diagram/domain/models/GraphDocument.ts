@@ -27,15 +27,12 @@ export interface GraphConfiguration {
 export interface GraphConstraints {
   /** If true, prevents creation of edges that would form cycles (enforces DAG) */
   allowCycles?: boolean
-  /** If true, requires all nodes to be in one strongly connected component */
-  requireStronglyConnected?: boolean
   /** Maximum depth of nested subgraphs (parent-child hierarchy) */
   maxNestingDepth?: number
 }
 
 export const DEFAULT_CONSTRAINTS: GraphConstraints = {
   allowCycles: true,
-  requireStronglyConnected: false,
   maxNestingDepth: 5,
 }
 

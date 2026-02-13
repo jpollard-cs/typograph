@@ -1,5 +1,14 @@
 import mermaid from 'mermaid'
-import { useState, useEffect, useRef, useId, memo, useCallback, useMemo } from 'react'
+import {
+  useState,
+  useEffect,
+  useRef,
+  useId,
+  memo,
+  useCallback,
+  useMemo,
+  useLayoutEffect,
+} from 'react'
 import { createPortal } from 'react-dom'
 
 import { buildMermaidErrorDiagnostic } from './utils/mermaidErrorDiagnostics'
@@ -880,7 +889,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
     setViewTransform(DEFAULT_TRANSFORM)
   }, [])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setIsZoomUnlocked(false)
     setIsEditingZoom(false)
     resetView()
@@ -1328,9 +1337,12 @@ export const MermaidDiagram = memo(function MermaidDiagram({
             onMouseDown={(event) => {
               event.preventDefault()
               event.stopPropagation()
+            }}
+            onClick={(event) => {
+              event.preventDefault()
+              event.stopPropagation()
               openFullscreen()
             }}
-            onClick={openFullscreen}
             aria-label="Open mermaid fullscreen preview"
             title="Open fullscreen preview"
           >

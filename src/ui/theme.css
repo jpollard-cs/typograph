@@ -2370,6 +2370,62 @@ textarea {
   color: var(--ink) !important;
 }
 
+.markdown-body .markdown-code-block-shell {
+  position: relative;
+  display: block;
+}
+
+.markdown-body pre .markdown-code-block-shell,
+.markdown-body pre .markdown-code-block-shell.has-format-action {
+  white-space: pre;
+}
+
+.markdown-body .markdown-code-block-shell.has-format-action > code {
+  display: block;
+  white-space: inherit;
+  font: inherit;
+  padding-top: 20px;
+}
+
+.markdown-body .markdown-code-format-button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  border: 1px solid color-mix(in oklab, var(--border, #d1d5db) 86%, transparent);
+  background: color-mix(in oklab, var(--panel, #ffffff) 62%, transparent);
+  color: var(--ink, #202124);
+  border-radius: 999px;
+  height: 24px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    opacity 0.18s ease;
+  backdrop-filter: blur(4px);
+}
+
+.markdown-body .markdown-code-format-button:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--panel, #ffffff) 74%, transparent);
+  border-color: color-mix(in oklab, var(--accent, #2563eb) 40%, var(--border, #d1d5db) 60%);
+  color: var(--accent, #2563eb);
+}
+
+.markdown-body .markdown-code-format-button:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--accent, #2563eb) 64%, transparent);
+  outline-offset: 1px;
+}
+
+.markdown-body .markdown-code-format-button:disabled {
+  opacity: 0.72;
+  cursor: progress;
+}
+
 /* Ensure tokens are readable in both modes and don't enforce weird colors */
 .markdown-body .token.operator,
 .markdown-body .token.entity,

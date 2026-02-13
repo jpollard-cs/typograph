@@ -149,6 +149,43 @@ test.describe('Description Resize', () => {
     expect(Math.abs(panelScrollAfter - panelScrollBefore)).toBeLessThan(16)
   })
 
+  test('preview/focus editor stays scrollable with syntax-highlighted editor', async ({ page }) => {
+    await page.locator('.react-flow__node').first().click()
+    await page.locator('.desktop-panel-controls .preview-btn').click()
+    await page.locator('.desktop-panel-controls .preview-focus-btn').click()
+
+    const codeEditor = page.locator('.description-preview-code-editor').first()
+    const textarea = page.locator('.description-preview-textarea').first()
+    await expect(codeEditor).toBeVisible()
+    await expect(textarea).toBeVisible()
+
+    const longMarkdown = Array.from({ length: 320 }, (_, i) => `Preview line ${i + 1}`).join('\n')
+    await textarea.fill(longMarkdown)
+
+    await expect
+      .poll(async () => codeEditor.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBeGreaterThan(160)
+
+    const rightPanel = page.locator('.right-panel')
+    const panelScrollBefore = await rightPanel.evaluate((el) => el.scrollTop)
+
+    await codeEditor.evaluate((el) => {
+      el.scrollTop = 0
+    })
+    await textarea.evaluate((el) => {
+      el.setSelectionRange(0, 0)
+      el.scrollTop = 0
+    })
+    await codeEditor.hover()
+    await page.mouse.wheel(0, 1000)
+
+    await expect.poll(async () => codeEditor.evaluate((el) => el.scrollTop)).toBeGreaterThan(80)
+    await expect.poll(async () => textarea.evaluate((el) => el.selectionStart ?? 0)).toBe(0)
+
+    const panelScrollAfter = await rightPanel.evaluate((el) => el.scrollTop)
+    expect(Math.abs(panelScrollAfter - panelScrollBefore)).toBeLessThan(16)
+  })
+
   test('preview mode TOC links scroll the live preview pane', async ({ page }) => {
     await page.locator('.react-flow__node').first().click()
     await page.locator('button.preview-btn').click()
@@ -238,8 +275,14 @@ test.describe('Description Resize', () => {
 
     const dialog = page.getByRole('dialog', { name: 'Mermaid fullscreen preview' })
     await expect(dialog).toBeVisible()
+    await expect(dialog.locator('.mermaid-canvas svg').first()).toBeVisible()
 
-    await dialog.getByRole('button', { name: /unlock mermaid zoom controls/i }).click()
+    const unlockZoomControls = dialog.getByRole('button', {
+      name: /unlock mermaid zoom controls/i,
+    })
+    await unlockZoomControls.focus()
+    await unlockZoomControls.press('Enter')
+    await expect(dialog.getByRole('button', { name: /lock mermaid zoom controls/i })).toBeVisible()
     const zoomIn = dialog.getByRole('button', { name: /zoom in mermaid diagram/i })
     await expect(zoomIn).toBeVisible()
     await zoomIn.click()
@@ -266,7 +309,9 @@ test.describe('Description Resize', () => {
     )
     await page.mouse.up()
 
-    await dialog.getByRole('button', { name: /lock mermaid zoom controls/i }).click()
+    const lockZoomControls = dialog.getByRole('button', { name: /lock mermaid zoom controls/i })
+    await lockZoomControls.focus()
+    await lockZoomControls.press('Enter')
     await expect(
       dialog.getByRole('button', { name: /unlock mermaid zoom controls/i })
     ).toBeVisible()
@@ -340,6 +385,7 @@ test.describe('Description Resize', () => {
 
       const dialog = page.getByRole('dialog', { name: 'Mermaid fullscreen preview' })
       await expect(dialog).toBeVisible()
+      await expect(dialog.locator('.mermaid-canvas svg').first()).toBeVisible()
 
       const readEdgeStroke = async () =>
         dialog
@@ -400,13 +446,24 @@ test.describe('Description Resize', () => {
         /rgb\(255,\s*255,\s*255\)|rgb\(248,\s*250,\s*252\)/i
       )
 
-      await dialog.getByRole('button', { name: /unlock mermaid zoom controls/i }).click()
+      const unlockZoomControls = dialog.getByRole('button', {
+        name: /unlock mermaid zoom controls/i,
+      })
+      await unlockZoomControls.focus()
+      await unlockZoomControls.press('Enter')
+      await expect(
+        dialog.getByRole('button', { name: /lock mermaid zoom controls/i })
+      ).toBeVisible()
       const zoomIn = dialog.getByRole('button', { name: /zoom in mermaid diagram/i })
       await expect(zoomIn).toBeVisible()
       await zoomIn.click()
       await zoomIn.click()
 
-      await dialog.getByRole('button', { name: /lock mermaid zoom controls/i }).click()
+      const lockZoomControls = dialog.getByRole('button', {
+        name: /lock mermaid zoom controls/i,
+      })
+      await lockZoomControls.focus()
+      await lockZoomControls.press('Enter')
       await expect(
         dialog.getByRole('button', { name: /unlock mermaid zoom controls/i })
       ).toBeVisible()
