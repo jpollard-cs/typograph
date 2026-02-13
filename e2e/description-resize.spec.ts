@@ -48,6 +48,107 @@ test.describe('Description Resize', () => {
       .toBeGreaterThan(initialHeight + 80)
   })
 
+  test('default description editor stays scrollable for long documents', async ({ page }) => {
+    await page.locator('.react-flow__node').first().click()
+
+    const codeEditor = page.locator('.code-editor').first()
+    const textarea = page.locator('.code-editor-textarea').first()
+    await expect(codeEditor).toBeVisible()
+    await expect(textarea).toBeVisible()
+
+    const longMarkdown = Array.from({ length: 260 }, (_, i) => `Line ${i + 1}`).join('\n')
+    await textarea.fill(longMarkdown)
+
+    await expect
+      .poll(async () => textarea.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBeGreaterThan(120)
+
+    await codeEditor.evaluate((el) => {
+      el.scrollTop = 0
+    })
+    await textarea.evaluate((el) => {
+      el.setSelectionRange(0, 0)
+      el.scrollTop = 0
+    })
+    await textarea.hover()
+    await page.mouse.wheel(0, 900)
+
+    await expect.poll(async () => codeEditor.evaluate((el) => el.scrollTop)).toBeGreaterThan(40)
+    await expect.poll(async () => textarea.evaluate((el) => el.scrollTop)).toBeLessThan(5)
+  })
+
+  test('quarter view keeps editor visual layer in sync while scrolling', async ({ page }) => {
+    await page.locator('.react-flow__node').first().click()
+
+    const quarterButton = page.locator('.desktop-panel-controls .mode-btn', { hasText: '¼' })
+    await quarterButton.click()
+    await expect(quarterButton).toHaveClass(/active/)
+
+    const codeEditor = page.locator('.code-editor').first()
+    const textarea = page.locator('.code-editor-textarea').first()
+    await expect(codeEditor).toBeVisible()
+    await expect(textarea).toBeVisible()
+
+    const longMarkdown = Array.from({ length: 320 }, (_, i) => `Quarter line ${i + 1}`).join('\n')
+    await textarea.fill(longMarkdown)
+
+    await expect
+      .poll(async () => textarea.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBeGreaterThan(160)
+
+    const rightPanel = page.locator('.right-panel')
+    const panelScrollBefore = await rightPanel.evaluate((el) => el.scrollTop)
+
+    await codeEditor.evaluate((el) => {
+      el.scrollTop = 0
+    })
+    await textarea.evaluate((el) => {
+      el.setSelectionRange(0, 0)
+      el.scrollTop = 0
+    })
+    await textarea.hover()
+    await page.mouse.wheel(0, 1000)
+
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const codeEditorEl = document.querySelector('.code-editor') as HTMLElement | null
+          const textareaEl = document.querySelector(
+            '.code-editor-textarea'
+          ) as HTMLTextAreaElement | null
+          return {
+            codeEditorScrollTop: codeEditorEl?.scrollTop ?? 0,
+            textareaScrollTop: textareaEl?.scrollTop ?? 0,
+            textareaSelectionStart: textareaEl?.selectionStart ?? null,
+          }
+        })
+      )
+      .toMatchObject({
+        codeEditorScrollTop: expect.any(Number),
+        textareaScrollTop: expect.any(Number),
+        textareaSelectionStart: expect.any(Number),
+      })
+
+    const syncState = await page.evaluate(() => {
+      const codeEditorEl = document.querySelector('.code-editor') as HTMLElement | null
+      const textareaEl = document.querySelector(
+        '.code-editor-textarea'
+      ) as HTMLTextAreaElement | null
+      return {
+        codeEditorScrollTop: codeEditorEl?.scrollTop ?? 0,
+        textareaScrollTop: textareaEl?.scrollTop ?? 0,
+        textareaSelectionStart: textareaEl?.selectionStart ?? null,
+      }
+    })
+
+    expect(syncState.codeEditorScrollTop).toBeGreaterThan(80)
+    expect(syncState.textareaScrollTop).toBeLessThan(5)
+    expect(syncState.textareaSelectionStart).toBe(0)
+
+    const panelScrollAfter = await rightPanel.evaluate((el) => el.scrollTop)
+    expect(Math.abs(panelScrollAfter - panelScrollBefore)).toBeLessThan(16)
+  })
+
   test('preview mode TOC links scroll the live preview pane', async ({ page }) => {
     await page.locator('.react-flow__node').first().click()
     await page.locator('button.preview-btn').click()
