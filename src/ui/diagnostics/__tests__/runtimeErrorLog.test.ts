@@ -1,0 +1,78 @@
+import {
+  __resetRuntimeErrorInstrumentationForTests,
+  appendRuntimeErrorLogEntry,
+  clearRuntimeErrorLog,
+  getRuntimeErrorLog,
+  installRuntimeErrorInstrumentation,
+} from '../runtimeErrorLog'
+
+describe('runtimeErrorLog', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    __resetRuntimeErrorInstrumentationForTests()
+  })
+
+  afterEach(() => {
+    __resetRuntimeErrorInstrumentationForTests()
+  })
+
+  it('appends, reads, and clears runtime entries', () => {
+    appendRuntimeErrorLogEntry({
+      kind: 'error',
+      message: 'unit test failure',
+      source: 'test',
+    })
+
+    const log = getRuntimeErrorLog()
+    expect(log).toHaveLength(1)
+    expect(log[0]).toMatchObject({
+      kind: 'error',
+      message: 'unit test failure',
+      source: 'test',
+    })
+    expect(typeof log[0].id).toBe('string')
+    expect(typeof log[0].timestamp).toBe('number')
+
+    clearRuntimeErrorLog()
+    expect(getRuntimeErrorLog()).toEqual([])
+  })
+
+  it('captures window error events after instrumentation is installed', () => {
+    const cleanup = installRuntimeErrorInstrumentation()
+
+    const event = new ErrorEvent('error', {
+      message: 'window boom',
+      filename: 'app.ts',
+      lineno: 7,
+      colno: 3,
+      error: new Error('window boom'),
+    })
+    window.dispatchEvent(event)
+
+    const log = getRuntimeErrorLog()
+    expect(
+      log.some((entry) => entry.kind === 'error' && entry.message.includes('window boom'))
+    ).toBe(true)
+
+    cleanup()
+  })
+
+  it('records prior unclean session as session-abort', () => {
+    localStorage.setItem(
+      'diagram-manager.runtime-session.v1',
+      JSON.stringify({
+        sessionId: 'old-session',
+        startedAt: Date.now() - 1000,
+        lastHeartbeat: Date.now() - 1000,
+        cleanExit: false,
+      })
+    )
+
+    const cleanup = installRuntimeErrorInstrumentation()
+
+    const log = getRuntimeErrorLog()
+    expect(log.some((entry) => entry.kind === 'session-abort')).toBe(true)
+
+    cleanup()
+  })
+})

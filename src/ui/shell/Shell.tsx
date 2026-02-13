@@ -22,6 +22,12 @@ import { Node as DomainNode } from '../../modules/diagram/domain/models/Node'
 import { preferencesService } from '../../services/preferences'
 import { AppNode, AppEdge } from '../../types/reactflow'
 import { FPSMonitor } from '../components/FPSMonitor'
+import {
+  clearRuntimeErrorLog,
+  getRuntimeErrorLog,
+  type RuntimeErrorEntry,
+  RUNTIME_ERROR_LOG_UPDATED_EVENT,
+} from '../diagnostics/runtimeErrorLog'
 import { DocumentManagerModal } from '../DocumentManagerModal'
 import { EventLogViewer } from '../EventLogViewer'
 import { useDragGrouping } from '../handlers/useDragGrouping'
@@ -168,6 +174,9 @@ export function Shell() {
   const [showLinkedDocPicker, setShowLinkedDocPicker] = useState(false)
   const [graphRefLinkSourceId, setGraphRefLinkSourceId] = useState<string | null>(null)
   const [showEventLog, setShowEventLog] = useState(false)
+  const [runtimeErrors, setRuntimeErrors] = useState<RuntimeErrorEntry[]>(() =>
+    getRuntimeErrorLog()
+  )
   const [activeNodeDetails, setActiveNodeDetails] = useState<DomainNode | null>(null)
   const initialPanelStateRef = useRef<InitialPanelState | null>(null)
   if (initialPanelStateRef.current === null) {
@@ -280,6 +289,17 @@ export function Shell() {
     if (typeof window === 'undefined') return
     const raf = window.requestAnimationFrame(() => setPanelUiReady(true))
     return () => window.cancelAnimationFrame(raf)
+  }, [])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+
+    const syncRuntimeErrors = () => {
+      setRuntimeErrors(getRuntimeErrorLog())
+    }
+
+    window.addEventListener(RUNTIME_ERROR_LOG_UPDATED_EVENT, syncRuntimeErrors)
+    return () => window.removeEventListener(RUNTIME_ERROR_LOG_UPDATED_EVENT, syncRuntimeErrors)
   }, [])
 
   const handleDesktopPanelModeChange = useCallback(
@@ -1356,6 +1376,11 @@ export function Shell() {
           currentIndex={doc.cursor}
           onClose={() => setShowEventLog(false)}
           onRestore={jumpTo}
+          runtimeErrors={runtimeErrors}
+          onClearRuntimeErrors={() => {
+            clearRuntimeErrorLog()
+            setRuntimeErrors([])
+          }}
         />
       )}
     </div>

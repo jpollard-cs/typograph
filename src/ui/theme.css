@@ -1095,6 +1095,55 @@ textarea {
   margin-top: 1px;
 }
 
+.advanced-settings-mobile-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.advanced-settings-mobile-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted, #6b7280);
+}
+
+.advanced-settings-mobile-select-wrap {
+  position: relative;
+}
+
+.advanced-settings-mobile-select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid var(--border, #d4d4d8);
+  border-radius: 10px;
+  background: var(--panel, #fff);
+  color: var(--ink, #202124);
+  padding: 8px 40px 8px 12px;
+  font-size: 15px;
+}
+
+.advanced-settings-mobile-select-icon {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  color: var(--muted, #6b7280);
+  pointer-events: none;
+  font-size: 14px;
+}
+
+.advanced-settings-mobile-panel {
+  border: 1px solid var(--border, #e4e4e7);
+  border-radius: 12px;
+  background: var(--panel, #fff);
+  padding: 14px;
+}
+
 /* Markdown Styles */
 .markdown-body h1,
 .markdown-body h2,
@@ -2033,6 +2082,24 @@ textarea {
     width: 24px;
     height: 24px;
     flex-shrink: 0;
+  }
+
+  .advanced-settings-mobile-layout {
+    gap: 8px;
+  }
+
+  .advanced-settings-mobile-label {
+    font-size: 11px;
+  }
+
+  .advanced-settings-mobile-select {
+    min-height: var(--touch-target-min);
+    font-size: 16px;
+    /* Prevent iOS zoom */
+  }
+
+  .advanced-settings-mobile-select-icon {
+    right: 6px;
   }
 
   .mermaid-fullscreen-overlay {

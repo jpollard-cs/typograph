@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 
 import { registerBuiltinPlugins, registerDemoPlugins } from './core/plugins'
 import App from './ui/App'
+import { installRuntimeErrorInstrumentation } from './ui/diagnostics/runtimeErrorLog'
 import './index.css'
 import './ui/styles/cycle-highlight.css'
 
@@ -11,6 +12,7 @@ import 'prismjs/themes/prism.css'
 
 // Initialize application
 // Top-level await is supported in modern Vite/Browsers
+installRuntimeErrorInstrumentation()
 registerBuiltinPlugins()
 await registerDemoPlugins()
 
