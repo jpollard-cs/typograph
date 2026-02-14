@@ -81,4 +81,31 @@ describe('runtimeErrorLog', () => {
 
     cleanup()
   })
+
+  it('classifies visible unclean sessions as foreground crash/force-close', () => {
+    localStorage.setItem(
+      'diagram-manager.runtime-session.v1',
+      JSON.stringify({
+        sessionId: 'visible-old-session',
+        startedAt: Date.now() - 2000,
+        lastHeartbeat: Date.now() - 1200,
+        cleanExit: false,
+        trail: [{ event: 'visibility:visible', at: Date.now() - 1500 }],
+      })
+    )
+
+    const cleanup = installRuntimeErrorInstrumentation()
+
+    const log = getRuntimeErrorLog()
+    const sessionAbort = log.find(
+      (entry) =>
+        entry.kind === 'session-abort' && entry.details?.previousSessionId === 'visible-old-session'
+    )
+    expect(sessionAbort).toBeDefined()
+    expect(sessionAbort?.details).toMatchObject({
+      likelyCause: 'foreground-crash-or-force-close',
+    })
+
+    cleanup()
+  })
 })

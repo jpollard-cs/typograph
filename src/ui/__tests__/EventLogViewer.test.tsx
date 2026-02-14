@@ -142,6 +142,40 @@ describe('EventLogViewer', () => {
     }
   })
 
+  it('renders human-readable session-abort cause with mobile hint', () => {
+    render(
+      <EventLogViewer
+        events={sampleEvents}
+        onClose={vi.fn()}
+        onRestore={vi.fn()}
+        currentIndex={1}
+        runtimeErrors={[
+          {
+            id: 'runtime-session-abort',
+            kind: 'session-abort',
+            timestamp: Date.now(),
+            message: 'Previous session likely terminated unexpectedly.',
+            userAgent:
+              'Mozilla/5.0 (iPhone; CPU iPhone OS 26_2_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/144.0.7559.95 Mobile/15E148 Safari/604.1',
+            details: {
+              likelyCause: 'foreground-crash-or-force-close',
+              previousHeartbeatGapMs: 9500,
+            },
+          },
+        ]}
+      />
+    )
+
+    expect(
+      screen.getByText(/App terminated while visible \(likely crash, force close, or tab kill\)\./i)
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /On iOS\/Android, this can happen when the browser kills an active tab under pressure\./i
+      )
+    ).toBeInTheDocument()
+  })
+
   it('orders events by full timestamp with newest first (year-month-day time)', () => {
     const now = Date.now()
     const mixedOrderEvents: GraphDomainEvent[] = [
