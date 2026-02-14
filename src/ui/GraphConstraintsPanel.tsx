@@ -13,7 +13,7 @@ export function GraphConstraintsPanel() {
   const constraints = doc?.constraints || DEFAULT_CONSTRAINTS
 
   const handleToggle = useCallback(
-    (key: keyof typeof constraints) => {
+    (key: 'allowCycles') => {
       if (!doc) return
 
       updateConfiguration({
@@ -75,26 +75,6 @@ export function GraphConstraintsPanel() {
           )}
         </div>
 
-        {/* Require Strongly Connected */}
-        <div className={styles.setting}>
-          <div className={styles['setting-main']}>
-            <label className={styles.label} htmlFor="require-scc">
-              <input
-                type="checkbox"
-                id="require-scc"
-                className={styles.checkbox}
-                checked={constraints.requireStronglyConnected ?? false}
-                onChange={() => handleToggle('requireStronglyConnected')}
-              />
-              <span className={styles['label-text']}>Require Strongly Connected</span>
-            </label>
-            <p className={styles.description}>
-              Requires all nodes to be in one strongly connected component (every node can reach
-              every other node).
-            </p>
-          </div>
-        </div>
-
         {/* Max Nesting Depth */}
         <div className={styles.setting}>
           <div className={styles['setting-main']}>
@@ -128,9 +108,6 @@ export function GraphConstraintsPanel() {
             </li>
             <li>
               <strong>Allow Cycles:</strong> Agent loops, state machines, feedback systems
-            </li>
-            <li>
-              <strong>Strongly Connected:</strong> Communication networks, peer-to-peer systems
             </li>
           </ul>
         </div>

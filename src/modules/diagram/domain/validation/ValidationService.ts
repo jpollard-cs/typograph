@@ -92,8 +92,6 @@ export class ValidationService {
 export interface GraphConstraints {
   /** If false, prevents creation of edges that would form cycles (enforces DAG) */
   allowCycles?: boolean
-  /** If true, requires all nodes to be in one strongly connected component */
-  requireStronglyConnected?: boolean
   /** Maximum depth of nested subgraphs (parent-child hierarchy) */
   maxNestingDepth?: number
   /** Allowed connection types between node types */

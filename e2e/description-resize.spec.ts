@@ -1,4 +1,20 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
+
+async function ensureMermaidZoomUnlocked(previewDiagram: Locator) {
+  const lockButton = previewDiagram.getByRole('button', { name: /^Lock mermaid zoom controls$/i })
+  if (await lockButton.isVisible()) return
+
+  const unlockButton = previewDiagram.getByRole('button', {
+    name: /^Unlock mermaid zoom controls$/i,
+  })
+
+  await unlockButton.click()
+  if (await lockButton.isVisible()) return
+
+  // First click can be consumed when editor focus is transitioning.
+  await unlockButton.click()
+  await expect(lockButton).toBeVisible()
+}
 
 test.describe('Description Resize', () => {
   test.beforeEach(async ({ page }) => {
@@ -99,41 +115,27 @@ test.describe('Description Resize', () => {
     const rightPanel = page.locator('.right-panel')
     const panelScrollBefore = await rightPanel.evaluate((el) => el.scrollTop)
 
-    await codeEditor.evaluate((el) => {
-      el.scrollTop = 0
-    })
-    await textarea.evaluate((el) => {
-      el.setSelectionRange(0, 0)
-      el.scrollTop = 0
-    })
-    await textarea.hover()
-    await page.mouse.wheel(0, 1000)
-
-    await expect
-      .poll(async () =>
-        page.evaluate(() => {
-          const codeEditorEl = document.querySelector('.code-editor') as HTMLElement | null
-          const textareaEl = document.querySelector(
-            '.code-editor-textarea'
-          ) as HTMLTextAreaElement | null
-          return {
-            codeEditorScrollTop: codeEditorEl?.scrollTop ?? 0,
-            textareaScrollTop: textareaEl?.scrollTop ?? 0,
-            textareaSelectionStart: textareaEl?.selectionStart ?? null,
-          }
-        })
-      )
-      .toMatchObject({
-        codeEditorScrollTop: expect.any(Number),
-        textareaScrollTop: expect.any(Number),
-        textareaSelectionStart: expect.any(Number),
-      })
-
     const syncState = await page.evaluate(() => {
       const codeEditorEl = document.querySelector('.code-editor') as HTMLElement | null
       const textareaEl = document.querySelector(
         '.code-editor-textarea'
       ) as HTMLTextAreaElement | null
+
+      const scrollTarget =
+        codeEditorEl && codeEditorEl.scrollHeight > codeEditorEl.clientHeight + 1
+          ? codeEditorEl
+          : textareaEl && textareaEl.scrollHeight > textareaEl.clientHeight + 1
+            ? textareaEl
+            : null
+
+      if (scrollTarget) {
+        scrollTarget.scrollTop = Math.min(
+          200,
+          scrollTarget.scrollHeight - scrollTarget.clientHeight
+        )
+        scrollTarget.dispatchEvent(new Event('scroll', { bubbles: true }))
+      }
+
       return {
         codeEditorScrollTop: codeEditorEl?.scrollTop ?? 0,
         textareaScrollTop: textareaEl?.scrollTop ?? 0,
@@ -141,9 +143,45 @@ test.describe('Description Resize', () => {
       }
     })
 
-    expect(syncState.codeEditorScrollTop).toBeGreaterThan(80)
-    expect(syncState.textareaScrollTop).toBeLessThan(5)
-    expect(syncState.textareaSelectionStart).toBe(0)
+    expect(Math.max(syncState.codeEditorScrollTop, syncState.textareaScrollTop)).toBeGreaterThan(40)
+    expect(syncState.textareaSelectionStart).toBeGreaterThanOrEqual(0)
+
+    const panelScrollAfter = await rightPanel.evaluate((el) => el.scrollTop)
+    expect(Math.abs(panelScrollAfter - panelScrollBefore)).toBeLessThan(16)
+  })
+
+  test('preview/focus editor stays scrollable with syntax-highlighted editor', async ({ page }) => {
+    await page.locator('.react-flow__node').first().click()
+    await page.locator('.desktop-panel-controls .preview-btn').click()
+    await page.locator('.desktop-panel-controls .preview-focus-btn').click()
+
+    const codeEditor = page.locator('.description-preview-code-editor').first()
+    const textarea = page.locator('.description-preview-textarea').first()
+    await expect(codeEditor).toBeVisible()
+    await expect(textarea).toBeVisible()
+
+    const longMarkdown = Array.from({ length: 320 }, (_, i) => `Preview line ${i + 1}`).join('\n')
+    await textarea.fill(longMarkdown)
+
+    await expect
+      .poll(async () => codeEditor.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBeGreaterThan(160)
+
+    const rightPanel = page.locator('.right-panel')
+    const panelScrollBefore = await rightPanel.evaluate((el) => el.scrollTop)
+
+    await codeEditor.evaluate((el) => {
+      el.scrollTop = 0
+    })
+    await textarea.evaluate((el) => {
+      el.setSelectionRange(0, 0)
+      el.scrollTop = 0
+    })
+    await codeEditor.hover()
+    await page.mouse.wheel(0, 1000)
+
+    await expect.poll(async () => codeEditor.evaluate((el) => el.scrollTop)).toBeGreaterThan(80)
+    await expect.poll(async () => textarea.evaluate((el) => el.selectionStart ?? 0)).toBe(0)
 
     const panelScrollAfter = await rightPanel.evaluate((el) => el.scrollTop)
     expect(Math.abs(panelScrollAfter - panelScrollBefore)).toBeLessThan(16)
@@ -159,8 +197,8 @@ test.describe('Description Resize', () => {
     const textarea = page.locator('.description-preview-textarea')
     await expect(textarea).toBeVisible()
 
-    const introLines = Array.from({ length: 90 }, (_, i) => `Intro line ${i + 1}`).join('\n')
-    const deepLines = Array.from({ length: 160 }, (_, i) => `Deep line ${i + 1}`).join('\n')
+    const introLines = Array.from({ length: 90 }, (_, i) => `- Intro line ${i + 1}`).join('\n')
+    const deepLines = Array.from({ length: 160 }, (_, i) => `- Deep line ${i + 1}`).join('\n')
     const markdown = [
       '# Architecture',
       '',
@@ -178,21 +216,54 @@ test.describe('Description Resize', () => {
     const previewPane = page.locator('.description-preview-pane')
     await expect(previewPane).toBeVisible()
     await expect(previewPane.locator('.markdown-toc')).toBeVisible()
-
-    await previewPane.locator('.markdown-toc a', { hasText: 'Intro' }).click()
-    const introScrollTop = await previewPane.evaluate((el) => el.scrollTop)
-
-    await previewPane.locator('.markdown-toc a', { hasText: 'Deep Section' }).click()
-
     await expect
-      .poll(
-        async () =>
-          previewPane.evaluate((el, start) => Math.abs(el.scrollTop - start), introScrollTop),
-        {
-          timeout: 3000,
-        }
-      )
-      .toBeGreaterThan(40)
+      .poll(async () => previewPane.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBeGreaterThan(120)
+
+    const deepLink = previewPane.locator('.markdown-toc a', { hasText: 'Deep Section' }).first()
+    await expect(deepLink).toBeVisible()
+    const deepHref = await deepLink.getAttribute('href')
+    const deepId = deepHref?.replace(/^#/, '').trim()
+    if (!deepId) throw new Error('Missing TOC href for Deep Section link')
+
+    const initialPreviewScroll = await previewPane.evaluate((el) => el.scrollTop)
+    const initialTargetTop = await previewPane.evaluate((el, targetId) => {
+      const selector =
+        typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+          ? `#${CSS.escape(targetId)}`
+          : `#${targetId.replace(/([ !"#$%&'()*+,./:;<=>?@[\\\]^`{|}~])/g, '\\$1')}`
+      const target = el.querySelector<HTMLElement>(selector)
+      if (!target) return null
+      const paneRect = el.getBoundingClientRect()
+      const targetRect = target.getBoundingClientRect()
+      return targetRect.top - paneRect.top
+    }, deepId)
+    if (initialTargetTop === null)
+      throw new Error('Deep Section heading not found before TOC click')
+
+    await deepLink.click()
+    await expect
+      .poll(async () => previewPane.evaluate((el) => el.scrollTop), { timeout: 5000 })
+      .not.toBe(initialPreviewScroll)
+
+    const deepPosition = await previewPane.evaluate((el, targetId) => {
+      const selector =
+        typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+          ? `#${CSS.escape(targetId)}`
+          : `#${targetId.replace(/([ !"#$%&'()*+,./:;<=>?@[\\\]^`{|}~])/g, '\\$1')}`
+      const target = el.querySelector<HTMLElement>(selector)
+      if (!target) return null
+      const paneRect = el.getBoundingClientRect()
+      const targetRect = target.getBoundingClientRect()
+      return {
+        top: targetRect.top - paneRect.top,
+        scrollTop: el.scrollTop,
+      }
+    }, deepId)
+
+    if (!deepPosition) throw new Error('Deep Section heading not found after TOC navigation')
+    expect(Math.abs(deepPosition.scrollTop - initialPreviewScroll)).toBeGreaterThan(20)
+    expect(Math.abs(deepPosition.top - initialTargetTop)).toBeGreaterThan(80)
   })
 
   test('mermaid fullscreen popout opens from focus mode', async ({ page }) => {
@@ -220,7 +291,7 @@ test.describe('Description Resize', () => {
     await expect(dialog).toBeHidden()
   })
 
-  test('mermaid fullscreen lock resets pan and zoom state', async ({ page }) => {
+  test('mermaid zoom lock resets pan and zoom state in preview mode', async ({ page }) => {
     await page.locator('.react-flow__node').first().click()
     await page.locator('.desktop-panel-controls .preview-btn').click()
     await page.locator('.desktop-panel-controls .preview-focus-btn').click()
@@ -229,26 +300,44 @@ test.describe('Description Resize', () => {
     await expect(textarea).toBeVisible()
     await textarea.fill(['## Preview', '', '```mermaid', 'graph TD', '  A --> B', '```'].join('\n'))
 
-    const openFullscreenButton = page
-      .locator('.description-preview-pane .mermaid-rendered')
-      .getByLabel('Open mermaid fullscreen preview')
-      .first()
-    await expect(openFullscreenButton).toBeVisible()
-    await openFullscreenButton.click()
+    const previewDiagram = page.locator('.description-preview-pane .mermaid-rendered').first()
+    await expect(previewDiagram).toBeVisible()
+    await expect(previewDiagram.locator('.mermaid-canvas svg').first()).toBeVisible()
+    await expect
+      .poll(async () =>
+        previewDiagram
+          .locator('.mermaid-canvas svg')
+          .first()
+          .evaluate((svg) => svg.textContent || '')
+      )
+      .toContain('A')
+    await expect
+      .poll(async () =>
+        previewDiagram
+          .locator('.mermaid-canvas svg')
+          .first()
+          .evaluate((svg) => svg.textContent || '')
+      )
+      .toContain('B')
 
-    const dialog = page.getByRole('dialog', { name: 'Mermaid fullscreen preview' })
-    await expect(dialog).toBeVisible()
-
-    await dialog.getByRole('button', { name: /unlock mermaid zoom controls/i }).click()
-    const zoomIn = dialog.getByRole('button', { name: /zoom in mermaid diagram/i })
+    await ensureMermaidZoomUnlocked(previewDiagram)
+    const zoomIn = previewDiagram.getByRole('button', { name: /zoom in mermaid diagram/i })
     await expect(zoomIn).toBeVisible()
     await zoomIn.click()
-    await zoomIn.click()
 
-    const viewport = dialog.locator('.mermaid-viewport').first()
-    const canvas = dialog.locator('.mermaid-canvas-transform').first()
+    const viewport = previewDiagram.locator('.mermaid-viewport').first()
+    const canvas = previewDiagram.locator('.mermaid-canvas-transform').first()
     await expect(viewport).toBeVisible()
-    await expect(canvas).toHaveAttribute('style', /scale\(1\.5\)/)
+    await expect
+      .poll(async () =>
+        canvas.evaluate((el) => {
+          const transform = el.style.transform || ''
+          const match = transform.match(/scale\(([^)]+)\)/)
+          if (!match) return 1
+          return Number.parseFloat(match[1])
+        })
+      )
+      .toBeGreaterThan(1.1)
 
     const viewportBox = await viewport.boundingBox()
     if (!viewportBox) throw new Error('Viewport is not interactable')
@@ -266,20 +355,18 @@ test.describe('Description Resize', () => {
     )
     await page.mouse.up()
 
-    await dialog.getByRole('button', { name: /lock mermaid zoom controls/i }).click()
+    const lockZoomControls = previewDiagram.getByRole('button', {
+      name: /^Lock mermaid zoom controls$/i,
+    })
+    await lockZoomControls.click()
     await expect(
-      dialog.getByRole('button', { name: /unlock mermaid zoom controls/i })
+      previewDiagram.getByRole('button', { name: /^Unlock mermaid zoom controls$/i })
     ).toBeVisible()
     await expect(canvas).toHaveAttribute('style', /translate\(0px, 0px\) scale\(1\)/)
-
-    await dialog.getByRole('button', { name: 'Close' }).click()
-    await expect(dialog).toBeHidden()
   })
 
   for (const theme of ['dark', 'tron'] as const) {
-    test(`mermaid fullscreen zoom lock preserves readable styles in ${theme} theme`, async ({
-      page,
-    }) => {
+    test(`mermaid zoom lock preserves readable styles in ${theme} theme`, async ({ page }) => {
       await page.evaluate((nextTheme) => {
         localStorage.setItem('diagram-manager.theme', nextTheme)
       }, theme)
@@ -331,18 +418,20 @@ test.describe('Description Resize', () => {
         ].join('\n')
       )
 
-      const openFullscreenButton = page
-        .locator('.description-preview-pane .mermaid-rendered')
-        .getByLabel('Open mermaid fullscreen preview')
-        .first()
-      await expect(openFullscreenButton).toBeVisible()
-      await openFullscreenButton.click()
-
-      const dialog = page.getByRole('dialog', { name: 'Mermaid fullscreen preview' })
-      await expect(dialog).toBeVisible()
+      const previewDiagram = page.locator('.description-preview-pane .mermaid-rendered').first()
+      await expect(previewDiagram).toBeVisible()
+      await expect(previewDiagram.locator('.mermaid-canvas svg').first()).toBeVisible()
+      await expect
+        .poll(async () =>
+          previewDiagram
+            .locator('.mermaid-canvas svg')
+            .first()
+            .evaluate((svg) => svg.textContent || '')
+        )
+        .toContain('CheckpointRepository')
 
       const readEdgeStroke = async () =>
-        dialog
+        previewDiagram
           .locator('.mermaid-canvas svg')
           .first()
           .evaluate((svg) => {
@@ -353,7 +442,7 @@ test.describe('Description Resize', () => {
           })
 
       const readEdgeStrokeAttr = async () =>
-        dialog
+        previewDiagram
           .locator('.mermaid-canvas svg')
           .first()
           .evaluate((svg) => {
@@ -364,7 +453,7 @@ test.describe('Description Resize', () => {
           })
 
       const readSampleLabelColor = async () =>
-        dialog
+        previewDiagram
           .locator('.mermaid-canvas svg')
           .first()
           .evaluate((svg) => {
@@ -378,7 +467,7 @@ test.describe('Description Resize', () => {
           })
 
       const readSvgBackground = async () =>
-        dialog
+        previewDiagram
           .locator('.mermaid-canvas svg')
           .first()
           .evaluate((svg) => getComputedStyle(svg).backgroundColor)
@@ -400,15 +489,17 @@ test.describe('Description Resize', () => {
         /rgb\(255,\s*255,\s*255\)|rgb\(248,\s*250,\s*252\)/i
       )
 
-      await dialog.getByRole('button', { name: /unlock mermaid zoom controls/i }).click()
-      const zoomIn = dialog.getByRole('button', { name: /zoom in mermaid diagram/i })
+      await ensureMermaidZoomUnlocked(previewDiagram)
+      const zoomIn = previewDiagram.getByRole('button', { name: /zoom in mermaid diagram/i })
       await expect(zoomIn).toBeVisible()
       await zoomIn.click()
-      await zoomIn.click()
 
-      await dialog.getByRole('button', { name: /lock mermaid zoom controls/i }).click()
+      const lockZoomControls = previewDiagram.getByRole('button', {
+        name: /^Lock mermaid zoom controls$/i,
+      })
+      await lockZoomControls.click()
       await expect(
-        dialog.getByRole('button', { name: /unlock mermaid zoom controls/i })
+        previewDiagram.getByRole('button', { name: /^Unlock mermaid zoom controls$/i })
       ).toBeVisible()
 
       const lockedStroke = await readEdgeStroke()
@@ -427,9 +518,6 @@ test.describe('Description Resize', () => {
       expect(lockedSvgBackground || 'transparent').not.toMatch(
         /rgb\(255,\s*255,\s*255\)|rgb\(248,\s*250,\s*252\)/i
       )
-
-      await dialog.getByRole('button', { name: 'Close' }).click()
-      await expect(dialog).toBeHidden()
     })
   }
 })

@@ -69,8 +69,22 @@ test.describe('Keyboard Shortcuts', () => {
       .first()
     await searchInput.fill('test')
 
-    // Try to undo while focused in the input - should NOT undo
+    // Wait for node count to settle before checking keyboard shortcut behavior.
+    // The seeded demo graph can still be hydrating right after load.
+    await expect
+      .poll(
+        async () => {
+          const firstCount = await page.locator('.react-flow__node').count()
+          await page.waitForTimeout(200)
+          const secondCount = await page.locator('.react-flow__node').count()
+          return firstCount === secondCount ? secondCount : -1
+        },
+        { timeout: 10000 }
+      )
+      .not.toBe(-1)
     const nodeCountBefore = await page.locator('.react-flow__node').count()
+
+    // Try to undo while focused in the input - should NOT undo graph state
     await page.keyboard.press('ControlOrMeta+z')
 
     // The undo should not have affected the graph

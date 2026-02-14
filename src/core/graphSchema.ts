@@ -337,8 +337,6 @@ export const GraphDoc = z.object({
         .object({
           /** HINT: If false, prevents edges that would create cycles (enforces DAG) */
           allowCycles: z.boolean().optional().default(true),
-          /** HINT: If true, requires all nodes in one strongly connected component */
-          requireStronglyConnected: z.boolean().optional().default(false),
           /** HINT: Maximum nesting depth for subgraphs */
           maxNestingDepth: z.number().optional().default(5),
         })

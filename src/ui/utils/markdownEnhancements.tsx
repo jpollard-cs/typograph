@@ -81,6 +81,7 @@ type TocEntry = {
   level: number
   title: string
   slug: string
+  line: number
 }
 
 type TocRenderEntry = TocEntry & {
@@ -93,7 +94,8 @@ function collectHeadingEntries(markdown: string): TocEntry[] {
   const slugCounts = new Map<string, number>()
   let fenceMarker: '```' | '~~~' | null = null
 
-  for (const line of lines) {
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]
     const fenceMatch = line.match(/^(```|~~~)/)
     if (fenceMatch) {
       const marker = fenceMatch[1] as '```' | '~~~'
@@ -114,14 +116,13 @@ function collectHeadingEntries(markdown: string): TocEntry[] {
     const count = slugCounts.get(baseSlug) ?? 0
     slugCounts.set(baseSlug, count + 1)
     const slug = count === 0 ? baseSlug : `${baseSlug}-${count + 1}`
-    headings.push({ level, title, slug })
+    headings.push({ level, title, slug, line: i + 1 })
   }
 
   return headings
 }
 
-function buildMarkdownTocEntries(markdown: string): TocRenderEntry[] {
-  const headings = collectHeadingEntries(markdown)
+function buildTocRenderEntries(headings: TocEntry[]): TocRenderEntry[] {
   if (headings.length === 0) return []
 
   const filtered = headings.some((heading) => heading.level >= 2)
@@ -466,12 +467,18 @@ function markdownLinkRenderer({ href, rel, target, children, ...props }: Compone
     handleLocalAnchorNavigation(event, href)
   }
 
+  const handleLocalAnchorMouseDown = (event: ReactMouseEvent<HTMLAnchorElement>) => {
+    // Keep editor focus stable so preview interactions do not reset synced state.
+    event.preventDefault()
+  }
+
   return (
     <a
       {...props}
       href={href}
       target={isExternal ? '_blank' : target}
       rel={mergedRel || undefined}
+      onMouseDown={isLocalAnchor ? handleLocalAnchorMouseDown : props.onMouseDown}
       onClick={isLocalAnchor ? handleLocalAnchorClick : props.onClick}
     >
       {children}
@@ -514,14 +521,18 @@ function flattenNodeText(node: ReactNode): string {
 
 function createHeadingRenderer(
   tag: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6',
-  slugCounts: Map<string, number>
+  slugBySourceLine: Map<number, string>
 ) {
-  return function Heading({ children, ...props }: ComponentProps<'h1'>) {
+  return function Heading({
+    children,
+    node,
+    ...props
+  }: ComponentProps<'h1'> & { node?: { position?: { start?: { line?: number } } } }) {
     const text = flattenNodeText(children).trim()
-    const baseSlug = toHeadingSlug(text || tag)
-    const count = slugCounts.get(baseSlug) ?? 0
-    slugCounts.set(baseSlug, count + 1)
-    const slug = count === 0 ? baseSlug : `${baseSlug}-${count + 1}`
+    const sourceLine = node?.position?.start?.line
+    const slugFromSource =
+      typeof sourceLine === 'number' ? slugBySourceLine.get(sourceLine) : undefined
+    const slug = slugFromSource ?? toHeadingSlug(text || tag)
     return createElement(tag, { ...props, id: slug }, children)
   }
 }
@@ -559,6 +570,7 @@ function createTocParagraphRenderer(tocEntries: TocRenderEntry[], tocEnabled: bo
               >
                 <a
                   href={`#${entry.slug}`}
+                  onMouseDown={(event) => event.preventDefault()}
                   onClick={(event) => handleLocalAnchorNavigation(event, `#${entry.slug}`)}
                 >
                   {entry.title}
@@ -577,19 +589,22 @@ type MarkdownEnhancementOptions = {
 }
 
 export function createMarkdownEnhancementComponents(options: MarkdownEnhancementOptions = {}) {
-  const headingSlugCounts = new Map<string, number>()
   const tocEnabled = typeof options.sourceMarkdown === 'string'
-  const tocEntries = options.sourceMarkdown ? buildMarkdownTocEntries(options.sourceMarkdown) : []
+  const headingEntries = options.sourceMarkdown ? collectHeadingEntries(options.sourceMarkdown) : []
+  const tocEntries = buildTocRenderEntries(headingEntries)
+  const slugBySourceLine = new Map<number, string>(
+    headingEntries.map((entry) => [entry.line, entry.slug] as const)
+  )
   return {
     a: markdownLinkRenderer,
     blockquote: admonitionBlockquoteRenderer,
     img: markdownImageRenderer,
     p: createTocParagraphRenderer(tocEntries, tocEnabled),
-    h1: createHeadingRenderer('h1', headingSlugCounts),
-    h2: createHeadingRenderer('h2', headingSlugCounts),
-    h3: createHeadingRenderer('h3', headingSlugCounts),
-    h4: createHeadingRenderer('h4', headingSlugCounts),
-    h5: createHeadingRenderer('h5', headingSlugCounts),
-    h6: createHeadingRenderer('h6', headingSlugCounts),
+    h1: createHeadingRenderer('h1', slugBySourceLine),
+    h2: createHeadingRenderer('h2', slugBySourceLine),
+    h3: createHeadingRenderer('h3', slugBySourceLine),
+    h4: createHeadingRenderer('h4', slugBySourceLine),
+    h5: createHeadingRenderer('h5', slugBySourceLine),
+    h6: createHeadingRenderer('h6', slugBySourceLine),
   }
 }

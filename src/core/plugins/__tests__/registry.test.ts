@@ -4,7 +4,12 @@ import { PluginRegistry } from '../registry'
 
 import type { TTypographConfig } from '../../config'
 import type { TGraphDoc } from '../../graphSchema'
-import type { IExportPlugin, IImportPlugin, IThemePlugin } from '../types'
+import type {
+  ICodeBlockFormatterPlugin,
+  IExportPlugin,
+  IImportPlugin,
+  IThemePlugin,
+} from '../types'
 
 // Mock plugins for testing
 class MockExportPlugin implements IExportPlugin {
@@ -43,6 +48,17 @@ class MockThemePlugin implements IThemePlugin {
   label = 'Light'
   description = 'Mock theme plugin'
   sortOrder = 10
+}
+
+class MockCodeBlockFormatterPlugin implements ICodeBlockFormatterPlugin {
+  id = 'mock-code-formatter'
+  label = 'Mock formatter'
+  languages = ['mocklang']
+
+  async format(content: string): Promise<string> {
+    await Promise.resolve()
+    return `formatted:${content}`
+  }
 }
 
 describe('PluginRegistry', () => {
@@ -158,6 +174,40 @@ describe('PluginRegistry', () => {
     it('should return undefined for unregistered theme plugin id', () => {
       const retrieved = registry.getThemePlugin('nonexistent')
       expect(retrieved).toBeUndefined()
+    })
+  })
+
+  describe('Code Block Formatter Plugins', () => {
+    it('should register and find formatter by language', () => {
+      const plugin = new MockCodeBlockFormatterPlugin()
+      registry.registerCodeBlockFormatterPlugin(plugin)
+
+      const found = registry.findCodeBlockFormatterPlugin('mocklang')
+      expect(found).toBe(plugin)
+    })
+
+    it('should resolve formatter languages case-insensitively', () => {
+      const plugin = new MockCodeBlockFormatterPlugin()
+      registry.registerCodeBlockFormatterPlugin(plugin)
+
+      const found = registry.findCodeBlockFormatterPlugin('MOCKLANG')
+      expect(found).toBe(plugin)
+    })
+
+    it('should return all registered code block formatters', () => {
+      const plugin = new MockCodeBlockFormatterPlugin()
+      registry.registerCodeBlockFormatterPlugin(plugin)
+
+      const all = registry.getAllCodeBlockFormatterPlugins()
+      expect(all).toContain(plugin)
+    })
+
+    it('should return undefined when no formatter supports the language', () => {
+      const plugin = new MockCodeBlockFormatterPlugin()
+      registry.registerCodeBlockFormatterPlugin(plugin)
+
+      const found = registry.findCodeBlockFormatterPlugin('unknown-language')
+      expect(found).toBeUndefined()
     })
   })
 })

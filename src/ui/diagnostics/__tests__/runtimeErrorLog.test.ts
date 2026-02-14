@@ -65,13 +65,19 @@ describe('runtimeErrorLog', () => {
         startedAt: Date.now() - 1000,
         lastHeartbeat: Date.now() - 1000,
         cleanExit: false,
+        trail: [{ event: 'visibility:hidden', at: Date.now() - 1200 }],
       })
     )
 
     const cleanup = installRuntimeErrorInstrumentation()
 
     const log = getRuntimeErrorLog()
-    expect(log.some((entry) => entry.kind === 'session-abort')).toBe(true)
+    const sessionAbort = log.find((entry) => entry.kind === 'session-abort')
+    expect(sessionAbort).toBeDefined()
+    expect(sessionAbort?.details).toMatchObject({
+      previousSessionId: 'old-session',
+      likelyCause: 'likely-background-kill-or-crash',
+    })
 
     cleanup()
   })

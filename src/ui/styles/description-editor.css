@@ -188,6 +188,10 @@
   overflow: hidden !important;
 }
 
+.code-editor .description-preview-textarea {
+  overflow: auto !important;
+}
+
 @media (max-width: 768px) {
   .description-group .editor-wrapper {
     height: 200px;

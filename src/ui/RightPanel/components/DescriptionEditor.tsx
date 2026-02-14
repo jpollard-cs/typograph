@@ -17,10 +17,12 @@ import {
   PREVIEW_FOCUS_BOTTOM_GUTTER,
   PREVIEW_FOCUS_TOP_GUTTER,
   PREVIEW_FOCUS_VIEWPORT_FIT_RATIO,
+  replaceCodeBlockBySourceLines,
   resolveAbsoluteLineFromFencedBlock,
   RESIZE_HEIGHT_STEP,
   SYNC_MODE_HYSTERESIS_MS,
 } from './descriptionEditor/shared'
+import { pluginRegistry } from '../../../core/plugins/registry'
 import { resolveMermaidAppearanceConfig } from '../../../core/themeUtils'
 import { MermaidDiagram } from '../../MermaidDiagram'
 import {
@@ -97,6 +99,20 @@ export function DescriptionEditor({
     title: string
     message: string
   } | null>(null)
+  const [formattingCodeBlockKey, setFormattingCodeBlockKey] = useState<string | null>(null)
+
+  const setSyncIntent = useCallback((mode: PreviewSyncMode) => {
+    syncModeRef.current = mode
+    lastSyncIntentAtRef.current = Date.now()
+  }, [])
+
+  const setCursorSyncIntent = useCallback(() => {
+    setSyncIntent('cursor')
+  }, [setSyncIntent])
+
+  const setScrollSyncIntent = useCallback(() => {
+    setSyncIntent('scroll')
+  }, [setSyncIntent])
 
   // Sync from props only when not actively editing
   useEffect(() => {
@@ -219,19 +235,6 @@ export function DescriptionEditor({
     [onChange]
   )
 
-  const setSyncIntent = useCallback((mode: PreviewSyncMode) => {
-    syncModeRef.current = mode
-    lastSyncIntentAtRef.current = Date.now()
-  }, [])
-
-  const setCursorSyncIntent = useCallback(() => {
-    setSyncIntent('cursor')
-  }, [setSyncIntent])
-
-  const setScrollSyncIntent = useCallback(() => {
-    setSyncIntent('scroll')
-  }, [setSyncIntent])
-
   const handleFocus = useCallback(() => {
     setIsEditing(true)
     setIsEditorFocused(true)
@@ -250,6 +253,54 @@ export function DescriptionEditor({
     setIsEditorFocused(false)
     setScrollSyncIntent()
   }, [localValue, onChange, setScrollSyncIntent])
+
+  const applyFormattedCodeBlock = useCallback(
+    async (
+      language: string,
+      sourceStartLine: number | null,
+      sourceEndLine: number | null,
+      currentCode: string
+    ) => {
+      if (sourceStartLine === null || sourceEndLine === null) return
+
+      const formatter = pluginRegistry.findCodeBlockFormatterPlugin(language)
+      if (!formatter) return
+
+      const normalizedCode = currentCode.replace(/\r\n/g, '\n').replace(/\n$/, '')
+      const blockKey = `${sourceStartLine}:${sourceEndLine}:${language}`
+      setFormattingCodeBlockKey(blockKey)
+
+      try {
+        const formattedCode = await formatter.format(normalizedCode, { language })
+        const normalizedFormattedCode = formattedCode.replace(/\r\n/g, '\n').replace(/\n$/, '')
+        if (normalizedFormattedCode === normalizedCode) return
+
+        const updatedMarkdown = replaceCodeBlockBySourceLines(
+          localValue,
+          sourceStartLine,
+          sourceEndLine,
+          normalizedFormattedCode
+        )
+
+        if (updatedMarkdown === localValue) return
+
+        if (timeoutRef.current) {
+          clearTimeout(timeoutRef.current)
+          timeoutRef.current = null
+        }
+
+        setLocalValue(updatedMarkdown)
+        onChange(updatedMarkdown)
+        setIsEditing(isEditorFocused)
+        setCursorSyncIntent()
+      } catch (error) {
+        console.error(`Failed to format ${language} code block`, error)
+      } finally {
+        setFormattingCodeBlockKey((current) => (current === blockKey ? null : current))
+      }
+    },
+    [isEditorFocused, localValue, onChange, setCursorSyncIntent]
+  )
 
   // Cleanup timeout on unmount
   useEffect(() => {
@@ -534,6 +585,12 @@ export function DescriptionEditor({
           typeof (props as Record<string, unknown>)['data-source-end'] === 'string'
             ? ((props as Record<string, unknown>)['data-source-end'] as string)
             : undefined
+        const sourceStartLine = parseSourceLineValue(sourceStart)
+        const sourceEndLine = parseSourceLineValue(sourceEnd)
+        const codeBlockKey =
+          sourceStartLine !== null && sourceEndLine !== null
+            ? `${sourceStartLine}:${sourceEndLine}:${lang}`
+            : null
         const childrenText =
           typeof children === 'string'
             ? children
@@ -558,26 +615,82 @@ export function DescriptionEditor({
         if (!inline && lang && Prism.languages[lang]) {
           try {
             const highlighted = Prism.highlight(childrenText, Prism.languages[lang], lang)
-            return (
+            const codeElement = (
               <code
                 className={className}
                 dangerouslySetInnerHTML={{ __html: highlighted }}
                 {...props}
               />
             )
+            const formatter = pluginRegistry.findCodeBlockFormatterPlugin(lang)
+            if (!formatter || sourceStartLine === null || sourceEndLine === null || !codeBlockKey) {
+              return codeElement
+            }
+
+            return (
+              <span className="markdown-code-block-shell has-format-action">
+                <button
+                  type="button"
+                  className="markdown-code-format-button"
+                  onClick={(event) => {
+                    event.preventDefault()
+                    event.stopPropagation()
+                    void applyFormattedCodeBlock(lang, sourceStartLine, sourceEndLine, childrenText)
+                  }}
+                  aria-label={`Format ${lang} code block`}
+                  title={`Format ${lang} code block`}
+                  disabled={formattingCodeBlockKey === codeBlockKey}
+                >
+                  {formattingCodeBlockKey === codeBlockKey ? 'Formatting…' : 'Format'}
+                </button>
+                {codeElement}
+              </span>
+            )
           } catch {
             // Fall through to plain rendering when highlighting fails.
           }
         }
 
-        return (
+        const plainCodeElement = (
           <code className={className} {...props}>
             {children}
           </code>
         )
+
+        const formatter = !inline ? pluginRegistry.findCodeBlockFormatterPlugin(lang) : undefined
+        if (!formatter || sourceStartLine === null || sourceEndLine === null || !codeBlockKey) {
+          return plainCodeElement
+        }
+
+        return (
+          <span className="markdown-code-block-shell has-format-action">
+            <button
+              type="button"
+              className="markdown-code-format-button"
+              onClick={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
+                void applyFormattedCodeBlock(lang, sourceStartLine, sourceEndLine, childrenText)
+              }}
+              aria-label={`Format ${lang} code block`}
+              title={`Format ${lang} code block`}
+              disabled={formattingCodeBlockKey === codeBlockKey}
+            >
+              {formattingCodeBlockKey === codeBlockKey ? 'Formatting…' : 'Format'}
+            </button>
+            {plainCodeElement}
+          </span>
+        )
       },
     }),
-    [localValue, mermaidConfig.theme, mermaidConfig.themeVariables, mermaidConfig.darkMode]
+    [
+      applyFormattedCodeBlock,
+      formattingCodeBlockKey,
+      localValue,
+      mermaidConfig.darkMode,
+      mermaidConfig.theme,
+      mermaidConfig.themeVariables,
+    ]
   )
 
   const renderedMarkdown = useMemo(() => preprocessMarkdownExtensions(localValue), [localValue])
@@ -669,14 +782,22 @@ export function DescriptionEditor({
     const wrapper = editorWrapperRef.current
     if (!wrapper) return null
 
+    if (previewMode) {
+      const previewEditor = wrapper.querySelector('.description-preview-code-editor')
+      if (previewEditor) return previewEditor
+    }
+
     const previewTextarea = wrapper.querySelector('.description-preview-textarea')
     if (previewTextarea) return previewTextarea
+
+    const editorSurface = wrapper.querySelector('.code-editor')
+    if (editorSurface) return editorSurface
 
     const editorTextarea = wrapper.querySelector('.code-editor-textarea')
     if (editorTextarea) return editorTextarea
 
     return wrapper
-  }, [])
+  }, [previewMode])
 
   const getElementOffsetInPreview = useCallback((previewEl: HTMLElement, element: HTMLElement) => {
     const previewRect = previewEl.getBoundingClientRect()
@@ -943,70 +1064,50 @@ export function DescriptionEditor({
   const editorPane = (
     <div className="description-pane description-pane-editor">
       <div className="editor-wrapper" ref={editorWrapperRef} style={editorWrapperStyle}>
-        {previewMode ? (
-          <textarea
-            className="description-preview-textarea"
-            value={localValue}
-            onChange={(e) => {
-              setCursorSyncIntent()
-              handleChange(e.target.value)
-            }}
-            onFocus={handleFocus}
-            onBlur={handleBlur}
-            onKeyUp={(e) => {
-              const target = e.target as HTMLTextAreaElement
-              setCursorOffset(target.selectionStart)
-              setCursorSyncIntent()
-            }}
-            onClick={(e) => {
-              const target = e.target as HTMLTextAreaElement
-              setCursorOffset(target.selectionStart)
-              setCursorSyncIntent()
-            }}
-            onSelect={(e) => {
-              const target = e.target as HTMLTextAreaElement
-              setCursorOffset(target.selectionStart)
-              setCursorSyncIntent()
-            }}
-            spellCheck={false}
-          />
-        ) : (
-          <Editor
-            value={localValue}
-            onValueChange={(nextValue) => {
-              setCursorSyncIntent()
-              handleChange(nextValue)
-            }}
-            highlight={(code) => Prism.highlight(code, Prism.languages.markdown, 'markdown')}
-            preClassName="language-markdown"
-            padding={10}
-            className="code-editor"
-            textareaClassName="code-editor-textarea"
-            onFocus={handleFocus}
-            onBlur={handleBlur}
-            onKeyUp={(e) => {
-              // Update cursor position state
-              const target = e.target as HTMLTextAreaElement
-              setCursorOffset(target.selectionStart)
-              setCursorSyncIntent()
-            }}
-            onClick={(e) => {
-              // Update cursor position state on click
-              const target = e.target as HTMLTextAreaElement
-              setCursorOffset(target.selectionStart)
-              setCursorSyncIntent()
-            }}
-            style={{
-              fontFamily: '"Fira Code", "Fira Mono", monospace',
-              fontSize: 12,
-              backgroundColor: 'var(--bg, #f8f9fa)',
-              color: 'var(--ink, #202124)',
-              borderRadius: 4,
-              border: '1px solid var(--border, #ddd)',
-              minHeight: '100px',
-            }}
-          />
-        )}
+        <Editor
+          value={localValue}
+          onValueChange={(nextValue) => {
+            setCursorSyncIntent()
+            handleChange(nextValue)
+          }}
+          highlight={(code) => Prism.highlight(code, Prism.languages.markdown, 'markdown')}
+          preClassName="language-markdown"
+          padding={10}
+          className={previewMode ? 'code-editor description-preview-code-editor' : 'code-editor'}
+          textareaClassName={
+            previewMode
+              ? 'code-editor-textarea description-preview-textarea'
+              : 'code-editor-textarea'
+          }
+          onFocus={handleFocus}
+          onBlur={handleBlur}
+          onKeyUp={(e) => {
+            // Update cursor position state
+            const target = e.target as HTMLTextAreaElement
+            setCursorOffset(target.selectionStart)
+            setCursorSyncIntent()
+          }}
+          onClick={(e) => {
+            // Update cursor position state on click
+            const target = e.target as HTMLTextAreaElement
+            setCursorOffset(target.selectionStart)
+            setCursorSyncIntent()
+          }}
+          onSelect={(e) => {
+            const target = e.target as HTMLTextAreaElement
+            setCursorOffset(target.selectionStart)
+            setCursorSyncIntent()
+          }}
+          style={{
+            fontFamily: '"Fira Code", "Fira Mono", monospace',
+            fontSize: 12,
+            backgroundColor: 'var(--bg, #f8f9fa)',
+            color: 'var(--ink, #202124)',
+            borderRadius: previewMode ? 0 : 4,
+            border: previewMode ? 'none' : '1px solid var(--border, #ddd)',
+            minHeight: previewMode ? '100%' : '100px',
+          }}
+        />
       </div>
     </div>
   )

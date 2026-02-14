@@ -1,9 +1,27 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AdvancedSettingsModal } from '../AdvancedSettingsModal'
 
 describe('AdvancedSettingsModal', () => {
+  let originalMatchMedia: typeof window.matchMedia | undefined
+
+  beforeEach(() => {
+    originalMatchMedia = window.matchMedia
+  })
+
+  afterEach(() => {
+    if (originalMatchMedia) {
+      Object.defineProperty(window, 'matchMedia', {
+        writable: true,
+        value: originalMatchMedia,
+      })
+    } else {
+      Reflect.deleteProperty(window, 'matchMedia')
+    }
+    vi.restoreAllMocks()
+  })
+
   const setMatchMedia = (matches: boolean) => {
     Object.defineProperty(window, 'matchMedia', {
       writable: true,

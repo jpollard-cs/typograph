@@ -1,3 +1,4 @@
+import { Temporal } from '@js-temporal/polyfill'
 import * as React from 'react'
 
 import type { RuntimeErrorEntry } from './diagnostics/runtimeErrorLog'
@@ -42,20 +43,64 @@ function parsePayloadJson(payload: string): unknown {
   }
 }
 
-function getEventTimestampMs(timestamp: GraphDomainEvent['timestamp']): number {
+function getLocalTimeZoneId(): string {
+  try {
+    return Temporal.Now.timeZoneId()
+  } catch {
+    return 'UTC'
+  }
+}
+
+function getInstantFromEpochMs(timestampMs: number | null): Temporal.Instant | null {
+  if (timestampMs === null) return null
+  try {
+    return Temporal.Instant.fromEpochMilliseconds(timestampMs)
+  } catch {
+    return null
+  }
+}
+
+function getEventTimestampMs(timestamp: GraphDomainEvent['timestamp']): number | null {
   if (typeof timestamp === 'number' && Number.isFinite(timestamp)) return timestamp
   if (typeof timestamp === 'string') {
-    const parsed = Date.parse(timestamp)
-    if (Number.isFinite(parsed)) return parsed
+    try {
+      return Temporal.Instant.from(timestamp).epochMilliseconds
+    } catch {
+      const parsed = Date.parse(timestamp)
+      if (Number.isFinite(parsed)) return parsed
+    }
   }
-  return 0
+  return null
 }
 
 function formatEventTimestamp(timestamp: GraphDomainEvent['timestamp']): string {
-  const date = new Date(getEventTimestampMs(timestamp))
-  if (Number.isNaN(date.getTime())) return 'Invalid timestamp'
-  const pad = (value: number) => value.toString().padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+  const timestampMs = getEventTimestampMs(timestamp)
+  const instant = getInstantFromEpochMs(timestampMs)
+  if (!instant) return 'Invalid timestamp'
+  const local = instant.toZonedDateTimeISO(getLocalTimeZoneId()).toPlainDateTime()
+  return local.toString({ smallestUnit: 'second' }).replace('T', ' ')
+}
+
+function getNumericTimestampMs(timestamp: unknown): number | null {
+  return typeof timestamp === 'number' && Number.isFinite(timestamp) ? timestamp : null
+}
+
+function toIsoTimestampOrNull(timestampMs: number | null): string | null {
+  return getInstantFromEpochMs(timestampMs)?.toString() ?? null
+}
+
+function formatTimestampForDisplay(timestampMs: number | null): string {
+  const instant = getInstantFromEpochMs(timestampMs)
+  if (!instant) return 'Invalid timestamp'
+  return instant.toZonedDateTimeISO(getLocalTimeZoneId()).toLocaleString()
+}
+
+function getNowIsoTimestamp(): string {
+  return Temporal.Now.instant().toString()
+}
+
+function getNowFileTimestamp(): string {
+  return getNowIsoTimestamp().replace(/[.:]/g, '-')
 }
 
 export function EventLogViewer({
@@ -98,7 +143,9 @@ export function EventLogViewer({
         timestampMs: getEventTimestampMs(event.timestamp),
       }))
       .sort((a, b) => {
-        if (a.timestampMs !== b.timestampMs) return b.timestampMs - a.timestampMs
+        const aSortTs = a.timestampMs ?? Number.NEGATIVE_INFINITY
+        const bSortTs = b.timestampMs ?? Number.NEGATIVE_INFINITY
+        if (aSortTs !== bSortTs) return bSortTs - aSortTs
         return b.sourceIndex - a.sourceIndex
       })
   }, [events])
@@ -114,6 +161,53 @@ export function EventLogViewer({
       default:
         return 'Runtime Event'
     }
+  }
+
+  const renderRuntimeErrorDetails = (entry: RuntimeErrorEntry) => {
+    const details = entry.details
+    if (!details) return null
+
+    const likelyCause = typeof details.likelyCause === 'string' ? details.likelyCause : null
+    const previousHeartbeatGapMs =
+      typeof details.previousHeartbeatGapMs === 'number' ? details.previousHeartbeatGapMs : null
+    const navigationType =
+      typeof details.navigationType === 'string' ? details.navigationType : null
+    const previousTrail = Array.isArray(details.previousTrail) ? details.previousTrail : null
+    const lastTrailEvent =
+      previousTrail && previousTrail.length > 0 ? previousTrail[previousTrail.length - 1] : null
+    const lastEventName =
+      lastTrailEvent && typeof lastTrailEvent === 'object' && 'event' in lastTrailEvent
+        ? String(lastTrailEvent.event)
+        : null
+
+    if (!likelyCause && previousHeartbeatGapMs === null && !navigationType && !lastEventName) {
+      return null
+    }
+
+    return (
+      <div className="runtime-error-context">
+        {likelyCause && (
+          <div>
+            <span>Likely cause:</span> {likelyCause}
+          </div>
+        )}
+        {previousHeartbeatGapMs !== null && (
+          <div>
+            <span>Last heartbeat gap:</span> {Math.round(previousHeartbeatGapMs / 1000)}s
+          </div>
+        )}
+        {lastEventName && (
+          <div>
+            <span>Last lifecycle event:</span> {lastEventName}
+          </div>
+        )}
+        {navigationType && (
+          <div>
+            <span>Navigation:</span> {navigationType}
+          </div>
+        )}
+      </div>
+    )
   }
 
   const copyToClipboard = React.useCallback(async (text: string) => {
@@ -146,10 +240,12 @@ export function EventLogViewer({
   }, [])
 
   const serializeRuntimeErrorEntry = React.useCallback((entry: RuntimeErrorEntry): string => {
+    const timestampMs = getNumericTimestampMs(entry.timestamp)
     return JSON.stringify(
       {
         ...entry,
-        isoTimestamp: new Date(entry.timestamp).toISOString(),
+        isoTimestamp: toIsoTimestampOrNull(timestampMs),
+        timestampValidity: timestampMs === null ? 'invalid' : 'valid',
       },
       null,
       2
@@ -159,12 +255,14 @@ export function EventLogViewer({
   const serializeEventEntry = React.useCallback(
     (entry: GraphDomainEvent, index: number): string => {
       const payload = formatEventPayload(entry)
+      const timestampMs = getEventTimestampMs(entry.timestamp)
       return JSON.stringify(
         {
           index,
           type: entry.type,
           timestamp: entry.timestamp,
-          isoTimestamp: new Date(entry.timestamp).toISOString(),
+          isoTimestamp: toIsoTimestampOrNull(timestampMs),
+          timestampValidity: timestampMs === null ? 'invalid' : 'valid',
           payload: parsePayloadJson(payload),
         },
         null,
@@ -204,11 +302,12 @@ export function EventLogViewer({
     if (runtimeErrors.length === 0 || typeof document === 'undefined') return
 
     const payload = {
-      exportedAt: new Date().toISOString(),
+      exportedAt: getNowIsoTimestamp(),
       count: runtimeErrors.length,
       entries: runtimeErrors.map((entry) => ({
         ...entry,
-        isoTimestamp: new Date(entry.timestamp).toISOString(),
+        isoTimestamp: toIsoTimestampOrNull(getNumericTimestampMs(entry.timestamp)),
+        timestampValidity: getNumericTimestampMs(entry.timestamp) === null ? 'invalid' : 'valid',
       })),
     }
 
@@ -216,7 +315,7 @@ export function EventLogViewer({
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url
-    anchor.download = `typograph-runtime-diagnostics-${new Date().toISOString().replace(/[.:]/g, '-')}.json`
+    anchor.download = `typograph-runtime-diagnostics-${getNowFileTimestamp()}.json`
     document.body.appendChild(anchor)
     anchor.click()
     anchor.remove()
@@ -227,7 +326,7 @@ export function EventLogViewer({
     if (sortedEvents.length === 0 || typeof document === 'undefined') return
 
     const payload = {
-      exportedAt: new Date().toISOString(),
+      exportedAt: getNowIsoTimestamp(),
       count: sortedEvents.length,
       cursor: effectiveCurrentIndex,
       entries: sortedEvents.map(({ event: entry, sourceIndex }, displayIndex) => ({
@@ -235,7 +334,8 @@ export function EventLogViewer({
         sourceIndex,
         type: entry.type,
         timestamp: entry.timestamp,
-        isoTimestamp: new Date(getEventTimestampMs(entry.timestamp)).toISOString(),
+        isoTimestamp: toIsoTimestampOrNull(getEventTimestampMs(entry.timestamp)),
+        timestampValidity: getEventTimestampMs(entry.timestamp) === null ? 'invalid' : 'valid',
         payload: parsePayloadJson(formatEventPayload(entry)),
       })),
     }
@@ -244,7 +344,7 @@ export function EventLogViewer({
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url
-    anchor.download = `typograph-event-log-${new Date().toISOString().replace(/[.:]/g, '-')}.json`
+    anchor.download = `typograph-event-log-${getNowFileTimestamp()}.json`
     document.body.appendChild(anchor)
     anchor.click()
     anchor.remove()
@@ -316,7 +416,7 @@ export function EventLogViewer({
                   <div className="runtime-error-meta">
                     <span className="runtime-error-kind">{formatRuntimeErrorKind(entry.kind)}</span>
                     <span className="runtime-error-time">
-                      {new Date(entry.timestamp).toLocaleString()}
+                      {formatTimestampForDisplay(getNumericTimestampMs(entry.timestamp))}
                     </span>
                   </div>
                   <div className="runtime-error-message">{entry.message}</div>
@@ -343,6 +443,7 @@ export function EventLogViewer({
                       {typeof entry.column === 'number' && `:${entry.column}`}
                     </div>
                   )}
+                  {renderRuntimeErrorDetails(entry)}
                   {entry.stack && <pre className="runtime-error-stack">{entry.stack}</pre>}
                 </div>
               ))}
@@ -624,6 +725,20 @@ export function EventLogViewer({
         }
 
         .runtime-error-source > span {
+          font-weight: 600;
+          color: var(--ink);
+        }
+
+        .runtime-error-context {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+          font-size: 11px;
+          color: var(--muted);
+          margin-bottom: 4px;
+        }
+
+        .runtime-error-context > div > span {
           font-weight: 600;
           color: var(--ink);
         }

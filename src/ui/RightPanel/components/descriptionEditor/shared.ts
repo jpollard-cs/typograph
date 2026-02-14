@@ -95,6 +95,47 @@ export function resolveAbsoluteLineFromFencedBlock(
   return Math.max(1, Math.min(lines.length, absoluteLine))
 }
 
+/**
+ * Replace the source lines that produced a rendered markdown code block with new code content.
+ * If the range includes fenced markdown delimiters (```/~~~), those are preserved and only the
+ * inner code content is replaced.
+ */
+export function replaceCodeBlockBySourceLines(
+  documentText: string,
+  sourceStartLine: number,
+  sourceEndLine: number,
+  formattedCode: string
+): string {
+  const normalizedDocument = documentText.replace(/\r\n/g, '\n')
+  const lines = normalizedDocument.split('\n')
+  if (lines.length === 0) return documentText
+
+  const startIndex = Math.max(0, Math.min(lines.length - 1, sourceStartLine - 1))
+  const endIndex = Math.max(startIndex, Math.min(lines.length - 1, sourceEndLine - 1))
+  const blockLines = lines.slice(startIndex, endIndex + 1)
+  const codeLines = formattedCode.replace(/\r\n/g, '\n').replace(/\n$/, '')
+  const replacementContent = codeLines.length > 0 ? codeLines.split('\n') : []
+
+  const firstFenceIndex = blockLines.findIndex((line) => /^\s*(```|~~~)/.test(line))
+  const reverseFenceIndex = [...blockLines]
+    .reverse()
+    .findIndex((line) => /^\s*(```|~~~)/.test(line))
+  const lastFenceIndex = reverseFenceIndex === -1 ? -1 : blockLines.length - 1 - reverseFenceIndex
+
+  const replacementBlock =
+    firstFenceIndex >= 0 && lastFenceIndex > firstFenceIndex
+      ? [
+          ...blockLines.slice(0, firstFenceIndex + 1),
+          ...replacementContent,
+          ...blockLines.slice(lastFenceIndex),
+        ]
+      : replacementContent
+
+  return [...lines.slice(0, startIndex), ...replacementBlock, ...lines.slice(endIndex + 1)].join(
+    '\n'
+  )
+}
+
 export const annotateMarkdownSourceLines = () => {
   const annotate = (node: MarkdownAstNode) => {
     const startLine = node.position?.start?.line

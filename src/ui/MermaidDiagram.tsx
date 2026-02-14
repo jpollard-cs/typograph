@@ -1,5 +1,14 @@
 import mermaid from 'mermaid'
-import { useState, useEffect, useRef, useId, memo, useCallback, useMemo } from 'react'
+import {
+  useState,
+  useEffect,
+  useRef,
+  useId,
+  memo,
+  useCallback,
+  useMemo,
+  useLayoutEffect,
+} from 'react'
 import { createPortal } from 'react-dom'
 
 import { buildMermaidErrorDiagnostic } from './utils/mermaidErrorDiagnostics'
@@ -880,7 +889,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
     setViewTransform(DEFAULT_TRANSFORM)
   }, [])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setIsZoomUnlocked(false)
     setIsEditingZoom(false)
     resetView()
@@ -1328,9 +1337,12 @@ export const MermaidDiagram = memo(function MermaidDiagram({
             onMouseDown={(event) => {
               event.preventDefault()
               event.stopPropagation()
+            }}
+            onClick={(event) => {
+              event.preventDefault()
+              event.stopPropagation()
               openFullscreen()
             }}
-            onClick={openFullscreen}
             aria-label="Open mermaid fullscreen preview"
             title="Open fullscreen preview"
           >
@@ -1340,6 +1352,10 @@ export const MermaidDiagram = memo(function MermaidDiagram({
         <button
           type="button"
           className={`mermaid-zoom-lock-btn ${isZoomUnlocked ? 'is-unlocked' : 'is-locked'}`}
+          onMouseDown={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+          }}
           onClick={handleZoomLockToggle}
           aria-label={
             isZoomUnlocked ? 'Lock mermaid zoom controls' : 'Unlock mermaid zoom controls'
@@ -1356,6 +1372,10 @@ export const MermaidDiagram = memo(function MermaidDiagram({
             <button
               type="button"
               className="mermaid-zoom-btn"
+              onMouseDown={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
+              }}
               onClick={() => {
                 if (isEditingZoom) cancelZoomEdit()
                 adjustScale(-ZOOM_STEP)
@@ -1374,6 +1394,10 @@ export const MermaidDiagram = memo(function MermaidDiagram({
                 title="Click to edit zoom percentage"
                 tabIndex={isEditingZoom ? -1 : 0}
                 aria-hidden={isEditingZoom}
+                onMouseDown={(event) => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                }}
                 onClick={() => setIsEditingZoom(true)}
               >
                 {`${Math.round(viewTransform.scale * 100)}%`}
@@ -1412,6 +1436,10 @@ export const MermaidDiagram = memo(function MermaidDiagram({
             <button
               type="button"
               className="mermaid-zoom-btn"
+              onMouseDown={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
+              }}
               onClick={() => {
                 if (isEditingZoom) cancelZoomEdit()
                 adjustScale(ZOOM_STEP)
