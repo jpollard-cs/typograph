@@ -101,8 +101,18 @@ function getNavigationDetails(): Pick<RuntimeErrorDetails, 'navigationType' | 'w
   return details
 }
 
-function inferAbortCause(previousSession: RuntimeSessionState): string {
+type AbortCauseContext = {
+  previousHeartbeatGapMs: number
+  navigationType?: string
+  wasDiscarded?: boolean
+}
+
+function inferAbortCause(previousSession: RuntimeSessionState, context: AbortCauseContext): string {
   const lastEvent = previousSession.trail.at(-1)?.event
+
+  if (context.wasDiscarded) {
+    return 'tab-discarded-by-browser'
+  }
 
   if (lastEvent === 'beforeunload' || lastEvent === 'pagehide') {
     return 'unexpected-close-during-navigation'
@@ -110,9 +120,22 @@ function inferAbortCause(previousSession: RuntimeSessionState): string {
   if (lastEvent === 'visibility:hidden' || lastEvent === 'freeze') {
     return 'likely-background-kill-or-crash'
   }
+  if (
+    lastEvent === 'visibility:visible' ||
+    lastEvent === 'resume' ||
+    lastEvent === 'pageshow' ||
+    lastEvent === 'session-start'
+  ) {
+    return 'foreground-crash-or-force-close'
+  }
   if (lastEvent === 'offline') {
     return 'terminated-while-offline'
   }
+
+  if (context.navigationType === 'reload' && context.previousHeartbeatGapMs < HEARTBEAT_MS * 2) {
+    return 'foreground-crash-or-force-close'
+  }
+
   return 'unknown'
 }
 
@@ -250,6 +273,11 @@ export function installRuntimeErrorInstrumentation(): () => void {
     currentTime - previousSession.lastHeartbeat <= ABANDONED_SESSION_WINDOW_MS
   ) {
     const previousHeartbeatGapMs = Math.max(0, currentTime - previousSession.lastHeartbeat)
+    const likelyCause = inferAbortCause(previousSession, {
+      previousHeartbeatGapMs,
+      navigationType: navigationDetails.navigationType,
+      wasDiscarded: navigationDetails.wasDiscarded,
+    })
     appendRuntimeErrorLogEntry({
       kind: 'session-abort',
       message: toSessionAbortMessage(previousSession, currentTime),
@@ -261,7 +289,7 @@ export function installRuntimeErrorInstrumentation(): () => void {
         previousStartedAt: previousSession.startedAt,
         previousLastHeartbeat: previousSession.lastHeartbeat,
         previousHeartbeatGapMs,
-        likelyCause: inferAbortCause(previousSession),
+        likelyCause,
         previousTrail: previousSession.trail,
       },
     })

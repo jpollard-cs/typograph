@@ -163,11 +163,49 @@ export function EventLogViewer({
     }
   }
 
+  const getAbortCausePresentation = (
+    likelyCause: string,
+    userAgent?: string
+  ): { label: string; hint?: string } => {
+    const isMobileUserAgent =
+      typeof userAgent === 'string' && /mobile|iphone|android/i.test(userAgent)
+
+    switch (likelyCause) {
+      case 'tab-discarded-by-browser':
+        return {
+          label: 'Browser discarded the tab under memory pressure.',
+          hint: 'Reopen the tab and export diagnostics if this repeats frequently.',
+        }
+      case 'unexpected-close-during-navigation':
+        return { label: 'Session ended during navigation or browser close.' }
+      case 'likely-background-kill-or-crash':
+        return {
+          label: 'App was backgrounded and likely terminated by the OS/browser.',
+          hint: isMobileUserAgent
+            ? 'On mobile, this usually means the browser tab was evicted while in the background.'
+            : undefined,
+        }
+      case 'foreground-crash-or-force-close':
+        return {
+          label: 'App terminated while visible (likely crash, force close, or tab kill).',
+          hint: isMobileUserAgent
+            ? 'On iOS/Android, this can happen when the browser kills an active tab under pressure.'
+            : undefined,
+        }
+      case 'terminated-while-offline':
+        return { label: 'Session ended while the device was offline.' }
+      default:
+        return { label: likelyCause }
+    }
+  }
+
   const renderRuntimeErrorDetails = (entry: RuntimeErrorEntry) => {
     const details = entry.details
     if (!details) return null
 
     const likelyCause = typeof details.likelyCause === 'string' ? details.likelyCause : null
+    const likelyCausePresentation =
+      likelyCause !== null ? getAbortCausePresentation(likelyCause, entry.userAgent) : null
     const previousHeartbeatGapMs =
       typeof details.previousHeartbeatGapMs === 'number' ? details.previousHeartbeatGapMs : null
     const navigationType =
@@ -186,10 +224,13 @@ export function EventLogViewer({
 
     return (
       <div className="runtime-error-context">
-        {likelyCause && (
+        {likelyCausePresentation && (
           <div>
-            <span>Likely cause:</span> {likelyCause}
+            <span>Likely cause:</span> {likelyCausePresentation.label}
           </div>
+        )}
+        {likelyCausePresentation?.hint && (
+          <div className="runtime-error-hint">{likelyCausePresentation.hint}</div>
         )}
         {previousHeartbeatGapMs !== null && (
           <div>
@@ -741,6 +782,11 @@ export function EventLogViewer({
         .runtime-error-context > div > span {
           font-weight: 600;
           color: var(--ink);
+        }
+
+        .runtime-error-hint {
+          color: var(--muted);
+          font-style: italic;
         }
 
         .runtime-error-stack {
