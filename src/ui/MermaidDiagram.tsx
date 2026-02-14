@@ -1352,6 +1352,10 @@ export const MermaidDiagram = memo(function MermaidDiagram({
         <button
           type="button"
           className={`mermaid-zoom-lock-btn ${isZoomUnlocked ? 'is-unlocked' : 'is-locked'}`}
+          onMouseDown={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+          }}
           onClick={handleZoomLockToggle}
           aria-label={
             isZoomUnlocked ? 'Lock mermaid zoom controls' : 'Unlock mermaid zoom controls'
@@ -1368,6 +1372,10 @@ export const MermaidDiagram = memo(function MermaidDiagram({
             <button
               type="button"
               className="mermaid-zoom-btn"
+              onMouseDown={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
+              }}
               onClick={() => {
                 if (isEditingZoom) cancelZoomEdit()
                 adjustScale(-ZOOM_STEP)
@@ -1386,6 +1394,10 @@ export const MermaidDiagram = memo(function MermaidDiagram({
                 title="Click to edit zoom percentage"
                 tabIndex={isEditingZoom ? -1 : 0}
                 aria-hidden={isEditingZoom}
+                onMouseDown={(event) => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                }}
                 onClick={() => setIsEditingZoom(true)}
               >
                 {`${Math.round(viewTransform.scale * 100)}%`}
@@ -1424,6 +1436,10 @@ export const MermaidDiagram = memo(function MermaidDiagram({
             <button
               type="button"
               className="mermaid-zoom-btn"
+              onMouseDown={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
+              }}
               onClick={() => {
                 if (isEditingZoom) cancelZoomEdit()
                 adjustScale(ZOOM_STEP)
