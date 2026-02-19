@@ -250,7 +250,9 @@ A --> C`}
     fireEvent.click(screen.getByLabelText('Open mermaid fullscreen preview'))
 
     await waitFor(() => {
-      expect(screen.getByRole('dialog', { name: 'Mermaid fullscreen preview' })).toBeInTheDocument()
+      const dialog = screen.getByRole('dialog', { name: 'Mermaid fullscreen preview' })
+      expect(dialog).toBeInTheDocument()
+      expect(dialog.querySelector('.modal-content.maximized')).not.toBeNull()
     })
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))

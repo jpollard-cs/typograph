@@ -126,8 +126,12 @@ export function Shell() {
     addNode,
     addEdge,
     removeEdge,
+    relabelEdge,
+    restyleEdge,
     updateEdge,
-    // moveNode: domainMoveNode, // Unused
+    moveNode,
+    reparentNode,
+    setNodeData,
     removeNode,
     removeNodes,
     // save: domainSave, // Unused
@@ -135,7 +139,6 @@ export function Shell() {
     redo,
     jumpTo,
     updateNode,
-    batchUpdateNodes,
     createGroupWithChildren,
     updateTitle,
     updateConfiguration,
@@ -377,7 +380,7 @@ export function Shell() {
     addNode,
     removeNode,
     removeNodes,
-    updateNode,
+    reparentNode,
     addEdge,
     rfNodes,
   })
@@ -563,7 +566,7 @@ export function Shell() {
   const { handleLayout } = useLayoutHandlers({
     doc,
     applyLayout,
-    updateNode,
+    setNodeData,
     visibleNodeIds: visibleNodesData.nodeIds,
   })
 
@@ -663,8 +666,8 @@ export function Shell() {
     handleCancelGroupMode,
   } = useGroupModeHandlers({
     addNode,
-    updateNode,
-    batchUpdateNodes,
+    reparentNode,
+    setNodeData,
     createGroupWithChildren,
     getRFNodes: () => rfNodes,
     onGroupCreated: () => {
@@ -712,15 +715,14 @@ export function Shell() {
   }, [rfNodes, addEdge])
 
   // Auto-Resize Hook - handles resize during drag events
-  const {
-    resizeGroup,
-    onNodeDrag: onAutoResizeDrag,
-    onNodeDragStop: onAutoResizeDragStop,
-  } = useGroupAutoResize({
-    updateNode,
-    getRFNodes: () => rfNodes,
-    nodes: rfNodes,
-  })
+  const { onNodeDrag: onAutoResizeDrag, onNodeDragStop: onAutoResizeDragStop } = useGroupAutoResize(
+    {
+      moveNode,
+      setNodeData,
+      getRFNodes: () => rfNodes,
+      nodes: rfNodes,
+    }
+  )
 
   // Drag-to-Group Hooks
   const {
@@ -730,9 +732,10 @@ export function Shell() {
     onNodeDrag: onDragGroupingDrag,
     onNodeDragStop: onDragGroupingStop,
   } = useDragGrouping({
-    updateNode,
+    moveNode,
+    reparentNode,
+    setNodeData,
     getRFNodes: () => rfNodes,
-    resizeGroup, // Pass resizeGroup to trigger resize after reparenting
   })
 
   // Combined onNodeDrag handler
@@ -754,14 +757,14 @@ export function Shell() {
       // If not reparented/detached, we must save the new position manually
       // strictly for the node that was dragged.
       if (!wasReparented) {
-        updateNode(node.id, { position: node.position })
+        moveNode(node.id, node.position.x, node.position.y)
       }
 
       if (!wasReparented && onAutoResizeDragStop) {
         onAutoResizeDragStop(event, node, nodes)
       }
     },
-    [onDragGroupingStop, onAutoResizeDragStop, updateNode]
+    [onDragGroupingStop, onAutoResizeDragStop, moveNode]
   )
 
   // Keyboard shortcuts for undo/redo
@@ -847,8 +850,9 @@ export function Shell() {
     version,
     setRFNodes,
     setRFEdges,
-    updateNode,
-    updateEdge,
+    setNodeData,
+    relabelEdge,
+    restyleEdge,
     removeEdge,
     onOpenDetails,
     addNeighborWrapper,

@@ -3,7 +3,6 @@ import { useState, useCallback, useRef, useEffect } from 'react'
 
 import { calculateGroupBoundsAbsolute } from '../../core/calculateGroupBounds'
 import { cryptoRandomId } from '../../core/history'
-import { NodeUpdatePatch } from '../hooks/useGroupAutoResize'
 
 /**
  * Input parameters for adding a new node
@@ -17,15 +16,10 @@ interface AddNodeInput {
   data: Record<string, unknown>
 }
 
-interface BatchNodeUpdate {
-  nodeId: string
-  patch: NodeUpdatePatch
-}
-
 export interface UseGroupModeHandlersOptions {
   addNode: (node: AddNodeInput) => void
-  updateNode: (id: string, patch: NodeUpdatePatch) => void
-  batchUpdateNodes?: (updates: BatchNodeUpdate[]) => void
+  reparentNode: (id: string, parentId: string | null, position: { x: number; y: number }) => void
+  setNodeData: (id: string, data: Record<string, unknown>) => void
   createGroupWithChildren?: (
     groupProps: {
       id: string
@@ -60,8 +54,8 @@ export interface UseGroupModeHandlersReturn {
  */
 export function useGroupModeHandlers({
   addNode,
-  updateNode,
-  batchUpdateNodes,
+  reparentNode,
+  setNodeData,
   createGroupWithChildren,
   getRFNodes,
   onGroupCreated,
@@ -263,28 +257,10 @@ export function useGroupModeHandlers({
       addNode(groupNode)
 
       setTimeout(() => {
-        const updates: BatchNodeUpdate[] = [
-          {
-            nodeId: groupId,
-            patch: { data: { width: groupWidth, height: groupHeight } },
-          },
-        ]
-
+        setNodeData(groupId, { width: groupWidth, height: groupHeight })
         childUpdates.forEach((child) => {
-          updates.push({
-            nodeId: child.nodeId,
-            patch: {
-              parentId: groupId,
-              position: child.position,
-            },
-          })
+          reparentNode(child.nodeId, groupId, child.position)
         })
-
-        if (batchUpdateNodes) {
-          batchUpdateNodes(updates)
-        } else {
-          updates.forEach((u) => updateNode(u.nodeId, u.patch))
-        }
 
         if (onGroupCreated) {
           onGroupCreated()
@@ -295,14 +271,7 @@ export function useGroupModeHandlers({
     // Exit group mode
     setGroupMode(false)
     setGroupModeNodes(new Set())
-  }, [
-    groupModeNodes,
-    addNode,
-    updateNode,
-    batchUpdateNodes,
-    createGroupWithChildren,
-    onGroupCreated,
-  ])
+  }, [groupModeNodes, addNode, reparentNode, setNodeData, createGroupWithChildren, onGroupCreated])
 
   const handleCancelGroupMode = useCallback(() => {
     setGroupMode(false)

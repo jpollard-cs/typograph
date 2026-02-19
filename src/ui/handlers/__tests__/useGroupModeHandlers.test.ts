@@ -6,11 +6,20 @@ import { useGroupModeHandlers } from '../useGroupModeHandlers'
 describe('useGroupModeHandlers', () => {
   let mockAddNode: Mock
   let mockUpdateNode: Mock
+  let mockReparentNode: Mock
+  let mockSetNodeData: Mock
   let mockGetRFNodes: Mock
 
   beforeEach(() => {
     mockAddNode = vi.fn()
     mockUpdateNode = vi.fn()
+    mockReparentNode = vi.fn(
+      (id: string, parentId: string | null, position: { x: number; y: number }) =>
+        mockUpdateNode(id, { parentId, position })
+    )
+    mockSetNodeData = vi.fn((id: string, data: Record<string, unknown>) =>
+      mockUpdateNode(id, { data })
+    )
     mockGetRFNodes = vi.fn()
   })
 
@@ -20,7 +29,8 @@ describe('useGroupModeHandlers', () => {
     const { result } = renderHook(() =>
       useGroupModeHandlers({
         addNode: mockAddNode,
-        updateNode: mockUpdateNode,
+        reparentNode: mockReparentNode,
+        setNodeData: mockSetNodeData,
         getRFNodes: mockGetRFNodes,
       })
     )
@@ -35,7 +45,8 @@ describe('useGroupModeHandlers', () => {
     const { result } = renderHook(() =>
       useGroupModeHandlers({
         addNode: mockAddNode,
-        updateNode: mockUpdateNode,
+        reparentNode: mockReparentNode,
+        setNodeData: mockSetNodeData,
         getRFNodes: mockGetRFNodes,
       })
     )
@@ -60,7 +71,8 @@ describe('useGroupModeHandlers', () => {
     const { result } = renderHook(() =>
       useGroupModeHandlers({
         addNode: mockAddNode,
-        updateNode: mockUpdateNode,
+        reparentNode: mockReparentNode,
+        setNodeData: mockSetNodeData,
         getRFNodes: mockGetRFNodes,
       })
     )
@@ -100,7 +112,8 @@ describe('useGroupModeHandlers', () => {
     const { result } = renderHook(() =>
       useGroupModeHandlers({
         addNode: mockAddNode,
-        updateNode: mockUpdateNode,
+        reparentNode: mockReparentNode,
+        setNodeData: mockSetNodeData,
         getRFNodes: mockGetRFNodes,
       })
     )
@@ -120,7 +133,8 @@ describe('useGroupModeHandlers', () => {
     const { result } = renderHook(() =>
       useGroupModeHandlers({
         addNode: mockAddNode,
-        updateNode: mockUpdateNode,
+        reparentNode: mockReparentNode,
+        setNodeData: mockSetNodeData,
         getRFNodes: mockGetRFNodes,
       })
     )
@@ -152,7 +166,8 @@ describe('useGroupModeHandlers', () => {
       const { result } = renderHook(() =>
         useGroupModeHandlers({
           addNode: mockAddNode,
-          updateNode: mockUpdateNode,
+          reparentNode: mockReparentNode,
+          setNodeData: mockSetNodeData,
           getRFNodes: mockGetRFNodes,
         })
       )
@@ -211,7 +226,8 @@ describe('useGroupModeHandlers', () => {
       const { result } = renderHook(() =>
         useGroupModeHandlers({
           addNode: mockAddNode,
-          updateNode: mockUpdateNode,
+          reparentNode: mockReparentNode,
+          setNodeData: mockSetNodeData,
           getRFNodes: mockGetRFNodes,
         })
       )
@@ -251,7 +267,8 @@ describe('useGroupModeHandlers', () => {
       const { result } = renderHook(() =>
         useGroupModeHandlers({
           addNode: mockAddNode,
-          updateNode: mockUpdateNode,
+          reparentNode: mockReparentNode,
+          setNodeData: mockSetNodeData,
           getRFNodes: mockGetRFNodes,
         })
       )
@@ -292,7 +309,8 @@ describe('useGroupModeHandlers', () => {
       const { result } = renderHook(() =>
         useGroupModeHandlers({
           addNode: mockAddNode,
-          updateNode: mockUpdateNode,
+          reparentNode: mockReparentNode,
+          setNodeData: mockSetNodeData,
           getRFNodes: mockGetRFNodes,
         })
       )
@@ -341,7 +359,8 @@ describe('useGroupModeHandlers', () => {
     const { result } = renderHook(() =>
       useGroupModeHandlers({
         addNode: mockAddNode,
-        updateNode: mockUpdateNode,
+        reparentNode: mockReparentNode,
+        setNodeData: mockSetNodeData,
         getRFNodes: mockGetRFNodes,
       })
     )
@@ -384,7 +403,8 @@ describe('useGroupModeHandlers', () => {
     const { result } = renderHook(() =>
       useGroupModeHandlers({
         addNode: mockAddNode,
-        updateNode: mockUpdateNode,
+        reparentNode: mockReparentNode,
+        setNodeData: mockSetNodeData,
         getRFNodes: mockGetRFNodes,
       })
     )
@@ -418,7 +438,8 @@ describe('useGroupModeHandlers', () => {
     const { result } = renderHook(() =>
       useGroupModeHandlers({
         addNode: mockAddNode,
-        updateNode: mockUpdateNode,
+        reparentNode: mockReparentNode,
+        setNodeData: mockSetNodeData,
         getRFNodes: mockGetRFNodes,
       })
     )
@@ -449,7 +470,8 @@ describe('useGroupModeHandlers', () => {
     const { result } = renderHook(() =>
       useGroupModeHandlers({
         addNode: mockAddNode,
-        updateNode: mockUpdateNode,
+        reparentNode: mockReparentNode,
+        setNodeData: mockSetNodeData,
         getRFNodes: mockGetRFNodes,
       })
     )
@@ -483,7 +505,8 @@ describe('useGroupModeHandlers', () => {
     const { result } = renderHook(() =>
       useGroupModeHandlers({
         addNode: mockAddNode,
-        updateNode: mockUpdateNode,
+        reparentNode: mockReparentNode,
+        setNodeData: mockSetNodeData,
         getRFNodes: mockGetRFNodes,
       })
     )

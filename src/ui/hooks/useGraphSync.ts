@@ -15,8 +15,9 @@ interface UseGraphSyncProps {
   version: number
   setRFNodes: React.Dispatch<React.SetStateAction<AppNode[]>>
   setRFEdges: React.Dispatch<React.SetStateAction<AppEdge[]>>
-  updateNode: (id: string, updates: Partial<Omit<DomainNode, 'data'>> & { data?: unknown }) => void
-  updateEdge: (id: string, updates: Partial<DomainEdge>) => void
+  setNodeData: (id: string, data: Record<string, unknown>) => void
+  relabelEdge: (id: string, label: string) => void
+  restyleEdge: (id: string, style: NonNullable<DomainEdge['style']>) => void
   removeEdge: (id: string) => void
   // Interaction states for node styling
   activeNodeDetails?: DomainNode | null
@@ -45,8 +46,9 @@ export function useGraphSync({
   version,
   setRFNodes,
   setRFEdges,
-  updateNode,
-  updateEdge,
+  setNodeData,
+  relabelEdge,
+  restyleEdge,
   removeEdge,
   onOpenDetails,
   addNeighborWrapper,
@@ -294,7 +296,7 @@ export function useGraphSync({
           linkMode,
           isLinkModeFirstNode: linkMode && linkModeFirstNode === n.id.toString(),
           onResize: (width: number, height: number) => {
-            updateNode(n.id.toString(), { data: { width, height } })
+            setNodeData(n.id.toString(), { width, height })
           },
           // Phase 2: Group Mode Visual Feedback
           isGroupSelected: groupMode && groupModeNodes.has(n.id.toString()),
@@ -332,7 +334,7 @@ export function useGraphSync({
       handleLinkModeTap,
       linkMode,
       linkModeFirstNode,
-      updateNode,
+      setNodeData,
       groupMode,
       groupModeNodes,
       dragTargetGroupId,
@@ -386,15 +388,15 @@ export function useGraphSync({
         },
         data: {
           onDelete: removeEdge,
-          onLabelChange: (id: string, label: string) => updateEdge(id, { label }),
+          onLabelChange: (id: string, label: string) => relabelEdge(id, label),
           onStyleChange: (id: string, style: Record<string, unknown>) =>
-            updateEdge(id, { style: style as DomainEdge['style'] }),
+            restyleEdge(id, style as NonNullable<DomainEdge['style']>),
           pathType: e.style?.type || 'default',
           arrowDirection,
         },
       }
     },
-    [removeEdge, updateEdge]
+    [removeEdge, relabelEdge, restyleEdge]
   )
 
   const stringArrayEqual = (a: unknown, b: unknown): boolean => {

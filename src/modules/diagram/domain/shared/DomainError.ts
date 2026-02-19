@@ -33,6 +33,7 @@ export type NotFoundError =
 export type ConflictError =
   | { type: 'conflict/node-already-exists'; nodeId: string }
   | { type: 'conflict/edge-already-exists'; edgeId: string }
+  | { type: 'conflict/stale-base-version'; expected: number; actual: number }
   | { type: 'conflict/duplicate-label'; label: string }
 
 /**
@@ -124,6 +125,12 @@ export const DomainErrors = {
   edgeAlreadyExists: (edgeId: string): DomainError => ({
     type: 'conflict/edge-already-exists',
     edgeId,
+  }),
+
+  staleBaseVersion: (expected: number, actual: number): DomainError => ({
+    type: 'conflict/stale-base-version',
+    expected,
+    actual,
   }),
 
   // Invariants

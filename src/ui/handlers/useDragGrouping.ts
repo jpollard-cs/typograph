@@ -2,16 +2,16 @@ import { Node, useReactFlow } from '@xyflow/react'
 import React, { useState, useCallback } from 'react'
 
 import { wouldCreateContainmentCycle } from '../../core/dagUtils'
-import { NodeUpdatePatch } from '../hooks/useGroupAutoResize'
 
 import type { Node as DomainNode } from '../../modules/diagram/domain/models/Node'
 
 const HEADER_HEIGHT = 40
 
 export interface UseDragGroupingOptions {
-  updateNode: (id: string, patch: NodeUpdatePatch) => void
+  moveNode: (id: string, x: number, y: number) => void
+  reparentNode: (id: string, parentId: string | null, position: { x: number; y: number }) => void
+  setNodeData: (id: string, data: Record<string, unknown>) => void
   getRFNodes: () => Node[]
-  resizeGroup?: (groupId: string) => void // Callback to trigger resize after reparenting
 }
 
 export interface UseDragGroupingReturn {
@@ -23,7 +23,9 @@ export interface UseDragGroupingReturn {
 }
 
 export function useDragGrouping({
-  updateNode,
+  moveNode,
+  reparentNode,
+  setNodeData,
   getRFNodes,
 }: UseDragGroupingOptions): UseDragGroupingReturn {
   const [dragTargetGroupId, setDragTargetGroupId] = useState<string | null>(null)
@@ -278,9 +280,7 @@ export function useDragGrouping({
 
       // Signal escape state (for leader) - Visual Feedback only
       if (primaryNode && isEscapingAny !== primaryNode.data?.isEscaping) {
-        updateNode(primaryNode.id, {
-          data: { ...primaryNode.data, isEscaping: isEscapingAny },
-        })
+        setNodeData(primaryNode.id, { ...primaryNode.data, isEscaping: isEscapingAny })
       }
 
       setDragTargetGroupId(bestTarget)
@@ -293,7 +293,7 @@ export function useDragGrouping({
       getIntersectingNodes,
       setDragTargetGroupId,
       setDragLeavingGroupId,
-      updateNode,
+      setNodeData,
       getAbsolutePosition,
     ]
   )
@@ -343,13 +343,10 @@ export function useDragGrouping({
             const relX = nodeAbsPos.x - groupAbs.x
             const relY = nodeAbsPos.y - groupAbs.y
 
-            updateNode(node.id, {
-              parentId: targetId,
-              position: { x: relX, y: relY },
-              data: {
-                ...(node.data || {}),
-                nestingDepth: ((group.data?.nestingDepth as number) || 0) + 1,
-              },
+            reparentNode(node.id, targetId, { x: relX, y: relY })
+            setNodeData(node.id, {
+              ...(node.data || {}),
+              nestingDepth: ((group.data?.nestingDepth as number) || 0) + 1,
             })
             handledAny = true
           }
@@ -402,25 +399,22 @@ export function useDragGrouping({
           }
 
           if (shouldLeave) {
-            updateNode(node.id, {
-              parentId: null,
-              position: nodeAbsPos, // Absolute
-              data: { ...(node.data || {}), nestingDepth: 0 },
-            })
+            reparentNode(node.id, null, nodeAbsPos)
+            setNodeData(node.id, { ...(node.data || {}), nestingDepth: 0 })
             handledAny = true
           } else {
             // STAYING: Update position relative to current parent
-            updateNode(node.id, { position: node.position })
+            moveNode(node.id, node.position.x, node.position.y)
             handledAny = true
           }
         } else {
           // ORPHAN MOVING: Update absolute position
-          updateNode(node.id, { position: node.position })
+          moveNode(node.id, node.position.x, node.position.y)
           handledAny = true
         }
 
         if (node.data?.isEscaping) {
-          updateNode(node.id, { data: { ...node.data, isEscaping: false } })
+          setNodeData(node.id, { ...node.data, isEscaping: false })
         }
       })
 
@@ -430,7 +424,7 @@ export function useDragGrouping({
 
       return handledAny
     },
-    [getRFNodes, updateNode, getIntersectingNodes, getAbsolutePosition]
+    [getRFNodes, moveNode, reparentNode, setNodeData, getIntersectingNodes, getAbsolutePosition]
   )
 
   return {

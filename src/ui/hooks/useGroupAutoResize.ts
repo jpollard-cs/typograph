@@ -4,17 +4,16 @@ import React, { useCallback } from 'react'
 import { Bounds, calculateNormalizationShift } from '../utils/groupContainmentUtils'
 
 /**
- * Patch object for updating a node via updateNode
+ * Intent set applied by group auto-resize.
  */
 export interface NodeUpdatePatch {
   position?: { x: number; y: number }
   data?: Record<string, unknown>
-  parentId?: string | null
-  label?: string
 }
 
 export interface UseGroupAutoResizeOptions {
-  updateNode: (id: string, patch: NodeUpdatePatch) => void
+  moveNode: (id: string, x: number, y: number) => void
+  setNodeData: (id: string, data: Record<string, unknown>) => void
   getRFNodes: () => Node[]
   nodes: Node[]
 }
@@ -57,7 +56,12 @@ function nodeToBounds(node: Node): Bounds {
   }
 }
 
-export function useGroupAutoResize({ updateNode, getRFNodes, nodes }: UseGroupAutoResizeOptions) {
+export function useGroupAutoResize({
+  moveNode,
+  setNodeData,
+  getRFNodes,
+  nodes,
+}: UseGroupAutoResizeOptions) {
   const { isNodeIntersecting: _isNodeIntersecting } = useReactFlow()
 
   /**
@@ -104,9 +108,7 @@ export function useGroupAutoResize({ updateNode, getRFNodes, nodes }: UseGroupAu
       // If no children, shrink to minimum if allowed
       if (children.length === 0) {
         if (allowShrink && (groupWidth !== MIN_WIDTH || groupHeight !== MIN_HEIGHT)) {
-          updateNode(parentNodeId, {
-            data: { ...parent.data, width: MIN_WIDTH, height: MIN_HEIGHT },
-          })
+          setNodeData(parentNodeId, { ...parent.data, width: MIN_WIDTH, height: MIN_HEIGHT })
         }
         return
       }
@@ -253,7 +255,13 @@ export function useGroupAutoResize({ updateNode, getRFNodes, nodes }: UseGroupAu
 
       // Apply all updates
       Object.keys(updates).forEach((id) => {
-        updateNode(id, updates[id])
+        const next = updates[id]
+        if (next.position) {
+          moveNode(id, next.position.x, next.position.y)
+        }
+        if (next.data) {
+          setNodeData(id, next.data)
+        }
       })
 
       // Update the map with new parent dimensions for recursive check
@@ -275,7 +283,7 @@ export function useGroupAutoResize({ updateNode, getRFNodes, nodes }: UseGroupAu
         checkGroupResize(parent.parentId, allNodesMap, options)
       }
     },
-    [updateNode]
+    [moveNode, setNodeData]
   )
 
   /**

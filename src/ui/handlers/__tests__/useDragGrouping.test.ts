@@ -15,11 +15,15 @@ vi.mock('@xyflow/react', () => ({
 }))
 
 describe('useDragGrouping', () => {
-  let mockUpdateNode: Mock
+  let mockMoveNode: Mock
+  let mockReparentNode: Mock
+  let mockSetNodeData: Mock
   let mockGetRFNodes: Mock
 
   beforeEach(() => {
-    mockUpdateNode = vi.fn()
+    mockMoveNode = vi.fn()
+    mockReparentNode = vi.fn()
+    mockSetNodeData = vi.fn()
     mockGetRFNodes = vi.fn()
     mockGetIntersectingNodes.mockReset()
     mockIsNodeIntersecting.mockReset()
@@ -28,7 +32,9 @@ describe('useDragGrouping', () => {
   it('should initialize with no drag target', () => {
     const { result } = renderHook(() =>
       useDragGrouping({
-        updateNode: mockUpdateNode,
+        moveNode: mockMoveNode,
+        reparentNode: mockReparentNode,
+        setNodeData: mockSetNodeData,
         getRFNodes: mockGetRFNodes,
       })
     )
@@ -40,7 +46,9 @@ describe('useDragGrouping', () => {
   it('should detect reparenting target using getIntersectingNodes', () => {
     const { result } = renderHook(() =>
       useDragGrouping({
-        updateNode: mockUpdateNode,
+        moveNode: mockMoveNode,
+        reparentNode: mockReparentNode,
+        setNodeData: mockSetNodeData,
         getRFNodes: mockGetRFNodes,
       })
     )

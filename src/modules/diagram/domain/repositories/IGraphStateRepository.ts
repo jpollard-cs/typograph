@@ -36,6 +36,11 @@ export interface GraphMetadata {
   configuration?: Record<string, unknown>
 }
 
+export interface SemanticLedgerSnapshot {
+  metadata: GraphMetadata
+  events: GraphDomainEvent[]
+}
+
 // ============================================================================
 // Change Notification Types
 // ============================================================================
@@ -222,6 +227,16 @@ export interface IGraphStateRepository {
    * Import state from binary
    */
   importBinary(data: Uint8Array): void
+
+  /**
+   * Export semantic ledger (canonical events + metadata)
+   */
+  exportSemanticLedgerJSON(): SemanticLedgerSnapshot
+
+  /**
+   * Import semantic ledger (canonical events + metadata)
+   */
+  importSemanticLedgerJSON(data: SemanticLedgerSnapshot): void
 }
 
 // ============================================================================

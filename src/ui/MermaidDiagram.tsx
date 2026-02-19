@@ -56,6 +56,7 @@ const MIN_ZOOM = 0.2
 const MAX_ZOOM = 8
 const ZOOM_STEP = 0.25
 const VIEWPORT_HORIZONTAL_PADDING = 28
+const MERMAID_FULLSCREEN_BODY_ATTR = 'data-mermaid-fullscreen-open'
 
 let elkLayoutReady: boolean | null = null
 let elkLayoutPromise: Promise<boolean> | null = null
@@ -939,6 +940,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
+        event.stopPropagation()
         closeFullscreen()
       }
     }
@@ -948,10 +950,13 @@ export const MermaidDiagram = memo(function MermaidDiagram({
 
   useEffect(() => {
     if (!isFullscreenOpen || typeof document === 'undefined') return
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    const body = document.body
+    const previousOverflow = body.style.overflow
+    body.style.overflow = 'hidden'
+    body.setAttribute(MERMAID_FULLSCREEN_BODY_ATTR, 'true')
     return () => {
-      document.body.style.overflow = previousOverflow
+      body.style.overflow = previousOverflow
+      body.removeAttribute(MERMAID_FULLSCREEN_BODY_ATTR)
     }
   }, [isFullscreenOpen])
 
@@ -1494,7 +1499,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="mermaid-fullscreen-overlay"
+            className="modal-overlay mermaid-fullscreen-overlay"
             role="dialog"
             aria-modal="true"
             aria-label="Mermaid fullscreen preview"
@@ -1504,10 +1509,13 @@ export const MermaidDiagram = memo(function MermaidDiagram({
               }
             }}
           >
-            <div className="mermaid-fullscreen-modal">
-              <div className="mermaid-fullscreen-header">
+            <div
+              className="modal-content maximized mermaid-fullscreen-modal"
+              onMouseDown={(event) => event.stopPropagation()}
+            >
+              <div className="modal-header mermaid-fullscreen-header">
                 <div className="mermaid-fullscreen-title-wrap">
-                  <strong className="mermaid-fullscreen-title">Mermaid Preview</strong>
+                  <h2 className="mermaid-fullscreen-title">Mermaid Preview</h2>
                   <span className="mermaid-fullscreen-subtitle">
                     Snapshot is frozen while this view is open.
                   </span>
@@ -1527,12 +1535,13 @@ export const MermaidDiagram = memo(function MermaidDiagram({
                     className="mermaid-fullscreen-action-btn"
                     onClick={closeFullscreen}
                     title="Close fullscreen preview"
+                    aria-label="Close"
                   >
                     Close
                   </button>
                 </div>
               </div>
-              <div className="mermaid-fullscreen-body">
+              <div className="modal-body mermaid-fullscreen-body">
                 <MermaidDiagram
                   code={fullscreenSnapshot.code}
                   theme={fullscreenSnapshot.theme}

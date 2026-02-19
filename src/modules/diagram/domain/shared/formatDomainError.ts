@@ -36,6 +36,8 @@ export function formatDomainError(error: DomainError): string {
       return `Node already exists: ${error.nodeId}`
     case 'conflict/edge-already-exists':
       return `Edge already exists: ${error.edgeId}`
+    case 'conflict/stale-base-version':
+      return `Command is stale (expected version ${error.expected}, current version ${error.actual})`
     case 'conflict/duplicate-label':
       return `Duplicate label: ${error.label}`
 

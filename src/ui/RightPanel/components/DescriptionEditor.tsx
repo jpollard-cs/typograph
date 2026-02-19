@@ -92,6 +92,7 @@ export function DescriptionEditor({
   const syncModeRef = useRef<PreviewSyncMode>('scroll')
   const lastSyncIntentAtRef = useRef(0)
   const syncAnimationFrameRef = useRef<number | null>(null)
+  const editorOverlaySyncFrameRef = useRef<number | null>(null)
   const syncPreviewScrollRef = useRef<() => void>(() => {})
   const focusLockFrameRef = useRef<number | null>(null)
   const [activeMermaidError, setActiveMermaidError] = useState<{
@@ -714,6 +715,78 @@ export function DescriptionEditor({
     return null
   }, [])
 
+  const syncEditorOverlayScroll = useCallback(() => {
+    const wrapper = editorWrapperRef.current
+    if (!wrapper) return
+
+    const editorSurface = wrapper.querySelector<HTMLElement>('.code-editor')
+    const textInput = wrapper.querySelector<HTMLTextAreaElement>('.code-editor-textarea')
+    const preLayer = wrapper.querySelector<HTMLElement>('.code-editor pre')
+    if (!editorSurface || !textInput || !preLayer) return
+
+    if (editorSurface.scrollTop !== 0 || editorSurface.scrollLeft !== 0) {
+      editorSurface.scrollTop = 0
+      editorSurface.scrollLeft = 0
+    }
+
+    const nextTransform = `translate(${-textInput.scrollLeft}px, ${-textInput.scrollTop}px)`
+    if (preLayer.style.transform !== nextTransform) {
+      preLayer.style.transform = nextTransform
+    }
+  }, [])
+
+  const scheduleEditorOverlayScrollSync = useCallback(() => {
+    if (editorOverlaySyncFrameRef.current !== null) return
+    editorOverlaySyncFrameRef.current = window.requestAnimationFrame(() => {
+      editorOverlaySyncFrameRef.current = null
+      syncEditorOverlayScroll()
+    })
+  }, [syncEditorOverlayScroll])
+
+  useEffect(() => {
+    return () => {
+      if (editorOverlaySyncFrameRef.current !== null) {
+        window.cancelAnimationFrame(editorOverlaySyncFrameRef.current)
+        editorOverlaySyncFrameRef.current = null
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    const wrapper = editorWrapperRef.current
+    if (!wrapper) return
+
+    const editorSurface = wrapper.querySelector<HTMLElement>('.code-editor')
+    const textInput = wrapper.querySelector<HTMLTextAreaElement>('.code-editor-textarea')
+    if (!editorSurface || !textInput) return
+
+    const handleInputScroll = () => {
+      setScrollSyncIntent()
+      scheduleEditorOverlayScrollSync()
+    }
+
+    const handleEditorSurfaceScroll = () => {
+      if (editorSurface.scrollTop !== 0 || editorSurface.scrollLeft !== 0) {
+        editorSurface.scrollTop = 0
+        editorSurface.scrollLeft = 0
+      }
+      scheduleEditorOverlayScrollSync()
+    }
+
+    textInput.addEventListener('scroll', handleInputScroll, { passive: true })
+    editorSurface.addEventListener('scroll', handleEditorSurfaceScroll, { passive: true })
+    scheduleEditorOverlayScrollSync()
+
+    return () => {
+      textInput.removeEventListener('scroll', handleInputScroll)
+      editorSurface.removeEventListener('scroll', handleEditorSurfaceScroll)
+    }
+  }, [scheduleEditorOverlayScrollSync, setScrollSyncIntent, previewMode])
+
+  useEffect(() => {
+    scheduleEditorOverlayScrollSync()
+  }, [localValue, panelHeight, previewMode, scheduleEditorOverlayScrollSync])
+
   const focusEditorLine = useCallback(
     (line: number) => {
       const input = getEditorTextInputElement()
@@ -734,8 +807,9 @@ export function DescriptionEditor({
           : 18
       const targetScrollTop = Math.max(0, (line - 1) * lineHeight - input.clientHeight * 0.35)
       input.scrollTop = targetScrollTop
+      scheduleEditorOverlayScrollSync()
     },
-    [getEditorTextInputElement, localValue, setCursorSyncIntent]
+    [getEditorTextInputElement, localValue, setCursorSyncIntent, scheduleEditorOverlayScrollSync]
   )
 
   const handleRawMermaidErrorChange = useCallback((diagnostic: MermaidErrorDiagnostic | null) => {
@@ -782,19 +856,19 @@ export function DescriptionEditor({
     const wrapper = editorWrapperRef.current
     if (!wrapper) return null
 
+    const previewTextarea = wrapper.querySelector('.description-preview-textarea')
+    if (previewTextarea) return previewTextarea
+
+    const editorTextarea = wrapper.querySelector('.code-editor-textarea')
+    if (editorTextarea) return editorTextarea
+
     if (previewMode) {
       const previewEditor = wrapper.querySelector('.description-preview-code-editor')
       if (previewEditor) return previewEditor
     }
 
-    const previewTextarea = wrapper.querySelector('.description-preview-textarea')
-    if (previewTextarea) return previewTextarea
-
     const editorSurface = wrapper.querySelector('.code-editor')
     if (editorSurface) return editorSurface
-
-    const editorTextarea = wrapper.querySelector('.code-editor-textarea')
-    if (editorTextarea) return editorTextarea
 
     return wrapper
   }, [previewMode])
@@ -996,46 +1070,6 @@ export function DescriptionEditor({
 
     return () => {
       editorScrollElement.removeEventListener('scroll', handleScroll)
-    }
-  }, [
-    previewMode,
-    previewEditorSide,
-    getEditorScrollElement,
-    scheduleSyncPreviewScroll,
-    setScrollSyncIntent,
-  ])
-
-  useEffect(() => {
-    if (!previewMode) return
-
-    const scrollElement = getEditorScrollElement()
-    if (!scrollElement) return
-
-    const handleWheel = (event: Event) => {
-      if (!(event instanceof WheelEvent)) return
-      const hasOverflow = scrollElement.scrollHeight > scrollElement.clientHeight + 1
-      if (!hasOverflow) return
-
-      setScrollSyncIntent()
-
-      const isScrollingDown = event.deltaY > 0
-      const isAtTop = scrollElement.scrollTop <= 0
-      const isAtBottom =
-        scrollElement.scrollTop + scrollElement.clientHeight >= scrollElement.scrollHeight - 1
-
-      if ((isScrollingDown && isAtBottom) || (!isScrollingDown && isAtTop)) {
-        // Allow the outer panel to continue scrolling once this pane hits its boundary.
-        return
-      }
-
-      event.preventDefault()
-      scrollElement.scrollTop += event.deltaY
-      scheduleSyncPreviewScroll()
-    }
-
-    scrollElement.addEventListener('wheel', handleWheel, { passive: false })
-    return () => {
-      scrollElement.removeEventListener('wheel', handleWheel)
     }
   }, [
     previewMode,

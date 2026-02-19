@@ -172,7 +172,7 @@
   min-height: 100%;
   height: 100%;
   font-family: 'Fira Code', 'Fira Mono', monospace;
-  overflow: auto !important;
+  overflow: hidden !important;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
@@ -185,11 +185,16 @@
 
 .code-editor textarea,
 .code-editor .code-editor-textarea {
-  overflow: hidden !important;
+  overflow: auto !important;
 }
 
-.code-editor .description-preview-textarea {
-  overflow: auto !important;
+.code-editor pre {
+  pointer-events: none;
+  will-change: transform;
+}
+
+.description-preview-code-editor {
+  overflow: hidden !important;
 }
 
 @media (max-width: 768px) {

@@ -10,6 +10,16 @@ const mockIsNodeIntersecting = vi.fn()
 const mockScreenToFlowPosition = vi.fn().mockReturnValue({ x: 0, y: 0 })
 const mockGetRFNodes = vi.fn()
 const mockDomainUpdateNode = vi.fn()
+const mockDomainMoveNode = vi.fn((id: string, x: number, y: number) =>
+  mockDomainUpdateNode(id, { position: { x, y } })
+)
+const mockDomainReparentNode = vi.fn(
+  (id: string, parentId: string | null, position: { x: number; y: number }) =>
+    mockDomainUpdateNode(id, { parentId, position })
+)
+const mockDomainSetNodeData = vi.fn((id: string, data: Record<string, unknown>) =>
+  mockDomainUpdateNode(id, { data })
+)
 
 vi.mock('@xyflow/react', async () => {
   const actual = await vi.importActual('@xyflow/react')
@@ -36,7 +46,9 @@ describe('Group Reparenting Scenario (A -> B -> A)', () => {
   const runScenario = () => {
     return renderHook(() =>
       useDragGrouping({
-        updateNode: mockDomainUpdateNode,
+        moveNode: mockDomainMoveNode,
+        reparentNode: mockDomainReparentNode,
+        setNodeData: mockDomainSetNodeData,
         getRFNodes: mockGetRFNodes,
       })
     )
@@ -97,7 +109,7 @@ describe('Group Reparenting Scenario (A -> B -> A)', () => {
 
     // CHECK 1: Expected Relative Position
     // Rel = AbsB - AbsA = 250 - 100 = 150
-    expect(mockDomainUpdateNode).toHaveBeenLastCalledWith(
+    expect(mockDomainUpdateNode).toHaveBeenCalledWith(
       'groupB',
       expect.objectContaining({
         parentId: 'groupA',
@@ -163,7 +175,7 @@ describe('Group Reparenting Scenario (A -> B -> A)', () => {
 
     // CHECK 2: Expected Absolute Position (500, 500)
     // Logic: draggedB_Out.position (400) + parentA.computed.positionAbsolute (100) = 500
-    expect(mockDomainUpdateNode).toHaveBeenLastCalledWith(
+    expect(mockDomainUpdateNode).toHaveBeenCalledWith(
       'groupB',
       expect.objectContaining({
         parentId: null,
@@ -209,7 +221,7 @@ describe('Group Reparenting Scenario (A -> B -> A)', () => {
 
     // CHECK 3: Relative calc
     // Rel = AbsB - AbsA = 150 - 100 = 50.
-    expect(mockDomainUpdateNode).toHaveBeenLastCalledWith(
+    expect(mockDomainUpdateNode).toHaveBeenCalledWith(
       'groupB',
       expect.objectContaining({
         parentId: 'groupA',

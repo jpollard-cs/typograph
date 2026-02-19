@@ -20,16 +20,7 @@ export interface UseNodeHandlersOptions {
   }) => boolean
   removeNode: (nodeId: string) => void
   removeNodes: (nodeIds: string[]) => void
-  updateNode: (
-    id: string,
-    patch: {
-      type?: string
-      label?: string
-      data?: unknown
-      position?: { x: number; y: number }
-      parentId?: string | null
-    }
-  ) => void
+  reparentNode: (id: string, parentId: string | null, position: { x: number; y: number }) => void
   addEdge: (sourceId: string, targetId: string) => void
   rfNodes: Node[]
 }
@@ -51,7 +42,7 @@ export function useNodeHandlers({
   addNode,
   removeNode,
   removeNodes,
-  updateNode,
+  reparentNode,
   addEdge,
   rfNodes,
 }: UseNodeHandlersOptions): UseNodeHandlersReturn {
@@ -225,15 +216,12 @@ export function useNodeHandlers({
       // Update the node in the domain
       // We do this before removeNodes to ensure the parentId change is recorded
       // before the parent object is destroyed in the repository.
-      updateNode(node.id, {
-        parentId: targetParentId || null,
-        position: newPos,
-      })
+      reparentNode(node.id, targetParentId || null, newPos)
     })
 
     // Finally, delete the selected nodes (and their implied edges)
     removeNodes(selectedIds)
-  }, [rfNodes, removeNodes, updateNode])
+  }, [rfNodes, removeNodes, reparentNode])
 
   const selectionCount = rfNodes.filter((n) => n.selected).length
 

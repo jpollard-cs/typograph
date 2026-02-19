@@ -92,7 +92,9 @@ export const NodeDetailsModal = memo(function NodeDetailsModal({
   // Close on Escape key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key !== 'Escape') return
+      if (document.body.hasAttribute('data-mermaid-fullscreen-open')) return
+      onClose()
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)

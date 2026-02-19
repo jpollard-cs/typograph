@@ -22,6 +22,7 @@ import type {
   IUndoRedoManager,
   GraphSnapshot,
   GraphMetadata,
+  SemanticLedgerSnapshot,
   RepositoryChange,
   ChangeListener,
   ChangeOrigin,
@@ -493,6 +494,34 @@ export class YjsGraphRepository implements IGraphStateRepository {
 
   importBinary(data: Uint8Array): void {
     Y.applyUpdate(this.ydoc, data)
+    this.validateAndMigrate()
+  }
+
+  exportSemanticLedgerJSON(): SemanticLedgerSnapshot {
+    return {
+      metadata: this.getMetadata(),
+      events: this.yEvents.toArray() as GraphDomainEvent[],
+    }
+  }
+
+  importSemanticLedgerJSON(data: SemanticLedgerSnapshot): void {
+    this.ydoc.transact(() => {
+      this.yEvents.delete(0, this.yEvents.length)
+      if (data.events.length > 0) {
+        this.yEvents.push(data.events)
+      }
+
+      this.yMeta.set('id', data.metadata.id)
+      this.yMeta.set('title', data.metadata.title)
+      this.yMeta.set('theme', data.metadata.theme)
+      this.yMeta.set('version', data.metadata.version)
+      if (data.metadata.configuration !== undefined) {
+        this.yMeta.set('configuration', data.metadata.configuration)
+      } else {
+        this.yMeta.delete('configuration')
+      }
+    }, this.currentOrigin)
+
     this.validateAndMigrate()
   }
 

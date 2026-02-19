@@ -121,6 +121,10 @@ describe('Node Details', () => {
       onClose: vi.fn(),
     }
 
+    beforeEach(() => {
+      defaultProps.onClose.mockClear()
+    })
+
     it('renders title and content', () => {
       render(<NodeDetailsModal {...defaultProps} />)
       expect(screen.getByText('Test Title')).toBeInTheDocument()
@@ -139,6 +143,14 @@ describe('Node Details', () => {
       const overlay = screen.getByText('Test Title').closest('.modal-overlay')
       fireEvent.click(overlay!)
       expect(defaultProps.onClose).toHaveBeenCalled()
+    })
+
+    it('does not close when escape is pressed while mermaid fullscreen is active', () => {
+      document.body.setAttribute('data-mermaid-fullscreen-open', 'true')
+      render(<NodeDetailsModal {...defaultProps} />)
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(defaultProps.onClose).not.toHaveBeenCalled()
+      document.body.removeAttribute('data-mermaid-fullscreen-open')
     })
   })
 })
