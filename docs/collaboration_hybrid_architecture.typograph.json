@@ -29,7 +29,7 @@
         "label": "UI Hooks (useGraphDocument)",
         "position": { "x": 80, "y": 180 },
         "data": {
-          "description": "UI layer issues graph mutations and subscribes to projected state.",
+          "description": "UI layer routes explicit node/edge use-case mutations through typed command execution and subscribes to projected state.",
           "docSection": "Current architecture",
           "status": "current"
         }
@@ -40,12 +40,12 @@
         "label": "CollaborativeDiagramService",
         "position": { "x": 370, "y": 180 },
         "data": {
-          "description": "Current orchestration service. Handles command-like operations but not yet an explicit accepted/rejected protocol boundary.",
+          "description": "Current orchestration service with explicit accepted/rejected command outcomes for node/edge use-case mutations and deterministic stale-version rejection.",
           "docSection": "Current architecture",
           "status": "current",
           "risks": [
-            "Semantic conflict outcomes are implicit",
-            "No canonical ledger export for source-control workflows"
+            "Atomic group/layout command overlap policy is not yet explicit",
+            "Non-CRUD mutations are not fully routed through the command boundary"
           ]
         }
       },
@@ -55,7 +55,7 @@
         "label": "YjsGraphRepository",
         "position": { "x": 680, "y": 180 },
         "data": {
-          "description": "Persistence and replication adapter currently acting as storage and sync backbone.",
+          "description": "Persistence and replication adapter for projection state with semantic ledger export/import support (metadata + events).",
           "docSection": "Current architecture",
           "status": "current",
           "capabilities": ["CRDT convergence", "Local persistence", "Provider sync integration"]
@@ -100,7 +100,7 @@
         "label": "Current Gaps",
         "position": { "x": 970, "y": 350 },
         "data": {
-          "description": "Conflict policies and intent/audit semantics are not explicit enough for deterministic offline reconciliation and source-control ergonomics.",
+          "description": "Remaining gaps are atomic overlap conflict policies, full command coverage for non-CRUD mutations, ledger status lifecycle, and CRDT text islands.",
           "docSection": "Current architecture limitations",
           "status": "current"
         }
@@ -108,12 +108,12 @@
       {
         "id": "layer_proposed",
         "type": "layer",
-        "label": "Proposed Hybrid Architecture (Target)",
+        "label": "Hybrid Architecture (In Progress Target)",
         "position": { "x": 40, "y": 520 },
         "data": {
           "description": "Hybrid model: canonical semantic ledger + CRDT projection + CRDT text islands.",
           "docSection": "ADR decision",
-          "status": "proposed",
+          "status": "migration",
           "references": [
             {
               "path": "docs/ADR_001_HYBRID_COLLABORATION_MODEL.md",
@@ -674,7 +674,7 @@
           "name": "always",
           "definition": "Result is equivalent regardless of command order.",
           "examples": [
-            "Update NodeA.position and NodeB.label",
+            "MoveNode(NodeA) and RenameNode(NodeB)",
             "Independent changes on separate aggregates"
           ]
         },
@@ -682,14 +682,14 @@
           "name": "conditional",
           "definition": "Commands commute only if invariants still hold.",
           "examples": [
-            "Update different fields on same node when constraints are not violated",
+            "RenameNode(A) with SetNodeData(A.description) when constraints are not violated",
             "Concurrent metadata updates with field-level compatibility"
           ]
         },
         {
           "name": "non-commutative",
           "definition": "Order changes the valid outcome; policy must be explicit.",
-          "examples": ["DeleteNode(A) vs AddEdge(B->A)", "DeleteNode(A) vs UpdateNode(A)"]
+          "examples": ["DeleteNode(A) vs AddEdge(B->A)", "DeleteNode(A) vs RenameNode(A)"]
         }
       ],
       "invariants": [
@@ -722,17 +722,17 @@
           "outcome": "Reject or compensate edge creation with reason code."
         },
         {
-          "concurrentIntents": "DeleteNode(A) vs UpdateNode(A)",
+          "concurrentIntents": "DeleteNode(A) vs RenameNode(A)",
           "policy": "Delete wins",
-          "outcome": "Reject update with deterministic reason code."
+          "outcome": "Reject rename with deterministic reason code."
         },
         {
-          "concurrentIntents": "UpdateNode(A.fieldX) vs UpdateNode(A.fieldY)",
+          "concurrentIntents": "RenameNode(A) vs SetNodeData(A.description)",
           "policy": "Field-level commutative merge",
           "outcome": "Accept both if invariants still hold."
         },
         {
-          "concurrentIntents": "UpdateNode(A.fieldX) vs UpdateNode(A.fieldX)",
+          "concurrentIntents": "RenameNode(A) vs RenameNode(A)",
           "policy": "Authoritative acceptance order",
           "outcome": "Deterministic overwrite based on accepted sequence."
         }

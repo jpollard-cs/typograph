@@ -10,6 +10,16 @@ const mockIsNodeIntersecting = vi.fn()
 const mockScreenToFlowPosition = vi.fn().mockReturnValue({ x: 0, y: 0 })
 const mockGetRFNodes = vi.fn()
 const mockDomainUpdateNode = vi.fn()
+const mockDomainMoveNode = vi.fn((id: string, x: number, y: number) =>
+  mockDomainUpdateNode(id, { position: { x, y } })
+)
+const mockDomainReparentNode = vi.fn(
+  (id: string, parentId: string | null, position: { x: number; y: number }) =>
+    mockDomainUpdateNode(id, { parentId, position })
+)
+const mockDomainSetNodeData = vi.fn((id: string, data: Record<string, unknown>) =>
+  mockDomainUpdateNode(id, { data })
+)
 
 vi.mock('@xyflow/react', async () => {
   const actual = await vi.importActual('@xyflow/react')
@@ -36,7 +46,9 @@ describe('Multi-Node Coordinate Handling', () => {
   const runScenario = () => {
     return renderHook(() =>
       useDragGrouping({
-        updateNode: mockDomainUpdateNode,
+        moveNode: mockDomainMoveNode,
+        reparentNode: mockDomainReparentNode,
+        setNodeData: mockDomainSetNodeData,
         getRFNodes: mockGetRFNodes,
       })
     )

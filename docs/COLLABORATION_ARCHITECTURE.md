@@ -1,6 +1,8 @@
 # Collaboration Architecture
 
-This document reflects the current collaboration runtime in the app and the planned evolution discussed for conflict handling, offline workflows, and extensibility.
+This document reflects the collaboration runtime as implemented on 2026-02-16 and the remaining evolution work for conflict handling, offline workflows, and extensibility.
+
+Related execution plan: `docs/COLLABORATION_USE_CASE_COMMAND_MIGRATION_PLAN_2026-02-17.md`
 
 ## Current Runtime Architecture
 
@@ -8,6 +10,7 @@ This document reflects the current collaboration runtime in the app and the plan
 flowchart TB
     UI[React UI + Hooks]
     UGD[useGraphDocument]
+    CP[graphCommandProtocol]
     CDS[CollaborativeDiagramService]
     GD[GraphDocument domain model]
     REPO[IGraphStateRepository]
@@ -15,6 +18,8 @@ flowchart TB
     IDB[(IndexedDB)]
 
     UI --> UGD
+    UGD --> CP
+    CP --> CDS
     UGD --> CDS
     CDS --> GD
     CDS --> REPO
@@ -37,12 +42,24 @@ flowchart TB
 
 `CollaborativeDiagramService` is the primary application-layer coordinator.
 
-- Applies user operations (`addNode`, `updateNode`, `addEdge`, grouping, etc.).
+- Executes typed graph mutation commands (`AddNode`, `RenameNode`, `MoveNode`, `ReparentNode`, `ChangeNodeType`, `SetNodeData`, `CreateGroupWithChildren`, `RemoveNodes`, `AddEdge`, `RelabelEdge`, `RestyleEdge`, `SetEdgeHandles`, `RemoveEdge`) with explicit `accepted/rejected` outcomes.
+- Enforces strict `baseVersion` matching for command execution (`STALE_BASE_VERSION` rejection on mismatch).
+- Applies non-command operations (`moveNode`, layout/grouping helpers) through existing service methods.
 - Persists to repository and records domain events.
 - Subscribes to repository changes and rehydrates the domain model from repository snapshots.
 - Emits domain events for plugin and audit surfaces.
 
 `GraphDocument` remains the core domain model. It still includes repository integration methods for compatibility, but the production UI path goes through `CollaborativeDiagramService`.
+
+### Command entrypoint coverage
+
+`useGraphDocument` routes node/edge mutations through explicit command mapping and `executeGraphCommand(...)`.
+
+- Covered by command protocol: explicit add/remove/use-case node commands and explicit add/remove/use-case edge commands.
+- Unsupported patch-shape combinations are rejected at the hook boundary instead of falling back to generic patch commands.
+- UI handler boundaries are now primarily intent-based (for example drag/group/layout/node/sync hooks call `moveNode`, `reparentNode`, `setNodeData`, `relabelEdge`, `restyleEdge` explicitly).
+- Still direct service calls: `batchUpdateNodes`, `applyLayout`.
+- Remaining compatibility surface: patch-style adapters kept for `RightPanel` mutation handlers (`updateNode` / `updateEdge`) until that UI path is migrated.
 
 ## Repository Model (Current)
 
@@ -55,32 +72,41 @@ flowchart TB
 
 Undo/redo uses `Y.UndoManager` with local-origin tracking and batch boundaries.
 
-## Conflict Behavior Today
+## Conflict Behavior (Current)
 
-Today, node/edge persistence is whole-object at map-key granularity.
+Current behavior combines command-level deterministic rejections with CRDT object-level convergence:
 
-- Concurrent edits to different node IDs or edge IDs merge well.
-- Concurrent edits to the same node/edge map key are resolved by CRDT semantics at that key.
-- Because each write currently replaces the full node/edge object, independent field edits on the same entity can still clobber each other.
+- Delete-wins rows for explicit node/edge use-case commands are represented with explicit reason codes.
+- Stale command versions are rejected deterministically (`STALE_BASE_VERSION`).
+- Concurrent edits to different node IDs or edge IDs merge well via Yjs.
+- Concurrent edits to the same node/edge map key still operate at whole-object granularity.
 
-This is why field-level CRDT structures remain an important hardening follow-up.
+Field-level CRDT text structures remain an important hardening follow-up.
 
 ## Persistence and Export
 
 - IndexedDB (`y-indexeddb`) is the local durable store.
 - Repository metadata writes are explicitly flushed to reduce stale metadata races.
 - The repository supports JSON and binary export/import APIs for portability.
+- The repository now also supports semantic ledger export/import (`metadata + events`).
 
-## Planned Evolution
+## Implemented Hybrid Increments
 
-### 1. Hybrid ledger + CRDT projection
+1. Command protocol module with typed envelopes and typed outcomes for explicit node/edge use-case mutations.
+2. Reason code mapping for delete-wins rows plus stale base-version rejection.
+3. Service-level command dispatcher with deterministic command validation and stale base-version rejection.
+4. Semantic ledger export/import contract at repository interface and Yjs implementation.
+5. Concurrency tests for the v1 delete-wins matrix rows and field merge behavior.
 
-Planned direction:
+## Remaining Evolution
 
-- Keep a canonical semantic command/event ledger as the source of intent.
-- Maintain a CRDT projection for real-time collaboration and local-first UX.
-- Use the projection for live syncing and UI state convergence.
-- Keep the ledger for auditability, replayability, and source-control-friendly diffs.
+### 1. Complete hybrid ledger + CRDT projection separation
+
+Remaining work:
+
+- Track ledger status lifecycle (`accepted/rejected/confirmed`) instead of events-only export/import.
+- Add tooling flows that consume the semantic ledger as a first-class input.
+- Keep CRDT projection wiring stable while ledger becomes canonical for intent.
 
 ```mermaid
 flowchart LR
@@ -104,7 +130,7 @@ Define first-class atomic operations for multi-entity workflows, for example:
 - `reparentNodes`
 - `applyLayoutBatch`
 
-These should replicate as semantic units, not ad-hoc partial mutations.
+These should execute as semantic command units with deterministic overlap rejection, not ad-hoc partial mutations.
 
 ### 3. Network provider layer
 
@@ -149,4 +175,4 @@ Node type collections (including nested packs) should be installable as plugins,
 
 ## Summary
 
-Current architecture is already local-first and collaboration-ready through Yjs + service orchestration. The next major step is a hybrid model where semantic events become the canonical conflict/replay layer, while CRDT remains the real-time convergence and transport-friendly projection.
+Current architecture is local-first and collaboration-ready through Yjs + service orchestration, with explicit use-case commands replacing broad node/edge patch commands in the protocol path and in major UI mutation handlers. The next major step is finalizing `CreateGroupWithChildren` atomic overlap policy, then removing remaining patch-style compatibility adapters (`RightPanel`) and adding CRDT text islands for full hybrid completion.

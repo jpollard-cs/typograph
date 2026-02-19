@@ -5,6 +5,14 @@ This document answers two practical questions:
 1. How do we keep UI hooks simple (not fully event-sourcing aware)?
 2. How do we still get a reliable offline ledger and deterministic reconciliation?
 
+## Current implementation snapshot (2026-02-16)
+
+- Node/edge CRUD commands use typed envelopes (`commandId`, `baseVersion`, `type`, `actorId`, `createdAt`, `payload`) with explicit `accepted/rejected` outcomes.
+- Command execution rejects stale versions deterministically (`STALE_BASE_VERSION`).
+- `useGraphDocument` routes node/edge CRUD through `executeGraphCommand(...)`.
+- Repository exposes semantic ledger export/import (`metadata + events`).
+- Durable outbox records, sync cursors, and hosted reconciliation loop are not implemented yet.
+
 ## Architecture Typograph (Target)
 
 ```mermaid
@@ -48,7 +56,7 @@ The collaboration backend (portable local adapter or hosted server) owns:
 
 ## Offline Execution Flow
 
-When offline, commands still go through the same command path:
+Target flow when offline:
 
 1. UI issues command with `commandId` + `baseVersion`.
 2. Local portable backend validates against local projection/invariants.
@@ -115,17 +123,17 @@ Use the same application-layer command handler in two runtime modes:
 
 The API contract stays consistent, so UI code remains stable.
 
-## Critical Components to Change
+## Implementation Status and Required Changes
 
-| Component                     | Current role                  | Required change                                                                       |
-| ----------------------------- | ----------------------------- | ------------------------------------------------------------------------------------- |
-| `useGraphDocument` / hooks    | Direct app orchestration      | Route mutations through Collaboration API facade only                                 |
-| `CollaborativeDiagramService` | Command orchestration         | Become explicit command handler with `Accepted/Rejected` outcomes and reason codes    |
-| `YjsGraphRepository`          | Projection persistence + sync | Treat as projection store; add projection-apply semantics from canonical events       |
-| Local persistence             | Yjs + metadata                | Add durable ledger + outbox + sync cursor tables                                      |
-| Network layer                 | Provider-specific sync        | Add sequenced command sync protocol with idempotency/version checks                   |
-| Conflict UX                   | Implicit behavior             | Add explicit conflict states and user-facing reconciliation hints                     |
-| Test suite                    | Unit/e2e behavior tests       | Add concurrency matrix tests (delete-vs-edge, same-field races, offline queue replay) |
+| Component                     | Current role                                      | Status  | Required change                                                                                                              |
+| ----------------------------- | ------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `useGraphDocument` / hooks    | App orchestration + command meta creation         | Partial | Route remaining topology mutations (`createGroupWithChildren`, layout-related multi-entity changes) through command boundary |
+| `CollaborativeDiagramService` | Command orchestration and repository coordination | Partial | Extend command handling from CRUD into atomic multi-entity operations                                                        |
+| `YjsGraphRepository`          | Projection persistence + event/meta storage       | Partial | Keep as projection store and add richer ledger metadata lifecycle (`accepted/rejected/confirmed`)                            |
+| Local persistence             | Yjs + metadata                                    | Missing | Add durable outbox + sync cursor state                                                                                       |
+| Network layer                 | Provider-specific sync                            | Missing | Add sequenced command sync protocol with idempotency/version checks                                                          |
+| Conflict UX                   | Error surfaced from domain errors                 | Partial | Add explicit reconciliation hints and user-facing conflict flows                                                             |
+| Test suite                    | Unit/e2e behavior tests                           | Partial | Add remaining matrix coverage for atomic overlap conflicts and offline replay                                                |
 
 ## Recommended Initial Data Shapes
 
@@ -162,10 +170,10 @@ This preserves a predictable offline UX and avoids hidden topology corruption.
 - Delete wins over updates/references to deleted entities.
 - Different fields on same node may merge if independent.
 - Same field writes resolve by authoritative acceptance order.
+- Stale `baseVersion` commands are rejected deterministically.
 - Grouping/reparenting/layout batch operations are atomic command units.
 
 ## Open Questions
 
-1. Should offline local acceptance be "strict" (enforce all invariants immediately) or "lenient" (allow temporary pending states)?
-2. Should rejected commands always generate compensation events, or only ledger metadata + projection correction?
-3. How much conflict detail is exposed in UI vs CLI reports?
+1. Should rejected commands always generate compensation events, or only ledger metadata + projection correction?
+2. How much conflict detail is exposed in UI vs CLI reports?

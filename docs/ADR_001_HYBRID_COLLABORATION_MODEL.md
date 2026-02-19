@@ -1,11 +1,12 @@
 # ADR-001: Hybrid Collaboration Model (Event-Sourced Graph + CRDT Projection)
 
-- Status: Proposed
+- Status: Accepted (In Progress)
 - Date: 2026-02-11
 - Owners: Core architecture
 - Related docs:
   - `docs/COLLABORATION_ARCHITECTURE.md`
   - `docs/OFFLINE_COLLABORATION_MODEL.md`
+  - `docs/COLLABORATION_USE_CASE_COMMAND_MIGRATION_PLAN_2026-02-17.md`
   - `docs/SERVICE_LAYER.md`
   - `docs/PLUGIN_ARCHITECTURE.md`
 
@@ -36,6 +37,16 @@ In this model:
 - The ledger is the source of truth for _intent_.
 - The CRDT projection is the source of truth for _replicated state convergence_.
 - Clients can remain largely unaware of internal event-sourcing semantics in normal operation.
+
+## Implementation snapshot (2026-02-16)
+
+| Area                                                                             | Status  | Evidence                                                                                                                                                                          |
+| -------------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Command envelope + `accepted/rejected` outcomes for explicit node/edge use-cases | Partial | `src/modules/diagram/application/protocol/graphCommandProtocol.ts`, `src/modules/diagram/application/services/CollaborativeDiagramService.ts`, `src/ui/hooks/useGraphDocument.ts` |
+| Deterministic reason codes (including delete-wins + stale base version)          | Partial | `src/modules/diagram/application/protocol/graphCommandProtocol.ts`, `src/modules/diagram/application/services/__tests__/CollaborativeDiagramService.test.ts`                      |
+| Semantic ledger export/import API                                                | Partial | `src/modules/diagram/domain/repositories/IGraphStateRepository.ts`, `src/modules/diagram/infrastructure/yjs/YjsGraphRepository.ts`                                                |
+| CRDT text islands (`Y.Text`) for markdown descriptions                           | Missing | Not yet implemented in Yjs collaboration modules                                                                                                                                  |
+| Concurrency matrix tests                                                         | Partial | Delete-wins and field-merge rows covered in `src/modules/diagram/application/services/__tests__/CollaborativeDiagramService.test.ts`; atomic overlap row still pending            |
 
 ## Why this decision
 
@@ -89,18 +100,20 @@ Each command includes:
 - `type`
 - `payload`
 - `actorId`
-- `timestamp` (client-observed, not trusted as global order)
+- `createdAt` (client-observed, not trusted as global order)
 
-Server outcomes:
+Current outcomes returned by the application service:
 
 1. `Accepted`
-   - `newVersion`
-   - `eventId`
-   - projection patch/update
+   - `documentVersion`
+   - `commandId`
+   - `commandType`
 2. `Rejected`
    - `reasonCode`
-   - `currentVersion`
-   - optional reconciliation hint/patch
+   - `documentVersion`
+   - `commandId`
+   - `commandType`
+   - `error` (domain error payload)
 
 ## Commutative Event Sourcing Model
 
@@ -112,11 +125,11 @@ Commutative event sourcing in Typograph means:
 
 ### Commutativity classes
 
-| Class                         | Definition                                       | Typical examples                                | Merge behavior                                          |
-| ----------------------------- | ------------------------------------------------ | ----------------------------------------------- | ------------------------------------------------------- |
-| **Always commutative**        | Result is equivalent regardless of command order | Update `NodeA.position` and `NodeB.label`       | Auto-merge; both accepted                               |
-| **Conditionally commutative** | Commutes only if invariants remain true          | `UpdateNode(A.fieldX)` + `UpdateNode(A.fieldY)` | Auto-merge if fields/invariants do not conflict         |
-| **Non-commutative**           | Order matters for correctness                    | `DeleteNode(A)` vs `AddEdge(B->A)`              | Deterministic policy (`delete wins`, reject/compensate) |
+| Class                         | Definition                                       | Typical examples                               | Merge behavior                                          |
+| ----------------------------- | ------------------------------------------------ | ---------------------------------------------- | ------------------------------------------------------- |
+| **Always commutative**        | Result is equivalent regardless of command order | `MoveNode(NodeA)` and `RenameNode(NodeB)`      | Auto-merge; both accepted                               |
+| **Conditionally commutative** | Commutes only if invariants remain true          | `RenameNode(A)` + `SetNodeData(A.description)` | Auto-merge if fields/invariants do not conflict         |
+| **Non-commutative**           | Order matters for correctness                    | `DeleteNode(A)` vs `AddEdge(B->A)`             | Deterministic policy (`delete wins`, reject/compensate) |
 
 ### Required invariants by class
 
@@ -139,10 +152,11 @@ These policies are deterministic and explicit.
 | Concurrent intents                                   | Policy                     | Outcome                                       |
 | ---------------------------------------------------- | -------------------------- | --------------------------------------------- |
 | `DeleteNode(A)` vs `AddEdge(B->A)`                   | Delete wins                | Reject/compensate edge creation               |
-| `DeleteNode(A)` vs `UpdateNode(A)`                   | Delete wins                | Reject update                                 |
-| `UpdateNode(A.fieldX)` vs `UpdateNode(A.fieldY)`     | Field-commutative          | Merge both                                    |
-| `UpdateNode(A.fieldX)` vs `UpdateNode(A.fieldX)`     | Last accepted command wins | Deterministic overwrite                       |
-| `DeleteEdge(E)` vs `UpdateEdge(E)`                   | Delete wins                | Reject update                                 |
+| `DeleteNode(A)` vs `RenameNode(A)`                   | Delete wins                | Reject rename                                 |
+| `RenameNode(A)` vs `SetNodeData(A.description)`      | Field-commutative          | Merge both                                    |
+| `RenameNode(A)` vs `RenameNode(A)`                   | Last accepted command wins | Deterministic overwrite                       |
+| `DeleteEdge(E)` vs `RelabelEdge(E)`                  | Delete wins                | Reject relabel                                |
+| Any command with stale `baseVersion`                 | Version check              | Reject command (`STALE_BASE_VERSION`)         |
 | `CreateGroupWithChildren` vs overlapping reparent op | Atomic command boundary    | Ordered acceptance/rejection at command level |
 
 Notes:
@@ -167,18 +181,24 @@ Notes:
 ## Migration plan
 
 1. **Phase 1: Protocol + policy**
+   - Status: **in progress**
    - Introduce command envelope and explicit `Accepted/Rejected` outcomes.
    - Implement v1 conflict reason codes.
+   - Explicit node/edge use-case command handlers are implemented; group/layout atomic overlap policy is pending.
 
 2. **Phase 2: Ledger formalization**
+   - Status: **in progress**
    - Persist canonical semantic ledger in parallel with current projection flow.
    - Keep current runtime behavior stable.
+   - Export/import at repository level is implemented; ledger status metadata is pending.
 
 3. **Phase 3: CRDT text islands**
+   - Status: **not started**
    - Move markdown description fields to CRDT text structures.
    - Keep topology events semantic and validated.
 
 4. **Phase 4: Tooling and UX**
+   - Status: **not started**
    - Add reconciliation UX for rejected offline commands.
    - Add CLI merge/import/export helpers for semantic streams.
 
@@ -208,7 +228,12 @@ Notes:
 This ADR is considered implemented when:
 
 1. Command envelope and acceptance/rejection responses are in use for graph mutations.
+   Current: **partial**
 2. Conflict reason codes exist for the v1 matrix above.
+   Current: **partial**
 3. Semantic ledger can be exported/imported.
+   Current: **partial** (API implemented; richer status lifecycle pending)
 4. Markdown description collaboration uses CRDT text structures.
+   Current: **missing**
 5. Concurrency tests cover the v1 conflict matrix.
+   Current: **partial**

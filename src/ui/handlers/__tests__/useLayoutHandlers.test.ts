@@ -63,7 +63,7 @@ describe('useLayoutHandlers', () => {
         useLayoutHandlers({
           doc: mockDoc as GraphDocument,
           applyLayout: mockApplyLayout,
-          updateNode: vi.fn(),
+          setNodeData: vi.fn(),
         }),
       { wrapper: ReactFlowProvider }
     )
@@ -87,7 +87,7 @@ describe('useLayoutHandlers', () => {
         useLayoutHandlers({
           doc: mockDoc as GraphDocument,
           applyLayout: mockApplyLayout,
-          updateNode: vi.fn(),
+          setNodeData: vi.fn(),
         }),
       { wrapper: ReactFlowProvider }
     )

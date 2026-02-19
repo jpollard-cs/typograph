@@ -15,6 +15,12 @@ vi.mock('@xyflow/react', async () => {
 
 describe('useGroupAutoResize', () => {
   const mockDomainUpdateNode = vi.fn()
+  const mockDomainMoveNode = vi.fn((id: string, x: number, y: number) =>
+    mockDomainUpdateNode(id, { position: { x, y } })
+  )
+  const mockDomainSetNodeData = vi.fn((id: string, data: Record<string, unknown>) =>
+    mockDomainUpdateNode(id, { data })
+  )
   const mockGetRFNodes = vi.fn()
   const mockIsNodeIntersecting = vi.fn()
 
@@ -68,7 +74,8 @@ describe('useGroupAutoResize', () => {
 
     const { result } = renderHook(() =>
       useGroupAutoResize({
-        updateNode: mockDomainUpdateNode,
+        moveNode: mockDomainMoveNode,
+        setNodeData: mockDomainSetNodeData,
         getRFNodes: mockGetRFNodes,
         nodes,
       })
@@ -139,7 +146,8 @@ describe('useGroupAutoResize', () => {
 
     const { result } = renderHook(() =>
       useGroupAutoResize({
-        updateNode: mockDomainUpdateNode,
+        moveNode: mockDomainMoveNode,
+        setNodeData: mockDomainSetNodeData,
         getRFNodes: mockGetRFNodes,
         nodes,
       })
@@ -193,7 +201,8 @@ describe('useGroupAutoResize', () => {
 
     const { result } = renderHook(() =>
       useGroupAutoResize({
-        updateNode: mockDomainUpdateNode,
+        moveNode: mockDomainMoveNode,
+        setNodeData: mockDomainSetNodeData,
         getRFNodes: mockGetRFNodes,
         nodes,
       })
@@ -266,7 +275,8 @@ describe('useGroupAutoResize', () => {
 
     const { result } = renderHook(() =>
       useGroupAutoResize({
-        updateNode: mockDomainUpdateNode,
+        moveNode: mockDomainMoveNode,
+        setNodeData: mockDomainSetNodeData,
         getRFNodes: mockGetRFNodes,
         nodes,
       })
@@ -336,7 +346,8 @@ describe('useGroupAutoResize', () => {
 
     const { result } = renderHook(() =>
       useGroupAutoResize({
-        updateNode: mockDomainUpdateNode,
+        moveNode: mockDomainMoveNode,
+        setNodeData: mockDomainSetNodeData,
         getRFNodes: mockGetRFNodes,
         nodes,
       })

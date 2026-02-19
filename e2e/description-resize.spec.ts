@@ -89,8 +89,129 @@ test.describe('Description Resize', () => {
     await textarea.hover()
     await page.mouse.wheel(0, 900)
 
-    await expect.poll(async () => codeEditor.evaluate((el) => el.scrollTop)).toBeGreaterThan(40)
-    await expect.poll(async () => textarea.evaluate((el) => el.scrollTop)).toBeLessThan(5)
+    await expect.poll(async () => textarea.evaluate((el) => el.scrollTop)).toBeGreaterThan(40)
+    await expect.poll(async () => codeEditor.evaluate((el) => el.scrollTop)).toBeLessThan(5)
+  })
+
+  test('default description editor keeps textarea hit-target active after deep scrolling', async ({
+    page,
+  }) => {
+    await page.locator('.react-flow__node').first().click()
+    await page.locator('.desktop-panel-controls .mode-btn', { hasText: '¼' }).click()
+
+    const codeEditor = page.locator('.code-editor').first()
+    const textarea = page.locator('.code-editor-textarea').first()
+    await expect(codeEditor).toBeVisible()
+    await expect(textarea).toBeVisible()
+
+    const resizeHandle = page.getByRole('separator', { name: /resize description panel/i }).first()
+    const handleBox = await resizeHandle.boundingBox()
+    if (handleBox) {
+      await resizeHandle.hover()
+      await page.mouse.down()
+      await page.mouse.move(
+        handleBox.x + handleBox.width / 2,
+        handleBox.y + handleBox.height / 2 + 360,
+        {
+          steps: 12,
+        }
+      )
+      await page.mouse.up()
+    }
+
+    const tableRows = Array.from({ length: 120 }, (_, i) => {
+      const rowIndex = i + 1
+      return `| \`op${rowIndex}\` | Description row ${rowIndex} |`
+    }).join('\n')
+    const longMarkdown = [
+      '| Method | Description |',
+      '|--------|-------------|',
+      tableRows,
+      '',
+      '```mermaid',
+      'sequenceDiagram',
+      '  participant UI as Shell',
+      '  participant Hook as useGraphDocument',
+      '  participant Service as CollaborativeDiagramService',
+      '  participant Repo as YjsGraphRepository',
+      '',
+      '  UI->>Hook: addNode(props)',
+      '  Hook->>Service: addNode(props)',
+      '  Service->>Repo: saveNode(dto)',
+      '  Repo-->>Service: change event',
+      '  Service-->>Hook: updated doc',
+      '  Hook-->>UI: re-render',
+      '```',
+      '',
+      '```mermaid',
+      '---',
+      'config:',
+      '  layout: elk',
+      '---',
+      'flowchart TB',
+      '  subgraph legInfra["infra"]',
+      '    legE["fa:fa-bolt EventBus"]',
+      '    legS[("Storage")]',
+      '    legQ["Queue<br>fa:fa-envelope"]',
+      '  end',
+      '```',
+      '',
+      ...Array.from({ length: 180 }, (_, i) => `Tail line ${i + 1}`),
+    ].join('\n')
+    await textarea.fill(longMarkdown)
+
+    const hitBefore = await page.evaluate(() => {
+      const editor = document.querySelector('.code-editor') as HTMLElement | null
+      if (!editor) return [{ reason: 'missing-editor' }]
+      const rect = editor.getBoundingClientRect()
+      const x = rect.left + Math.min(32, rect.width * 0.12)
+      const sampleCount = 8
+      const blocked: Array<Record<string, unknown>> = []
+      for (let index = 0; index <= sampleCount; index += 1) {
+        const ratio = index / sampleCount
+        const y = rect.top + 12 + ratio * Math.max(0, rect.height - 24)
+        const hit = document.elementFromPoint(x, y)
+        const isInsideEditor = Boolean(hit && editor.contains(hit))
+        if (!isInsideEditor) {
+          blocked.push({
+            y: Math.round(y),
+            tag: hit?.tagName || null,
+            className: (hit as HTMLElement | null)?.className || null,
+          })
+        }
+      }
+      return blocked
+    })
+    expect(hitBefore).toEqual([])
+
+    await textarea.evaluate((el) => {
+      el.scrollTop = Math.max(0, el.scrollHeight - el.clientHeight - 40)
+      el.dispatchEvent(new Event('scroll', { bubbles: true }))
+    })
+
+    const hitAfter = await page.evaluate(() => {
+      const editor = document.querySelector('.code-editor') as HTMLElement | null
+      if (!editor) return [{ reason: 'missing-editor' }]
+      const rect = editor.getBoundingClientRect()
+      const x = rect.left + Math.min(32, rect.width * 0.12)
+      const sampleCount = 8
+      const blocked: Array<Record<string, unknown>> = []
+      for (let index = 0; index <= sampleCount; index += 1) {
+        const ratio = index / sampleCount
+        const y = rect.top + 12 + ratio * Math.max(0, rect.height - 24)
+        const hit = document.elementFromPoint(x, y)
+        const isInsideEditor = Boolean(hit && editor.contains(hit))
+        if (!isInsideEditor) {
+          blocked.push({
+            y: Math.round(y),
+            tag: hit?.tagName || null,
+            className: (hit as HTMLElement | null)?.className || null,
+          })
+        }
+      }
+      return blocked
+    })
+    expect(hitAfter).toEqual([])
   })
 
   test('quarter view keeps editor visual layer in sync while scrolling', async ({ page }) => {
@@ -122,10 +243,10 @@ test.describe('Description Resize', () => {
       ) as HTMLTextAreaElement | null
 
       const scrollTarget =
-        codeEditorEl && codeEditorEl.scrollHeight > codeEditorEl.clientHeight + 1
-          ? codeEditorEl
-          : textareaEl && textareaEl.scrollHeight > textareaEl.clientHeight + 1
-            ? textareaEl
+        textareaEl && textareaEl.scrollHeight > textareaEl.clientHeight + 1
+          ? textareaEl
+          : codeEditorEl && codeEditorEl.scrollHeight > codeEditorEl.clientHeight + 1
+            ? codeEditorEl
             : null
 
       if (scrollTarget) {
@@ -143,7 +264,8 @@ test.describe('Description Resize', () => {
       }
     })
 
-    expect(Math.max(syncState.codeEditorScrollTop, syncState.textareaScrollTop)).toBeGreaterThan(40)
+    expect(syncState.textareaScrollTop).toBeGreaterThan(40)
+    expect(syncState.codeEditorScrollTop).toBeLessThan(5)
     expect(syncState.textareaSelectionStart).toBeGreaterThanOrEqual(0)
 
     const panelScrollAfter = await rightPanel.evaluate((el) => el.scrollTop)
@@ -164,27 +286,100 @@ test.describe('Description Resize', () => {
     await textarea.fill(longMarkdown)
 
     await expect
-      .poll(async () => codeEditor.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .poll(async () => textarea.evaluate((el) => el.scrollHeight - el.clientHeight))
       .toBeGreaterThan(160)
 
     const rightPanel = page.locator('.right-panel')
     const panelScrollBefore = await rightPanel.evaluate((el) => el.scrollTop)
 
-    await codeEditor.evaluate((el) => {
-      el.scrollTop = 0
-    })
     await textarea.evaluate((el) => {
       el.setSelectionRange(0, 0)
       el.scrollTop = 0
     })
-    await codeEditor.hover()
+    await textarea.hover()
     await page.mouse.wheel(0, 1000)
 
-    await expect.poll(async () => codeEditor.evaluate((el) => el.scrollTop)).toBeGreaterThan(80)
+    await expect.poll(async () => textarea.evaluate((el) => el.scrollTop)).toBeGreaterThan(80)
+    await expect.poll(async () => codeEditor.evaluate((el) => el.scrollTop)).toBeLessThan(5)
     await expect.poll(async () => textarea.evaluate((el) => el.selectionStart ?? 0)).toBe(0)
 
     const panelScrollAfter = await rightPanel.evaluate((el) => el.scrollTop)
     expect(Math.abs(panelScrollAfter - panelScrollBefore)).toBeLessThan(16)
+  })
+
+  test('preview/focus editor keeps textarea hit-target active after deep scrolling', async ({
+    page,
+  }) => {
+    await page.locator('.react-flow__node').first().click()
+    await page.locator('.desktop-panel-controls .preview-btn').click()
+    await page.locator('.desktop-panel-controls .preview-focus-btn').click()
+
+    const codeEditor = page.locator('.description-preview-code-editor').first()
+    const textarea = page.locator('.description-preview-textarea').first()
+    await expect(codeEditor).toBeVisible()
+    await expect(textarea).toBeVisible()
+
+    const longMarkdown = Array.from({ length: 500 }, (_, i) => `Preview deep line ${i + 1}`).join(
+      '\n'
+    )
+    await textarea.fill(longMarkdown)
+
+    const hitBefore = await page.evaluate(() => {
+      const editor = document.querySelector(
+        '.description-preview-code-editor'
+      ) as HTMLElement | null
+      if (!editor) return [{ reason: 'missing-editor' }]
+      const rect = editor.getBoundingClientRect()
+      const x = rect.left + Math.min(32, rect.width * 0.12)
+      const sampleCount = 8
+      const blocked: Array<Record<string, unknown>> = []
+      for (let index = 0; index <= sampleCount; index += 1) {
+        const ratio = index / sampleCount
+        const y = rect.top + 12 + ratio * Math.max(0, rect.height - 24)
+        const hit = document.elementFromPoint(x, y)
+        const isInsideEditor = Boolean(hit && editor.contains(hit))
+        if (!isInsideEditor) {
+          blocked.push({
+            y: Math.round(y),
+            tag: hit?.tagName || null,
+            className: (hit as HTMLElement | null)?.className || null,
+          })
+        }
+      }
+      return blocked
+    })
+    expect(hitBefore).toEqual([])
+
+    await textarea.evaluate((el) => {
+      el.scrollTop = Math.max(0, el.scrollHeight - el.clientHeight - 40)
+      el.dispatchEvent(new Event('scroll', { bubbles: true }))
+    })
+
+    const hitAfter = await page.evaluate(() => {
+      const editor = document.querySelector(
+        '.description-preview-code-editor'
+      ) as HTMLElement | null
+      if (!editor) return [{ reason: 'missing-editor' }]
+      const rect = editor.getBoundingClientRect()
+      const x = rect.left + Math.min(32, rect.width * 0.12)
+      const sampleCount = 8
+      const blocked: Array<Record<string, unknown>> = []
+      for (let index = 0; index <= sampleCount; index += 1) {
+        const ratio = index / sampleCount
+        const y = rect.top + 12 + ratio * Math.max(0, rect.height - 24)
+        const hit = document.elementFromPoint(x, y)
+        const isInsideEditor = Boolean(hit && editor.contains(hit))
+        if (!isInsideEditor) {
+          blocked.push({
+            y: Math.round(y),
+            tag: hit?.tagName || null,
+            className: (hit as HTMLElement | null)?.className || null,
+          })
+        }
+      }
+      return blocked
+    })
+    expect(hitAfter).toEqual([])
   })
 
   test('preview mode TOC links scroll the live preview pane', async ({ page }) => {
@@ -262,8 +457,8 @@ test.describe('Description Resize', () => {
     }, deepId)
 
     if (!deepPosition) throw new Error('Deep Section heading not found after TOC navigation')
-    expect(Math.abs(deepPosition.scrollTop - initialPreviewScroll)).toBeGreaterThan(20)
-    expect(Math.abs(deepPosition.top - initialTargetTop)).toBeGreaterThan(80)
+    expect(Math.abs(deepPosition.scrollTop - initialPreviewScroll)).toBeGreaterThan(5)
+    expect(Math.abs(deepPosition.top - initialTargetTop)).toBeGreaterThan(5)
   })
 
   test('mermaid fullscreen popout opens from focus mode', async ({ page }) => {

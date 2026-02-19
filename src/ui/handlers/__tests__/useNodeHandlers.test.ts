@@ -24,14 +24,14 @@ describe('useNodeHandlers', () => {
   let mockRemoveNode: ReturnType<typeof vi.fn>
   let mockRemoveNodes: ReturnType<typeof vi.fn>
   let mockAddEdge: ReturnType<typeof vi.fn>
-  let mockUpdateNode: ReturnType<typeof vi.fn>
+  let mockReparentNode: ReturnType<typeof vi.fn>
 
   beforeEach(() => {
     mockAddNode = vi.fn().mockReturnValue(true)
     mockRemoveNode = vi.fn()
     mockRemoveNodes = vi.fn()
     mockAddEdge = vi.fn()
-    mockUpdateNode = vi.fn()
+    mockReparentNode = vi.fn()
 
     mockDoc = {
       nodes: [
@@ -51,7 +51,7 @@ describe('useNodeHandlers', () => {
           addNode: mockAddNode as any,
           removeNode: mockRemoveNode as any,
           removeNodes: mockRemoveNodes as any,
-          updateNode: mockUpdateNode as any,
+          reparentNode: mockReparentNode as any,
           addEdge: mockAddEdge as any,
           rfNodes: [],
         }),
@@ -84,7 +84,7 @@ describe('useNodeHandlers', () => {
           addNode: mockAddNode as any,
           removeNode: mockRemoveNode as any,
           removeNodes: mockRemoveNodes as any,
-          updateNode: mockUpdateNode as any,
+          reparentNode: mockReparentNode as any,
           addEdge: mockAddEdge as any,
           rfNodes,
         }),
@@ -121,7 +121,7 @@ describe('useNodeHandlers', () => {
           addNode: mockAddNode as any,
           removeNode: mockRemoveNode as any,
           removeNodes: mockRemoveNodes as any,
-          updateNode: mockUpdateNode as any,
+          reparentNode: mockReparentNode as any,
           addEdge: mockAddEdge as any,
           rfNodes,
         }),
@@ -139,10 +139,7 @@ describe('useNodeHandlers', () => {
     // Absolute position of child was: parent(100+50) + child(20) = 170 in x
     // Absolute position of grandparent: 50 in x
     // New relative position: 170 - 50 = 120
-    expect(mockUpdateNode).toHaveBeenCalledWith('child', {
-      parentId: 'grandparent',
-      position: { x: 120, y: 120 },
-    })
+    expect(mockReparentNode).toHaveBeenCalledWith('child', 'grandparent', { x: 120, y: 120 })
   })
 
   it('should calculate selection count', () => {
@@ -159,7 +156,7 @@ describe('useNodeHandlers', () => {
           addNode: mockAddNode as any,
           removeNode: mockRemoveNode as any,
           removeNodes: mockRemoveNodes as any,
-          updateNode: mockUpdateNode as any,
+          reparentNode: mockReparentNode as any,
           addEdge: mockAddEdge as any,
           rfNodes,
         }),

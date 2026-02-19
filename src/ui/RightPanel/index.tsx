@@ -244,9 +244,9 @@ export function RightPanel({
     setCustomWidth(null)
   }, [currentDesktopMode])
 
-  const previewEligible = !isMobile && windowWidth >= 1200
+  const previewEligible = !isMobile
 
-  // Preview mode requires wider viewports. Fall back to full panel if width shrinks.
+  // Preview mode is desktop-only. Fall back to full panel when switching to mobile.
   useEffect(() => {
     if (!previewEligible && currentDesktopMode === 'preview') {
       setDesktopMode('full')
@@ -421,7 +421,7 @@ export function RightPanel({
               title={
                 previewEligible
                   ? 'Preview mode (full panel with split editor and live preview)'
-                  : 'Preview mode requires a viewport of at least 1200px'
+                  : 'Preview mode is available on desktop only'
               }
               disabled={!previewEligible}
             >

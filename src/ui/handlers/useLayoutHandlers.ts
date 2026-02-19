@@ -12,7 +12,7 @@ export interface UseLayoutHandlersOptions {
     edgeUpdates?: Record<string, { sourceHandle: string; targetHandle: string }>
   ) => void
   visibleNodeIds?: Set<string>
-  updateNode: (id: string, patch: Record<string, unknown>) => void
+  setNodeData: (id: string, data: Record<string, unknown>) => void
 }
 
 export interface UseLayoutHandlersReturn {
@@ -26,7 +26,7 @@ export interface UseLayoutHandlersReturn {
 export function useLayoutHandlers({
   doc,
   applyLayout,
-  updateNode,
+  setNodeData,
   visibleNodeIds,
 }: UseLayoutHandlersOptions): UseLayoutHandlersReturn {
   const { fitView } = useReactFlow()
@@ -85,9 +85,7 @@ export function useLayoutHandlers({
           // Check if it's a group node in the doc
           const node = doc.nodes.find((n) => n.id.toString() === id)
           if (node && node.type === 'group') {
-            updateNode(id, {
-              data: { width: pos.width, height: pos.height },
-            })
+            setNodeData(id, { width: pos.width, height: pos.height })
           }
         }
       })
@@ -98,7 +96,7 @@ export function useLayoutHandlers({
     } catch (err) {
       console.error('Layout failed:', err)
     }
-  }, [doc, applyLayout, updateNode, fitView, visibleNodeIds])
+  }, [doc, applyLayout, setNodeData, fitView, visibleNodeIds])
 
   const handleFitView = useCallback(() => {
     void fitView({ padding: 0.2 })

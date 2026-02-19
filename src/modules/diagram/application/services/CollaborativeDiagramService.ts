@@ -23,6 +23,42 @@ import { DomainError, DomainErrors } from '../../domain/shared/DomainError'
 import { NodeId, EdgeId } from '../../domain/shared/EntityId'
 import { Result } from '../../domain/shared/Result'
 import { GraphDocumentMapper } from '../../infrastructure/mappers/GraphDocumentMapper'
+import {
+  AddEdgeCommand,
+  AddEdgeCommandOutcome,
+  AddNodeCommand,
+  AddNodeCommandOutcome,
+  ChangeNodeTypeCommand,
+  ChangeNodeTypeCommandOutcome,
+  CommandAcceptedOutcome,
+  CommandRejectedOutcome,
+  CreateGroupWithChildrenCommand,
+  CreateGroupWithChildrenCommandOutcome,
+  GraphCommandOutcome,
+  GraphCommandType,
+  GraphMutationCommand,
+  mapDomainErrorToReasonCodeForCommand,
+  MoveNodeCommand,
+  MoveNodeCommandOutcome,
+  RelabelEdgeCommand,
+  RelabelEdgeCommandOutcome,
+  RenameNodeCommand,
+  RenameNodeCommandOutcome,
+  ReparentNodeCommand,
+  ReparentNodeCommandOutcome,
+  RemoveEdgeCommand,
+  RemoveEdgeCommandOutcome,
+  RemoveNodesCommand,
+  RemoveNodesCommandOutcome,
+  RestyleEdgeCommand,
+  RestyleEdgeCommandOutcome,
+  SetEdgeHandlesCommand,
+  SetEdgeHandlesCommandOutcome,
+  SetNodeDataCommand,
+  SetNodeDataCommandOutcome,
+  UpdateEdgePatch,
+  UpdateNodePatch,
+} from '../protocol'
 
 import type { TGraphDoc, TGraphNode, TGraphEdge, TTheme } from '../../../../core/graphSchema'
 import type {
@@ -339,16 +375,7 @@ export class CollaborativeDiagramService {
     return result
   }
 
-  updateNode(
-    nodeId: string,
-    patch: {
-      type?: string
-      label?: string
-      data?: unknown
-      position?: { x: number; y: number }
-      parentId?: string | null
-    }
-  ): Result<void, DomainError> {
+  updateNode(nodeId: string, patch: UpdateNodePatch): Result<void, DomainError> {
     if (this.repository) {
       const existingDTO = this.repository.getNode(nodeId)
       if (!existingDTO) {
@@ -426,6 +453,327 @@ export class CollaborativeDiagramService {
     return result
   }
 
+  executeAddNodeCommand(command: AddNodeCommand): AddNodeCommandOutcome {
+    const staleOutcome = this.validateCommandBaseVersion(command)
+    if (staleOutcome) {
+      return staleOutcome
+    }
+
+    const result = this.addNode(command.payload)
+    if (result.isSuccess()) {
+      return this.buildAcceptedCommandOutcome(command)
+    }
+
+    return this.buildRejectedCommandOutcome(command, result.getError())
+  }
+
+  executeRenameNodeCommand(command: RenameNodeCommand): RenameNodeCommandOutcome {
+    const staleOutcome = this.validateCommandBaseVersion(command)
+    if (staleOutcome) {
+      return staleOutcome
+    }
+
+    const result = this.updateNode(command.payload.nodeId, { label: command.payload.label })
+    if (result.isSuccess()) {
+      return this.buildAcceptedCommandOutcome(command)
+    }
+
+    return this.buildRejectedCommandOutcome(command, result.getError())
+  }
+
+  executeMoveNodeCommand(command: MoveNodeCommand): MoveNodeCommandOutcome {
+    const staleOutcome = this.validateCommandBaseVersion(command)
+    if (staleOutcome) {
+      return staleOutcome
+    }
+
+    const result = this.moveNode(
+      command.payload.nodeId,
+      command.payload.position.x,
+      command.payload.position.y
+    )
+    if (result.isSuccess()) {
+      return this.buildAcceptedCommandOutcome(command)
+    }
+
+    return this.buildRejectedCommandOutcome(command, result.getError())
+  }
+
+  executeReparentNodeCommand(command: ReparentNodeCommand): ReparentNodeCommandOutcome {
+    const staleOutcome = this.validateCommandBaseVersion(command)
+    if (staleOutcome) {
+      return staleOutcome
+    }
+
+    const result = this.updateNode(command.payload.nodeId, {
+      parentId: command.payload.parentId,
+      position: command.payload.position,
+    })
+    if (result.isSuccess()) {
+      return this.buildAcceptedCommandOutcome(command)
+    }
+
+    return this.buildRejectedCommandOutcome(command, result.getError())
+  }
+
+  executeChangeNodeTypeCommand(command: ChangeNodeTypeCommand): ChangeNodeTypeCommandOutcome {
+    const staleOutcome = this.validateCommandBaseVersion(command)
+    if (staleOutcome) {
+      return staleOutcome
+    }
+
+    const result = this.updateNode(command.payload.nodeId, { type: command.payload.type })
+    if (result.isSuccess()) {
+      return this.buildAcceptedCommandOutcome(command)
+    }
+
+    return this.buildRejectedCommandOutcome(command, result.getError())
+  }
+
+  executeSetNodeDataCommand(command: SetNodeDataCommand): SetNodeDataCommandOutcome {
+    const staleOutcome = this.validateCommandBaseVersion(command)
+    if (staleOutcome) {
+      return staleOutcome
+    }
+
+    const result = this.updateNode(command.payload.nodeId, { data: command.payload.data })
+    if (result.isSuccess()) {
+      return this.buildAcceptedCommandOutcome(command)
+    }
+
+    return this.buildRejectedCommandOutcome(command, result.getError())
+  }
+
+  executeCreateGroupWithChildrenCommand(
+    command: CreateGroupWithChildrenCommand
+  ): CreateGroupWithChildrenCommandOutcome {
+    const staleOutcome = this.validateCommandBaseVersion(command)
+    if (staleOutcome) {
+      return staleOutcome
+    }
+
+    if (command.payload.childUpdates.length === 0) {
+      const error = DomainErrors.customValidation(
+        'CreateGroupWithChildren command requires at least one child update'
+      )
+      return this.buildRejectedCommandOutcome(command, error)
+    }
+
+    const result = this.createGroupWithChildren(
+      command.payload.groupProps,
+      command.payload.childUpdates
+    )
+    if (result.isSuccess()) {
+      return this.buildAcceptedCommandOutcome(command)
+    }
+
+    return this.buildRejectedCommandOutcome(command, result.getError())
+  }
+
+  executeRemoveNodesCommand(command: RemoveNodesCommand): RemoveNodesCommandOutcome {
+    const staleOutcome = this.validateCommandBaseVersion(command)
+    if (staleOutcome) {
+      return staleOutcome
+    }
+
+    if (command.payload.nodeIds.length === 0) {
+      const error = DomainErrors.customValidation(
+        'RemoveNodes command requires at least one nodeId'
+      )
+      return this.buildRejectedCommandOutcome(command, error)
+    }
+
+    const result = this.removeNodes(command.payload.nodeIds)
+    if (result.isSuccess()) {
+      return this.buildAcceptedCommandOutcome(command)
+    }
+
+    return this.buildRejectedCommandOutcome(command, result.getError())
+  }
+
+  executeAddEdgeCommand(command: AddEdgeCommand): AddEdgeCommandOutcome {
+    const staleOutcome = this.validateCommandBaseVersion(command)
+    if (staleOutcome) {
+      return staleOutcome
+    }
+
+    const result = this.addEdge(command.payload.source, command.payload.target, command.payload.id)
+    if (result.isSuccess()) {
+      return this.buildAcceptedCommandOutcome(command)
+    }
+
+    return this.buildRejectedCommandOutcome(command, result.getError())
+  }
+
+  executeRelabelEdgeCommand(command: RelabelEdgeCommand): RelabelEdgeCommandOutcome {
+    const staleOutcome = this.validateCommandBaseVersion(command)
+    if (staleOutcome) {
+      return staleOutcome
+    }
+
+    const result = this.updateEdge(command.payload.edgeId, { label: command.payload.label })
+    if (result.isSuccess()) {
+      return this.buildAcceptedCommandOutcome(command)
+    }
+
+    return this.buildRejectedCommandOutcome(command, result.getError())
+  }
+
+  executeRestyleEdgeCommand(command: RestyleEdgeCommand): RestyleEdgeCommandOutcome {
+    const staleOutcome = this.validateCommandBaseVersion(command)
+    if (staleOutcome) {
+      return staleOutcome
+    }
+
+    if (!this.hasEdgeStyleChanges(command.payload.style)) {
+      const error = DomainErrors.customValidation(
+        'RestyleEdge command requires at least one style field'
+      )
+      return this.buildRejectedCommandOutcome(command, error)
+    }
+
+    const result = this.updateEdge(command.payload.edgeId, { style: command.payload.style })
+    if (result.isSuccess()) {
+      return this.buildAcceptedCommandOutcome(command)
+    }
+
+    return this.buildRejectedCommandOutcome(command, result.getError())
+  }
+
+  executeSetEdgeHandlesCommand(command: SetEdgeHandlesCommand): SetEdgeHandlesCommandOutcome {
+    const staleOutcome = this.validateCommandBaseVersion(command)
+    if (staleOutcome) {
+      return staleOutcome
+    }
+
+    const result = this.updateEdge(command.payload.edgeId, {
+      sourceHandle: command.payload.sourceHandle,
+      targetHandle: command.payload.targetHandle,
+    })
+    if (result.isSuccess()) {
+      return this.buildAcceptedCommandOutcome(command)
+    }
+
+    return this.buildRejectedCommandOutcome(command, result.getError())
+  }
+
+  executeRemoveEdgeCommand(command: RemoveEdgeCommand): RemoveEdgeCommandOutcome {
+    const staleOutcome = this.validateCommandBaseVersion(command)
+    if (staleOutcome) {
+      return staleOutcome
+    }
+
+    const result = this.removeEdge(command.payload.edgeId)
+    if (result.isSuccess()) {
+      return this.buildAcceptedCommandOutcome(command)
+    }
+
+    return this.buildRejectedCommandOutcome(command, result.getError())
+  }
+
+  executeGraphCommand(command: GraphMutationCommand): GraphCommandOutcome {
+    if (command.type === 'AddNode') {
+      return this.executeAddNodeCommand(command)
+    }
+
+    if (command.type === 'RenameNode') {
+      return this.executeRenameNodeCommand(command)
+    }
+
+    if (command.type === 'MoveNode') {
+      return this.executeMoveNodeCommand(command)
+    }
+
+    if (command.type === 'ReparentNode') {
+      return this.executeReparentNodeCommand(command)
+    }
+
+    if (command.type === 'ChangeNodeType') {
+      return this.executeChangeNodeTypeCommand(command)
+    }
+
+    if (command.type === 'SetNodeData') {
+      return this.executeSetNodeDataCommand(command)
+    }
+
+    if (command.type === 'CreateGroupWithChildren') {
+      return this.executeCreateGroupWithChildrenCommand(command)
+    }
+
+    if (command.type === 'RemoveNodes') {
+      return this.executeRemoveNodesCommand(command)
+    }
+
+    if (command.type === 'AddEdge') {
+      return this.executeAddEdgeCommand(command)
+    }
+
+    if (command.type === 'RelabelEdge') {
+      return this.executeRelabelEdgeCommand(command)
+    }
+
+    if (command.type === 'RestyleEdge') {
+      return this.executeRestyleEdgeCommand(command)
+    }
+
+    if (command.type === 'SetEdgeHandles') {
+      return this.executeSetEdgeHandlesCommand(command)
+    }
+
+    return this.executeRemoveEdgeCommand(command)
+  }
+
+  private hasEdgeStyleChanges(style: NonNullable<UpdateEdgePatch['style']>): boolean {
+    return (
+      style.dashed !== undefined ||
+      style.animated !== undefined ||
+      style.color !== undefined ||
+      style.width !== undefined ||
+      style.type !== undefined ||
+      style.arrowDirection !== undefined
+    )
+  }
+
+  private validateCommandBaseVersion<TType extends GraphCommandType>(command: {
+    commandId: string
+    baseVersion: number
+    type: TType
+  }): CommandRejectedOutcome<TType> | null {
+    const currentVersion = this.getVersion()
+    if (command.baseVersion === currentVersion) {
+      return null
+    }
+
+    const staleBaseVersionError = DomainErrors.staleBaseVersion(command.baseVersion, currentVersion)
+    return this.buildRejectedCommandOutcome(command, staleBaseVersionError)
+  }
+
+  private buildAcceptedCommandOutcome<TType extends GraphCommandType>(command: {
+    commandId: string
+    type: TType
+  }): CommandAcceptedOutcome<TType> {
+    return {
+      status: 'accepted',
+      commandId: command.commandId,
+      commandType: command.type,
+      documentVersion: this.getVersion(),
+    }
+  }
+
+  private buildRejectedCommandOutcome<TType extends GraphCommandType>(
+    command: { commandId: string; type: TType },
+    error: DomainError
+  ): CommandRejectedOutcome<TType> {
+    return {
+      status: 'rejected',
+      commandId: command.commandId,
+      commandType: command.type,
+      documentVersion: this.getVersion(),
+      reasonCode: mapDomainErrorToReasonCodeForCommand(command.type, error),
+      error,
+    }
+  }
+
   /**
    * Batch update multiple nodes atomically.
    * This prevents intermediate render states when updating multiple nodes at once
@@ -434,12 +782,7 @@ export class CollaborativeDiagramService {
   batchUpdateNodes(
     updates: Array<{
       nodeId: string
-      patch: {
-        label?: string
-        data?: unknown
-        position?: { x: number; y: number }
-        parentId?: string | null
-      }
+      patch: UpdateNodePatch
     }>
   ): Result<void, DomainError> {
     if (!this.repository) {
@@ -453,12 +796,7 @@ export class CollaborativeDiagramService {
 
     const validatedUpdates: Array<{
       nodeId: string
-      patch: {
-        label?: string
-        data?: unknown
-        position?: { x: number; y: number }
-        parentId?: string | null
-      }
+      patch: UpdateNodePatch
       dto: TGraphNode
     }> = []
 
@@ -772,15 +1110,7 @@ export class CollaborativeDiagramService {
     return result
   }
 
-  updateEdge(
-    edgeId: string,
-    patch: {
-      label?: string
-      style?: import('../../domain/models/Edge').EdgeStyle
-      sourceHandle?: string
-      targetHandle?: string
-    }
-  ): Result<void, DomainError> {
+  updateEdge(edgeId: string, patch: UpdateEdgePatch): Result<void, DomainError> {
     if (this.repository) {
       const existingDTO = this.repository.getEdge(edgeId)
       if (!existingDTO) {

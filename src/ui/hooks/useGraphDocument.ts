@@ -10,12 +10,29 @@ import {
 import { CollaborativeDiagramService } from '../../modules/diagram/application/services/CollaborativeDiagramService'
 import { documentRegistry } from '../../modules/diagram/application/services/DocumentRegistryService'
 import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
-import { DomainError } from '../../modules/diagram/domain/shared/DomainError'
+import { DomainError, DomainErrors } from '../../modules/diagram/domain/shared/DomainError'
 import { formatDomainError } from '../../modules/diagram/domain/shared/formatDomainError'
 import { Result } from '../../modules/diagram/domain/shared/Result'
 import { Container } from '../../modules/diagram/infrastructure/container'
 import { GraphDocumentMapper } from '../../modules/diagram/infrastructure/mappers/GraphDocumentMapper'
 import { YjsGraphRepository } from '../../modules/diagram/infrastructure/yjs'
+
+import type {
+  AddEdgeCommand,
+  AddNodeCommand,
+  ChangeNodeTypeCommand,
+  CreateGroupWithChildrenCommand,
+  GraphCommandOutcome,
+  MoveNodeCommand,
+  RelabelEdgeCommand,
+  RenameNodeCommand,
+  ReparentNodeCommand,
+  RemoveEdgeCommand,
+  RemoveNodesCommand,
+  RestyleEdgeCommand,
+  SetEdgeHandlesCommand,
+  SetNodeDataCommand,
+} from '../../modules/diagram/application/protocol'
 
 /**
  * Check if we're running in embedded/exported mode
@@ -84,6 +101,216 @@ function shouldUseDemoSeedFromUrl(params: URLSearchParams, docId: string): boole
   return isDefaultDemoSeedEnabled(docId)
 }
 
+type NodeMutationPatch = {
+  type?: string
+  label?: string
+  data?: unknown
+  position?: { x: number; y: number }
+  parentId?: string | null
+}
+
+type EdgeMutationPatch = {
+  label?: string
+  style?: {
+    dashed?: boolean
+    animated?: boolean
+    color?: string
+    width?: number
+    type?: 'default' | 'straight' | 'step' | 'smoothstep' | 'bezier'
+    arrowDirection?: 'to-target' | 'to-source' | 'both' | 'none'
+  }
+  sourceHandle?: string
+  targetHandle?: string
+}
+
+function getDefinedKeys(patch: Record<string, unknown>): string[] {
+  return Object.keys(patch).filter((key) => patch[key] !== undefined)
+}
+
+function hasExactDefinedKeys(definedKeys: string[], expectedKeys: string[]): boolean {
+  if (definedKeys.length !== expectedKeys.length) {
+    return false
+  }
+
+  const expected = new Set(expectedKeys)
+  return definedKeys.every((key) => expected.has(key))
+}
+
+type NodeCommandDraft =
+  | {
+      type: 'RenameNode'
+      payload: RenameNodeCommand['payload']
+    }
+  | {
+      type: 'MoveNode'
+      payload: MoveNodeCommand['payload']
+    }
+  | {
+      type: 'ReparentNode'
+      payload: ReparentNodeCommand['payload']
+    }
+  | {
+      type: 'ChangeNodeType'
+      payload: ChangeNodeTypeCommand['payload']
+    }
+  | {
+      type: 'SetNodeData'
+      payload: SetNodeDataCommand['payload']
+    }
+
+type EdgeCommandDraft =
+  | {
+      type: 'RelabelEdge'
+      payload: RelabelEdgeCommand['payload']
+    }
+  | {
+      type: 'RestyleEdge'
+      payload: RestyleEdgeCommand['payload']
+    }
+  | {
+      type: 'SetEdgeHandles'
+      payload: SetEdgeHandlesCommand['payload']
+    }
+
+function selectNodeCommandDrafts(
+  nodeId: string,
+  patch: NodeMutationPatch
+): NodeCommandDraft[] | null {
+  const definedKeys = getDefinedKeys(patch as Record<string, unknown>)
+
+  if (hasExactDefinedKeys(definedKeys, ['label']) && patch.label !== undefined) {
+    return [{ type: 'RenameNode', payload: { nodeId, label: patch.label } }]
+  }
+
+  if (hasExactDefinedKeys(definedKeys, ['position']) && patch.position !== undefined) {
+    return [{ type: 'MoveNode', payload: { nodeId, position: patch.position } }]
+  }
+
+  if (
+    hasExactDefinedKeys(definedKeys, ['parentId', 'position']) &&
+    patch.parentId !== undefined &&
+    patch.position !== undefined
+  ) {
+    return [
+      {
+        type: 'ReparentNode',
+        payload: {
+          nodeId,
+          parentId: patch.parentId,
+          position: patch.position,
+        },
+      },
+    ]
+  }
+
+  if (hasExactDefinedKeys(definedKeys, ['type']) && patch.type !== undefined) {
+    return [{ type: 'ChangeNodeType', payload: { nodeId, type: patch.type } }]
+  }
+
+  if (hasExactDefinedKeys(definedKeys, ['data']) && patch.data !== undefined) {
+    return [{ type: 'SetNodeData', payload: { nodeId, data: patch.data } }]
+  }
+
+  if (
+    hasExactDefinedKeys(definedKeys, ['label', 'data']) &&
+    patch.label !== undefined &&
+    patch.data !== undefined
+  ) {
+    return [
+      { type: 'RenameNode', payload: { nodeId, label: patch.label } },
+      { type: 'SetNodeData', payload: { nodeId, data: patch.data } },
+    ]
+  }
+
+  if (
+    hasExactDefinedKeys(definedKeys, ['type', 'data']) &&
+    patch.type !== undefined &&
+    patch.data !== undefined
+  ) {
+    return [
+      { type: 'ChangeNodeType', payload: { nodeId, type: patch.type } },
+      { type: 'SetNodeData', payload: { nodeId, data: patch.data } },
+    ]
+  }
+
+  if (
+    hasExactDefinedKeys(definedKeys, ['position', 'data']) &&
+    patch.position !== undefined &&
+    patch.data !== undefined
+  ) {
+    return [
+      { type: 'MoveNode', payload: { nodeId, position: patch.position } },
+      { type: 'SetNodeData', payload: { nodeId, data: patch.data } },
+    ]
+  }
+
+  if (
+    hasExactDefinedKeys(definedKeys, ['parentId', 'position', 'data']) &&
+    patch.parentId !== undefined &&
+    patch.position !== undefined &&
+    patch.data !== undefined
+  ) {
+    return [
+      {
+        type: 'ReparentNode',
+        payload: {
+          nodeId,
+          parentId: patch.parentId,
+          position: patch.position,
+        },
+      },
+      { type: 'SetNodeData', payload: { nodeId, data: patch.data } },
+    ]
+  }
+
+  return null
+}
+
+function selectEdgeCommandDrafts(
+  edgeId: string,
+  patch: EdgeMutationPatch
+): EdgeCommandDraft[] | null {
+  const definedKeys = getDefinedKeys(patch as Record<string, unknown>)
+
+  if (hasExactDefinedKeys(definedKeys, ['label']) && patch.label !== undefined) {
+    return [{ type: 'RelabelEdge', payload: { edgeId, label: patch.label } }]
+  }
+
+  if (hasExactDefinedKeys(definedKeys, ['style']) && patch.style !== undefined) {
+    return [{ type: 'RestyleEdge', payload: { edgeId, style: patch.style } }]
+  }
+
+  if (
+    hasExactDefinedKeys(definedKeys, ['sourceHandle', 'targetHandle']) &&
+    patch.sourceHandle !== undefined &&
+    patch.targetHandle !== undefined
+  ) {
+    return [
+      {
+        type: 'SetEdgeHandles',
+        payload: {
+          edgeId,
+          sourceHandle: patch.sourceHandle,
+          targetHandle: patch.targetHandle,
+        },
+      },
+    ]
+  }
+
+  if (
+    hasExactDefinedKeys(definedKeys, ['label', 'style']) &&
+    patch.label !== undefined &&
+    patch.style !== undefined
+  ) {
+    return [
+      { type: 'RelabelEdge', payload: { edgeId, label: patch.label } },
+      { type: 'RestyleEdge', payload: { edgeId, style: patch.style } },
+    ]
+  }
+
+  return null
+}
+
 export function useGraphDocument() {
   const [service, setService] = useState<CollaborativeDiagramService | null>(null)
   const [version, setVersion] = useState(0)
@@ -130,6 +357,25 @@ export function useGraphDocument() {
     setError(null)
     return true
   }, [])
+
+  const handleCommandOutcome = useCallback((outcome: GraphCommandOutcome): boolean => {
+    if (outcome.status === 'rejected') {
+      setError(formatDomainError(outcome.error))
+      return false
+    }
+    setError(null)
+    return true
+  }, [])
+
+  const createCommandMeta = useCallback(
+    () => ({
+      commandId: `cmd-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+      baseVersion: service?.getVersion() ?? 0,
+      actorId: 'ui-local',
+      createdAt: new Date().toISOString(),
+    }),
+    [service]
+  )
 
   const unsubscribeService = useCallback(() => {
     if (serviceSubscriptionRef.current) {
@@ -359,55 +605,162 @@ export function useGraphDocument() {
       label?: string
     }): boolean => {
       if (!service) return false
-      const result = service.addNode(nodeProps)
-      return handleResult(result)
+      const command: AddNodeCommand = {
+        ...createCommandMeta(),
+        type: 'AddNode',
+        payload: nodeProps,
+      }
+      const outcome = service.executeGraphCommand(command)
+      return handleCommandOutcome(outcome)
     },
-    [service, handleResult]
+    [service, createCommandMeta, handleCommandOutcome]
+  )
+
+  const renameNode = useCallback(
+    (id: string, label: string): boolean => {
+      if (!service) return false
+      const command: RenameNodeCommand = {
+        ...createCommandMeta(),
+        type: 'RenameNode',
+        payload: {
+          nodeId: id,
+          label,
+        },
+      }
+      const outcome = service.executeGraphCommand(command)
+      return handleCommandOutcome(outcome)
+    },
+    [service, createCommandMeta, handleCommandOutcome]
   )
 
   const moveNode = useCallback(
     (id: string, x: number, y: number): boolean => {
       if (!service) return false
-      const result = service.moveNode(id, x, y)
-      return handleResult(result)
+      const command: MoveNodeCommand = {
+        ...createCommandMeta(),
+        type: 'MoveNode',
+        payload: {
+          nodeId: id,
+          position: { x, y },
+        },
+      }
+      const outcome = service.executeGraphCommand(command)
+      return handleCommandOutcome(outcome)
     },
-    [service, handleResult]
+    [service, createCommandMeta, handleCommandOutcome]
+  )
+
+  const reparentNode = useCallback(
+    (id: string, parentId: string | null, position: { x: number; y: number }): boolean => {
+      if (!service) return false
+      const command: ReparentNodeCommand = {
+        ...createCommandMeta(),
+        type: 'ReparentNode',
+        payload: {
+          nodeId: id,
+          parentId,
+          position,
+        },
+      }
+      const outcome = service.executeGraphCommand(command)
+      return handleCommandOutcome(outcome)
+    },
+    [service, createCommandMeta, handleCommandOutcome]
+  )
+
+  const changeNodeType = useCallback(
+    (id: string, type: string): boolean => {
+      if (!service) return false
+      const command: ChangeNodeTypeCommand = {
+        ...createCommandMeta(),
+        type: 'ChangeNodeType',
+        payload: {
+          nodeId: id,
+          type,
+        },
+      }
+      const outcome = service.executeGraphCommand(command)
+      return handleCommandOutcome(outcome)
+    },
+    [service, createCommandMeta, handleCommandOutcome]
+  )
+
+  const setNodeData = useCallback(
+    (id: string, data: unknown): boolean => {
+      if (!service) return false
+      const command: SetNodeDataCommand = {
+        ...createCommandMeta(),
+        type: 'SetNodeData',
+        payload: {
+          nodeId: id,
+          data,
+        },
+      }
+      const outcome = service.executeGraphCommand(command)
+      return handleCommandOutcome(outcome)
+    },
+    [service, createCommandMeta, handleCommandOutcome]
   )
 
   const removeNode = useCallback(
     (id: string): boolean => {
       if (!service) return false
-      const result = service.removeNode(id)
-      return handleResult(result)
+      const command: RemoveNodesCommand = {
+        ...createCommandMeta(),
+        type: 'RemoveNodes',
+        payload: { nodeIds: [id] },
+      }
+      const outcome = service.executeGraphCommand(command)
+      return handleCommandOutcome(outcome)
     },
-    [service, handleResult]
+    [service, createCommandMeta, handleCommandOutcome]
   )
 
   const removeNodes = useCallback(
     (ids: string[]): boolean => {
       if (!service) return false
-      const result = service.removeNodes(ids)
-      return handleResult(result)
+      const command: RemoveNodesCommand = {
+        ...createCommandMeta(),
+        type: 'RemoveNodes',
+        payload: { nodeIds: ids },
+      }
+      const outcome = service.executeGraphCommand(command)
+      return handleCommandOutcome(outcome)
     },
-    [service, handleResult]
+    [service, createCommandMeta, handleCommandOutcome]
   )
 
   const updateNode = useCallback(
-    (
-      id: string,
-      patch: {
-        type?: string
-        label?: string
-        data?: unknown
-        position?: { x: number; y: number }
-        parentId?: string | null
-      }
-    ): boolean => {
+    (id: string, patch: NodeMutationPatch): boolean => {
       if (!service) return false
-      const result = service.updateNode(id, patch)
-      return handleResult(result)
+      const drafts = selectNodeCommandDrafts(id, patch)
+      if (!drafts) {
+        const patchKeys = getDefinedKeys(patch as Record<string, unknown>)
+        const readablePatchKeys = patchKeys.length > 0 ? patchKeys.join(', ') : 'none'
+        const error = DomainErrors.customValidation(
+          `Unsupported node patch shape. Allowed operations must map to explicit use cases. Received keys: ${readablePatchKeys}`
+        )
+        setError(formatDomainError(error))
+        return false
+      }
+
+      for (const draft of drafts) {
+        if (draft.type === 'RenameNode') {
+          if (!renameNode(id, draft.payload.label)) return false
+        } else if (draft.type === 'MoveNode') {
+          if (!moveNode(id, draft.payload.position.x, draft.payload.position.y)) return false
+        } else if (draft.type === 'ReparentNode') {
+          if (!reparentNode(id, draft.payload.parentId, draft.payload.position)) return false
+        } else if (draft.type === 'ChangeNodeType') {
+          if (!changeNodeType(id, draft.payload.type)) return false
+        } else {
+          if (!setNodeData(id, draft.payload.data)) return false
+        }
+      }
+
+      return true
     },
-    [service, handleResult]
+    [service, renameNode, moveNode, reparentNode, changeNodeType, setNodeData]
   )
 
   const batchUpdateNodes = useCallback(
@@ -445,10 +798,18 @@ export function useGraphDocument() {
       }>
     ): boolean => {
       if (!service) return false
-      const result = service.createGroupWithChildren(groupProps, childUpdates)
-      return handleResult(result)
+      const command: CreateGroupWithChildrenCommand = {
+        ...createCommandMeta(),
+        type: 'CreateGroupWithChildren',
+        payload: {
+          groupProps,
+          childUpdates,
+        },
+      }
+      const outcome = service.executeGraphCommand(command)
+      return handleCommandOutcome(outcome)
     },
-    [service, handleResult]
+    [service, createCommandMeta, handleCommandOutcome]
   )
 
   const updateTitle = useCallback(
@@ -492,43 +853,112 @@ export function useGraphDocument() {
   const addEdge = useCallback(
     (source: string, target: string): boolean => {
       if (!service) return false
-      const result = service.addEdge(source, target)
-      return handleResult(result)
+      const command: AddEdgeCommand = {
+        ...createCommandMeta(),
+        type: 'AddEdge',
+        payload: { source, target },
+      }
+      const outcome = service.executeGraphCommand(command)
+      return handleCommandOutcome(outcome)
     },
-    [service, handleResult]
+    [service, createCommandMeta, handleCommandOutcome]
   )
 
   const removeEdge = useCallback(
     (edgeId: string): boolean => {
       if (!service) return false
-      const result = service.removeEdge(edgeId)
-      return handleResult(result)
+      const command: RemoveEdgeCommand = {
+        ...createCommandMeta(),
+        type: 'RemoveEdge',
+        payload: { edgeId },
+      }
+      const outcome = service.executeGraphCommand(command)
+      return handleCommandOutcome(outcome)
     },
-    [service, handleResult]
+    [service, createCommandMeta, handleCommandOutcome]
   )
 
-  const updateEdge = useCallback(
+  const relabelEdge = useCallback(
+    (edgeId: string, label: string): boolean => {
+      if (!service) return false
+      const command: RelabelEdgeCommand = {
+        ...createCommandMeta(),
+        type: 'RelabelEdge',
+        payload: { edgeId, label },
+      }
+      const outcome = service.executeGraphCommand(command)
+      return handleCommandOutcome(outcome)
+    },
+    [service, createCommandMeta, handleCommandOutcome]
+  )
+
+  const restyleEdge = useCallback(
     (
       edgeId: string,
-      patch: {
-        label?: string
-        style?: {
-          dashed?: boolean
-          animated?: boolean
-          color?: string
-          width?: number
-          type?: 'default' | 'straight' | 'step' | 'smoothstep' | 'bezier'
-          arrowDirection?: 'to-target' | 'to-source' | 'both' | 'none'
-        }
-        sourceHandle?: string
-        targetHandle?: string
+      style: {
+        dashed?: boolean
+        animated?: boolean
+        color?: string
+        width?: number
+        type?: 'default' | 'straight' | 'step' | 'smoothstep' | 'bezier'
+        arrowDirection?: 'to-target' | 'to-source' | 'both' | 'none'
       }
     ): boolean => {
       if (!service) return false
-      const result = service.updateEdge(edgeId, patch)
-      return handleResult(result)
+      const command: RestyleEdgeCommand = {
+        ...createCommandMeta(),
+        type: 'RestyleEdge',
+        payload: { edgeId, style },
+      }
+      const outcome = service.executeGraphCommand(command)
+      return handleCommandOutcome(outcome)
     },
-    [service, handleResult]
+    [service, createCommandMeta, handleCommandOutcome]
+  )
+
+  const setEdgeHandles = useCallback(
+    (edgeId: string, sourceHandle: string, targetHandle: string): boolean => {
+      if (!service) return false
+      const command: SetEdgeHandlesCommand = {
+        ...createCommandMeta(),
+        type: 'SetEdgeHandles',
+        payload: { edgeId, sourceHandle, targetHandle },
+      }
+      const outcome = service.executeGraphCommand(command)
+      return handleCommandOutcome(outcome)
+    },
+    [service, createCommandMeta, handleCommandOutcome]
+  )
+
+  const updateEdge = useCallback(
+    (edgeId: string, patch: EdgeMutationPatch): boolean => {
+      if (!service) return false
+      const drafts = selectEdgeCommandDrafts(edgeId, patch)
+      if (!drafts) {
+        const patchKeys = getDefinedKeys(patch as Record<string, unknown>)
+        const readablePatchKeys = patchKeys.length > 0 ? patchKeys.join(', ') : 'none'
+        const error = DomainErrors.customValidation(
+          `Unsupported edge patch shape. Allowed operations must map to explicit use cases. Received keys: ${readablePatchKeys}`
+        )
+        setError(formatDomainError(error))
+        return false
+      }
+
+      for (const draft of drafts) {
+        if (draft.type === 'RelabelEdge') {
+          if (!relabelEdge(edgeId, draft.payload.label)) return false
+        } else if (draft.type === 'RestyleEdge') {
+          if (!restyleEdge(edgeId, draft.payload.style)) return false
+        } else {
+          if (!setEdgeHandles(edgeId, draft.payload.sourceHandle, draft.payload.targetHandle)) {
+            return false
+          }
+        }
+      }
+
+      return true
+    },
+    [service, relabelEdge, restyleEdge, setEdgeHandles]
   )
 
   const updateConfiguration = useCallback(
@@ -661,7 +1091,14 @@ export function useGraphDocument() {
     addNode,
     addEdge,
     removeEdge,
+    relabelEdge,
+    restyleEdge,
+    setEdgeHandles,
     updateEdge,
+    renameNode,
+    changeNodeType,
+    reparentNode,
+    setNodeData,
     moveNode,
     removeNode,
     removeNodes,
