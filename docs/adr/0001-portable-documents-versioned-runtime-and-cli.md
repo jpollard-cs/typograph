@@ -176,10 +176,53 @@ Configuration is resolved in four layers:
 3. Repository `typograph.config.json` and `typograph.lock.json`.
 4. Document dependencies and explicit document-local overrides.
 
+Repository configuration uses data-only, schema-versioned specifiers. A
+specifier is either a scoped installed artifact ID or a canonical `./` path
+contained by the repository:
+
+```json
+{
+  "kind": "typograph.config",
+  "schemaVersion": "1.0.0",
+  "typePacks": ["./types/platform.typograph-types.json", "@acme/shared-types"],
+  "profiles": ["./profiles/service-design.typograph-profile.json"],
+  "defaultProfile": "@acme/service-design"
+}
+```
+
+The lockfile pins the exact source artifact bytes. Integrity uses an SRI-style
+SHA-256 digest of the UTF-8 file as stored, so a content or formatting change is
+visible and reviewable:
+
+```json
+{
+  "kind": "typograph.lock",
+  "schemaVersion": "1.0.0",
+  "typePacks": [
+    {
+      "id": "@acme/software-architecture",
+      "version": "2.1.0",
+      "integrity": "sha256-BASE64_DIGEST",
+      "source": "./types/platform.typograph-types.json"
+    }
+  ],
+  "profiles": []
+}
+```
+
+Absolute paths, parent traversal, backslash path aliases, URLs, and URL lock
+sources are rejected. Frozen resolution verifies ID, exact version, integrity,
+and source; matching bytes from a different source do not silently satisfy the
+lock.
+
 User configuration follows the operating system's standard configuration and
 application-data directories. It controls what is available in the editor and
 what new documents start with. It must not silently change the meaning or
-rendering of an existing document.
+rendering of an existing document. The initial implementation uses Application
+Support on macOS, `XDG_CONFIG_HOME` and `XDG_DATA_HOME` on Linux, and roaming and
+local AppData on Windows. Installed artifacts are discovered only under the
+Typograph-managed `packs` and `profiles` data directories. A user default profile
+is not implicitly applied while reopening an existing repository project.
 
 When a document first uses an external type, it records the pack requirement.
 For repository workflows, `typograph.lock.json` records each resolved pack and
@@ -374,6 +417,13 @@ The release package will minimize its install-time attack surface:
 - Pin third-party GitHub Actions to immutable commit SHAs.
 - Treat type packs and profiles as untrusted input, enforce size and nesting
   limits, and verify integrity before resolution.
+
+Initial defensive limits are 1 MiB per artifact, 64 JSON nesting levels, 100,000
+JSON values, 512 installed artifacts, 4,096 scanned directory entries, and four
+installation-directory levels. Reads are bounded, invalid UTF-8 and prototype-
+shaped keys are rejected, project symlinks must remain within the project root,
+and installed user artifact directories reject symlinks. Raising these limits or
+adding concurrent/network loading requires a security and memory-impact review.
 
 Publishing is blocked unless the package identity, npm organization ownership,
 required branch protections, and recovery access are documented for maintainers.
