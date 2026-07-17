@@ -1,6 +1,10 @@
 import { z } from 'zod'
 
-export const STRESS_TEST_ENABLED = false
+const devStressTestRequested =
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('devStressTest') === '1'
+
+export const STRESS_TEST_ENABLED = import.meta.env.DEV && devStressTestRequested
 
 const NodeTypeThemeStyleConfig = z.object({
   bgColor: z.string().optional(),

@@ -21,13 +21,7 @@ export interface EdgeDTO {
 
 /** Theme options matching TTheme from graphSchema */
 export type GraphTheme =
-  | 'light'
-  | 'dark'
-  | 'neutral'
-  | 'blueprint'
-  | 'pastel'
-  | 'tron'
-  | 'tron-music'
+  'light' | 'dark' | 'neutral' | 'blueprint' | 'pastel' | 'tron' | 'tron-music'
 
 export interface GraphMetadata {
   title: string

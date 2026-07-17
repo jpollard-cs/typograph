@@ -1,4 +1,4 @@
-import { Node, useReactFlow } from '@xyflow/react'
+import { Node, useReactFlow, type OnNodeDrag } from '@xyflow/react'
 import React, { useState, useCallback } from 'react'
 
 import { wouldCreateContainmentCycle } from '../../core/dagUtils'
@@ -6,6 +6,7 @@ import { wouldCreateContainmentCycle } from '../../core/dagUtils'
 import type { Node as DomainNode } from '../../modules/diagram/domain/models/Node'
 
 const HEADER_HEIGHT = 40
+type NodeDragEvent = Parameters<OnNodeDrag<Node>>[0]
 
 export interface UseDragGroupingOptions {
   moveNode: (id: string, x: number, y: number) => void
@@ -17,9 +18,9 @@ export interface UseDragGroupingOptions {
 export interface UseDragGroupingReturn {
   dragTargetGroupId: string | null
   dragLeavingGroupId: string | null
-  onNodeDragStart: (event: React.MouseEvent, node: Node, nodes: Node[]) => void
-  onNodeDrag: (event: React.MouseEvent, node: Node, nodes: Node[]) => boolean | void
-  onNodeDragStop: (event: React.MouseEvent, node: Node, nodes: Node[]) => boolean | void
+  onNodeDragStart: (event: NodeDragEvent, node: Node, nodes: Node[]) => void
+  onNodeDrag: (event: NodeDragEvent, node: Node, nodes: Node[]) => boolean | void
+  onNodeDragStop: (event: NodeDragEvent, node: Node, nodes: Node[]) => boolean | void
 }
 
 export function useDragGrouping({
@@ -103,7 +104,7 @@ export function useDragGrouping({
   }, [])
 
   const onNodeDragStart = useCallback(
-    (_: React.MouseEvent, _primaryNode: Node, nodes: Node[]) => {
+    (_: NodeDragEvent, _primaryNode: Node, nodes: Node[]) => {
       // Clear previous bounds
       dragStartParentBounds.current.clear()
       const allNodes = getRFNodes()
@@ -150,7 +151,7 @@ export function useDragGrouping({
   )
 
   const onNodeDrag = useCallback(
-    (event: React.MouseEvent, _node: Node, nodes: Node[]) => {
+    (_event: NodeDragEvent, _node: Node, nodes: Node[]) => {
       const allNodes = getRFNodes()
       // Source of truth for structure (parentId)
       const allNodesMap = new Map(allNodes.map((n) => [n.id, n]))
@@ -299,7 +300,7 @@ export function useDragGrouping({
   )
 
   const onNodeDragStop = useCallback(
-    (_: React.MouseEvent, _primaryNode: Node, nodes: Node[]) => {
+    (_: NodeDragEvent, _primaryNode: Node, nodes: Node[]) => {
       // ITERATE OVER ALL DRAGGED NODES
       // Each node decides its own fate (Reparent or Detach)
       let handledAny = false

@@ -1,4 +1,10 @@
-import { NodeChange, useEdgesState, useNodesState, useReactFlow } from '@xyflow/react'
+import {
+  NodeChange,
+  useEdgesState,
+  useNodesState,
+  useReactFlow,
+  type OnNodeDrag,
+} from '@xyflow/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import '@xyflow/react/dist/style.css'
@@ -51,10 +57,12 @@ import { DesktopPanelMode, RightPanel } from '../RightPanel'
 import { TopMenu } from '../TopMenu'
 import { TronAudioControls } from '../TronAudioControls'
 import { TronBackground } from '../TronBackground'
+import { shouldAutoFitGraph } from '../utils/graphPerformance'
 import { isDAG } from '../utils/lineageUtils'
 import { findConnectedNodePosition, findOpenPositionNearPoint } from '../utils/nodePlacement'
 
 type MobilePanelMode = 'hidden' | 'half' | 'full'
+type AppNodeDragEvent = Parameters<OnNodeDrag<AppNode>>[0]
 
 type InitialPanelState = {
   desktopMode: DesktopPanelMode
@@ -116,7 +124,7 @@ function getInitialPanelStateFromStorage(): InitialPanelState {
 }
 
 export function Shell() {
-  const { fitView, screenToFlowPosition, getIntersectingNodes } = useReactFlow()
+  const { fitView, setViewport, screenToFlowPosition, getIntersectingNodes } = useReactFlow()
 
   // New Domain Hook
   const {
@@ -151,8 +159,16 @@ export function Shell() {
     isLoading,
   } = useGraphDocument()
 
+  const autoFitEpochRef = useRef(0)
+
   // Stress Test Hook
   const { generateStressTestGraph } = useStressTest(replaceDocument)
+  const handleStressTest = useCallback(async () => {
+    autoFitEpochRef.current += 1
+    await generateStressTestGraph(1000)
+    autoFitEpochRef.current += 1
+    await setViewport({ x: 0, y: 0, zoom: 0.5 }, { duration: 0 })
+  }, [generateStressTestGraph, setViewport])
 
   // User preferences from consolidated storage
   const userPrefs = useUserPreferences()
@@ -238,6 +254,8 @@ export function Shell() {
 
   const [rfNodes, setRFNodes, onNodesChangeRF] = useNodesState<AppNode>([])
   const [rfEdges, setRFEdges, onEdgesChangeRF] = useEdgesState<AppEdge>([])
+  const rfNodeCountRef = useRef(0)
+  rfNodeCountRef.current = rfNodes.length
 
   // Keep browser/page zoom from hijacking the app layout when enabled.
   usePageZoomGuard(userPrefs.preventBrowserZoom)
@@ -344,25 +362,36 @@ export function Shell() {
    */
   const initialFitDoneRef = useRef(false)
   useEffect(() => {
-    if (!isLoading && rfNodes.length > 0 && !initialFitDoneRef.current) {
-      initialFitDoneRef.current = true
-      setTimeout(() => {
+    if (!isLoading && shouldAutoFitGraph(rfNodes.length) && !initialFitDoneRef.current) {
+      const autoFitEpoch = autoFitEpochRef.current
+      const timer = setTimeout(() => {
+        if (autoFitEpoch !== autoFitEpochRef.current) return
+        if (!shouldAutoFitGraph(rfNodeCountRef.current)) return
+        initialFitDoneRef.current = true
         void fitView({
           padding: 0.2,
           duration: 0,
           ...(userPrefs.preventBrowserZoom ? {} : { maxZoom: 1 }),
         })
       }, 50)
+
+      return () => clearTimeout(timer)
     }
   }, [isLoading, rfNodes.length, fitView, userPrefs.preventBrowserZoom])
 
   // When browser zoom is allowed, keep initial graph zoom at or below 100%
   // so refreshes cannot reopen into an over-zoomed canvas state.
   useEffect(() => {
-    if (isLoading || rfNodes.length === 0 || userPrefs.preventBrowserZoom) return
+    if (isLoading || !shouldAutoFitGraph(rfNodes.length) || userPrefs.preventBrowserZoom) {
+      return
+    }
 
+    const autoFitEpoch = autoFitEpochRef.current
     const timer = setTimeout(() => {
-      void fitView({ padding: 0.2, duration: 200, maxZoom: 1 })
+      if (autoFitEpoch !== autoFitEpochRef.current) return
+      if (shouldAutoFitGraph(rfNodeCountRef.current)) {
+        void fitView({ padding: 0.2, duration: 200, maxZoom: 1 })
+      }
     }, 50)
 
     return () => clearTimeout(timer)
@@ -563,6 +592,8 @@ export function Shell() {
     return { nodes: filtered, nodeIds }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- doc mutates in place; version is required as the change signal
   }, [doc, filterText, version])
+  const visibleNodeCountRef = useRef(0)
+  visibleNodeCountRef.current = visibleNodesData.nodeIds.size
   const { handleLayout } = useLayoutHandlers({
     doc,
     applyLayout,
@@ -584,12 +615,16 @@ export function Shell() {
 
     // Only trigger if count changed significantly or first load
     // And ensure we have nodes to fit
-    if (currentCount > 0 && currentCount !== prevVisibleCount.current) {
+    if (shouldAutoFitGraph(currentCount) && currentCount !== prevVisibleCount.current) {
       prevVisibleCount.current = currentCount
+      const autoFitEpoch = autoFitEpochRef.current
 
       // Small timeout to allow nodes to render
       const timer = setTimeout(() => {
-        void fitView({ padding: 0.2, duration: 500 })
+        if (autoFitEpoch !== autoFitEpochRef.current) return
+        if (shouldAutoFitGraph(visibleNodeCountRef.current)) {
+          void fitView({ padding: 0.2, duration: 500 })
+        }
       }, 100)
       return () => clearTimeout(timer)
     }
@@ -599,7 +634,9 @@ export function Shell() {
     replaceDocument,
     onImportSuccess: () => {
       setTimeout(() => {
-        void fitView({ padding: 0.2, duration: 300 })
+        if (shouldAutoFitGraph(rfNodeCountRef.current)) {
+          void fitView({ padding: 0.2, duration: 300 })
+        }
       }, 100)
     },
   })
@@ -740,7 +777,7 @@ export function Shell() {
 
   // Combined onNodeDrag handler
   const combinedOnNodeDrag = useCallback(
-    (event: React.MouseEvent, node: AppNode, nodes: AppNode[]) => {
+    (event: AppNodeDragEvent, node: AppNode, nodes: AppNode[]) => {
       const allowResize = onDragGroupingDrag(event, node, nodes)
       // Always auto-resize. The hook handles parentId checks.
       // If allowResize is explicitly false, it means we are escaping, so we pass that flag.
@@ -751,7 +788,7 @@ export function Shell() {
   )
 
   const combinedOnNodeDragStop = useCallback(
-    (event: React.MouseEvent, node: AppNode, nodes: AppNode[]) => {
+    (event: AppNodeDragEvent, node: AppNode, nodes: AppNode[]) => {
       const wasReparented = onDragGroupingStop(event, node, nodes)
 
       // If not reparented/detached, we must save the new position manually
@@ -1184,7 +1221,7 @@ export function Shell() {
           onLayerSpacingChange={(s) => handleConfigChange('layerSpacing', s)}
           autoLayoutOnGroup={doc.configuration?.layout?.autoLayoutOnGroup || false}
           onAutoLayoutOnGroupChange={(e) => handleConfigChange('autoLayoutOnGroup', e)}
-          onStressTest={STRESS_TEST_ENABLED ? () => void generateStressTestGraph(1000) : undefined}
+          onStressTest={STRESS_TEST_ENABLED ? () => void handleStressTest() : undefined}
           nodeCount={doc.nodes.length}
           hideUnlinked={userPrefs.hideUnlinked}
           onToggleHideUnlinked={() => updatePrefs({ hideUnlinked: !userPrefs.hideUnlinked })}

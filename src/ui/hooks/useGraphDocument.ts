@@ -457,8 +457,7 @@ export function useGraphDocument() {
           // Load configuration from metadata or fallback to default
           const metadata = repo.getMetadata()
           let configuration: TGraphDoc['configuration'] | undefined = metadata.configuration as
-            | TGraphDoc['configuration']
-            | undefined
+            TGraphDoc['configuration'] | undefined
           if (!configuration || !configuration.nodeTypes || configuration.nodeTypes.length === 0) {
             const defaultConfiguration = DEFAULT_DOC.configuration
             if (!defaultConfiguration || !defaultConfiguration.nodeTypes) {

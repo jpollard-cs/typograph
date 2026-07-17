@@ -250,11 +250,7 @@ export function EdgeEditor({ edge, onChange }: EdgeEditorProps) {
           value={pathType}
           onChange={(ev) => {
             const newType = ev.target.value as
-              | 'default'
-              | 'straight'
-              | 'step'
-              | 'smoothstep'
-              | 'bezier'
+              'default' | 'straight' | 'step' | 'smoothstep' | 'bezier'
             onChange(edge.id, {
               style: getDomainStyle({ type: newType }),
             })

@@ -212,8 +212,7 @@ export interface CommandRejectedOutcome<TType extends GraphCommandType> {
 }
 
 export type CommandOutcome<TType extends GraphCommandType> =
-  | CommandAcceptedOutcome<TType>
-  | CommandRejectedOutcome<TType>
+  CommandAcceptedOutcome<TType> | CommandRejectedOutcome<TType>
 
 export type AddNodeCommandOutcome = CommandOutcome<'AddNode'>
 export type RenameNodeCommandOutcome = CommandOutcome<'RenameNode'>
