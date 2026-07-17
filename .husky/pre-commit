@@ -1,33 +1,38 @@
 #!/bin/sh
 
-# Socket.dev security scan (optional locally, required in CI)
-if [ -n "$SOCKET_SECURITY_API_KEY" ]; then
-  echo "🔒 Running Socket.dev security scan..."
-  npm run security || {
-    echo "❌ Security vulnerabilities detected!"
-    echo "   Run 'npm run security:report' for details"
+# Workflow action policy checks are deterministic and required locally and in CI.
+echo "🔒 Verifying immutable workflow action pins..."
+pnpm run security:workflows || {
+  echo "❌ Workflow security checks failed!"
+  exit 1
+}
+
+# Socket's deeper supply-chain scan is optional locally and required in CI.
+if [ -n "$SOCKET_CLI_API_TOKEN" ]; then
+  echo "🔒 Running Socket.dev supply-chain scan..."
+  pnpm run security:socket || {
+    echo "❌ Socket.dev detected a supply-chain risk!"
     exit 1
   }
 else
-  echo "ℹ️  Socket.dev scan skipped (no API key)"
-  echo "   To enable: export SOCKET_SECURITY_API_KEY=your-key"
+  echo "ℹ️  Socket.dev scan skipped (no SOCKET_CLI_API_TOKEN)"
   echo "   Get free key at https://socket.dev"
 fi
 
 echo "📝 Formatting and linting staged files..."
-npx lint-staged || {
+pnpm exec lint-staged || {
   echo "❌ Linting/formatting failed. Please fix the issues above."
   exit 1
 }
 
 echo "🔎 Type checking..."
-npm run typecheck || {
+pnpm run typecheck || {
   echo "❌ Type check failed. Please fix type errors."
   exit 1
 }
 
 echo "🧪 Running tests..."
-npm run test:unit || {
+pnpm run test:unit || {
   echo "❌ Tests failed. Please fix failing tests."
   exit 1
 }

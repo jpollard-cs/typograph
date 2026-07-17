@@ -4,6 +4,10 @@ Thank you for your interest in contributing to Typograph! This guide will help y
 
 ## Development Setup
 
+Typograph requires Node.js 22.22.1 or newer. The repository pins pnpm, including
+the package-manager archive digest, so use Corepack instead of installing a
+floating global pnpm version.
+
 1. **Clone and install:**
 
    ```bash
@@ -25,11 +29,12 @@ Thank you for your interest in contributing to Typograph! This guide will help y
 
 Every commit automatically runs:
 
-1. 🔒 **Security scan** (Socket.dev, optional locally)
-2. 📝 **Auto-fix linting** (ESLint) - removes unused imports, sorts imports
-3. 🎨 **Auto-format code** (Prettier)
-4. 🔎 **Type check** (TypeScript)
-5. 🧪 **Run tests** (Vitest)
+1. 🔒 **Workflow action policy checks**
+2. 🔒 **Socket.dev scan** (when a local token is configured)
+3. 📝 **Auto-fix linting** (ESLint) - removes unused imports, sorts imports
+4. 🎨 **Auto-format code** (Prettier)
+5. 🔎 **Type check** (TypeScript)
+6. 🧪 **Run tests** (Vitest)
 
 **If any check fails, the commit is blocked.**
 
@@ -41,9 +46,23 @@ git commit --no-verify
 
 **⚠️ Warning:** CI will still enforce all checks.
 
-## Security Scanning (Optional Locally, Required in CI)
+## Supply-Chain Security
 
-Socket.dev scanning is **optional for local development** but **required in CI**.
+Every install enforces the committed pnpm policy:
+
+- Package versions must be at least seven days old.
+- A package cannot silently downgrade its registry trust/provenance level.
+- Transitive dependencies cannot use arbitrary Git or tarball sources.
+- Dependency lifecycle scripts are denied unless explicitly reviewed.
+- Workflow actions must use immutable full commit SHAs.
+
+Do not weaken these controls to land an update. A time-sensitive exception must
+name an exact package version, explain why it is needed in the pull request, and
+be removed once the quarantine window has elapsed.
+
+Workflow pin checks run locally and in CI without requiring network access.
+Advisory checks and Socket's deeper scan are required in CI and available
+locally on demand.
 
 ### Local Setup (Optional but Recommended)
 
@@ -59,7 +78,7 @@ Socket.dev scanning is **optional for local development** but **required in CI**
 
    ```bash
    # Add to ~/.bashrc, ~/.zshrc, or ~/.profile
-   export SOCKET_SECURITY_API_KEY="your-api-key-here"
+   export SOCKET_CLI_API_TOKEN="your-api-key-here"
 
    # Reload shell
    source ~/.bashrc  # or ~/.zshrc
@@ -69,7 +88,7 @@ Socket.dev scanning is **optional for local development** but **required in CI**
 
    ```bash
    # Create .env file (already in .gitignore)
-   echo "SOCKET_SECURITY_API_KEY=your-api-key-here" > .env
+   echo "SOCKET_CLI_API_TOKEN=your-api-key-here" > .env
 
    # Load before git commands
    source .env
@@ -78,12 +97,12 @@ Socket.dev scanning is **optional for local development** but **required in CI**
    **Option C - Per-Command:**
 
    ```bash
-   SOCKET_SECURITY_API_KEY=your-key git commit -m "message"
+   SOCKET_CLI_API_TOKEN=your-key git commit -m "message"
    ```
 
 3. **Verify it works:**
    ```bash
-   pnpm run security
+   pnpm run security:socket
    # Should scan and show results
    ```
 
@@ -96,28 +115,13 @@ Socket.dev scanning is **optional for local development** but **required in CI**
 - ✅ **Typosquatting** - Similar package names
 - ✅ **Unmaintained packages** - Abandoned dependencies
 
-### If You Don't Set It Up
-
-**Local commits:**
-
-- ✅ Will still work (graceful fallback)
-- ℹ️ Shows info message about enabling scanning
-- ⚠️ No security scanning
-
-**CI/Pull Requests:**
-
-- 🔒 Scanned automatically via Socket.dev GitHub Action
-- ❌ Will fail if `SOCKET_SECURITY_API_KEY` not set in GitHub Secrets
-- 🛡️ Blocks PRs with vulnerabilities
-- ✅ Required for merge
-
 ### Manual Security Check
 
 Run anytime:
 
 ```bash
-pnpm run security         # Quick audit
-pnpm run security:report  # Detailed HTML report
+pnpm run security          # Workflow pins and npm advisory databases
+pnpm run security:socket   # Socket supply-chain analysis (token required)
 ```
 
 ## Available Scripts
@@ -154,9 +158,10 @@ pnpm test:e2e:smoke # Run Playwright smoke tests (@smoke-tagged)
 ### Security
 
 ```bash
-pnpm run security         # Quick security audit
-pnpm run security:ci      # CI security audit (strict)
-pnpm run security:report  # Detailed HTML report
+pnpm run security           # Workflow pins and advisory checks
+pnpm run security:ci        # CI security checks
+pnpm run security:socket    # Socket supply-chain analysis
+pnpm run security:workflows # Verify immutable action pins
 ```
 
 ## Code Style
