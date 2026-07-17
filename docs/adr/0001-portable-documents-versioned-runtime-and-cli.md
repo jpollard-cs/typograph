@@ -27,6 +27,11 @@ assets.
 This decision defines the product and compatibility boundaries for the first
 production-ready CLI. A future cloud service is out of scope.
 
+Custom node types must also be reusable without copying their definitions into
+every diagram. Individuals need task-specific defaults, teams need shareable
+catalogs in source control, and future plugins need stable semantic identities to
+target without turning type definitions into executable code.
+
 ## Decision
 
 ### Three artifacts, one document contract
@@ -56,6 +61,13 @@ The first canonical schema implementing this ADR is `2.0.0` and uses:
     "edges": []
   },
   "configuration": {},
+  "typeDependencies": [
+    {
+      "id": "@acme/software-architecture",
+      "version": "2.1.0",
+      "integrity": "sha256-BASE64_DIGEST"
+    }
+  ],
   "extensions": {}
 }
 ```
@@ -72,6 +84,8 @@ The fields have separate responsibilities:
 - `createdWith` is advisory diagnostic metadata and never gates an ordinary read.
 - `minimumRuntimeVersion` may be emitted only when a document uses a capability
   that cannot be represented safely by earlier runtimes.
+- `typeDependencies` records every external type pack required to interpret the
+  document, including its exact version and integrity digest.
 - `extensions` is the namespaced home for plugin-owned document data.
 
 Schema versions follow semantic versioning:
@@ -100,6 +114,131 @@ other nondeterministic values during formatting.
 
 `.typograph.json` is the recommended extension. The CLI continues to accept
 plain `.json` files when their content identifies a Typograph document.
+
+### Type packs and profiles
+
+A type pack is a shareable, declarative catalog of custom types. It is data, not
+an executable plugin:
+
+```json
+{
+  "kind": "typograph.type-pack",
+  "schemaVersion": "1.0.0",
+  "id": "@acme/software-architecture",
+  "version": "2.1.0",
+  "types": [
+    {
+      "id": "service",
+      "label": "Service",
+      "traits": ["deployable", "network-target"],
+      "propertiesSchema": {},
+      "appearance": {}
+    }
+  ]
+}
+```
+
+Pack and type IDs are stable and namespaced. A node using the example type stores
+`@acme/software-architecture/service`, not an ambiguous local name. Existing
+unqualified type IDs migrate to the built-in Typograph namespace or a documented
+document-local namespace.
+
+Traits are declarative semantic labels. They let validators, exporters, and
+future plugins target capabilities such as `deployable` without enumerating every
+pack's type IDs. A type may also provide a JSON Schema for its custom properties.
+Neither traits nor property schemas execute code.
+
+A profile is a shareable task configuration that composes type packs with default
+themes, layouts, quick actions, validation settings, and recommended plugins:
+
+```json
+{
+  "kind": "typograph.profile",
+  "schemaVersion": "1.0.0",
+  "id": "@acme/service-design",
+  "version": "1.0.0",
+  "typePacks": ["@acme/software-architecture"],
+  "defaults": {},
+  "suggestedPlugins": []
+}
+```
+
+Profiles and type packs use `.typograph-profile.json` and
+`.typograph-types.json`, respectively. Both have independently versioned schemas
+and preserve unknown fields within a supported schema major.
+
+### Configuration and resolution
+
+Configuration is resolved in four layers:
+
+1. Built-in Typograph packs and defaults.
+2. User-level installed packs and the user's default profile.
+3. Repository `typograph.config.json` and `typograph.lock.json`.
+4. Document dependencies and explicit document-local overrides.
+
+User configuration follows the operating system's standard configuration and
+application-data directories. It controls what is available in the editor and
+what new documents start with. It must not silently change the meaning or
+rendering of an existing document.
+
+When a document first uses an external type, it records the pack requirement.
+For repository workflows, `typograph.lock.json` records each resolved pack and
+profile version, source, and SHA-256 integrity digest. The lockfile is committed
+to source control and is authoritative in frozen mode. Resolution fails with a
+clear diagnostic on a missing pack, version mismatch, duplicate fully qualified
+type ID, or integrity mismatch; it never substitutes a similarly named type.
+
+The initial resolver supports built-ins, relative local files, repository packs,
+and explicitly installed user packs. It does not fetch URLs or execute npm
+installation. A future registry may distribute signed data archives, but adding a
+network source requires a separate security review.
+
+Opening an unresolved document preserves every node and renders unknown types
+with a generic fallback. Editing type-specific properties is disabled until the
+dependency is resolved. Validation reports the unresolved dependency without
+rewriting the document.
+
+### Split and bundled portability
+
+Typograph supports two deliberate source layouts:
+
+```text
+# One-file distribution
+architecture.typograph.json
+
+# Repository project
+typograph.config.json
+typograph.lock.json
+types/platform.typograph-types.json
+profiles/service-design.typograph-profile.json
+diagrams/architecture.typograph.json
+```
+
+A split document references locked packs and remains portable as part of its
+repository. `typograph bundle` resolves and embeds the effective type definitions
+to create a one-file document. `typograph eject` always embeds the resolved type
+definitions in its HTML output.
+
+The website can open a bundled document directly. Split projects require an
+explicit folder grant or multi-file selection because a browser cannot read
+arbitrary sibling files. No selected file is uploaded.
+
+### Plugin trust boundary
+
+Type packs and profiles cannot contain JavaScript, executable module URLs, or
+install hooks. They may declare suggested plugin IDs and compatibility ranges,
+but opening a document or applying a profile never installs, enables, or executes
+a plugin.
+
+Plugins are separate, versioned executable artifacts with explicit installation,
+capability declarations, user approval, and integrity locking. A plugin may bind
+to a fully qualified type ID, a pack namespace, or declarative traits. It may add
+validators, property editors, actions, renderers, and import/export behavior.
+
+Plugin-owned data lives in namespaced extension fields and is preserved when the
+plugin is absent. Missing plugins degrade to core rendering and validation without
+discarding data. Including executable plugin code in an ejected artifact is not a
+V1 feature and requires a separate decision.
 
 ### Migration behavior
 
@@ -153,7 +292,15 @@ typograph view <file> [--no-open] [--port <port>]
 typograph validate <file> [--json]
 typograph format <file> (--check | --write)
 typograph migrate <file> [--to <schema-version>] [--write]
+typograph bundle <file> [-o <file>] [--frozen-lockfile]
 typograph eject <file> [-o <file>] [--inline-assets] [--strict-portable]
+typograph types list [--user | --project]
+typograph types install <file> [--user | --project]
+typograph types remove <id> [--user | --project]
+typograph types validate <file>
+typograph profiles list [--user | --project]
+typograph profiles install <file> [--user | --project]
+typograph profiles apply <id> [--to <file>]
 ```
 
 `view` is a read-only form of `open`. `eject` specifically means embedding the
@@ -225,6 +372,8 @@ The release package will minimize its install-time attack surface:
   secret scanning, and license checks in release CI.
 - Produce an SBOM plus checksums and attestations for release artifacts.
 - Pin third-party GitHub Actions to immutable commit SHAs.
+- Treat type packs and profiles as untrusted input, enforce size and nesting
+  limits, and verify integrity before resolution.
 
 Publishing is blocked unless the package identity, npm organization ownership,
 required branch protections, and recovery access are documented for maintainers.
@@ -235,7 +384,7 @@ Code may initially remain in one repository and publish as one package, but it
 must maintain three internal dependency directions:
 
 ```text
-document contract and migrations
+document contract, type packs, profiles, resolver, and migrations
         ^
         |
 browser editor and standalone viewer
@@ -250,7 +399,8 @@ and filesystem handling do not leak into browser bundles.
 
 Implementation proceeds in this order:
 
-1. Establish the canonical schema, serializer, fixtures, and migration registry.
+1. Establish the canonical schema, type-pack and profile schemas, deterministic
+   resolver, serializer, fixtures, and migration registry.
 2. Build an isolated viewer and hardened standalone data envelope.
 3. Package the editor assets and implement the loopback CLI server.
 4. Implement commands and end-to-end tests from the packed npm tarball.
@@ -261,9 +411,13 @@ Implementation proceeds in this order:
 The landing-page CLI and eject promises are considered shipped only when:
 
 - An exact installed CLI version can create, open, edit, save, validate, format,
-  migrate, and eject a fixture document without internet access.
+  migrate, bundle, and eject a fixture document without internet access.
 - A newer runtime opens every retained legacy fixture without data loss.
 - Unsupported or malformed input fails without changing the source file.
+- User and project type packs resolve deterministically from a frozen lockfile;
+  missing or tampered packs never cause silent substitution.
+- A bundled document renders identically without its original project files.
+- Opening a type pack or profile cannot execute code or activate a plugin.
 - An ejected HTML file opens offline in current Chromium, Firefox, and WebKit.
 - Strict-portable HTML makes zero network requests and safely renders adversarial
   document content.
@@ -281,6 +435,11 @@ history from normal saves changes the current event-sourced export behavior, so
 the editor must preserve undo history separately and communicate archival export
 clearly.
 
+Shareable type packs add dependency resolution and lockfile concepts to a tool
+whose documents were previously self-contained. The explicit `bundle` operation
+keeps that complexity out of one-file sharing while allowing teams to avoid
+duplicating catalogs across many diagrams.
+
 ## Alternatives rejected
 
 - Website-only viewing: it does not provide version pinning or durable offline use.
@@ -290,5 +449,10 @@ clearly.
   supposedly immutable artifact to persistence and editing behavior.
 - Keeping undo events in canonical source files: it makes reviews noisy and turns
   transient editing history into a compatibility burden.
+- Treating user-level type definitions as implicit dependencies: it makes a
+  document render differently on another machine without leaving evidence in
+  source control.
+- Allowing executable code in type packs or profiles: it turns opening ordinary
+  diagram data into a software-installation event.
 - Silently repairing invalid documents: it can disguise corruption as successful
   migration and cause data loss.
