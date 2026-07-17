@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { execFileSync, spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { once } from 'node:events'
 import {
   mkdirSync,
@@ -13,12 +14,15 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+import { chromium } from '@playwright/test'
 
 const repositoryRoot = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const packageRoot = join(repositoryRoot, 'packages/cli')
 const temporaryRoot = mkdtempSync(join(tmpdir(), 'typograph-cli-pack-'))
 const activeServers = new Set()
+const MAX_PACKED_BYTES = 6 * 1024 * 1024
 
 function run(command, args, options = {}) {
   return execFileSync(command, args, {
@@ -35,6 +39,14 @@ function run(command, args, options = {}) {
 
 function assert(condition, message) {
   if (!condition) throw new Error(message)
+}
+
+function sha256Hex(value) {
+  return createHash('sha256').update(value).digest('hex')
+}
+
+function sha256Integrity(value) {
+  return `sha256-${createHash('sha256').update(value).digest('base64')}`
 }
 
 async function startCliServer(cli, args, expectedMode) {
@@ -176,6 +188,138 @@ async function testEditor(cli, diagram) {
   }
 }
 
+async function assertGraphFramed(page, expectedNodeCount, label) {
+  await page.waitForFunction(
+    ({ count }) => {
+      const canvas = document.querySelector('[data-testid="graph-canvas"]')
+      const nodes = [...document.querySelectorAll('.react-flow__node')]
+      if (!canvas || nodes.length !== count) return false
+
+      const frame = canvas.getBoundingClientRect()
+      return nodes.every((node) => {
+        const box = node.getBoundingClientRect()
+        return (
+          box.width > 0 &&
+          box.height > 0 &&
+          box.left >= frame.left - 1 &&
+          box.top >= frame.top - 1 &&
+          box.right <= frame.right + 1 &&
+          box.bottom <= frame.bottom + 1
+        )
+      })
+    },
+    { count: expectedNodeCount }
+  )
+  assert(
+    (await page.locator('.react-flow__node').count()) === expectedNodeCount,
+    `${label} did not render every node`
+  )
+}
+
+async function testEjectedViewer(htmlPath, expectedDocument, hostileTitle) {
+  const browser = await chromium.launch({ headless: true })
+  try {
+    const context = await browser.newContext({ acceptDownloads: true })
+    const page = await context.newPage()
+    const remoteRequests = []
+    const browserErrors = []
+
+    await page.route(/^https?:\/\//i, async (route) => {
+      remoteRequests.push(route.request().url())
+      await route.abort()
+    })
+    page.on('console', (message) => {
+      if (message.type() === 'error') browserErrors.push(message.text())
+    })
+    page.on('pageerror', (error) => browserErrors.push(error.message))
+
+    await page.goto(pathToFileURL(htmlPath).href, { waitUntil: 'load' })
+    const canvas = page.getByTestId('graph-canvas')
+    await canvas.waitFor({ state: 'visible' })
+    await assertGraphFramed(page, 2, 'Ejected desktop viewer')
+
+    assert((await canvas.getAttribute('data-node-count')) === '2', 'Ejected node count mismatch')
+    assert((await canvas.getAttribute('data-edge-count')) === '1', 'Ejected edge count mismatch')
+    assert(
+      (await page.locator('h1').first().textContent()) === hostileTitle,
+      'Ejected title was not rendered as literal text'
+    )
+    assert(
+      (await page.evaluate(() => globalThis.__typographPwned)) === undefined,
+      'Embedded document content executed as JavaScript'
+    )
+    assert(
+      (await page.locator('.canvas-container.tron-theme').count()) === 1,
+      'Tron music did not fall back to the visual-only Tron theme'
+    )
+    assert((await page.locator('audio').count()) === 0, 'Ejected viewer created audio controls')
+
+    await page.locator('.react-flow__node').first().click()
+    await page.keyboard.press('Delete')
+    assert(
+      (await canvas.getAttribute('data-node-count')) === '2',
+      'Ejected viewer allowed keyboard deletion'
+    )
+    assert(
+      (await page.locator('button[aria-label="Delete node"]').count()) === 0,
+      'Ejected viewer exposed node mutation controls'
+    )
+    assert(
+      (await page.locator('button[title="Delete edge"], button[title="Edit label"]').count()) === 0,
+      'Ejected viewer exposed edge mutation controls'
+    )
+    assert(
+      (await page.locator('.react-flow__controls-interactive').count()) === 0,
+      'Ejected viewer exposed the interactivity toggle'
+    )
+
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download canonical JSON' }).click()
+    const download = await downloadPromise
+    assert(
+      download.suggestedFilename().endsWith('.typograph.json'),
+      'Ejected JSON download filename mismatch'
+    )
+    const downloadedPath = await download.path()
+    assert(downloadedPath, 'Ejected JSON download did not produce a local file')
+    const downloadedDocument = JSON.parse(readFileSync(downloadedPath, 'utf8'))
+    assert(
+      JSON.stringify(downloadedDocument) === JSON.stringify(expectedDocument),
+      'Ejected JSON download differs from the bundled canonical document'
+    )
+
+    assert(remoteRequests.length === 0, `Ejected viewer requested: ${remoteRequests.join(', ')}`)
+    assert(browserErrors.length === 0, `Ejected viewer errors: ${browserErrors.join('; ')}`)
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.reload({ waitUntil: 'load' })
+    await canvas.waitFor({ state: 'visible' })
+    await assertGraphFramed(page, 2, 'Ejected mobile viewer')
+    const titleBox = await page.locator('.portable-viewer-title-group').boundingBox()
+    const downloadBox = await page
+      .getByRole('button', { name: 'Download canonical JSON' })
+      .boundingBox()
+    assert(titleBox && downloadBox, 'Ejected mobile header did not render')
+    assert(
+      titleBox.x + titleBox.width <= downloadBox.x,
+      'Ejected mobile title overlaps the download control'
+    )
+    assert(
+      (await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)) ===
+        true,
+      'Ejected mobile viewer has horizontal overflow'
+    )
+    assert(
+      remoteRequests.length === 0,
+      `Ejected mobile viewer requested: ${remoteRequests.join(', ')}`
+    )
+    assert(browserErrors.length === 0, `Ejected mobile viewer errors: ${browserErrors.join('; ')}`)
+    await context.close()
+  } finally {
+    await browser.close()
+  }
+}
+
 try {
   const packDirectory = join(temporaryRoot, 'pack')
   mkdirSync(packDirectory)
@@ -188,6 +332,8 @@ try {
   const expectedFiles = [
     'README.md',
     'dist/typograph.js',
+    'eject/template-manifest.json',
+    'eject/viewer-template.html',
     'package.json',
     'runtime/asset-manifest.json',
     ...runtimeFiles,
@@ -212,13 +358,46 @@ try {
     const html = readFileSync(join(packageRoot, 'runtime', entry), 'utf8')
     assert(!/(?:src|href)=["'](?:https?:)?\/\//i.test(html), `${entry} loads a remote asset`)
   }
+  const ejectManifest = JSON.parse(
+    readFileSync(join(packageRoot, 'eject/template-manifest.json'), 'utf8')
+  )
+  const ejectTemplate = readFileSync(join(packageRoot, 'eject/viewer-template.html'))
+  assert(ejectManifest.schemaVersion === 1, 'Eject template manifest version mismatch')
+  assert(
+    ejectManifest.template.file === 'viewer-template.html' &&
+      ejectManifest.template.bytes === ejectTemplate.byteLength &&
+      ejectManifest.template.sha256 === sha256Hex(ejectTemplate),
+    'Eject template manifest failed its integrity check'
+  )
+  const ejectTemplateSource = ejectTemplate.toString('utf8')
+  for (const placeholder of [
+    '__TYPOGRAPH_DOCUMENT_JSON__',
+    '__TYPOGRAPH_RUNTIME_VERSION__',
+    '__TYPOGRAPH_SCHEMA_VERSION__',
+    '__TYPOGRAPH_SOURCE_SHA256__',
+  ]) {
+    assert(
+      ejectTemplateSource.split(placeholder).length === 2,
+      `Eject template placeholder mismatch: ${placeholder}`
+    )
+  }
+  assert(
+    ejectTemplateSource.includes("connect-src 'none'") &&
+      ejectTemplateSource.includes("media-src 'none'"),
+    'Eject template is missing its offline CSP'
+  )
+  assert(
+    !/(?:src|href)=["'](?:https?:)?\/\//i.test(ejectTemplateSource),
+    'Eject template loads a remote asset'
+  )
   const runtimeSource = runtimeFiles
     .filter((file) => /\.(?:html|js|css)$/i.test(file))
     .map((file) => readFileSync(join(packageRoot, file), 'utf8'))
     .join('\n')
   assert(
-    !runtimeSource.includes('tron_theme_audio.mp3'),
-    'CLI runtime contains the Tron audio asset'
+    !runtimeSource.includes('tron_theme_audio.mp3') &&
+      !ejectTemplateSource.includes('tron_theme_audio.mp3'),
+    'CLI package contains the Tron audio asset'
   )
   run('pnpm', ['pack', '--pack-destination', packDirectory], { cwd: packageRoot })
   const tarballs = readdirSync(packDirectory).filter((name) => name.endsWith('.tgz'))
@@ -227,8 +406,8 @@ try {
 
   const tarball = join(packDirectory, tarballs[0])
   const tarballBytes = statSync(tarball).size
-  if (tarballBytes > 5 * 1024 * 1024) {
-    throw new Error('Packed CLI exceeds the 5 MiB compressed size budget')
+  if (tarballBytes > MAX_PACKED_BYTES) {
+    throw new Error(`Packed CLI is ${(tarballBytes / 1024 / 1024).toFixed(2)} MiB; budget is 6 MiB`)
   }
 
   const consumerDirectory = join(temporaryRoot, 'consumer')
@@ -268,6 +447,148 @@ try {
   await testViewer(cli, diagram)
   await testEditor(cli, diagram)
   run(process.execPath, [cli, 'validate', diagram])
+
+  const hostileTitle =
+    'Portable </script><script>globalThis.__typographPwned = true</script> diagram'
+  const portableDocument = JSON.parse(readFileSync(diagram, 'utf8'))
+  portableDocument.title = hostileTitle
+  portableDocument.theme = 'tron-music'
+  portableDocument.snapshot = {
+    nodes: [
+      {
+        id: 'api',
+        type: 'box',
+        label: hostileTitle,
+        position: { x: 0, y: 0 },
+        data: { kind: '@acme/platform/service', description: 'Public API' },
+      },
+      {
+        id: 'worker',
+        type: 'box',
+        label: 'Worker',
+        position: { x: 280, y: 0 },
+        data: { kind: '@acme/platform/service', description: 'Background worker' },
+      },
+    ],
+    edges: [
+      {
+        id: 'api-worker',
+        source: 'api',
+        target: 'worker',
+        label: 'dispatches',
+        style: { animated: false, arrowDirection: 'to-target' },
+      },
+    ],
+  }
+  writeFileSync(diagram, `${JSON.stringify(portableDocument, null, 2)}\n`)
+  run(process.execPath, [cli, 'format', diagram, '--write'])
+  run(process.execPath, [cli, 'validate', diagram])
+
+  const typeDirectory = join(consumerDirectory, 'types')
+  mkdirSync(typeDirectory)
+  const packSource = './types/platform.typograph-types.json'
+  const pack = {
+    kind: 'typograph.type-pack',
+    schemaVersion: '1.0.0',
+    id: '@acme/platform',
+    version: '1.2.3',
+    types: [
+      {
+        id: 'service',
+        label: 'Platform service',
+        traits: ['deployable'],
+        appearance: {
+          icon: 'fa-solid fa-server',
+          style: { bgColor: '#e0f2fe', textColor: '#0c4a6e', shape: 'card' },
+        },
+      },
+    ],
+  }
+  const packContent = `${JSON.stringify(pack, null, 2)}\n`
+  const packIntegrity = sha256Integrity(packContent)
+  writeFileSync(join(consumerDirectory, packSource), packContent)
+  writeFileSync(
+    join(consumerDirectory, 'typograph.config.json'),
+    `${JSON.stringify(
+      {
+        kind: 'typograph.config',
+        schemaVersion: '1.0.0',
+        typePacks: [packSource],
+      },
+      null,
+      2
+    )}\n`
+  )
+  writeFileSync(
+    join(consumerDirectory, 'typograph.lock.json'),
+    `${JSON.stringify(
+      {
+        kind: 'typograph.lock',
+        schemaVersion: '1.0.0',
+        typePacks: [
+          {
+            id: '@acme/platform',
+            version: '1.2.3',
+            integrity: packIntegrity,
+            source: packSource,
+          },
+        ],
+      },
+      null,
+      2
+    )}\n`
+  )
+
+  run(process.execPath, [cli, 'bundle', diagram, '--frozen-lockfile'])
+  const bundledPath = join(consumerDirectory, 'architecture.bundled.typograph.json')
+  const bundledText = readFileSync(bundledPath, 'utf8')
+  const bundledDocument = JSON.parse(bundledText)
+  assert(
+    bundledDocument.configuration.nodeTypes.some(
+      (definition) => definition.type === '@acme/platform/service'
+    ),
+    'Packed CLI bundle did not materialize the resolved type definition'
+  )
+  const [bundledDependency] = bundledDocument.typeDependencies ?? []
+  assert(
+    bundledDocument.typeDependencies?.length === 1 &&
+      bundledDependency.id === '@acme/platform' &&
+      bundledDependency.version === '1.2.3' &&
+      bundledDependency.integrity === packIntegrity,
+    'Packed CLI bundle did not preserve exact type-pack provenance'
+  )
+  assert(
+    bundledDocument.extensions['@typograph/type-system']?.bundled === true,
+    'Packed CLI bundle is missing its portability marker'
+  )
+  assert(
+    JSON.parse(readFileSync(diagram, 'utf8')).configuration.nodeTypes === undefined,
+    'Bundle command modified the source document'
+  )
+
+  run(process.execPath, [cli, 'eject', diagram, '--frozen-lockfile', '--strict-portable'])
+  const ejectedPath = join(consumerDirectory, 'architecture.html')
+  const ejectedText = readFileSync(ejectedPath, 'utf8')
+  assert(!ejectedText.includes('__TYPOGRAPH_'), 'Ejected HTML contains an unresolved placeholder')
+  assert(
+    ejectedText.includes(`content="${sha256Hex(bundledText)}"`),
+    'Ejected HTML source digest mismatch'
+  )
+  assert(
+    ejectedText.includes("connect-src 'none'") && ejectedText.includes("media-src 'none'"),
+    'Ejected HTML is missing its offline CSP'
+  )
+
+  let ejectOverwriteRejected = false
+  try {
+    run(process.execPath, [cli, 'eject', diagram, '--frozen-lockfile'])
+  } catch {
+    ejectOverwriteRejected = true
+  }
+  assert(ejectOverwriteRejected, 'Eject command overwrote an existing output')
+  assert(readFileSync(ejectedPath, 'utf8') === ejectedText, 'Rejected eject changed its output')
+
+  await testEjectedViewer(ejectedPath, bundledDocument, hostileTitle)
 
   const legacy = join(consumerDirectory, 'legacy.json')
   writeFileSync(

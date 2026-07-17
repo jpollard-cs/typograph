@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { GraphConfigurationSchema } from '../graphSchema'
 import { normalizeLegacyScopedNodeTypeStyles, resolveNodeTypeStyle } from '../nodeTypeStyles'
 
 import type { TGraphDoc } from '../graphSchema'
@@ -7,6 +8,24 @@ import type { TGraphDoc } from '../graphSchema'
 type NodeTypeDefinition = NonNullable<NonNullable<TGraphDoc['configuration']>['nodeTypes']>[number]
 
 describe('nodeTypeStyles', () => {
+  it('does not turn a parsed base style into a light-only legacy style', () => {
+    const configuration = GraphConfigurationSchema.parse({
+      nodeTypes: [
+        {
+          type: 'service',
+          label: 'Service',
+          style: { bgColor: '#ffffff' },
+        },
+      ],
+    })
+
+    expect(configuration.nodeTypes?.[0]?.style?.themeScope).toBeUndefined()
+    expect(resolveNodeTypeStyle(configuration.nodeTypes, 'service', 'dark')).toEqual({
+      bgColor: '#ffffff',
+      shape: 'rounded',
+    })
+  })
+
   it('merges base style with active theme override', () => {
     const nodeTypes: NodeTypeDefinition[] = [
       {
