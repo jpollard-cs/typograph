@@ -105,7 +105,7 @@ export async function readDocumentJson(filePath: string): Promise<LoadedDocument
       if (bytesRead === 0) break
       offset += bytesRead
     }
-    if (offset > fileStats.size) {
+    if (offset !== fileStats.size) {
       throw new DocumentFileError(
         'unsupported-file',
         resolvedPath,
