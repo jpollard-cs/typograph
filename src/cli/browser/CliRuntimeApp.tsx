@@ -22,12 +22,16 @@ function SaveStatus({ client }: CliRuntimeAppProps) {
         : status.state === 'error'
           ? 'Save blocked'
           : 'Saved locally'
+  const errorMessage = status.state === 'error' ? status.message : undefined
 
   return (
     <div
       className={`cli-runtime-status cli-runtime-status-${status.state}`}
+      role="status"
       aria-live="polite"
-      title={status.state === 'error' ? status.message : undefined}
+      aria-label={errorMessage ? `${label}: ${errorMessage}` : label}
+      tabIndex={errorMessage ? 0 : undefined}
+      title={errorMessage}
     >
       {label}
     </div>

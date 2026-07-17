@@ -18,6 +18,8 @@
 .cli-runtime-status-error {
   border-color: #dc2626;
   color: #b91c1c;
+  cursor: help;
+  pointer-events: auto;
 }
 
 .cli-runtime-error {

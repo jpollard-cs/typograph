@@ -192,10 +192,18 @@ try {
     'runtime/asset-manifest.json',
     ...runtimeFiles,
     'schema/typograph-document.schema.json',
+    'THIRD_PARTY_LICENSES/DEPENDENCIES.txt',
     'THIRD_PARTY_LICENSES/FONT-AWESOME.txt',
   ].sort()
   if (JSON.stringify(packedFiles) !== JSON.stringify(expectedFiles)) {
     throw new Error(`Unexpected packed files: ${packedFiles.join(', ')}`)
+  }
+  const dependencyNotices = readFileSync(
+    join(packageRoot, 'THIRD_PARTY_LICENSES/DEPENDENCIES.txt'),
+    'utf8'
+  )
+  for (const dependency of ['commander@', 'mermaid@', 'react@', '@xyflow/react@', 'zod@']) {
+    assert(dependencyNotices.includes(dependency), `Third-party notices do not cover ${dependency}`)
   }
   for (const file of runtimeFiles) {
     assert(!/\.(?:map|mp3|ogg|wav)$/i.test(file), `Forbidden runtime artifact: ${file}`)

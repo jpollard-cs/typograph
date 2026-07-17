@@ -100,8 +100,8 @@ export class CliRuntimeClient {
     if (!runtimeDocument || this.blocked) return
     this.pendingDocument = undefined
 
-    const nextDocument = mergeRuntimeGraphDocument(this.document, runtimeDocument)
     try {
+      const nextDocument = mergeRuntimeGraphDocument(this.document, runtimeDocument)
       const response = await fetch('/api/document', {
         body: serializeDocument(nextDocument),
         cache: 'no-store',

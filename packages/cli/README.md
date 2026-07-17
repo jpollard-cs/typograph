@@ -30,6 +30,10 @@ port by default, expose only packaged runtime assets and the selected document,
 and never upload the diagram. The browser runtime intentionally excludes the
 Tron audio mode and its media asset.
 
+Licenses and notices for the runtime and CLI dependencies bundled into this
+dependency-free package are included in `THIRD_PARTY_LICENSES/`. Packaging
+fails closed when a dependency introduces an unreviewed license expression.
+
 Type-pack and profile validation commands are also included. Portable `bundle`
 and self-contained `eject` output are being delivered as the next stacked
 addition to this package.
