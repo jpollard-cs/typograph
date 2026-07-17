@@ -490,6 +490,21 @@ whose documents were previously self-contained. The explicit `bundle` operation
 keeps that complexity out of one-file sharing while allowing teams to avoid
 duplicating catalogs across many diagrams.
 
+## Immediate follow-up backlog
+
+These follow-ups are intentionally tracked without expanding the current CLI
+implementation pass:
+
+- Complete trusted npm publishing, release provenance, checksums, SBOM and build
+  attestations, CodeQL, secret scanning and push protection, and public-repository
+  branch rules as part of release readiness.
+- Refine third-party notices from the reviewed production dependency closure to
+  an exact build-module inventory while retaining fail-closed license review.
+- Add deterministic document-to-PDF rendering suitable for node-oriented reports
+  and source-controlled automation.
+- Add Mermaid block-to-PNG rendering with explicit dimensions, scale, background,
+  and theme controls.
+
 ## Alternatives rejected
 
 - Website-only viewing: it does not provide version pinning or durable offline use.
