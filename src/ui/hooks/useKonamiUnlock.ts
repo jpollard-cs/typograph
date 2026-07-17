@@ -39,6 +39,7 @@ export function useKonamiUnlock(): boolean {
         event.altKey ||
         event.ctrlKey ||
         event.metaKey ||
+        event.shiftKey ||
         isEditableTarget(event.target)
       ) {
         progressRef.current = 0

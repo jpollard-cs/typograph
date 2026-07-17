@@ -56,4 +56,27 @@ describe('useKonamiUnlock', () => {
 
     input.remove()
   })
+
+  it.each(['shiftKey', 'ctrlKey', 'altKey', 'metaKey'] as const)(
+    'does not advance the sequence for %s events',
+    (modifier) => {
+      const { result } = renderHook(() => useKonamiUnlock())
+
+      act(() => {
+        for (const key of KONAMI_SEQUENCE.slice(0, -1)) {
+          window.dispatchEvent(new KeyboardEvent('keydown', { key }))
+        }
+        window.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: KONAMI_SEQUENCE.at(-1),
+            [modifier]: true,
+          })
+        )
+      })
+      expect(result.current).toBe(false)
+
+      act(() => enterSequence())
+      expect(result.current).toBe(true)
+    }
+  )
 })
