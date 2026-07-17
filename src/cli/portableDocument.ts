@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { lstat, readFile, realpath } from 'node:fs/promises'
 import path from 'node:path'
 
+import { isContainedPath } from './pathSecurity'
 import { resolveProjectTypeSystem, resolvedPackDependencies } from './projectTypeSystem'
 import { findProjectRoot } from './typeSystemFiles'
 import {
@@ -65,11 +66,6 @@ function assertTemplatePlaceholder(template: string, placeholder: string): void 
       `Eject template must contain exactly one ${placeholder} placeholder`
     )
   }
-}
-
-function isContainedPath(root: string, candidate: string): boolean {
-  const relative = path.relative(root, candidate)
-  return relative !== '' && !relative.startsWith(`..${path.sep}`) && relative !== '..'
 }
 
 function isBundledTypeSystem(document: TTypographDocument): boolean {
