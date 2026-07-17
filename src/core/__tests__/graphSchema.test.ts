@@ -86,6 +86,58 @@ describe('graphSchema', () => {
     expect(result.success).toBe(true)
   })
 
+  it('should preserve exact external type dependencies and bundled type metadata', () => {
+    const doc = {
+      kind: 'orchestrator.graph',
+      version: '1.1.0',
+      title: 'External Types',
+      theme: 'neutral',
+      snapshot: { nodes: [], edges: [] },
+      events: [],
+      typeDependencies: [
+        {
+          id: '@acme/software-architecture',
+          version: '2.1.0',
+          integrity: `sha256-${'A'.repeat(43)}=`,
+        },
+      ],
+      configuration: {
+        nodeTypes: [
+          {
+            type: '@acme/software-architecture/service',
+            label: 'Service',
+            traits: ['deployable'],
+            propertiesSchema: { type: 'object' },
+          },
+        ],
+      },
+    }
+
+    const result = GraphDoc.parse(doc)
+    expect(result.typeDependencies).toEqual(doc.typeDependencies)
+    expect(result.configuration?.nodeTypes?.[0]?.traits).toEqual(['deployable'])
+    expect(result.configuration?.nodeTypes?.[0]?.propertiesSchema).toEqual({ type: 'object' })
+  })
+
+  it('should reject duplicate or non-exact external type dependencies', () => {
+    const dependency = {
+      id: '@acme/software-architecture',
+      version: '^2.1.0',
+      integrity: `sha256-${'A'.repeat(43)}=`,
+    }
+    const doc = {
+      kind: 'orchestrator.graph',
+      version: '1.1.0',
+      title: 'External Types',
+      theme: 'neutral',
+      snapshot: { nodes: [], edges: [] },
+      events: [],
+      typeDependencies: [dependency, dependency],
+    }
+
+    expect(GraphDoc.safeParse(doc).success).toBe(false)
+  })
+
   it('should keep the baseline default doc configuration stable', () => {
     expect(DEFAULT_DOC.configuration?.layout?.algorithm).toBe('mrtree')
     expect(DEFAULT_DOC.configuration?.layout?.direction).toBe('RIGHT')

@@ -809,9 +809,7 @@ export class CollaborativeDiagramService {
       const updatedDTO: TGraphNode = {
         ...existingDTO,
         label: update.patch.label ?? existingDTO.label,
-        data: update.patch.data
-          ? { ...existingDTO.data, ...(update.patch.data as object) }
-          : existingDTO.data,
+        data: update.patch.data ? { ...existingDTO.data, ...update.patch.data } : existingDTO.data,
         position: update.patch.position ?? existingDTO.position,
         parentId:
           update.patch.parentId === null
@@ -1345,6 +1343,7 @@ export class CollaborativeDiagramService {
         title: this.document.title,
         theme: this.document.theme,
         configuration: this.document.configuration as Record<string, unknown>,
+        typeDependencies: this.document.typeDependencies,
       })
     })
   }
@@ -1383,6 +1382,7 @@ export class CollaborativeDiagramService {
         ...config,
       }
     }
+    this.document.typeDependencies = metadata.typeDependencies
 
     if (snapshot.events) {
       this.document.replaceEvents(snapshot.events)

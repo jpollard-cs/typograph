@@ -1,7 +1,7 @@
 import { IndexeddbPersistence } from 'y-indexeddb'
 import * as Y from 'yjs'
 
-import type { TTheme } from '../../../../core/graphSchema'
+import type { TGraphDoc, TTheme } from '../../../../core/graphSchema'
 import type { JsonObject } from '../../../../core/types/json'
 import type { EdgeStyle } from '../../domain/models/Edge'
 import type { GraphConfiguration } from '../../domain/models/GraphDocument'
@@ -33,6 +33,7 @@ export interface YjsMetadata {
   title: string
   theme: TTheme
   configuration?: GraphConfiguration
+  typeDependencies?: TGraphDoc['typeDependencies']
   createdAt: string
   updatedAt: string
 }
