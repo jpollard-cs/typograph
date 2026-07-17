@@ -229,7 +229,7 @@ async function readArtifact<T>({
       if (bytesRead === 0) break
       offset += bytesRead
     }
-    if (offset > fileStats.size) {
+    if (offset !== fileStats.size) {
       throw new TypeSystemFileError(
         'unsupported-file',
         filePath,

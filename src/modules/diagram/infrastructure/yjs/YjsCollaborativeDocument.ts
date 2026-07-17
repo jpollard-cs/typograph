@@ -149,10 +149,10 @@ export class YjsCollaborativeDocument implements ICollaborativeDocument {
         // Import metadata
         doc.yMeta.set('title', state.meta.title)
         doc.yMeta.set('theme', state.meta.theme)
-        if (state.meta.configuration) {
+        if (state.meta.configuration !== undefined) {
           doc.yMeta.set('configuration', state.meta.configuration)
         }
-        if (state.meta.typeDependencies) {
+        if (state.meta.typeDependencies !== undefined) {
           doc.yMeta.set('typeDependencies', state.meta.typeDependencies)
         }
       }, 'migration')

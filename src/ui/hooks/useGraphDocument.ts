@@ -123,8 +123,10 @@ type EdgeMutationPatch = {
   targetHandle?: string
 }
 
-function getDefinedKeys(patch: Record<string, unknown>): string[] {
-  return Object.keys(patch).filter((key) => patch[key] !== undefined)
+function getDefinedKeys(patch: object): string[] {
+  return Object.entries(patch)
+    .filter(([, value]) => value !== undefined)
+    .map(([key]) => key)
 }
 
 function hasExactDefinedKeys(definedKeys: string[], expectedKeys: string[]): boolean {
