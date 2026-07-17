@@ -6,9 +6,10 @@ import './landing.css'
 
 type Props = {
   onLaunch: () => void
+  tronMusicUnlocked: boolean
 }
 
-export function LandingPage({ onLaunch }: Props) {
+export function LandingPage({ onLaunch, tronMusicUnlocked }: Props) {
   const backgroundRef = useRef<HTMLElement | null>(null)
   const [frequencyData, setFrequencyData] = useState<Uint8Array | null>(null)
 
@@ -40,8 +41,9 @@ export function LandingPage({ onLaunch }: Props) {
     <div className="landing-page">
       <LandingBackground frequencyData={frequencyData} />
 
-      {/* Audio controls - pass frequency data up */}
-      <TronAudioControls audioSrc="/tron_theme_audio.mp3" onFrequencyData={setFrequencyData} />
+      {tronMusicUnlocked && (
+        <TronAudioControls audioSrc="/tron_theme_audio.mp3" onFrequencyData={setFrequencyData} />
+      )}
 
       <header className="landing-header">
         <div className="logo">Typograph</div>

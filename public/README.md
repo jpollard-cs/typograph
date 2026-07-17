@@ -11,7 +11,8 @@ The audio file `tron_theme_audio.mp3` should be placed in this directory for the
 
 If the audio file is not present:
 
-- The audio control buttons will still appear in the bottom-right corner of the landing page
+- The controls remain hidden until the browser-only audio mode is unlocked for the current page
+- Once unlocked, the controls appear but never start playback automatically
 - Clicking play will log a warning to the console about the missing file
 - The scanline visualization will fall back to the fractal noise animation (the default behavior)
 

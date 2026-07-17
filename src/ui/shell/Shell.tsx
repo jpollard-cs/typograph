@@ -123,7 +123,11 @@ function getInitialPanelStateFromStorage(): InitialPanelState {
   }
 }
 
-export function Shell() {
+type ShellProps = {
+  tronMusicUnlocked?: boolean
+}
+
+export function Shell({ tronMusicUnlocked = false }: ShellProps) {
   const { fitView, setViewport, screenToFlowPosition, getIntersectingNodes } = useReactFlow()
 
   // New Domain Hook
@@ -865,13 +869,15 @@ export function Shell() {
 
   // Apply theme
   const theme = doc?.theme
+  const displayedTheme = theme === 'tron-music' && !tronMusicUnlocked ? 'tron' : theme
+  const tronMusicActive = theme === 'tron-music' && tronMusicUnlocked
   const hasDoc = !!doc
   useEffect(() => {
     if (hasDoc) {
-      const effectiveTheme = getEffectiveTheme(theme, userPrefs.theme)
+      const effectiveTheme = getEffectiveTheme(displayedTheme, userPrefs.theme)
       applyThemeToDOM(effectiveTheme)
     }
-  }, [hasDoc, theme, userPrefs.theme])
+  }, [displayedTheme, hasDoc, userPrefs.theme])
 
   const onOpenDetails = useCallback(
     (nodeId: string) => {
@@ -1197,11 +1203,12 @@ export function Shell() {
           exportPlugins={pluginRegistry.getAllExportPlugins()}
           importPlugins={pluginRegistry.getAllImportPlugins()}
           themePlugins={pluginRegistry.getAllThemePlugins()}
+          tronMusicUnlocked={tronMusicUnlocked}
           onExport={(format) => void handlePluginExport(format)}
           onImport={(format, file) => void handlePluginImport(format, file)}
           onExportPreferences={handleExportPreferences}
           onImportPreferences={(file) => void handleImportPreferences(file)}
-          theme={doc.theme}
+          theme={displayedTheme || doc.theme}
           onThemeChange={handleThemeChange}
           background={doc.configuration?.appearance?.background || 'dots'}
           onBackgroundChange={handleBackgroundChange}
@@ -1282,10 +1289,10 @@ export function Shell() {
               showScanline={true}
               showHorizonGlow={!isMobileViewport}
               reducedMotion={prefersReducedMotion}
-              frequencyData={doc.theme === 'tron-music' ? frequencyData : null}
+              frequencyData={tronMusicActive ? frequencyData : null}
             />
           )}
-          {doc.theme === 'tron-music' && (
+          {tronMusicActive && (
             <TronAudioControls
               audioSrc="/tron_theme_audio.mp3"
               onFrequencyData={setFrequencyData}
