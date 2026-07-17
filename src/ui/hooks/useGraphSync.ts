@@ -393,16 +393,21 @@ export function useGraphSync({
           strokeWidth: e.style?.width,
         },
         data: {
-          onDelete: removeEdge,
-          onLabelChange: (id: string, label: string) => relabelEdge(id, label),
-          onStyleChange: (id: string, style: Record<string, unknown>) =>
-            restyleEdge(id, style as NonNullable<DomainEdge['style']>),
+          onDelete: readOnly ? undefined : removeEdge,
+          onLabelChange: readOnly
+            ? undefined
+            : (id: string, label: string) => relabelEdge(id, label),
+          onStyleChange: readOnly
+            ? undefined
+            : (id: string, style: Record<string, unknown>) =>
+                restyleEdge(id, style as NonNullable<DomainEdge['style']>),
           pathType: e.style?.type || 'default',
           arrowDirection,
+          readOnly,
         },
       }
     },
-    [removeEdge, relabelEdge, restyleEdge]
+    [readOnly, removeEdge, relabelEdge, restyleEdge]
   )
 
   const stringArrayEqual = (a: unknown, b: unknown): boolean => {

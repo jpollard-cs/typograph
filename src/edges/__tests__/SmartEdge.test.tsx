@@ -181,6 +181,26 @@ describe('SmartEdge', () => {
       // Should have toolbar-above class when label is in lower portion
       expect(container?.className).toContain('toolbar-above')
     })
+
+    it('hides mutation controls and label editing in read-only mode', () => {
+      render(
+        <ReactFlowProvider>
+          <SmartEdge
+            {...defaultProps}
+            selected={true}
+            data={{ ...defaultProps.data, readOnly: true }}
+          />
+        </ReactFlowProvider>
+      )
+
+      const label = screen.getByText('Test Edge')
+      fireEvent.mouseEnter(label.closest('[class*="edge-label-container"]')!)
+      fireEvent.doubleClick(label)
+
+      expect(screen.queryByTitle('Edit label')).not.toBeInTheDocument()
+      expect(screen.queryByTitle('Delete edge')).not.toBeInTheDocument()
+      expect(screen.queryByDisplayValue('Test Edge')).not.toBeInTheDocument()
+    })
   })
 
   describe('Edge Label Editing', () => {
