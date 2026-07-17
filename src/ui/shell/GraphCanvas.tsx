@@ -51,6 +51,7 @@ interface GraphCanvasProps {
   showMinimap: boolean
   background: string
   preventBrowserZoom: boolean
+  readOnly?: boolean
 }
 
 export const GraphCanvas = memo(function GraphCanvas({
@@ -65,6 +66,7 @@ export const GraphCanvas = memo(function GraphCanvas({
   showMinimap,
   background,
   preventBrowserZoom,
+  readOnly = false,
 }: GraphCanvasProps) {
   const largeGraph = isLargeGraph(nodes.length)
   const selectionCount = useMemo(() => {
@@ -101,6 +103,10 @@ export const GraphCanvas = memo(function GraphCanvas({
         onNodeDrag={onNodeDrag}
         onNodeDragStop={onNodeDragStop}
         onNodeClick={onNodeClick}
+        nodesDraggable={!readOnly}
+        nodesConnectable={!readOnly}
+        edgesReconnectable={!readOnly}
+        deleteKeyCode={readOnly ? null : ['Backspace', 'Delete']}
         nodeTypes={largeGraph ? LARGE_GRAPH_NODE_TYPES : NODE_TYPES}
         edgeTypes={largeGraph ? LARGE_GRAPH_EDGE_TYPES : EDGE_TYPES}
         defaultEdgeOptions={{

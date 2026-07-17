@@ -18,6 +18,7 @@ interface GroupNodeData extends Record<string, unknown> {
   bgOpacity?: number
   width?: number
   height?: number
+  readOnly?: boolean
 }
 
 /**
@@ -130,7 +131,7 @@ export const GroupNode = memo(({ id, data: rawData, selected }: NodeProps) => {
       <NodeResizer
         minWidth={minDimensions.width}
         minHeight={minDimensions.height}
-        isVisible={selected}
+        isVisible={!data.readOnly && selected}
         lineClassName={styles.resizer}
         handleClassName={styles['resizer-handle']}
         onResizeEnd={(_, params) => {

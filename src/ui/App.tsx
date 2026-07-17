@@ -32,7 +32,7 @@ export default function App() {
 
   return (
     <ReactFlowProvider>
-      <Shell tronMusicUnlocked={tronMusicUnlocked} />
+      <Shell tronAudioSrc="/tron_theme_audio.mp3" tronMusicUnlocked={tronMusicUnlocked} />
     </ReactFlowProvider>
   )
 }

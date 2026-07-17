@@ -25,6 +25,10 @@ declare global {
      * When present, the app will seed localStorage with this data on first load
      */
     __EMBEDDED_DIAGRAM__?: import('./core/graphSchema').TGraphDoc | null
+    __TYPOGRAPH_CLI_RUNTIME__?: {
+      mode: 'editor' | 'viewer'
+      persistDocument?: (document: import('./core/graphSchema').TGraphDoc) => void
+    }
   }
 
   /**

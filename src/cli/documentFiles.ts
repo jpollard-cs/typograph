@@ -76,6 +76,36 @@ function assertJsonSafety(value: unknown, filePath: string): void {
   }
 }
 
+export function parseDocumentJsonBytes(
+  bytes: Uint8Array,
+  filePath: string
+): Pick<LoadedDocumentJson, 'text' | 'value'> {
+  let text: string
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    throw new DocumentFileError(
+      'invalid-json',
+      filePath,
+      `Document '${filePath}' is not valid UTF-8`
+    )
+  }
+
+  let value: unknown
+  try {
+    value = JSON.parse(text) as unknown
+  } catch (error) {
+    throw new DocumentFileError(
+      'invalid-json',
+      filePath,
+      `Document '${filePath}' is not valid JSON: ${error instanceof Error ? error.message : String(error)}`
+    )
+  }
+
+  assertJsonSafety(value, filePath)
+  return { text, value }
+}
+
 export async function readDocumentJson(filePath: string): Promise<LoadedDocumentJson> {
   const resolvedPath = path.resolve(filePath)
   const handle = await open(resolvedPath, 'r')
@@ -117,29 +147,7 @@ export async function readDocumentJson(filePath: string): Promise<LoadedDocument
     await handle.close()
   }
 
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw new DocumentFileError(
-      'invalid-json',
-      resolvedPath,
-      `Document '${resolvedPath}' is not valid UTF-8`
-    )
-  }
-
-  let value: unknown
-  try {
-    value = JSON.parse(text) as unknown
-  } catch (error) {
-    throw new DocumentFileError(
-      'invalid-json',
-      resolvedPath,
-      `Document '${resolvedPath}' is not valid JSON: ${error instanceof Error ? error.message : String(error)}`
-    )
-  }
-
-  assertJsonSafety(value, resolvedPath)
+  const { text, value } = parseDocumentJsonBytes(bytes, resolvedPath)
   return { bytes, filePath: resolvedPath, text, value }
 }
 
