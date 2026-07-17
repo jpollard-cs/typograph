@@ -98,8 +98,7 @@ describe('GraphDocumentMapper', () => {
       // Find transaction event
       const transactionEvent = dto1.events.find((e) => e.op === 'transaction')
       const payloadWithEvents = transactionEvent?.payload as
-        | { events?: Array<{ id: string }> }
-        | undefined
+        { events?: Array<{ id: string }> } | undefined
       if (transactionEvent && payloadWithEvents?.events) {
         const nestedEventIds = payloadWithEvents.events.map((e) => e.id)
 
@@ -111,8 +110,7 @@ describe('GraphDocumentMapper', () => {
         expect(restoredTransactionEvent).toBeDefined()
 
         const restoredPayloadWithEvents = restoredTransactionEvent?.payload as
-          | { events?: Array<{ id: string }> }
-          | undefined
+          { events?: Array<{ id: string }> } | undefined
         if (restoredTransactionEvent && restoredPayloadWithEvents?.events) {
           const restoredNestedEventIds = restoredPayloadWithEvents.events.map((e) => e.id)
           expect(restoredNestedEventIds).toEqual(nestedEventIds)

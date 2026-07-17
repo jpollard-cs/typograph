@@ -1,7 +1,12 @@
 import { render } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { GraphCanvas } from './GraphCanvas'
+import { SimpleEdge } from '../../edges/SimpleEdge'
+import { SimpleNode } from '../../nodes/SimpleNode'
+import { LARGE_GRAPH_NODE_THRESHOLD } from '../utils/graphPerformance'
+
+import type { AppEdge, AppNode } from '../../types/reactflow'
 
 const reactFlowSpy = vi.fn()
 
@@ -36,6 +41,26 @@ describe('GraphCanvas browser zoom behavior', () => {
     preventBrowserZoom: true,
   }
 
+  beforeEach(() => {
+    reactFlowSpy.mockClear()
+  })
+
+  const createNodes = (count: number): AppNode[] =>
+    Array.from({ length: count }, (_, index) => ({
+      id: `node-${index}`,
+      type: 'box',
+      position: { x: index * 20, y: 0 },
+      data: { label: `Node ${index}`, kind: 'box' },
+    }))
+
+  const createEdge = (): AppEdge => ({
+    id: 'edge-1',
+    source: 'node-0',
+    target: 'node-1',
+    type: 'smart',
+    animated: true,
+  })
+
   it('keeps in-canvas zoom interactions enabled when browser zoom guard is on', () => {
     render(<GraphCanvas {...baseProps} preventBrowserZoom={true} />)
 
@@ -56,5 +81,35 @@ describe('GraphCanvas browser zoom behavior', () => {
     expect(props.zoomOnPinch).toBe(false)
     expect(props.zoomOnDoubleClick).toBe(false)
     expect(props.preventScrolling).toBe(false)
+  })
+
+  it('keeps the full renderers for ordinary diagrams', () => {
+    render(<GraphCanvas {...baseProps} nodes={createNodes(2)} edges={[createEdge()]} />)
+
+    const props = reactFlowSpy.mock.calls.at(-1)?.[0]
+    expect(props.nodeTypes.box).not.toBe(SimpleNode)
+    expect(props.edgeTypes.smart).not.toBe(SimpleEdge)
+    expect(props.edges[0].animated).toBe(true)
+    expect(props.defaultEdgeOptions.animated).toBe(true)
+    expect(props['data-render-mode']).toBe('full')
+  })
+
+  it('uses compact, non-animated renderers for large diagrams', () => {
+    render(
+      <GraphCanvas
+        {...baseProps}
+        nodes={createNodes(LARGE_GRAPH_NODE_THRESHOLD)}
+        edges={[createEdge()]}
+      />
+    )
+
+    const props = reactFlowSpy.mock.calls.at(-1)?.[0]
+    expect(props.nodeTypes.box).toBe(SimpleNode)
+    expect(props.edgeTypes.smart).toBe(SimpleEdge)
+    expect(props.edges[0].animated).toBe(false)
+    expect(props.defaultEdgeOptions.animated).toBe(false)
+    expect(props.onlyRenderVisibleElements).toBe(true)
+    expect(props['data-node-count']).toBe(LARGE_GRAPH_NODE_THRESHOLD)
+    expect(props['data-render-mode']).toBe('compact')
   })
 })

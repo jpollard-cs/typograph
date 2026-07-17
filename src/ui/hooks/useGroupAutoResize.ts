@@ -1,4 +1,4 @@
-import { Node, useReactFlow } from '@xyflow/react'
+import { Node, useReactFlow, type OnNodeDrag } from '@xyflow/react'
 import React, { useCallback } from 'react'
 
 import { Bounds, calculateNormalizationShift } from '../utils/groupContainmentUtils'
@@ -10,6 +10,8 @@ export interface NodeUpdatePatch {
   position?: { x: number; y: number }
   data?: Record<string, unknown>
 }
+
+type NodeDragEvent = Parameters<OnNodeDrag<Node>>[0]
 
 export interface UseGroupAutoResizeOptions {
   moveNode: (id: string, x: number, y: number) => void
@@ -290,7 +292,7 @@ export function useGroupAutoResize({
    * Called during node drag to expand group if needed
    */
   const onNodeDrag = useCallback(
-    (_: React.MouseEvent, node: Node, nodes: Node[], isEscaping = false) => {
+    (_: NodeDragEvent, node: Node, nodes: Node[], isEscaping = false) => {
       if (!node.parentId) return
 
       const allNodes = getRFNodes()
@@ -423,7 +425,7 @@ export function useGroupAutoResize({
    * Called when drag stops
    */
   const onNodeDragStop = useCallback(
-    (_: React.MouseEvent, node: Node, _nodes: Node[]) => {
+    (_: NodeDragEvent, node: Node, _nodes: Node[]) => {
       if (!node.parentId) return
 
       const allNodes = getRFNodes()

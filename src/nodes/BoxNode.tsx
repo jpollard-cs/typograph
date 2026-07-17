@@ -1,11 +1,4 @@
-import {
-  Handle,
-  Position,
-  NodeToolbar,
-  useStore,
-  useReactFlow,
-  useUpdateNodeInternals,
-} from '@xyflow/react'
+import { Handle, Position, NodeToolbar, useReactFlow, useUpdateNodeInternals } from '@xyflow/react'
 import { memo, useState, useRef, useCallback, useEffect } from 'react'
 import React from 'react'
 import ReactMarkdown from 'react-markdown'
@@ -17,6 +10,7 @@ import { useToolbarState } from '../hooks/useToolbarState'
 import { documentRegistry } from '../modules/diagram/application/services/DocumentRegistryService'
 import { useNodeScanState } from '../ui/hooks/useNodeScanState'
 import { MermaidDiagram } from '../ui/MermaidDiagram'
+import { useGraphSelectionCount } from '../ui/shell/GraphCanvasContext'
 import {
   createMarkdownEnhancementComponents,
   preprocessMarkdownExtensions,
@@ -25,7 +19,6 @@ import nodeStyles from './BoxNode/styles/node.module.css'
 import toolbarStyles from './BoxNode/styles/toolbar.module.css'
 
 import type { TMermaidTheme } from '../core/graphSchema'
-import type { ReactFlowState } from '@xyflow/react'
 
 /**
  * Node type definition for badgeFor function
@@ -79,13 +72,6 @@ type Props = {
   id: string
 }
 
-// Selector to get selection count from ReactFlow store - this prevents unnecessary re-renders
-const selectionCountSelector = (state: ReactFlowState) => {
-  const selectedNodes = state.nodes.filter((n) => n.selected).length
-  const selectedEdges = state.edges.filter((e) => e.selected).length
-  return selectedNodes + selectedEdges
-}
-
 const badgeFor = (kind: string, types: NodeTypeDef[]) => {
   const t = types?.find((x) => x.type === kind)
   if (t?.icon) {
@@ -122,8 +108,7 @@ const iconGlyph = (icon: string | undefined, fallback: string) => {
 }
 
 export const BoxNode = memo(({ data, selected, id }: Props) => {
-  // Use ReactFlow's store to get selection count without causing re-renders of all nodes
-  const selectionCount = useStore(selectionCountSelector)
+  const selectionCount = useGraphSelectionCount() ?? (selected ? 1 : 0)
   const { setNodes } = useReactFlow()
   const updateNodeInternals = useUpdateNodeInternals()
 
