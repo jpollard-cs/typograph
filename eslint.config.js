@@ -108,6 +108,7 @@ export default typescript.config(
   {
     ignores: [
       'dist',
+      '**/dist/**',
       'dist-export-template',
       'node_modules',
       '.git',

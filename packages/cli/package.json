@@ -1,0 +1,36 @@
+{
+  "name": "@typograph/cli",
+  "version": "0.1.0",
+  "description": "Version-pinned local tools for portable Typograph diagrams",
+  "type": "module",
+  "bin": {
+    "typograph": "dist/typograph.js"
+  },
+  "files": [
+    "dist",
+    "schema",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jpollard-cs/typograph.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jpollard-cs/typograph/issues"
+  },
+  "homepage": "https://github.com/jpollard-cs/typograph#readme",
+  "keywords": [
+    "architecture",
+    "diagrams",
+    "local-first",
+    "typograph"
+  ],
+  "sideEffects": false
+}

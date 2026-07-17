@@ -1,0 +1,27 @@
+import { Command } from 'commander'
+
+import { registerDocumentCommands } from './documentCommands'
+import { PROCESS_IO, type CliIO } from './io'
+import { registerTypeSystemCommands } from './typeCommands'
+import packageMetadata from '../../packages/cli/package.json'
+
+export interface CreateCliProgramOptions {
+  cwd?: () => string
+  io?: CliIO
+  runtimeVersion?: string
+}
+
+export function createCliProgram(options: CreateCliProgramOptions = {}): Command {
+  const io = options.io ?? PROCESS_IO
+  const runtimeVersion = options.runtimeVersion ?? packageMetadata.version
+  const program = new Command()
+
+  program
+    .name('typograph')
+    .description('Local-first tools for portable Typograph diagrams')
+    .version(runtimeVersion)
+
+  registerDocumentCommands(program, { cwd: options.cwd, io, runtimeVersion })
+  registerTypeSystemCommands(program, io)
+  return program
+}

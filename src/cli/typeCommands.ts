@@ -2,26 +2,11 @@ import * as path from 'node:path'
 
 import { Command } from 'commander'
 
+import { PROCESS_IO, errorMessage, type CliIO } from './io'
 import { resolveProjectTypeSystem } from './projectTypeSystem'
 import { loadProfileFile, loadTypePackFile } from './typeSystemFiles'
 
-export interface TypeCommandIO {
-  error(message: string): void
-  output(message: string): void
-  setExitCode(code: number): void
-}
-
-const PROCESS_IO: TypeCommandIO = {
-  error: (message) => console.error(message),
-  output: (message) => console.log(message),
-  setExitCode: (code) => {
-    process.exitCode = code
-  },
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
+export type TypeCommandIO = CliIO
 
 export function registerTypeSystemCommands(program: Command, io: TypeCommandIO = PROCESS_IO): void {
   const types = program.command('types').description('Validate and resolve declarative type packs')

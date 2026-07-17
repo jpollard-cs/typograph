@@ -1,0 +1,266 @@
+import { z } from 'zod'
+
+import { GraphDoc, type TGraphDoc } from '../graphSchema'
+import {
+  CURRENT_DOCUMENT_SCHEMA_VERSION,
+  TYPOGRAPH_DOCUMENT_KIND,
+  TypographDocumentSchema,
+  type TTypographDocument,
+} from './schema'
+import { compareSemVer } from './versions'
+
+import type { JsonValue } from '../typeSystem/schemas'
+
+export type DocumentContractErrorCode =
+  | 'history-present'
+  | 'invalid-document'
+  | 'runtime-too-old'
+  | 'unsupported-document'
+  | 'unsupported-target'
+
+export class DocumentContractError extends Error {
+  readonly code: DocumentContractErrorCode
+  readonly issues: ReadonlyArray<{ path: PropertyKey[]; message: string }>
+
+  constructor(
+    code: DocumentContractErrorCode,
+    message: string,
+    issues: ReadonlyArray<{ path: PropertyKey[]; message: string }> = []
+  ) {
+    super(message)
+    this.name = 'DocumentContractError'
+    this.code = code
+    this.issues = issues
+  }
+}
+
+export interface CreateDocumentOptions {
+  createdWith: string
+  title?: string
+}
+
+export interface DocumentInspection {
+  eventHistoryCount: number
+  format: 'canonical' | 'legacy'
+  migrationRequired: boolean
+  schemaVersion: string
+}
+
+export interface MigrateDocumentOptions {
+  createdWith: string
+  discardHistory?: boolean
+  targetVersion?: string
+}
+
+export interface MigrationResult {
+  changed: boolean
+  document: TTypographDocument
+  from: string
+  to: string
+}
+
+const LEGACY_KNOWN_FIELDS = new Set([
+  'configuration',
+  'events',
+  'kind',
+  'metadata',
+  'snapshot',
+  'templates',
+  'theme',
+  'title',
+  'typeDependencies',
+  'version',
+])
+
+function formatIssues(issues: z.core.$ZodIssue[]): string {
+  return issues
+    .slice(0, 8)
+    .map((issue) => `${issue.path.length > 0 ? `${issue.path.join('.')}: ` : ''}${issue.message}`)
+    .join('; ')
+}
+
+function invalidDocument(label: string, error: z.ZodError): DocumentContractError {
+  return new DocumentContractError(
+    'invalid-document',
+    `${label}: ${formatIssues(error.issues)}`,
+    error.issues
+  )
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function normalizeLegacyArrowDirections(raw: unknown): unknown {
+  if (!isRecord(raw) || !isRecord(raw.snapshot) || !Array.isArray(raw.snapshot.edges)) return raw
+
+  const migrationMap: Record<string, 'to-target' | 'to-source' | 'both'> = {
+    backward: 'to-source',
+    bidirectional: 'both',
+    forward: 'to-target',
+  }
+  const legacyEdges: unknown[] = raw.snapshot.edges
+  const edges = legacyEdges.map((value) => {
+    if (!isRecord(value) || !isRecord(value.style)) return value
+    const direction = value.style.arrowDirection
+    if (typeof direction !== 'string' || !migrationMap[direction]) return value
+    return {
+      ...value,
+      style: { ...value.style, arrowDirection: migrationMap[direction] },
+    }
+  })
+
+  return { ...raw, snapshot: { ...raw.snapshot, edges } }
+}
+
+export function parseCanonicalDocument(raw: unknown): TTypographDocument {
+  const parsed = TypographDocumentSchema.safeParse(raw)
+  if (!parsed.success) throw invalidDocument('Invalid Typograph document', parsed.error)
+  return parsed.data
+}
+
+export function parseLegacyDocument(raw: unknown): TGraphDoc {
+  const parsed = GraphDoc.safeParse(normalizeLegacyArrowDirections(raw))
+  if (!parsed.success) throw invalidDocument('Invalid legacy Typograph document', parsed.error)
+  return parsed.data
+}
+
+export function inspectDocument(raw: unknown): DocumentInspection {
+  if (!isRecord(raw)) {
+    throw new DocumentContractError('unsupported-document', 'Document root must be a JSON object')
+  }
+  if (raw.kind === TYPOGRAPH_DOCUMENT_KIND) {
+    const document = parseCanonicalDocument(raw)
+    return {
+      eventHistoryCount: 0,
+      format: 'canonical',
+      migrationRequired: false,
+      schemaVersion: document.schemaVersion,
+    }
+  }
+  if (raw.kind === 'orchestrator.graph') {
+    const document = parseLegacyDocument(raw)
+    return {
+      eventHistoryCount: document.events.length,
+      format: 'legacy',
+      migrationRequired: true,
+      schemaVersion: document.version,
+    }
+  }
+  throw new DocumentContractError(
+    'unsupported-document',
+    `Unsupported document kind '${typeof raw.kind === 'string' ? raw.kind : '(missing)'}'`
+  )
+}
+
+export function assertRuntimeCompatibility(
+  document: TTypographDocument,
+  runtimeVersion: string
+): void {
+  if (
+    document.minimumRuntimeVersion &&
+    compareSemVer(runtimeVersion, document.minimumRuntimeVersion) < 0
+  ) {
+    throw new DocumentContractError(
+      'runtime-too-old',
+      `Document requires Typograph ${document.minimumRuntimeVersion} or newer; this runtime is ${runtimeVersion}`
+    )
+  }
+}
+
+export function createDocument(options: CreateDocumentOptions): TTypographDocument {
+  return TypographDocumentSchema.parse({
+    kind: TYPOGRAPH_DOCUMENT_KIND,
+    schemaVersion: CURRENT_DOCUMENT_SCHEMA_VERSION,
+    createdWith: options.createdWith,
+    title: options.title ?? 'New Diagram',
+    theme: 'neutral',
+    snapshot: { nodes: [], edges: [] },
+    configuration: {},
+    extensions: {},
+  })
+}
+
+function jsonValue(value: unknown): JsonValue {
+  return value as JsonValue
+}
+
+function migrateLegacy(legacy: TGraphDoc, options: MigrateDocumentOptions): TTypographDocument {
+  if (legacy.events.length > 0 && !options.discardHistory) {
+    throw new DocumentContractError(
+      'history-present',
+      `Legacy document contains ${legacy.events.length} session event${legacy.events.length === 1 ? '' : 's'}; rerun with --discard-history after preserving any history you need`
+    )
+  }
+
+  const unknownFields = Object.fromEntries(
+    Object.entries(legacy)
+      .filter(([key]) => !LEGACY_KNOWN_FIELDS.has(key))
+      .map(([key, value]) => [key, jsonValue(value)])
+  )
+  const legacyExtension: Record<string, JsonValue> = {
+    sourceKind: 'orchestrator.graph',
+    sourceVersion: legacy.version,
+  }
+  if (Object.keys(unknownFields).length > 0) legacyExtension.unknownFields = unknownFields
+
+  return TypographDocumentSchema.parse({
+    kind: TYPOGRAPH_DOCUMENT_KIND,
+    schemaVersion: CURRENT_DOCUMENT_SCHEMA_VERSION,
+    createdWith: options.createdWith,
+    title: legacy.title,
+    theme: legacy.theme,
+    snapshot: legacy.snapshot,
+    configuration: legacy.configuration ?? {},
+    typeDependencies: legacy.typeDependencies,
+    templates: legacy.templates,
+    metadata: legacy.metadata,
+    extensions: { '@typograph/legacy': legacyExtension },
+  })
+}
+
+export function migrateDocument(raw: unknown, options: MigrateDocumentOptions): MigrationResult {
+  if (isRecord(raw) && raw.kind === TYPOGRAPH_DOCUMENT_KIND) {
+    const document = parseCanonicalDocument(raw)
+    const targetVersion = options.targetVersion ?? document.schemaVersion
+    if (document.schemaVersion !== targetVersion) {
+      throw new DocumentContractError(
+        'unsupported-target',
+        `Downgrading document schema ${document.schemaVersion} to ${targetVersion} is not supported`
+      )
+    }
+    return { changed: false, document, from: document.schemaVersion, to: targetVersion }
+  }
+
+  const targetVersion = options.targetVersion ?? CURRENT_DOCUMENT_SCHEMA_VERSION
+  if (targetVersion !== CURRENT_DOCUMENT_SCHEMA_VERSION) {
+    throw new DocumentContractError(
+      'unsupported-target',
+      `Migration target '${targetVersion}' is not supported; available target: ${CURRENT_DOCUMENT_SCHEMA_VERSION}`
+    )
+  }
+
+  const legacy = parseLegacyDocument(raw)
+  return {
+    changed: true,
+    document: migrateLegacy(legacy, options),
+    from: legacy.version,
+    to: targetVersion,
+  }
+}
+
+function sortJsonValue(value: JsonValue): JsonValue {
+  if (Array.isArray(value)) return value.map(sortJsonValue)
+  if (value === null || typeof value !== 'object') return value
+
+  return Object.fromEntries(
+    Object.keys(value)
+      .sort((left, right) => (left < right ? -1 : left > right ? 1 : 0))
+      .map((key) => [key, sortJsonValue(value[key])])
+  )
+}
+
+export function serializeDocument(document: TTypographDocument): string {
+  const parsed = parseCanonicalDocument(document)
+  return `${JSON.stringify(sortJsonValue(jsonValue(parsed)), null, 2)}\n`
+}

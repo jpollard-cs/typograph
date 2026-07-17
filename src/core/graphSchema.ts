@@ -1,11 +1,15 @@
 import { z } from 'zod'
 
-import { elkLayout } from './elkLayout'
 import {
   TraitIdSchema,
   TypePackDependenciesSchema,
   TypePropertiesSchema,
 } from './typeSystem/schemas'
+
+/** Preserve additive fields at runtime without widening every inferred domain type. */
+function preservingUnknown<T extends z.ZodObject>(schema: T): T {
+  return schema.passthrough() as unknown as T
+}
 
 /**
  * HINT: Node type identifier - can be any string representing a domain concept
@@ -56,60 +60,62 @@ export const BackgroundPatternEnum = z.enum(['dots', 'lines', 'cross', 'none']).
 /**
  * Graph node with position, type, and optional styling/documentation
  */
-export const GraphNode = z.object({
-  id: z.string(),
-  type: NodeTypeEnum,
-  label: z.string(),
-  position: z.object({ x: z.number(), y: z.number() }),
-  /** Parent node ID for subgraphs/grouping (optional) */
-  parentId: z.string().optional(),
-  data: z
-    .object({
-      description: z.string().optional(),
-      /** Per-node preferred editor height for the description panel (px) */
-      descriptionPanelHeight: z.number().optional(),
-      notes: z.string().optional(),
-      tags: z.array(z.string()).optional(),
-      doc: z
-        .object({
-          markdown: z.string().optional(),
-          mermaid: z.string().optional(),
-        })
-        .optional(),
-      /** ID of referenced graph (for graph-ref nodes) */
-      graphId: z.string().optional(),
-      /** Optional remote indicator icon override for this node */
-      remoteIcon: z.string().optional(),
-      bgColor: z.string().optional(),
-      bgOpacity: z.number().optional(),
-      textColor: z.string().optional(),
-      borderColor: z.string().optional(),
-      /** HINT: Node shape variant - overrides default for this node */
-      shape: NodeShapeEnum.optional(),
-      /** HINT: Whether the node is visually expanded to show details */
-      expanded: z.boolean().optional(),
-      /** Group node width in pixels (used for subflow containers) */
-      width: z.number().optional(),
-      /** Group node height in pixels (used for subflow containers) */
-      height: z.number().optional(),
-      /** Helper to restore size when expanding */
-      preCollapseWidth: z.number().optional(),
-      /** Helper to restore size when expanding */
-      preCollapseHeight: z.number().optional(),
-      /**
-       * Centroid (center of mass) of child nodes, used for elastic shrink-back.
-       * Calculated after drag operations complete. Only meaningful for group nodes.
-       */
-      childCentroid: z
-        .object({
-          x: z.number(),
-          y: z.number(),
-        })
-        .optional(),
-    })
-    .passthrough() // Allow additional custom fields
-    .default({}),
-})
+export const GraphNode = preservingUnknown(
+  z.object({
+    id: z.string(),
+    type: NodeTypeEnum,
+    label: z.string(),
+    position: preservingUnknown(z.object({ x: z.number(), y: z.number() })),
+    /** Parent node ID for subgraphs/grouping (optional) */
+    parentId: z.string().optional(),
+    data: z
+      .object({
+        description: z.string().optional(),
+        /** Per-node preferred editor height for the description panel (px) */
+        descriptionPanelHeight: z.number().optional(),
+        notes: z.string().optional(),
+        tags: z.array(z.string()).optional(),
+        doc: preservingUnknown(
+          z.object({
+            markdown: z.string().optional(),
+            mermaid: z.string().optional(),
+          })
+        ).optional(),
+        /** ID of referenced graph (for graph-ref nodes) */
+        graphId: z.string().optional(),
+        /** Optional remote indicator icon override for this node */
+        remoteIcon: z.string().optional(),
+        bgColor: z.string().optional(),
+        bgOpacity: z.number().optional(),
+        textColor: z.string().optional(),
+        borderColor: z.string().optional(),
+        /** HINT: Node shape variant - overrides default for this node */
+        shape: NodeShapeEnum.optional(),
+        /** HINT: Whether the node is visually expanded to show details */
+        expanded: z.boolean().optional(),
+        /** Group node width in pixels (used for subflow containers) */
+        width: z.number().optional(),
+        /** Group node height in pixels (used for subflow containers) */
+        height: z.number().optional(),
+        /** Helper to restore size when expanding */
+        preCollapseWidth: z.number().optional(),
+        /** Helper to restore size when expanding */
+        preCollapseHeight: z.number().optional(),
+        /**
+         * Centroid (center of mass) of child nodes, used for elastic shrink-back.
+         * Calculated after drag operations complete. Only meaningful for group nodes.
+         */
+        childCentroid: preservingUnknown(
+          z.object({
+            x: z.number(),
+            y: z.number(),
+          })
+        ).optional(),
+      })
+      .passthrough() // Allow additional custom fields
+      .default({}),
+  })
+)
 
 /**
  * Graph edge connecting two nodes with optional styling
@@ -123,34 +129,38 @@ export const GraphNode = z.object({
  */
 export const EdgeArrowDirectionEnum = z.enum(['to-target', 'to-source', 'both', 'none']).optional()
 
-export const GraphEdge = z.object({
-  id: z.string(),
-  source: z.string(),
-  target: z.string(),
-  /** HINT: Source handle ID for connecting to specific side (e.g. 'source-top') */
-  sourceHandle: z.string().optional(),
-  /** HINT: Target handle ID for connecting to specific side (e.g. 'target-bottom') */
-  targetHandle: z.string().optional(),
-  label: z.string().optional(),
-  style: z
-    .object({
-      dashed: z.boolean().optional(),
-      animated: z.boolean().optional(),
-      color: z.string().optional(),
-      width: z.number().optional(),
-      /** HINT: Edge type - controls how the connection is drawn */
-      type: EdgeTypeEnum.optional(),
-      /** HINT: Arrow direction - controls arrow markers on edges */
-      arrowDirection: EdgeArrowDirectionEnum,
-    })
-    .optional(),
-  data: z.record(z.string(), z.any()).optional(),
-})
+export const GraphEdge = preservingUnknown(
+  z.object({
+    id: z.string(),
+    source: z.string(),
+    target: z.string(),
+    /** HINT: Source handle ID for connecting to specific side (e.g. 'source-top') */
+    sourceHandle: z.string().optional(),
+    /** HINT: Target handle ID for connecting to specific side (e.g. 'target-bottom') */
+    targetHandle: z.string().optional(),
+    label: z.string().optional(),
+    style: preservingUnknown(
+      z.object({
+        dashed: z.boolean().optional(),
+        animated: z.boolean().optional(),
+        color: z.string().optional(),
+        width: z.number().optional(),
+        /** HINT: Edge type - controls how the connection is drawn */
+        type: EdgeTypeEnum.optional(),
+        /** HINT: Arrow direction - controls arrow markers on edges */
+        arrowDirection: EdgeArrowDirectionEnum,
+      })
+    ).optional(),
+    data: z.record(z.string(), z.any()).optional(),
+  })
+)
 
-export const GraphState = z.object({
-  nodes: z.array(GraphNode),
-  edges: z.array(GraphEdge),
-})
+export const GraphState = preservingUnknown(
+  z.object({
+    nodes: z.array(GraphNode),
+    edges: z.array(GraphEdge),
+  })
+)
 
 export const EventEnum = z.enum([
   'add_node',
@@ -202,15 +212,17 @@ export const ThemeEnum = z
  * Shared node type style schema.
  * `themeScope` is legacy and retained for backward compatibility with older docs.
  */
-export const NodeTypeStyleSchema = z.object({
-  bgColor: z.string().optional(),
-  textColor: z.string().optional(),
-  borderColor: z.string().optional(),
-  /** HINT: Default shape for all nodes of this type */
-  shape: NodeShapeEnum.optional(),
-  /** HINT: Legacy field - scoped style override for one theme */
-  themeScope: ThemeEnum.optional(),
-})
+export const NodeTypeStyleSchema = preservingUnknown(
+  z.object({
+    bgColor: z.string().optional(),
+    textColor: z.string().optional(),
+    borderColor: z.string().optional(),
+    /** HINT: Default shape for all nodes of this type */
+    shape: NodeShapeEnum.optional(),
+    /** HINT: Legacy field - scoped style override for one theme */
+    themeScope: ThemeEnum.optional(),
+  })
+)
 
 /**
  * Theme-specific style override values.
@@ -222,33 +234,37 @@ export const ThemeNodeTypeStyleSchema = NodeTypeStyleSchema.omit({ themeScope: t
  * Optional per-theme overrides for a node type.
  * Any missing field falls back to base `style`.
  */
-export const NodeTypeThemeStylesSchema = z
-  .object({
-    light: ThemeNodeTypeStyleSchema.optional(),
-    dark: ThemeNodeTypeStyleSchema.optional(),
-    neutral: ThemeNodeTypeStyleSchema.optional(),
-    blueprint: ThemeNodeTypeStyleSchema.optional(),
-    pastel: ThemeNodeTypeStyleSchema.optional(),
-    tron: ThemeNodeTypeStyleSchema.optional(),
-    'tron-music': ThemeNodeTypeStyleSchema.optional(),
-  })
-  .partial()
+export const NodeTypeThemeStylesSchema = preservingUnknown(
+  z
+    .object({
+      light: ThemeNodeTypeStyleSchema.optional(),
+      dark: ThemeNodeTypeStyleSchema.optional(),
+      neutral: ThemeNodeTypeStyleSchema.optional(),
+      blueprint: ThemeNodeTypeStyleSchema.optional(),
+      pastel: ThemeNodeTypeStyleSchema.optional(),
+      tron: ThemeNodeTypeStyleSchema.optional(),
+      'tron-music': ThemeNodeTypeStyleSchema.optional(),
+    })
+    .partial()
+)
 
 /**
  * Node type definition with base style and optional per-theme overrides.
  */
-export const NodeTypeDefinitionSchema = z.object({
-  type: z.string(),
-  label: z.string(),
-  /** Declarative capabilities supplied by an external type pack */
-  traits: z.array(TraitIdSchema).max(64).optional(),
-  /** Data-only JSON Schema for custom node properties */
-  propertiesSchema: TypePropertiesSchema.optional(),
-  style: NodeTypeStyleSchema.optional(),
-  themeStyles: NodeTypeThemeStylesSchema.optional(),
-  icon: z.string().optional(),
-  remoteIcon: z.string().optional(),
-})
+export const NodeTypeDefinitionSchema = preservingUnknown(
+  z.object({
+    type: z.string(),
+    label: z.string(),
+    /** Declarative capabilities supplied by an external type pack */
+    traits: z.array(TraitIdSchema).max(64).optional(),
+    /** Data-only JSON Schema for custom node properties */
+    propertiesSchema: TypePropertiesSchema.optional(),
+    style: NodeTypeStyleSchema.optional(),
+    themeStyles: NodeTypeThemeStylesSchema.optional(),
+    icon: z.string().optional(),
+    remoteIcon: z.string().optional(),
+  })
+)
 
 /**
  * HINT: Mermaid diagram theme options
@@ -293,70 +309,74 @@ export const LayoutDirectionEnum = z.enum(['RIGHT', 'DOWN', 'LEFT', 'UP']).defau
  */
 export const EdgeRoutingEnum = z.enum(['ORTHOGONAL', 'POLYLINE', 'SPLINES']).default('ORTHOGONAL')
 
+export const GraphConfigurationSchema = preservingUnknown(
+  z.object({
+    nodeTypes: z.array(NodeTypeDefinitionSchema).optional(),
+    /** Type IDs shown in quick add menus (max 4) */
+    quickActionTypes: z.array(z.string()).max(4).optional(),
+    /** HINT: Visual preferences for diagram presentation */
+    appearance: preservingUnknown(
+      z.object({
+        /** HINT: Background pattern for the canvas */
+        background: BackgroundPatternEnum.optional(),
+        /** HINT: Default node shape if not specified per-type */
+        defaultNodeShape: NodeShapeEnum.optional(),
+        /** HINT: Default edge type if not specified per-edge */
+        defaultEdgeType: EdgeTypeEnum.optional(),
+        /** HINT: Mermaid diagram theme for embedded diagrams */
+        mermaidTheme: MermaidThemeEnum.optional(),
+        /** HINT: Custom Mermaid theme variables for brand-aligned diagrams */
+        mermaidThemeVariables: z.record(z.string(), z.string()).optional(),
+      })
+    ).optional(),
+    /** HINT: Auto-layout algorithm settings */
+    layout: preservingUnknown(
+      z.object({
+        /** HINT: ELK layout algorithm to use */
+        algorithm: LayoutAlgorithmEnum.optional(),
+        /** HINT: Flow direction for hierarchical layouts */
+        direction: LayoutDirectionEnum.optional(),
+        /** HINT: Edge routing style */
+        edgeRouting: EdgeRoutingEnum.optional(),
+        /** HINT: Spacing between nodes in pixels */
+        nodeSpacing: z.number().optional(),
+        /** HINT: Spacing between layers in pixels */
+        layerSpacing: z.number().optional(),
+        /** HINT: Automatically apply layout after creating a group */
+        autoLayoutOnGroup: z.boolean().optional(),
+      })
+    ).optional(),
+    /** HINT: Graph structure constraints */
+    constraints: preservingUnknown(
+      z.object({
+        /** HINT: If false, prevents edges that would create cycles (enforces DAG) */
+        allowCycles: z.boolean().optional().default(true),
+        /** HINT: Maximum nesting depth for subgraphs */
+        maxNestingDepth: z.number().optional().default(5),
+      })
+    ).optional(),
+  })
+)
+
 /**
- * Complete graph document with metadata, configuration, and event history
+ * Complete legacy graph document with metadata, configuration, and event history.
  */
-export const GraphDoc = z.object({
-  kind: z.literal('orchestrator.graph'),
-  version: z.string().default('1.0.0'),
-  title: z.string().default('Orchestrator Diagram'),
-  /** HINT: Overall visual theme - affects colors, contrast, and styling */
-  theme: ThemeEnum,
-  snapshot: GraphState,
-  events: z.array(GraphEvent).default([]),
-  configuration: z
-    .object({
-      nodeTypes: z.array(NodeTypeDefinitionSchema).optional(),
-      /** Type IDs shown in quick add menus (max 4) */
-      quickActionTypes: z.array(z.string()).max(4).optional(),
-      /** HINT: Visual preferences for diagram presentation */
-      appearance: z
-        .object({
-          /** HINT: Background pattern for the canvas */
-          background: BackgroundPatternEnum.optional(),
-          /** HINT: Default node shape if not specified per-type */
-          defaultNodeShape: NodeShapeEnum.optional(),
-          /** HINT: Default edge type if not specified per-edge */
-          defaultEdgeType: EdgeTypeEnum.optional(),
-          /** HINT: Mermaid diagram theme for embedded diagrams */
-          mermaidTheme: MermaidThemeEnum.optional(),
-          /** HINT: Custom Mermaid theme variables for brand-aligned diagrams */
-          mermaidThemeVariables: z.record(z.string(), z.string()).optional(),
-        })
-        .optional(),
-      /** HINT: Auto-layout algorithm settings */
-      layout: z
-        .object({
-          /** HINT: ELK layout algorithm to use */
-          algorithm: LayoutAlgorithmEnum.optional(),
-          /** HINT: Flow direction for hierarchical layouts */
-          direction: LayoutDirectionEnum.optional(),
-          /** HINT: Edge routing style */
-          edgeRouting: EdgeRoutingEnum.optional(),
-          /** HINT: Spacing between nodes in pixels */
-          nodeSpacing: z.number().optional(),
-          /** HINT: Spacing between layers in pixels */
-          layerSpacing: z.number().optional(),
-          /** HINT: Automatically apply layout after creating a group */
-          autoLayoutOnGroup: z.boolean().optional(),
-        })
-        .optional(),
-      /** HINT: Graph structure constraints */
-      constraints: z
-        .object({
-          /** HINT: If false, prevents edges that would create cycles (enforces DAG) */
-          allowCycles: z.boolean().optional().default(true),
-          /** HINT: Maximum nesting depth for subgraphs */
-          maxNestingDepth: z.number().optional().default(5),
-        })
-        .optional(),
-    })
-    .optional(),
-  /** Exact external type-pack artifacts required to interpret this document */
-  typeDependencies: TypePackDependenciesSchema.optional(),
-  templates: z.record(z.string(), GraphState).optional(),
-  metadata: z.record(z.string(), z.any()).optional(),
-})
+export const GraphDoc = preservingUnknown(
+  z.object({
+    kind: z.literal('orchestrator.graph'),
+    version: z.string().default('1.0.0'),
+    title: z.string().default('Orchestrator Diagram'),
+    /** HINT: Overall visual theme - affects colors, contrast, and styling */
+    theme: ThemeEnum,
+    snapshot: GraphState,
+    events: z.array(GraphEvent).default([]),
+    configuration: GraphConfigurationSchema.optional(),
+    /** Exact external type-pack artifacts required to interpret this document */
+    typeDependencies: TypePackDependenciesSchema.optional(),
+    templates: z.record(z.string(), GraphState).optional(),
+    metadata: z.record(z.string(), z.any()).optional(),
+  })
+)
 
 export type NodeType = z.infer<typeof NodeTypeEnum>
 export type TGraphNode = z.infer<typeof GraphNode>
@@ -369,6 +389,7 @@ export type TNodeTypeStyle = z.infer<typeof NodeTypeStyleSchema>
 export type TThemeNodeTypeStyle = z.infer<typeof ThemeNodeTypeStyleSchema>
 export type TNodeTypeThemeStyles = z.infer<typeof NodeTypeThemeStylesSchema>
 export type TNodeTypeDefinition = z.infer<typeof NodeTypeDefinitionSchema>
+export type TGraphConfiguration = z.infer<typeof GraphConfigurationSchema>
 export type TLayoutAlgorithm = z.infer<typeof LayoutAlgorithmEnum>
 export type TLayoutDirection = z.infer<typeof LayoutDirectionEnum>
 export type TEdgeRouting = z.infer<typeof EdgeRoutingEnum>
@@ -1230,6 +1251,7 @@ export const DEFAULT_DOC: TGraphDoc = {
 }
 
 async function getDocWithAutoLayout(seedDoc: TGraphDoc): Promise<TGraphDoc> {
+  const { elkLayout } = await import('./elkLayout')
   const { positions, edgeHandles } = await elkLayout(
     seedDoc.snapshot,
     seedDoc.configuration?.layout
