@@ -27,7 +27,7 @@
     "test:unit": "vitest run --reporter=verbose",
     "test:theme-contrast": "vitest run src/core/__tests__/themeContrast.test.ts --reporter=verbose",
     "test:e2e": "playwright test",
-    "test:e2e:smoke": "playwright test --grep @smoke",
+    "test:e2e:smoke": "playwright test --grep @smoke --workers=1",
     "test:e2e:stress": "playwright test e2e/stress-performance.spec.ts --project=chromium --workers=1",
     "tests:e2e": "pnpm run test:e2e",
     "test:e2e:ui": "playwright test --ui",
