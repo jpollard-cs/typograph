@@ -7,23 +7,24 @@ import { NodeData } from '../../modules/diagram/domain/models/NodeData'
 import { Position } from '../../modules/diagram/domain/models/Position'
 import { EdgeId, NodeId, GraphId } from '../../modules/diagram/domain/shared/EntityId'
 
-// Batch size for node creation (smaller = more responsive, larger = faster total)
-const BATCH_SIZE = 50
+// Cap each idle slice while still using the browser's remaining-time budget.
+const MAX_NODES_PER_IDLE_SLICE = 500
+const FALLBACK_IDLE_BUDGET_MS = 8
 
 // Polyfill for requestIdleCallback (Safari doesn't support it)
 const requestIdleCallback: (cb: IdleRequestCallback, options?: IdleRequestOptions) => number =
   typeof window !== 'undefined' && 'requestIdleCallback' in window
     ? window.requestIdleCallback.bind(window)
     : (cb: IdleRequestCallback) => {
-        const id = setTimeout(
-          () =>
-            cb({
-              didTimeout: false,
-              timeRemaining: () => 50,
-            } as IdleDeadline),
-          1
-        )
-        return id as unknown as number
+        const id = window.setTimeout(() => {
+          const sliceStartedAt = window.performance.now()
+          cb({
+            didTimeout: false,
+            timeRemaining: () =>
+              Math.max(0, FALLBACK_IDLE_BUDGET_MS - (window.performance.now() - sliceStartedAt)),
+          })
+        }, 1)
+        return id
       }
 
 const cancelIdleCallback: (id: number) => void =
@@ -82,8 +83,8 @@ export function useStressTest(
           let batchCount = 0
           while (
             i < nodeCount &&
-            batchCount < BATCH_SIZE &&
-            (deadline.timeRemaining() > 0 || deadline.didTimeout)
+            batchCount < MAX_NODES_PER_IDLE_SLICE &&
+            (deadline.timeRemaining() > 1 || deadline.didTimeout)
           ) {
             const row = Math.floor(i / cols)
             const col = i % cols
