@@ -146,7 +146,7 @@ describe('type-system CLI commands', () => {
       'types',
       'resolve',
       root,
-      '--frozen',
+      '--frozen-lockfile',
       '--no-user',
       '--json',
     ])
@@ -279,7 +279,7 @@ describe('type-system CLI commands', () => {
       'types',
       'resolve',
       '.',
-      '--frozen',
+      '--frozen-lockfile',
       '--no-user',
       '--json',
     ])

@@ -65,17 +65,17 @@ export function registerTypeSystemCommands(
   types
     .command('resolve [directory]')
     .description('Resolve project type packs without fetching or executing code')
-    .option('--frozen', 'Require every artifact to match typograph.lock.json')
+    .option('--frozen-lockfile', 'Require every artifact to match typograph.lock.json')
     .option('--no-user', 'Ignore explicitly installed user artifacts')
     .option('--json', 'Print machine-readable output')
     .action(
       async (
         directory: string | undefined,
-        options: { frozen?: boolean; json?: boolean; user?: boolean }
+        options: { frozenLockfile?: boolean; json?: boolean; user?: boolean }
       ) => {
         try {
           const result = await resolveProjectTypeSystem(path.resolve(cwd(), directory ?? '.'), {
-            frozen: options.frozen,
+            frozen: options.frozenLockfile,
             includeUserArtifacts: options.user,
             userPaths,
           })

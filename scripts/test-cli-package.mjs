@@ -639,6 +639,17 @@ try {
     refreshedLock.ok && refreshedLock.action === 'refreshed' && !refreshedLock.changed,
     'Packed CLI changed an already-current project lock'
   )
+  const frozenResolution = JSON.parse(
+    run(
+      process.execPath,
+      [cli, 'types', 'resolve', consumerDirectory, '--frozen-lockfile', '--no-user', '--json'],
+      { env: isolatedUserEnvironment }
+    )
+  )
+  assert(
+    frozenResolution.ok && frozenResolution.types?.includes('@acme/platform/service'),
+    'Packed CLI did not resolve the project through its frozen lockfile'
+  )
 
   run(process.execPath, [cli, 'bundle', diagram, '--frozen-lockfile'])
   const bundledPath = join(consumerDirectory, 'architecture.bundled.typograph.json')
