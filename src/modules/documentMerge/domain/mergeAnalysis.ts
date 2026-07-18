@@ -15,6 +15,8 @@ import type { JsonValue } from '../../../core/typeSystem/schemas'
 export const MIN_GROUPED_LAYOUT_NODES = 4
 export const GROUPED_LAYOUT_FRACTION = 0.3
 
+const EDGE_ID_KEYS: ReadonlySet<string> = new Set(['id'])
+
 export interface MergeDocumentVersions {
   readonly base: TTypographDocument
   readonly ours: TTypographDocument
@@ -54,7 +56,7 @@ export function groupedLayoutNodeIds({ base, ours, theirs }: MergeDocumentVersio
   return oursChanged.length >= threshold &&
     theirsChanged.length >= threshold &&
     divergent.length >= threshold
-    ? divergent.sort()
+    ? divergent.sort(compareUtf16)
     : []
 }
 
@@ -103,7 +105,7 @@ export function minimumRuntimeNotices({
 function edgeSignatureGroups(document: TTypographDocument): Map<string, string[]> {
   const groups = new Map<string, string[]>()
   document.snapshot.edges.forEach((edge) => {
-    const value = withoutKeys(asJsonValue(edge) as JsonObject, new Set(['id']))
+    const value = withoutKeys(asJsonValue(edge) as JsonObject, EDGE_ID_KEYS)
     const signature = canonicalJsonString(value)
     groups.set(signature, [...(groups.get(signature) ?? []), edge.id])
   })
@@ -125,7 +127,7 @@ export function duplicateEquivalentEdgeNotices({
 
   candidateGroups.forEach(([signature, edgeIds]) => {
     if (edgeIds.length > 1 && edgeIds.length > (baseGroups.get(signature)?.length ?? 0)) {
-      const sortedIds = [...edgeIds].sort()
+      const sortedIds = [...edgeIds].sort(compareUtf16)
       notices.push({
         code: 'duplicate-equivalent-edge',
         edgeIds: sortedIds,
