@@ -10,3 +10,6 @@ package-lock.json
 
 # Embedded export template (too large for Prettier)
 src/core/plugins/exporters/exportTemplate.ts
+
+# Generated from the authoritative Zod document schema during CLI builds
+packages/cli/schema/*.json

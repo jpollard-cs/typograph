@@ -157,6 +157,9 @@ jobs:
 
       - run: pnpm run build:skip-validation
 
+      - name: Smoke-test packed CLI artifact
+        run: pnpm run test:cli:pack:skip-build
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7.0.1
         with:
