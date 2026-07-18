@@ -6,6 +6,7 @@
 - Related docs:
   - `docs/COLLABORATION_ARCHITECTURE.md`
   - `docs/OFFLINE_COLLABORATION_MODEL.md`
+  - `docs/adr/0003-semantic-document-merge-and-conflict-resolution.md`
   - `docs/COLLABORATION_USE_CASE_COMMAND_MIGRATION_PLAN_2026-02-17.md`
   - `docs/SERVICE_LAYER.md`
   - `docs/PLUGIN_ARCHITECTURE.md`

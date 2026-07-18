@@ -33,8 +33,8 @@ function preservingDataOnlyUnknown<T extends z.ZodObject>(schema: T): T {
 }
 
 /**
- * Canonical, source-controlled Typograph document. Unknown fields are retained
- * within the supported schema major so additive minor versions round-trip.
+ * Canonical portable Typograph document. Unknown fields are retained within the
+ * supported schema major so additive minor versions round-trip.
  */
 export const TypographDocumentSchema = preservingDataOnlyUnknown(
   z.object({

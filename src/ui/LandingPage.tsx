@@ -28,8 +28,8 @@ const capabilities = [
     accent: 'mint',
   },
   {
-    title: 'Source control native',
-    description: 'Review deterministic JSON changes beside the source they explain.',
+    title: 'Source control friendly',
+    description: 'Keep and review deterministic JSON beside the work it explains.',
     icon: GitBranch,
     accent: 'sky',
   },

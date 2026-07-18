@@ -1,8 +1,10 @@
 # Collaboration Architecture
 
-This document reflects the collaboration runtime as implemented on 2026-02-16 and the remaining evolution work for conflict handling, offline workflows, and extensibility.
+This document reflects the collaboration runtime as reviewed on 2026-07-18 and the remaining evolution work for conflict handling, offline workflows, and extensibility.
 
 Related execution plan: `docs/COLLABORATION_USE_CASE_COMMAND_MIGRATION_PLAN_2026-02-17.md`
+
+Source-control merge decision: `docs/adr/0003-semantic-document-merge-and-conflict-resolution.md`
 
 ## Current Runtime Architecture
 
@@ -80,6 +82,8 @@ Current behavior combines command-level deterministic rejections with CRDT objec
 - Stale command versions are rejected deterministically (`STALE_BASE_VERSION`).
 - Concurrent edits to different node IDs or edge IDs merge well via Yjs.
 - Concurrent edits to the same node/edge map key still operate at whole-object granularity.
+- Existing concurrency matrix tests run multiple services over one repository; they do not yet partition independent Yjs replicas and reconcile their updates.
+- Portable JSON contains a materialized snapshot without Yjs causal metadata, so independently edited JSON files do not gain CRDT merge semantics.
 
 Field-level CRDT text structures remain an important hardening follow-up.
 
@@ -87,8 +91,9 @@ Field-level CRDT text structures remain an important hardening follow-up.
 
 - IndexedDB (`y-indexeddb`) is the local durable store.
 - Repository metadata writes are explicitly flushed to reduce stale metadata races.
-- The repository supports JSON and binary export/import APIs for portability.
-- The repository now also supports semantic ledger export/import (`metadata + events`).
+- The repository exposes JSON snapshots and binary Yjs update import/export at its infrastructure boundary.
+- The binary update path is not part of the canonical document or CLI workflow.
+- The repository exposes an events-only semantic ledger import/export API, but it does not yet persist command status, idempotency, shared sequence, or reconciliation state.
 
 ## Implemented Hybrid Increments
 

@@ -14,7 +14,9 @@ describe('DocsPage', () => {
       screen.getByRole('heading', { name: 'Local diagrams that travel with the work' })
     ).toBeInTheDocument()
     expect(
-      screen.getByText('evolve beside the system and documentation they explain', { exact: false })
+      screen.getByText('portable JSON files you can keep wherever they fit your workflow', {
+        exact: false,
+      })
     ).toBeInTheDocument()
     expect(screen.getAllByText('typograph eject', { exact: false })).toHaveLength(2)
     expect(screen.getAllByText('typograph render mermaid', { exact: false })).toHaveLength(2)

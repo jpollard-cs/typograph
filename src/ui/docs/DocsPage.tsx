@@ -333,9 +333,10 @@ export function DocsPage() {
             <p className="docs-kicker">Version 0.1 release candidate</p>
             <h1>Local diagrams that travel with the work</h1>
             <p className="docs-lede">
-              Typograph documents are source-controlled JSON data that evolve beside the system and
-              documentation they explain. Open them in the browser, keep them wherever they belong,
-              and bring in the CLI when your workflow benefits from local validation or automation.
+              Typograph documents are portable JSON files you can keep wherever they fit your
+              workflow. Open them directly on the web, or put them in source control beside the
+              system they explain and include the CLI in a project&apos;s developer setup so
+              contributors can easily view, edit, validate, and update them as the work evolves.
             </p>
             <div className="docs-note" role="note">
               <strong>Pre-release:</strong> The package name and version below are the intended
