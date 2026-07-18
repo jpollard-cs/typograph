@@ -78,7 +78,7 @@ export function DocsPage() {
               className="docs-icon-link"
               href="https://github.com/jpollard-cs/typograph"
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               aria-label="Typograph source on GitHub"
               title="GitHub"
             >

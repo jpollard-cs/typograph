@@ -239,6 +239,7 @@ async function testEjectedViewer(
       remoteRequests.push(route.request().url())
       await route.abort()
     })
+    page.on('websocket', (socket) => remoteRequests.push(socket.url()))
     page.on('console', (message) => {
       if (message.type() === 'error') browserErrors.push(message.text())
     })
