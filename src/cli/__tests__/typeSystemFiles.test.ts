@@ -155,26 +155,29 @@ describe('type-system filesystem boundaries', () => {
     })
   })
 
-  it('rejects prototype-shaped keys in otherwise valid JSON', async () => {
-    const root = await temporaryDirectory()
-    const packPath = path.join(root, 'types', 'platform.typograph-types.json')
-    const content = JSON.stringify(typePack()).replace(
-      '"types"',
-      '"__proto__":{"polluted":true},"types"'
-    )
-    await mkdir(path.dirname(packPath), { recursive: true })
-    await writeFile(packPath, content, 'utf8')
-    await writeJson(path.join(root, 'typograph.config.json'), {
-      kind: 'typograph.config',
-      schemaVersion: '1.0.0',
-      typePacks: ['./types/platform.typograph-types.json'],
-    })
+  it.each(['__proto__', 'prototype', 'constructor'])(
+    "rejects the prototype-shaped key '%s' in otherwise valid JSON",
+    async (forbiddenKey) => {
+      const root = await temporaryDirectory()
+      const packPath = path.join(root, 'types', 'platform.typograph-types.json')
+      const content = JSON.stringify(typePack()).replace(
+        '"types"',
+        `"${forbiddenKey}":{"polluted":true},"types"`
+      )
+      await mkdir(path.dirname(packPath), { recursive: true })
+      await writeFile(packPath, content, 'utf8')
+      await writeJson(path.join(root, 'typograph.config.json'), {
+        kind: 'typograph.config',
+        schemaVersion: '1.0.0',
+        typePacks: ['./types/platform.typograph-types.json'],
+      })
 
-    await expect(loadProjectTypeSystemFiles(root)).rejects.toMatchObject({
-      code: 'invalid-artifact',
-    })
-    expect(({} as { polluted?: boolean }).polluted).toBeUndefined()
-  })
+      await expect(loadProjectTypeSystemFiles(root)).rejects.toMatchObject({
+        code: 'invalid-artifact',
+      })
+      expect(({} as { polluted?: boolean }).polluted).toBeUndefined()
+    }
+  )
 
   it('loads only explicitly installed user artifacts from bounded data directories', async () => {
     const root = await temporaryDirectory()
@@ -203,6 +206,30 @@ describe('type-system filesystem boundaries', () => {
     expect(loaded.typePacks[0]?.source).toBe('user:@acme/platform@1.0.0')
     expect(loaded.profiles[0]?.source).toBe('user:@acme/service-design@1.0.0')
   })
+
+  it.skipIf(process.platform === 'win32')(
+    'rejects a symbolic-link installed artifact root',
+    async () => {
+      const root = await temporaryDirectory()
+      const outside = await temporaryDirectory()
+      const paths: UserTypeSystemPaths = {
+        configFile: path.join(root, 'config', 'config.json'),
+        dataDirectory: path.join(root, 'data'),
+        packsDirectory: path.join(root, 'data', 'packs'),
+        profilesDirectory: path.join(root, 'data', 'profiles'),
+      }
+      await writeJson(
+        path.join(outside, '@acme', 'platform', '1.0.0.typograph-types.json'),
+        typePack()
+      )
+      await mkdir(path.dirname(paths.packsDirectory), { recursive: true })
+      await symlink(outside, paths.packsDirectory)
+
+      await expect(loadInstalledUserArtifacts(paths)).rejects.toMatchObject({
+        code: 'unsupported-file',
+      })
+    }
+  )
 
   it('uses platform-standard user configuration and data roots', () => {
     expect(

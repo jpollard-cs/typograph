@@ -47,6 +47,30 @@ conservatively rejects any URL-like string in the document.
 Both commands create new outputs and refuse to overwrite existing files. The
 source document is never modified.
 
+## Type packs and profiles
+
+```text
+typograph types validate <file> [--json]
+typograph types install <file> [--json]
+typograph types lock create [directory] [--no-user] [--json]
+typograph types lock refresh [directory] [--no-user] [--json]
+typograph types resolve [directory] [--frozen] [--no-user] [--json]
+typograph profiles validate <file> [--json]
+typograph profiles install <file> [--json]
+```
+
+Type packs and profiles are bounded, data-only JSON artifacts. Installation
+copies the exact validated bytes into the operating system's Typograph user-data
+directory. It never invokes a package manager, install hook, plugin, or remote
+source. An existing artifact at the same ID and version is a conflict and is not
+replaced.
+
+`types lock create` fails if `typograph.lock.json` already exists. `types lock
+refresh` requires an existing lock, resolves current artifacts without using the
+old lock as its answer, and atomically replaces it only if the file has not
+changed concurrently. Lockfiles record exact versions, source identities, and
+SHA-256 integrity digests. Commit project configuration and lockfiles together.
+
 Licenses and notices for the runtime and CLI dependencies bundled into this
 dependency-free package are included in `THIRD_PARTY_LICENSES/`. Packaging
 fails closed when a dependency introduces an unreviewed license expression.
@@ -56,5 +80,3 @@ The CLI and its bundled editor/viewer code are licensed under
 licensed under Apache-2.0. A self-contained HTML export currently embeds
 AGPL-covered viewer code; extracting a permissively licensed portable runtime is
 a stable-release gate documented in the repository's `LICENSING.md`.
-
-Type-pack and profile validation commands are also included.

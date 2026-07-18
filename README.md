@@ -38,6 +38,20 @@ read-only HTML viewer. None of these commands upload the document.
 See [`packages/cli/README.md`](packages/cli/README.md) for the complete command
 contract and security boundaries.
 
+Shareable type packs and task profiles remain declarative JSON. Install them in
+user scope, then create and commit a deterministic project lock:
+
+```bash
+npx typograph types install ./types/platform.typograph-types.json
+npx typograph profiles install ./profiles/architecture.typograph-profile.json
+npx typograph types lock create .
+npx typograph types resolve . --frozen
+```
+
+`types lock create` refuses an existing lockfile. Use the distinct
+`types lock refresh` command when intentionally recording changed artifact bytes.
+Neither installation nor resolution fetches packages or executes artifact code.
+
 The versioned user documentation is published alongside the application at
 <https://jpollard-cs.github.io/typograph/docs/>.
 

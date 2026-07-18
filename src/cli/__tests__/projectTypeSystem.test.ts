@@ -252,6 +252,46 @@ describe('resolveProjectTypeSystem', () => {
     expect(result.resolution.packs).toEqual([])
   })
 
+  it('locks configured profiles without applying packs from a non-active profile', async () => {
+    const root = await temporaryDirectory()
+    await writeJson(path.join(root, 'typograph.config.json'), {
+      kind: 'typograph.config',
+      schemaVersion: '1.0.0',
+      profiles: ['@acme/service-design'],
+    })
+    const profileArtifact = profile()
+    const profileContent = `${JSON.stringify(profileArtifact, null, 2)}\n`
+    const packArtifact = typePack()
+    const packContent = `${JSON.stringify(packArtifact, null, 2)}\n`
+
+    const result = await resolveProjectTypeSystem(root, {
+      userArtifacts: {
+        profiles: [
+          {
+            artifact: profileArtifact,
+            filePath: '/installed/service.typograph-profile.json',
+            integrity: sha256Integrity(Buffer.from(profileContent)),
+            source: 'user:@acme/service-design@1.0.0',
+          },
+        ],
+        typePacks: [
+          {
+            artifact: packArtifact,
+            filePath: '/installed/platform.typograph-types.json',
+            integrity: sha256Integrity(Buffer.from(packContent)),
+            source: 'user:@acme/platform@1.0.0',
+          },
+        ],
+      },
+    })
+
+    expect(result.activeProfile).toBeUndefined()
+    expect(result.resolvedProfiles.map(({ artifact }) => artifact.id)).toEqual([
+      '@acme/service-design',
+    ])
+    expect(result.resolution.packs).toEqual([])
+  })
+
   it('returns an unresolved diagnostic instead of rewriting or substituting a missing pack', async () => {
     const root = await temporaryDirectory()
     await writeJson(path.join(root, 'typograph.config.json'), {

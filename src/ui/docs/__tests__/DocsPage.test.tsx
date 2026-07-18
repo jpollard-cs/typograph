@@ -14,6 +14,7 @@ describe('DocsPage', () => {
     expect(
       screen.getByText('typograph types resolve . --frozen', { exact: false })
     ).toBeInTheDocument()
+    expect(screen.getByText('typograph types lock create .', { exact: false })).toBeInTheDocument()
     expect(
       screen.getByText('Version 0.1 is a release candidate', { exact: false })
     ).toBeInTheDocument()

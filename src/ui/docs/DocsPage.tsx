@@ -160,6 +160,9 @@ npx typograph format architecture.typograph.json --check`}</code>
             <pre>
               <code>{`npx typograph types validate service.typograph-types.json
 npx typograph profiles validate architecture.typograph-profile.json
+npx typograph types install service.typograph-types.json
+npx typograph profiles install architecture.typograph-profile.json
+npx typograph types lock create .
 npx typograph types resolve . --frozen`}</code>
             </pre>
             <p>
@@ -167,6 +170,12 @@ npx typograph types resolve . --frozen`}</code>
               locations, and integrity digests are recorded in <code>typograph.lock.json</code>.
               Project artifacts take precedence over user-installed artifacts; frozen resolution
               rejects missing, ambiguous, or tampered inputs.
+            </p>
+            <p>
+              Installation copies exact validated bytes into user scope without invoking a package
+              manager or plugin. Lock creation refuses an existing file. Run{' '}
+              <code>typograph types lock refresh .</code> when intentionally recording changed
+              artifacts.
             </p>
           </section>
 

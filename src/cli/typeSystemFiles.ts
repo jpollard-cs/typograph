@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
-import { access, open, readdir, realpath, stat } from 'node:fs/promises'
+import { access, lstat, open, readdir, realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import * as path from 'node:path'
 import { TextDecoder } from 'node:util'
@@ -56,6 +56,10 @@ export interface LoadedArtifact<T> {
   filePath: string
   integrity: string
   source: string
+}
+
+export interface LoadedArtifactFile<T> extends LoadedArtifact<T> {
+  bytes: Uint8Array
 }
 
 export interface ProjectTypeSystemFiles {
@@ -151,7 +155,7 @@ function assertJsonComplexity(value: unknown, filePath: string): void {
     if (current.value === null || typeof current.value !== 'object') continue
 
     Object.entries(current.value).forEach(([key, item]) => {
-      if (key === '__proto__' || key === 'prototype') {
+      if (key === '__proto__' || key === 'prototype' || key === 'constructor') {
         throw new TypeSystemFileError(
           'invalid-artifact',
           filePath,
@@ -167,12 +171,12 @@ export function sha256Integrity(content: Uint8Array): string {
   return `sha256-${createHash('sha256').update(content).digest('base64')}`
 }
 
-async function readArtifact<T>({
+async function readArtifactFile<T>({
   containmentRoot,
   filePath,
   schema,
   source,
-}: ReadArtifactOptions<T>): Promise<LoadedArtifact<T>> {
+}: ReadArtifactOptions<T>): Promise<LoadedArtifactFile<T>> {
   let canonicalRoot: string
   let canonicalFile: string
   try {
@@ -276,9 +280,20 @@ async function readArtifact<T>({
 
   return {
     artifact: parsed.data,
+    bytes,
     filePath: canonicalFile,
     integrity: sha256Integrity(bytes),
     source,
+  }
+}
+
+async function readArtifact<T>(options: ReadArtifactOptions<T>): Promise<LoadedArtifact<T>> {
+  const loaded = await readArtifactFile(options)
+  return {
+    artifact: loaded.artifact,
+    filePath: loaded.filePath,
+    integrity: loaded.integrity,
+    source: loaded.source,
   }
 }
 
@@ -290,12 +305,28 @@ export async function loadTypePackFile(
   return readArtifact({ containmentRoot, filePath, schema: TypePackSchema, source })
 }
 
+export async function loadTypePackFileWithBytes(
+  filePath: string,
+  containmentRoot: string = path.dirname(filePath),
+  source: string = `./${path.basename(filePath)}`
+): Promise<LoadedArtifactFile<TTypePack>> {
+  return readArtifactFile({ containmentRoot, filePath, schema: TypePackSchema, source })
+}
+
 export async function loadProfileFile(
   filePath: string,
   containmentRoot: string = path.dirname(filePath),
   source: string = `./${path.basename(filePath)}`
 ): Promise<LoadedArtifact<TProfile>> {
   return readArtifact({ containmentRoot, filePath, schema: ProfileSchema, source })
+}
+
+export async function loadProfileFileWithBytes(
+  filePath: string,
+  containmentRoot: string = path.dirname(filePath),
+  source: string = `./${path.basename(filePath)}`
+): Promise<LoadedArtifactFile<TProfile>> {
+  return readArtifactFile({ containmentRoot, filePath, schema: ProfileSchema, source })
 }
 
 async function pathExists(filePath: string): Promise<boolean> {
@@ -411,6 +442,15 @@ export function getUserTypeSystemPaths(options: UserPathOptions = {}): UserTypeS
 
 async function findInstalledArtifacts(directory: string, suffix: string): Promise<string[]> {
   if (!(await pathExists(directory))) return []
+
+  const rootStats = await lstat(directory)
+  if (!rootStats.isDirectory() || rootStats.isSymbolicLink()) {
+    throw new TypeSystemFileError(
+      'unsupported-file',
+      directory,
+      `Installed artifact root '${directory}' is not a regular directory`
+    )
+  }
 
   const files: string[] = []
   const pending: Array<{ directory: string; depth: number }> = [{ directory, depth: 0 }]

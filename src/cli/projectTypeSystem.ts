@@ -48,6 +48,7 @@ export interface ResolveProjectTypeSystemOptions {
 export interface ProjectTypeSystemResult {
   activeProfile?: LoadedArtifact<TProfile>
   files: ProjectTypeSystemFiles
+  resolvedProfiles: readonly LoadedArtifact<TProfile>[]
   resolution: TypeResolutionResult
   userArtifacts: InstalledUserArtifacts
 }
@@ -100,14 +101,12 @@ function requirementForId(id: string, lockfile: TLockfile | undefined): TypePack
   return locked ? { id: locked.id, version: locked.version, integrity: locked.integrity } : { id }
 }
 
-function resolveActiveProfile(
-  profileId: string | undefined,
+function resolveProfileById(
+  profileId: string,
   projectProfiles: readonly LoadedArtifact<TProfile>[],
   userProfiles: readonly LoadedArtifact<TProfile>[],
   lockfile: TLockfile | undefined
-): LoadedArtifact<TProfile> | undefined {
-  if (!profileId) return undefined
-
+): LoadedArtifact<TProfile> {
   const candidates = [
     ...projectProfiles.map((profile) => ({ profile, priority: 1 })),
     ...userProfiles.map((profile) => ({ profile, priority: 0 })),
@@ -116,7 +115,7 @@ function resolveActiveProfile(
   if (candidates.length === 0) {
     throw new ProjectTypeSystemError(
       'profile-not-found',
-      `Default profile '${profileId}' is not available from the project or user installation`
+      `Profile '${profileId}' is not available from the project or user installation`
     )
   }
 
@@ -144,12 +143,74 @@ function resolveActiveProfile(
     )
   }
 
-  return matching[0]?.profile
+  const selected = matching[0]
+  if (!selected) throw new Error(`Profile resolution invariant failed for '${profileId}'`)
+  return selected.profile
+}
+
+function sameArtifact(left: LoadedArtifact<TProfile>, right: LoadedArtifact<TProfile>): boolean {
+  return (
+    left.artifact.version === right.artifact.version &&
+    left.integrity === right.integrity &&
+    left.source === right.source
+  )
+}
+
+function resolveConfiguredProfiles(
+  files: ProjectTypeSystemFiles,
+  userProfiles: readonly LoadedArtifact<TProfile>[],
+  lockfile: TLockfile | undefined
+): LoadedArtifact<TProfile>[] {
+  const localBySource = new Map(files.profiles.map((profile) => [profile.source, profile]))
+  const selected: LoadedArtifact<TProfile>[] = []
+
+  ;(files.config.artifact.profiles ?? []).forEach((specifier) => {
+    if (specifier.startsWith('./')) {
+      const profile = localBySource.get(specifier)
+      if (!profile) {
+        throw new Error(`Loaded profile invariant failed for '${specifier}'`)
+      }
+      selected.push(profile)
+      return
+    }
+    selected.push(resolveProfileById(specifier, files.profiles, userProfiles, lockfile))
+  })
+
+  const defaultProfileId = files.config.artifact.defaultProfile
+  if (defaultProfileId) {
+    selected.push(resolveProfileById(defaultProfileId, files.profiles, userProfiles, lockfile))
+  }
+
+  const byId = new Map<string, LoadedArtifact<TProfile>>()
+  selected.forEach((profile) => {
+    const existing = byId.get(profile.artifact.id)
+    if (existing && !sameArtifact(existing, profile)) {
+      throw new ProjectTypeSystemError(
+        'profile-resolution-ambiguous',
+        `Profile '${profile.artifact.id}' resolves to multiple distinct artifacts`
+      )
+    }
+    byId.set(profile.artifact.id, profile)
+  })
+
+  return [...byId.values()].sort((left, right) => left.artifact.id.localeCompare(right.artifact.id))
+}
+
+function selectActiveProfile(
+  defaultProfileId: string | undefined,
+  resolvedProfiles: readonly LoadedArtifact<TProfile>[]
+): LoadedArtifact<TProfile> | undefined {
+  if (!defaultProfileId) return undefined
+  const activeProfile = resolvedProfiles.find((profile) => profile.artifact.id === defaultProfileId)
+  if (!activeProfile) {
+    throw new Error(`Active profile invariant failed for '${defaultProfileId}'`)
+  }
+  return activeProfile
 }
 
 function assertFrozenResolution(
   files: ProjectTypeSystemFiles,
-  activeProfile: LoadedArtifact<TProfile> | undefined,
+  resolvedProfiles: readonly LoadedArtifact<TProfile>[],
   requirements: readonly TypePackRequirement[],
   documentDependencies: readonly TTypePackDependency[]
 ): void {
@@ -164,10 +225,9 @@ function assertFrozenResolution(
   files.typePacks.forEach((artifact) => {
     assertArtifactMatchesLock(artifact, lockfile.typePacks, 'type pack')
   })
-  files.profiles.forEach((artifact) => {
+  resolvedProfiles.forEach((artifact) => {
     assertArtifactMatchesLock(artifact, lockfile.profiles, 'profile')
   })
-  if (activeProfile) assertArtifactMatchesLock(activeProfile, lockfile.profiles, 'profile')
 
   requirements.forEach((requirement) => {
     if (typeof requirement.id !== 'string') return
@@ -213,6 +273,7 @@ function assertResolvedSourcesMatchLock(
 function projectRequirements(
   files: ProjectTypeSystemFiles,
   activeProfile: LoadedArtifact<TProfile> | undefined,
+  lockfile: TLockfile | undefined,
   documentDependencies: readonly TTypePackDependency[]
 ): TypePackRequirement[] {
   const localPacksBySource = new Map(files.typePacks.map((artifact) => [artifact.source, artifact]))
@@ -221,20 +282,21 @@ function projectRequirements(
   ;(files.config.artifact.typePacks ?? []).forEach((specifier) => {
     if (specifier.startsWith('./')) {
       const loaded = localPacksBySource.get(specifier)
-      if (loaded) {
-        requirements.push({
-          id: loaded.artifact.id,
-          version: loaded.artifact.version,
-          integrity: loaded.integrity,
-        })
+      if (!loaded) {
+        throw new Error(`Loaded type pack invariant failed for '${specifier}'`)
       }
+      requirements.push({
+        id: loaded.artifact.id,
+        version: loaded.artifact.version,
+        integrity: loaded.integrity,
+      })
       return
     }
-    requirements.push(requirementForId(specifier, files.lockfile?.artifact))
+    requirements.push(requirementForId(specifier, lockfile))
   })
 
   activeProfile?.artifact.typePacks.forEach((id) => {
-    requirements.push(requirementForId(id, files.lockfile?.artifact))
+    requirements.push(requirementForId(id, lockfile))
   })
   requirements.push(...documentDependencies)
 
@@ -264,51 +326,82 @@ function projectCandidates(
   ]
 }
 
-export async function resolveProjectTypeSystem(
-  startDirectory: string,
-  options: ResolveProjectTypeSystemOptions = {}
-): Promise<ProjectTypeSystemResult> {
-  const root = await findProjectRoot(startDirectory)
+async function resolveProjectTypeSystemInternal(request: {
+  lockfileResolution: 'ignore' | 'respect'
+  options: ResolveProjectTypeSystemOptions
+  startDirectory: string
+}): Promise<ProjectTypeSystemResult> {
+  const root = await findProjectRoot(request.startDirectory)
   if (!root) {
     throw new ProjectTypeSystemError(
       'project-not-found',
-      `No typograph.config.json was found above '${startDirectory}'`
+      `No typograph.config.json was found above '${request.startDirectory}'`
     )
   }
 
   const files = await loadProjectTypeSystemFiles(root)
   const userArtifacts =
-    options.userArtifacts ??
-    (options.includeUserArtifacts === false
+    request.options.userArtifacts ??
+    (request.options.includeUserArtifacts === false
       ? emptyUserArtifacts()
-      : await loadInstalledUserArtifacts(options.userPaths ?? getUserTypeSystemPaths()))
-  const activeProfile = resolveActiveProfile(
-    files.config.artifact.defaultProfile,
-    files.profiles,
+      : await loadInstalledUserArtifacts(request.options.userPaths ?? getUserTypeSystemPaths()))
+  const resolutionLockfile =
+    request.lockfileResolution === 'respect' ? files.lockfile?.artifact : undefined
+  const resolvedProfiles = resolveConfiguredProfiles(
+    files,
     userArtifacts.profiles,
-    files.lockfile?.artifact
+    resolutionLockfile
   )
-  const documentDependencies = options.documentDependencies ?? []
-  const requirements = projectRequirements(files, activeProfile, documentDependencies)
+  const activeProfile = selectActiveProfile(files.config.artifact.defaultProfile, resolvedProfiles)
+  const documentDependencies = request.options.documentDependencies ?? []
+  const requirements = projectRequirements(
+    files,
+    activeProfile,
+    resolutionLockfile,
+    documentDependencies
+  )
 
-  if (options.frozen) {
-    assertFrozenResolution(files, activeProfile, requirements, documentDependencies)
+  if (request.options.frozen) {
+    assertFrozenResolution(files, resolvedProfiles, requirements, documentDependencies)
   }
 
   const resolution = resolveTypePacks(
-    projectCandidates(files, userArtifacts, options),
+    projectCandidates(files, userArtifacts, request.options),
     requirements
   )
-  if (options.frozen && files.lockfile) {
+  if (request.options.frozen && files.lockfile) {
     assertResolvedSourcesMatchLock(files.lockfile.artifact, resolution.packs)
   }
 
   return {
     activeProfile,
     files,
+    resolvedProfiles,
     resolution,
     userArtifacts,
   }
+}
+
+export async function resolveProjectTypeSystem(
+  startDirectory: string,
+  options: ResolveProjectTypeSystemOptions = {}
+): Promise<ProjectTypeSystemResult> {
+  return resolveProjectTypeSystemInternal({
+    lockfileResolution: 'respect',
+    options,
+    startDirectory,
+  })
+}
+
+export async function resolveProjectTypeSystemForLock(
+  startDirectory: string,
+  options: Omit<ResolveProjectTypeSystemOptions, 'frozen'> = {}
+): Promise<ProjectTypeSystemResult> {
+  return resolveProjectTypeSystemInternal({
+    lockfileResolution: 'ignore',
+    options,
+    startDirectory,
+  })
 }
 
 export function resolvedPackDependencies(
