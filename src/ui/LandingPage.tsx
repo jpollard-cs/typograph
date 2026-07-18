@@ -8,7 +8,6 @@ import {
   HardDrive,
   PackageOpen,
   SquareTerminal,
-  Waypoints,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
@@ -96,9 +95,7 @@ export function LandingPage({ onLaunch, easterEggsUnlocked }: Props) {
 
       <header className="landing-header">
         <a className="landing-brand" href="?landing=true" aria-label="Typograph home">
-          <span className="landing-brand-mark" aria-hidden="true">
-            <Waypoints size={20} />
-          </span>
+          <img className="landing-brand-mark" src="./favicon.svg" alt="" aria-hidden="true" />
           <span>Typograph</span>
         </a>
         <nav className="landing-header-actions" aria-label="Primary navigation">
