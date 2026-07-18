@@ -106,16 +106,19 @@ Choose edge routing style via **View → Edge Routing**:
 - **Polyline**: Multi-segment straight lines
 - **Splines**: Curved routing for organic diagrams
 
-## Security & Dependency checks
+## Security & Dependency Checks
 
-- Socket.dev (recommended):
-  ```bash
-  npx @socketsecurity/socket --ci
-  ```
-- npm audit:
-  ```bash
-  npm audit --production
-  ```
+The committed pnpm policy quarantines newly published versions for seven days,
+checks registry trust, blocks unreviewed dependency scripts, and rejects exotic
+transitive sources. Use the lockfile-backed local tools instead of `npx`:
+
+```bash
+pnpm run security          # Workflow pins and advisory databases
+pnpm run security:socket   # Socket scan (token required locally)
+```
+
+See [SECURITY.md](SECURITY.md) for private vulnerability reporting and
+[CONTRIBUTING.md](CONTRIBUTING.md) for the full dependency policy.
 
 ## JSON format
 
