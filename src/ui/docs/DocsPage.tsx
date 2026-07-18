@@ -1,7 +1,9 @@
-import { BookOpen, ExternalLink, Github, Home } from 'lucide-react'
+import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, Github, Home } from 'lucide-react'
+import { useState, type KeyboardEvent } from 'react'
 
 const sections = [
   { id: 'get-started', label: 'Get started' },
+  { id: 'product-tour', label: 'Product tour' },
   { id: 'documents', label: 'Documents' },
   { id: 'commands', label: 'CLI commands' },
   { id: 'type-systems', label: 'Type systems' },
@@ -10,6 +12,194 @@ const sections = [
   { id: 'security', label: 'Security' },
   { id: 'release-status', label: 'Release status' },
 ] as const
+
+interface TourSlide {
+  readonly alt: string
+  readonly body: string
+  readonly height: number
+  readonly id: string
+  readonly label: string
+  readonly orientation: 'landscape' | 'portrait'
+  readonly src: string
+  readonly title: string
+  readonly tone: 'coral' | 'mint' | 'rose' | 'sky' | 'violet'
+  readonly width: number
+}
+
+const tourSlides = [
+  {
+    id: 'canvas',
+    label: 'Canvas',
+    title: 'A canvas for the whole system.',
+    body: 'Navigate a connected architecture, filter it, change layouts, and keep the document controls within reach.',
+    alt: 'Typograph editor showing a connected software architecture graph and document controls',
+    src: './editor-overview.jpg',
+    width: 960,
+    height: 640,
+    orientation: 'landscape',
+    tone: 'mint',
+  },
+  {
+    id: 'live-editing',
+    label: 'Live editing',
+    title: 'Edit and preview in one place.',
+    body: 'Write Markdown and Mermaid together while the rendered documentation stays visible beside the source.',
+    alt: 'Typograph node editor with Markdown source and rendered Mermaid preview side by side',
+    src: './node-editor-preview.jpg',
+    width: 960,
+    height: 640,
+    orientation: 'landscape',
+    tone: 'violet',
+  },
+  {
+    id: 'node-docs',
+    label: 'Node docs',
+    title: 'Give every node real depth.',
+    body: 'Open a node as a focused document with headings, lists, code, and interactive Mermaid diagrams.',
+    alt: 'Typograph rich node documentation modal with responsibilities and a Mermaid flowchart',
+    src: './rich-node-documentation.jpg',
+    width: 960,
+    height: 640,
+    orientation: 'landscape',
+    tone: 'sky',
+  },
+  {
+    id: 'types',
+    label: 'Types & icons',
+    title: 'Manage types and icons.',
+    body: 'Create reusable visual vocabularies with labels, colors, styles, and a searchable icon library.',
+    alt: 'Typograph node type manager showing a searchable library of configurable icons',
+    src: './type-icon-management.jpg',
+    width: 960,
+    height: 640,
+    orientation: 'landscape',
+    tone: 'rose',
+  },
+  {
+    id: 'layouts',
+    label: 'Layouts & theme',
+    title: 'Change the view, not the data.',
+    body: 'Switch algorithms, directions, routing, backgrounds, and themes without changing the underlying document.',
+    alt: 'Typograph View menu showing graph layout algorithms, edge routing, backgrounds, and themes',
+    src: './layout-theme-controls.jpg',
+    width: 960,
+    height: 640,
+    orientation: 'landscape',
+    tone: 'coral',
+  },
+  {
+    id: 'mobile',
+    label: 'Mobile',
+    title: 'Take the graph with you.',
+    body: 'Inspect and navigate the same portable diagram from a phone-sized browser when you are away from a desk.',
+    alt: 'Typograph architecture graph adapted to a narrow mobile screen',
+    src: './mobile-editor.jpg',
+    width: 390,
+    height: 844,
+    orientation: 'portrait',
+    tone: 'mint',
+  },
+] as const satisfies readonly TourSlide[]
+
+type TourSlideId = (typeof tourSlides)[number]['id']
+
+function ProductTourCarousel() {
+  const [activeId, setActiveId] = useState<TourSlideId>('canvas')
+  const activeIndex = tourSlides.findIndex((slide) => slide.id === activeId)
+  if (activeIndex < 0) throw new Error(`Product tour invariant failed for '${activeId}'`)
+
+  const activeSlide = tourSlides[activeIndex]
+  if (!activeSlide) throw new Error(`Product tour index invariant failed for '${activeIndex}'`)
+
+  const move = (offset: -1 | 1) => {
+    const nextIndex = (activeIndex + offset + tourSlides.length) % tourSlides.length
+    const nextSlide = tourSlides[nextIndex]
+    if (!nextSlide) throw new Error(`Product tour index invariant failed for '${nextIndex}'`)
+    setActiveId(nextSlide.id)
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      move(-1)
+    }
+    if (event.key === 'ArrowRight') {
+      event.preventDefault()
+      move(1)
+    }
+  }
+
+  return (
+    <div
+      className="docs-carousel"
+      role="region"
+      aria-label="Typograph editor tour"
+      aria-roledescription="carousel"
+      tabIndex={0}
+      onKeyDown={handleKeyDown}
+    >
+      <div
+        className={`docs-carousel-stage docs-carousel-${activeSlide.orientation} docs-carousel-tone-${activeSlide.tone}`}
+      >
+        <div className="docs-carousel-media" id="docs-carousel-slide">
+          <img
+            key={activeSlide.id}
+            src={activeSlide.src}
+            alt={activeSlide.alt}
+            width={activeSlide.width}
+            height={activeSlide.height}
+            data-orientation={activeSlide.orientation}
+          />
+        </div>
+        <button
+          type="button"
+          className="docs-carousel-control docs-carousel-previous"
+          onClick={() => move(-1)}
+          aria-label="Previous screenshot"
+          title="Previous screenshot"
+        >
+          <ChevronLeft aria-hidden="true" size={22} />
+        </button>
+        <button
+          type="button"
+          className="docs-carousel-control docs-carousel-next"
+          onClick={() => move(1)}
+          aria-label="Next screenshot"
+          title="Next screenshot"
+        >
+          <ChevronRight aria-hidden="true" size={22} />
+        </button>
+      </div>
+
+      <div className="docs-carousel-caption" aria-live="polite" aria-atomic="true">
+        <div>
+          <span>
+            {String(activeIndex + 1).padStart(2, '0')} /{' '}
+            {String(tourSlides.length).padStart(2, '0')}
+          </span>
+          <h3>{activeSlide.title}</h3>
+        </div>
+        <p>{activeSlide.body}</p>
+      </div>
+
+      <nav className="docs-carousel-rail" aria-label="Choose a product screenshot">
+        {tourSlides.map((slide, index) => (
+          <button
+            key={slide.id}
+            type="button"
+            className={slide.id === activeId ? 'active' : ''}
+            aria-pressed={slide.id === activeId}
+            aria-controls="docs-carousel-slide"
+            onClick={() => setActiveId(slide.id)}
+          >
+            <span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+            {slide.label}
+          </button>
+        ))}
+      </nav>
+    </div>
+  )
+}
 
 const commands = [
   ['new', 'Create a canonical Typograph JSON document.'],
@@ -119,6 +309,17 @@ export function DocsPage() {
 npx typograph new architecture.typograph.json --title "System architecture"
 npx typograph open architecture.typograph.json`}</code>
             </pre>
+          </section>
+
+          <section id="product-tour" className="docs-product-tour">
+            <p className="docs-kicker">Inside the editor</p>
+            <h2>See the system and the reasoning.</h2>
+            <p className="docs-tour-lede">
+              Move from a whole-system map to the documentation inside one node without leaving the
+              browser. The same document can carry diagrams, decisions, code, and reusable visual
+              conventions.
+            </p>
+            <ProductTourCarousel />
           </section>
 
           <section id="documents">

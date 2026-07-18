@@ -1105,6 +1105,12 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
             .top-menu {
                 overflow-x: auto;
             }
+
+            .menu-bar,
+            .menu-btn,
+            .toolbar-actions {
+                flex-shrink: 0;
+            }
             
             .top-menu.menu-open {
                 position: fixed;
@@ -1145,6 +1151,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                     0 4px 8px rgba(0,0,0,0.06);
                 z-index: 1001;
                 padding-bottom: 16px;
+                white-space: normal;
             }
             
             .dropdown-header {
@@ -1210,6 +1217,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 margin: 0 12px;
                 border-radius: 12px;
                 transition: background 0.15s ease;
+                white-space: normal;
             }
             
             /* Mobile Minimap Toggle */
@@ -1385,6 +1393,62 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
             /* Minimap Toggle visibility managed by component */
             .minimap-toggle {
                /* Clean up */
+            }
+        }
+
+        @media (max-width: 480px) {
+            .top-menu {
+                justify-content: flex-start;
+                gap: 4px;
+                padding: 0 6px;
+                overflow-x: visible;
+            }
+
+            .menu-bar {
+                gap: 0;
+            }
+
+            .menu-btn {
+                padding-inline: 5px;
+                font-size: 13px;
+            }
+
+            .global-search-container {
+                position: relative;
+                flex: 0 0 38px;
+                justify-content: center;
+                width: 38px;
+                margin: 0;
+                padding: 4px 6px;
+            }
+
+            .global-search-input {
+                position: absolute;
+                width: 24px;
+                margin: 0;
+                opacity: 0;
+                cursor: text;
+            }
+
+            .global-search-container:focus-within {
+                position: absolute;
+                right: 46px;
+                left: 6px;
+                z-index: 3002;
+                justify-content: flex-start;
+                width: auto;
+                padding-inline: 9px;
+            }
+
+            .global-search-container:focus-within .global-search-input {
+                position: static;
+                width: 100%;
+                margin-left: 6px;
+                opacity: 1;
+            }
+
+            .toolbar-actions {
+                gap: 0;
             }
         }
         .dropdown button:not(.apply-layout-btn):not(.btn-secondary):not(.advanced-toggle), .dropdown-item {
