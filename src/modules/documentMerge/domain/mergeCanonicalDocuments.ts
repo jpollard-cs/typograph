@@ -27,7 +27,7 @@ import {
   groupedLayoutNodeIds,
   minimumRuntimeNotices,
 } from './mergeAnalysis'
-import { childPath, formatDocumentPath, type DocumentPath } from './path'
+import { childPath, compareUtf16, formatDocumentPath, type DocumentPath } from './path'
 import { TypographDocumentSchema, type TTypographDocument } from '../../../core/document'
 
 import type { DocumentMergePolicy } from './collectionPolicies'
@@ -91,7 +91,7 @@ class DocumentMergeSession {
         kind: 'layout',
         message: `Both branches changed ${groupedNodes.length} corresponding node positions as part of substantial layout edits`,
         nodeIds: groupedNodes,
-        path: '/snapshot/nodes/*/position',
+        path: '/snapshot/nodes',
         resolutions: ['ours', 'theirs', 'recompute', 'manual'],
       })
     }
@@ -272,7 +272,7 @@ class DocumentMergeSession {
   ): JsonObject {
     const keys = [
       ...new Set([...Object.keys(base), ...Object.keys(ours), ...Object.keys(theirs)]),
-    ].sort()
+    ].sort(compareUtf16)
     const merged: JsonObject = {}
     keys.forEach((key) => {
       const value = this.mergeValue(
