@@ -91,6 +91,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function mergeRecordFields(base: unknown, update: unknown): unknown {
+  if (!isRecord(base) || !isRecord(update)) return update
+  const merged: Record<string, unknown> = { ...base }
+  for (const [key, value] of Object.entries(update)) {
+    merged[key] = mergeRecordFields(base[key], value)
+  }
+  return merged
+}
+
 function normalizeLegacyArrowDirections(raw: unknown): unknown {
   if (!isRecord(raw) || !isRecord(raw.snapshot) || !Array.isArray(raw.snapshot.edges)) return raw
 
@@ -178,6 +187,56 @@ export function createDocument(options: CreateDocumentOptions): TTypographDocume
     snapshot: { nodes: [], edges: [] },
     configuration: {},
     extensions: {},
+  })
+}
+
+/**
+ * Adapt a canonical source document to the current in-browser graph model.
+ * Session history is intentionally empty because it is not canonical data.
+ */
+export function toRuntimeGraphDocument(document: TTypographDocument): TGraphDoc {
+  const parsed = parseCanonicalDocument(document)
+  return GraphDoc.parse({
+    kind: 'orchestrator.graph',
+    version: '1.1.0',
+    title: parsed.title ?? 'Untitled',
+    theme: parsed.theme ?? 'neutral',
+    snapshot: parsed.snapshot,
+    events: [],
+    configuration: parsed.configuration,
+    typeDependencies: parsed.typeDependencies,
+    templates: parsed.templates,
+    metadata: parsed.metadata,
+  })
+}
+
+/**
+ * Merge an edited runtime graph into its canonical source envelope. Unknown
+ * canonical fields and unknown node/edge fields are retained by ID.
+ */
+export function mergeRuntimeGraphDocument(
+  source: TTypographDocument,
+  runtime: TGraphDoc
+): TTypographDocument {
+  const canonical = parseCanonicalDocument(source)
+  const graph = parseLegacyDocument(runtime)
+  const sourceNodes = new Map(canonical.snapshot.nodes.map((node) => [node.id, node]))
+  const sourceEdges = new Map(canonical.snapshot.edges.map((edge) => [edge.id, edge]))
+
+  const nodes = graph.snapshot.nodes.map((node) =>
+    mergeRecordFields(sourceNodes.get(node.id), node)
+  )
+  const edges = graph.snapshot.edges.map((edge) =>
+    mergeRecordFields(sourceEdges.get(edge.id), edge)
+  )
+
+  return parseCanonicalDocument({
+    ...canonical,
+    title: graph.title,
+    theme: graph.theme,
+    snapshot: { ...canonical.snapshot, nodes, edges },
+    configuration: mergeRecordFields(canonical.configuration, graph.configuration),
+    typeDependencies: graph.typeDependencies ?? canonical.typeDependencies,
   })
 }
 

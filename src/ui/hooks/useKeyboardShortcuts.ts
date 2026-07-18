@@ -5,6 +5,7 @@ interface UseKeyboardShortcutsProps {
   onRedo: () => void
   onCancelGroup: () => void
   groupMode: boolean
+  enabled?: boolean
 }
 
 export function useKeyboardShortcuts({
@@ -12,8 +13,11 @@ export function useKeyboardShortcuts({
   onRedo,
   onCancelGroup,
   groupMode,
+  enabled = true,
 }: UseKeyboardShortcutsProps) {
   useEffect(() => {
+    if (!enabled) return
+
     const handleKeyDown = (e: KeyboardEvent) => {
       // Skip if user is typing in an input/textarea
       if (
@@ -42,5 +46,5 @@ export function useKeyboardShortcuts({
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onUndo, onRedo, groupMode, onCancelGroup])
+  }, [enabled, onUndo, onRedo, groupMode, onCancelGroup])
 }

@@ -8,7 +8,9 @@
   },
   "files": [
     "dist",
+    "runtime",
     "schema",
+    "THIRD_PARTY_LICENSES",
     "README.md"
   ],
   "engines": {

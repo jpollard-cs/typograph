@@ -13,3 +13,6 @@ src/core/plugins/exporters/exportTemplate.ts
 
 # Generated from the authoritative Zod document schema during CLI builds
 packages/cli/schema/*.json
+
+# Hashed browser assets generated during CLI builds
+packages/cli/runtime

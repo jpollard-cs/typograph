@@ -11,6 +11,7 @@ type Props = {
     bgColor?: string
     textColor?: string
     onDeleteNode?: (id: string) => void
+    readOnly?: boolean
   }
   id: string
   selected?: boolean
@@ -62,11 +63,13 @@ export const GraphRefNode = memo(({ data, id, selected }: Props) => {
         gap: '8px',
         cursor: 'pointer',
       }}
-      onDoubleClick={handleDoubleClick}
+      onDoubleClick={data.readOnly ? undefined : handleDoubleClick}
     >
-      <NodeToolbar isVisible={!!selected} position={Position.Top}>
-        <button onClick={() => data.onDeleteNode && data.onDeleteNode(id)}>Delete</button>
-      </NodeToolbar>
+      {!data.readOnly && (
+        <NodeToolbar isVisible={!!selected} position={Position.Top}>
+          <button onClick={() => data.onDeleteNode && data.onDeleteNode(id)}>Delete</button>
+        </NodeToolbar>
+      )}
 
       <div style={{ fontSize: '24px' }}>
         <i className="fa-solid fa-diagram-project" />

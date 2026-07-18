@@ -39,6 +39,7 @@ interface UseGraphSyncProps {
   onExitLineageMode?: () => void
   // Hide nodes that have no edges
   hideUnlinked?: boolean
+  readOnly?: boolean
 }
 
 export function useGraphSync({
@@ -65,6 +66,7 @@ export function useGraphSync({
   lineageMode,
   onExitLineageMode,
   hideUnlinked,
+  readOnly = false,
 }: UseGraphSyncProps) {
   // Extract appearance config to stable values
   const appearanceConfig = useMemo(
@@ -244,7 +246,7 @@ export function useGraphSync({
         position: { x: n.position.x, y: n.position.y },
         zIndex, // Ensure proper layering of nested groups
         parentId: effectiveParentId, // ReactFlow uses parentId for subgraphs
-        draggable: true, // Enable dragging
+        draggable: !readOnly,
         dragHandle: isGroupNode ? '.group-drag-handle' : undefined, // Restrict group dragging to header
         // extent: n.parentId ? ('parent' as const) : undefined, // Removed to allow dragging out to detach
         // Set explicit dimensions for group nodes
@@ -287,17 +289,20 @@ export function useGraphSync({
           mermaidTheme: appearanceConfig.theme,
           mermaidThemeVariables: appearanceConfig.themeVariables,
           mermaidDarkMode: appearanceConfig.darkMode,
+          readOnly,
           // Handlers
-          addNeighbor: addNeighborWrapper,
-          onAddReferencedNeighbor: addReferencedNeighbor,
-          onDeleteNode: deleteNodeWrapper,
-          onStartLinkMode: handleStartLinkMode,
-          onLinkModeTap: handleLinkModeTap,
-          linkMode,
-          isLinkModeFirstNode: linkMode && linkModeFirstNode === n.id.toString(),
-          onResize: (width: number, height: number) => {
-            setNodeData(n.id.toString(), { width, height })
-          },
+          addNeighbor: readOnly ? undefined : addNeighborWrapper,
+          onAddReferencedNeighbor: readOnly ? undefined : addReferencedNeighbor,
+          onDeleteNode: readOnly ? undefined : deleteNodeWrapper,
+          onStartLinkMode: readOnly ? undefined : handleStartLinkMode,
+          onLinkModeTap: readOnly ? undefined : handleLinkModeTap,
+          linkMode: !readOnly && linkMode,
+          isLinkModeFirstNode: !readOnly && linkMode && linkModeFirstNode === n.id.toString(),
+          onResize: readOnly
+            ? undefined
+            : (width: number, height: number) => {
+                setNodeData(n.id.toString(), { width, height })
+              },
           // Phase 2: Group Mode Visual Feedback
           isGroupSelected: groupMode && groupModeNodes.has(n.id.toString()),
           // Drag-to-Group Feedback
@@ -344,6 +349,7 @@ export function useGraphSync({
       onExitLineageMode,
       linkedNodeIds,
       hideUnlinked,
+      readOnly,
     ]
   )
 
@@ -387,16 +393,21 @@ export function useGraphSync({
           strokeWidth: e.style?.width,
         },
         data: {
-          onDelete: removeEdge,
-          onLabelChange: (id: string, label: string) => relabelEdge(id, label),
-          onStyleChange: (id: string, style: Record<string, unknown>) =>
-            restyleEdge(id, style as NonNullable<DomainEdge['style']>),
+          onDelete: readOnly ? undefined : removeEdge,
+          onLabelChange: readOnly
+            ? undefined
+            : (id: string, label: string) => relabelEdge(id, label),
+          onStyleChange: readOnly
+            ? undefined
+            : (id: string, style: Record<string, unknown>) =>
+                restyleEdge(id, style as NonNullable<DomainEdge['style']>),
           pathType: e.style?.type || 'default',
           arrowDirection,
+          readOnly,
         },
       }
     },
-    [removeEdge, relabelEdge, restyleEdge]
+    [readOnly, removeEdge, relabelEdge, restyleEdge]
   )
 
   const stringArrayEqual = (a: unknown, b: unknown): boolean => {
@@ -457,6 +468,7 @@ export function useGraphSync({
     if (a.hidden !== b.hidden) return false
     if (a.selected !== b.selected) return false
     if (a.dragging !== b.dragging) return false
+    if (a.draggable !== b.draggable) return false
 
     // Data Comparison - explicitly check visual fields
     const d1 = a.data as Record<string, unknown>
@@ -477,6 +489,7 @@ export function useGraphSync({
     if (d1.renderMutedColor !== d2.renderMutedColor) return false
     if (d1.renderBorderColor !== d2.renderBorderColor) return false
     if (d1.contentBgColor !== d2.contentBgColor) return false
+    if (d1.readOnly !== d2.readOnly) return false
     if (d1.isGroupSelected !== d2.isGroupSelected) return false
     if (d1.isDragTarget !== d2.isDragTarget) return false
     if (d1.isDragLeaving !== d2.isDragLeaving) return false

@@ -16,7 +16,7 @@ import { GraphCanvas } from './GraphCanvas'
 import { STRESS_TEST_ENABLED } from '../../core/config'
 import { TGraphDoc } from '../../core/graphSchema'
 import { cryptoRandomId } from '../../core/history'
-import { pluginRegistry } from '../../core/plugins'
+import { pluginRegistry } from '../../core/plugins/registry'
 import {
   applyThemeToDOM,
   getEffectiveTheme,
@@ -124,10 +124,18 @@ function getInitialPanelStateFromStorage(): InitialPanelState {
 }
 
 type ShellProps = {
+  statusIndicator?: React.ReactNode
+  tronAudioSrc?: string
   tronMusicUnlocked?: boolean
+  readOnly?: boolean
 }
 
-export function Shell({ tronMusicUnlocked = false }: ShellProps) {
+export function Shell({
+  statusIndicator,
+  tronAudioSrc,
+  tronMusicUnlocked = false,
+  readOnly = false,
+}: ShellProps) {
   const { fitView, setViewport, screenToFlowPosition, getIntersectingNodes } = useReactFlow()
 
   // New Domain Hook
@@ -814,6 +822,7 @@ export function Shell({ tronMusicUnlocked = false }: ShellProps) {
     onRedo: () => void redo(),
     onCancelGroup: handleCancelGroupMode,
     groupMode,
+    enabled: !readOnly,
   })
 
   // Preferences are now handled by useUserPreferences hook
@@ -870,7 +879,7 @@ export function Shell({ tronMusicUnlocked = false }: ShellProps) {
   // Apply theme
   const theme = doc?.theme
   const displayedTheme = theme === 'tron-music' && !tronMusicUnlocked ? 'tron' : theme
-  const tronMusicActive = theme === 'tron-music' && tronMusicUnlocked
+  const tronMusicActive = theme === 'tron-music' && tronMusicUnlocked && !!tronAudioSrc
   const hasDoc = !!doc
   useEffect(() => {
     if (hasDoc) {
@@ -912,6 +921,7 @@ export function Shell({ tronMusicUnlocked = false }: ShellProps) {
     lineageMode,
     onExitLineageMode: handleExitLineageMode,
     hideUnlinked: userPrefs.hideUnlinked,
+    readOnly,
   })
 
   // --- Render ---
@@ -1171,7 +1181,7 @@ export function Shell({ tronMusicUnlocked = false }: ShellProps) {
         />
       )}
 
-      {showAdvancedSettings && (
+      {!readOnly && showAdvancedSettings && (
         <AdvancedSettingsModal
           preventBrowserZoom={userPrefs.preventBrowserZoom}
           onPreventBrowserZoomChange={(enabled) => updatePrefs({ preventBrowserZoom: enabled })}
@@ -1182,6 +1192,8 @@ export function Shell({ tronMusicUnlocked = false }: ShellProps) {
 
       <div className="main-content">
         <TopMenu
+          readOnly={readOnly}
+          statusIndicator={statusIndicator}
           onLayout={() => void handleLayout()}
           onFit={() => void fitView({ padding: 0.2 })}
           onAddNode={handleAddNode}
@@ -1200,7 +1212,9 @@ export function Shell({ tronMusicUnlocked = false }: ShellProps) {
           showMinimap={showMinimap}
           onToggleMinimap={() => updatePrefs({ showMinimap: !showMinimap })}
           availableTypes={doc.configuration?.nodeTypes || []}
-          exportPlugins={pluginRegistry.getAllExportPlugins()}
+          exportPlugins={pluginRegistry
+            .getAllExportPlugins()
+            .filter((plugin) => !readOnly || plugin.format === 'json')}
           importPlugins={pluginRegistry.getAllImportPlugins()}
           themePlugins={pluginRegistry.getAllThemePlugins()}
           tronMusicUnlocked={tronMusicUnlocked}
@@ -1243,7 +1257,7 @@ export function Shell({ tronMusicUnlocked = false }: ShellProps) {
           onInsertGraph={() => setShowDocPicker(true)}
         />
 
-        {showDocManager && (
+        {!readOnly && showDocManager && (
           <DocumentManagerModal
             onClose={() => setShowDocManager(false)}
             currentDocId={
@@ -1252,7 +1266,7 @@ export function Shell({ tronMusicUnlocked = false }: ShellProps) {
           />
         )}
 
-        {showDocPicker && (
+        {!readOnly && showDocPicker && (
           <DocumentManagerModal
             onClose={() => setShowDocPicker(false)}
             currentDocId={
@@ -1263,7 +1277,7 @@ export function Shell({ tronMusicUnlocked = false }: ShellProps) {
           />
         )}
 
-        {showLinkedDocPicker && (
+        {!readOnly && showLinkedDocPicker && (
           <DocumentManagerModal
             onClose={() => {
               setShowLinkedDocPicker(false)
@@ -1292,11 +1306,8 @@ export function Shell({ tronMusicUnlocked = false }: ShellProps) {
               frequencyData={tronMusicActive ? frequencyData : null}
             />
           )}
-          {tronMusicActive && (
-            <TronAudioControls
-              audioSrc="/tron_theme_audio.mp3"
-              onFrequencyData={setFrequencyData}
-            />
+          {tronMusicActive && tronAudioSrc && (
+            <TronAudioControls audioSrc={tronAudioSrc} onFrequencyData={setFrequencyData} />
           )}
           {(() => {
             const visibleNodes = rfNodes.filter((n) => visibleNodesData.nodeIds.has(n.id))
@@ -1318,6 +1329,7 @@ export function Shell({ tronMusicUnlocked = false }: ShellProps) {
                 showMinimap={showMinimap}
                 background={doc.configuration?.appearance?.background || 'dots'}
                 preventBrowserZoom={userPrefs.preventBrowserZoom}
+                readOnly={readOnly}
               />
             )
           })()}
@@ -1325,29 +1337,31 @@ export function Shell({ tronMusicUnlocked = false }: ShellProps) {
       </div>
 
       {/* Desktop QuickActionsFab - hidden on mobile */}
-      <div className="desktop-fab-wrapper">
-        <QuickActionsFab
-          nodeTypes={doc.configuration?.nodeTypes || []}
-          quickActionTypeIds={doc.configuration?.quickActionTypes}
-          onAddNode={handleAddNode}
-          onDeleteSelected={handleDeleteSelection}
-          onConnect={handleToggleLinkModeExclusive}
-          onConnectSelected={handleConnectSelected}
-          onInsertGraphRefLinked={handleOpenLinkedGraphPicker}
-          linkMode={linkMode}
-          onLinkModeChange={setLinkMode}
-          linkModeSelectionCount={linkModeFirstNode ? 1 : 0}
-          selectionCount={selectionCount}
-          hidden={isTopMenuOpen}
-          groupMode={groupMode}
-          onGroupModeChange={handleToggleGroupModeExclusive}
-          groupModeSelectionCount={groupModeNodes.size}
-          onConfirmGroup={handleConfirmGroup}
-        />
-      </div>
+      {!readOnly && (
+        <div className="desktop-fab-wrapper">
+          <QuickActionsFab
+            nodeTypes={doc.configuration?.nodeTypes || []}
+            quickActionTypeIds={doc.configuration?.quickActionTypes}
+            onAddNode={handleAddNode}
+            onDeleteSelected={handleDeleteSelection}
+            onConnect={handleToggleLinkModeExclusive}
+            onConnectSelected={handleConnectSelected}
+            onInsertGraphRefLinked={handleOpenLinkedGraphPicker}
+            linkMode={linkMode}
+            onLinkModeChange={setLinkMode}
+            linkModeSelectionCount={linkModeFirstNode ? 1 : 0}
+            selectionCount={selectionCount}
+            hidden={isTopMenuOpen}
+            groupMode={groupMode}
+            onGroupModeChange={handleToggleGroupModeExclusive}
+            groupModeSelectionCount={groupModeNodes.size}
+            onConfirmGroup={handleConfirmGroup}
+          />
+        </div>
+      )}
 
       {/* Mobile link mode banner - shows on mobile when desktop FAB is hidden */}
-      {linkMode && (
+      {!readOnly && linkMode && (
         <LinkModeBanner
           linkModeFirstNode={linkModeFirstNode}
           onExit={() => {
@@ -1358,7 +1372,7 @@ export function Shell({ tronMusicUnlocked = false }: ShellProps) {
       )}
 
       {/* Post-Group Creation Banner */}
-      {showPostGroupBanner && (
+      {!readOnly && showPostGroupBanner && (
         <PostGroupBanner
           onApplyLayout={() => void handleLayout()}
           onDismiss={() => setShowPostGroupBanner(false)}
@@ -1366,7 +1380,7 @@ export function Shell({ tronMusicUnlocked = false }: ShellProps) {
       )}
 
       {/* Mobile group mode banner - shows on mobile when desktop FAB is hidden */}
-      {groupMode && (
+      {!readOnly && groupMode && (
         <GroupModeBanner
           groupModeNodesCount={groupModeNodes.size}
           onCancel={handleCancelGroupMode}
@@ -1375,50 +1389,54 @@ export function Shell({ tronMusicUnlocked = false }: ShellProps) {
       )}
 
       {/* Mobile-only unified control bar */}
-      <MobileControlBar
-        nodeTypes={doc.configuration?.nodeTypes || []}
-        quickActionTypeIds={doc.configuration?.quickActionTypes}
-        onAddNode={handleAddNode}
-        onDeleteSelected={handleDeleteSelection}
-        selectionCount={selectionCount}
-        panelMode={mobilePanelMode}
-        onPanelModeChange={handleMobilePanelModeChange}
-        linkMode={linkMode}
-        onConnect={handleToggleLinkModeExclusive}
-        onInsertGraphRefLinked={handleOpenLinkedGraphPicker}
-        groupMode={groupMode}
-        onGroup={handleToggleGroupModeExclusive}
-      />
+      {!readOnly && (
+        <MobileControlBar
+          nodeTypes={doc.configuration?.nodeTypes || []}
+          quickActionTypeIds={doc.configuration?.quickActionTypes}
+          onAddNode={handleAddNode}
+          onDeleteSelected={handleDeleteSelection}
+          selectionCount={selectionCount}
+          panelMode={mobilePanelMode}
+          onPanelModeChange={handleMobilePanelModeChange}
+          linkMode={linkMode}
+          onConnect={handleToggleLinkModeExclusive}
+          onInsertGraphRefLinked={handleOpenLinkedGraphPicker}
+          groupMode={groupMode}
+          onGroup={handleToggleGroupModeExclusive}
+        />
+      )}
 
-      <RightPanel
-        doc={doc as unknown as TGraphDoc} // Temporary cast until strict typing match
-        domainDoc={doc}
-        version={version}
-        onTitleChange={handleTitleChange}
-        nodes={rfNodes}
-        edges={rfEdges}
-        onNodeChange={updateNode}
-        onEdgeChange={handleEdgeChange}
-        panelMode={mobilePanelMode}
-        onPanelModeChange={handleMobilePanelModeChange}
-        desktopPanelMode={desktopPanelMode}
-        onDesktopPanelModeChange={handleDesktopPanelModeChange}
-        previewEditorSide={userPrefs.documentPreviewEditorSide}
-        onPreviewEditorSideChange={(side) => updatePrefs({ documentPreviewEditorSide: side })}
-        previewFocusMode={previewFocusMode}
-        onPreviewFocusModeChange={handlePreviewFocusModeChange}
-        isRestoringSelection={isSelectionRestorePending}
-        disableWidthTransition={disablePanelTransition}
-        onAddType={handleAddNodeType}
-        onDeleteType={handleDeleteNodeType}
-        onSetQuickActionTypes={handleSetQuickActionTypes}
-        lineageMode={lineageMode}
-        onShowLineage={setLineageMode}
-        onExitLineage={handleExitLineageMode}
-        onOpenDetails={onOpenDetails}
-      />
+      {!readOnly && (
+        <RightPanel
+          doc={doc as unknown as TGraphDoc} // Temporary cast until strict typing match
+          domainDoc={doc}
+          version={version}
+          onTitleChange={handleTitleChange}
+          nodes={rfNodes}
+          edges={rfEdges}
+          onNodeChange={updateNode}
+          onEdgeChange={handleEdgeChange}
+          panelMode={mobilePanelMode}
+          onPanelModeChange={handleMobilePanelModeChange}
+          desktopPanelMode={desktopPanelMode}
+          onDesktopPanelModeChange={handleDesktopPanelModeChange}
+          previewEditorSide={userPrefs.documentPreviewEditorSide}
+          onPreviewEditorSideChange={(side) => updatePrefs({ documentPreviewEditorSide: side })}
+          previewFocusMode={previewFocusMode}
+          onPreviewFocusModeChange={handlePreviewFocusModeChange}
+          isRestoringSelection={isSelectionRestorePending}
+          disableWidthTransition={disablePanelTransition}
+          onAddType={handleAddNodeType}
+          onDeleteType={handleDeleteNodeType}
+          onSetQuickActionTypes={handleSetQuickActionTypes}
+          lineageMode={lineageMode}
+          onShowLineage={setLineageMode}
+          onExitLineage={handleExitLineageMode}
+          onOpenDetails={onOpenDetails}
+        />
+      )}
 
-      {showEventLog && doc && (
+      {!readOnly && showEventLog && doc && (
         <EventLogViewer
           events={doc.events}
           currentIndex={doc.cursor}

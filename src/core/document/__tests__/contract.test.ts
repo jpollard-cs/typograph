@@ -3,9 +3,11 @@ import {
   assertRuntimeCompatibility,
   createDocument,
   inspectDocument,
+  mergeRuntimeGraphDocument,
   migrateDocument,
   parseCanonicalDocument,
   serializeDocument,
+  toRuntimeGraphDocument,
 } from '../contract'
 
 describe('canonical document contract', () => {
@@ -48,6 +50,48 @@ describe('canonical document contract', () => {
     expect(roundTripped.futureDocumentField).toEqual({ enabled: true })
     expect(roundTripped.snapshot.futureSnapshotField).toBe(42)
     expect(roundTripped.snapshot.nodes[0].futureNodeField).toBe('retained')
+  })
+
+  it('merges runtime edits without losing unknown canonical fields', () => {
+    const source = parseCanonicalDocument({
+      ...createDocument({ createdWith: '0.1.0' }),
+      futureTopLevel: { enabled: true },
+      snapshot: {
+        nodes: [
+          {
+            id: 'node-1',
+            type: 'box',
+            label: 'Before',
+            position: { x: 0, y: 0, futurePositionField: 'kept' },
+            data: { futureData: { nested: 'kept' } },
+            futureNodeField: 42,
+          },
+        ],
+        edges: [],
+        futureSnapshotField: 'kept',
+      },
+    })
+    const runtime = toRuntimeGraphDocument(source)
+    runtime.snapshot.nodes[0] = {
+      ...runtime.snapshot.nodes[0],
+      label: 'After',
+      data: { description: 'Edited' },
+    }
+
+    const merged = mergeRuntimeGraphDocument(source, runtime) as typeof source & {
+      futureTopLevel: { enabled: boolean }
+    }
+    const node = merged.snapshot.nodes[0] as (typeof merged.snapshot.nodes)[number] & {
+      futureNodeField: number
+      position: { x: number; y: number; futurePositionField: string }
+    }
+
+    expect(merged.futureTopLevel).toEqual({ enabled: true })
+    expect((merged.snapshot as Record<string, unknown>).futureSnapshotField).toBe('kept')
+    expect(node.futureNodeField).toBe(42)
+    expect(node.position.futurePositionField).toBe('kept')
+    expect(node.label).toBe('After')
+    expect(node.data).toMatchObject({ futureData: { nested: 'kept' }, description: 'Edited' })
   })
 
   it('rejects unsupported schema majors instead of repairing the document', () => {

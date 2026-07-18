@@ -36,6 +36,7 @@ interface SmartEdgeData {
   onStyleChange?: (id: string, style: Record<string, unknown>) => void
   pathType?: 'default' | 'straight' | 'step' | 'smoothstep' | 'bezier'
   arrowDirection?: 'to-target' | 'to-source' | 'both' | 'none'
+  readOnly?: boolean
 }
 
 export const SmartEdge = memo(function SmartEdge({
@@ -206,12 +207,15 @@ export const SmartEdge = memo(function SmartEdge({
     [edgeData, id]
   )
 
-  const handleStartEdit = useCallback((e: React.MouseEvent) => {
-    e.stopPropagation()
-    setIsEditing(true)
-  }, [])
+  const handleStartEdit = useCallback(
+    (e: React.MouseEvent) => {
+      e.stopPropagation()
+      if (!edgeData?.readOnly) setIsEditing(true)
+    },
+    [edgeData?.readOnly]
+  )
 
-  const showToolbar = (isHovered || selected) && !isEditing
+  const showToolbar = !edgeData?.readOnly && (isHovered || selected) && !isEditing
 
   // Determine arrow markers based on arrowDirection style (used by parent component)
   const _arrowDirection = edgeData?.arrowDirection || 'to-target'
@@ -285,8 +289,8 @@ export const SmartEdge = memo(function SmartEdge({
             ) : (
               <div
                 className={`${styles['edge-label']} ${selected ? styles.selected : ''} ${!label ? styles['edge-label-empty'] : ''}`}
-                onDoubleClick={handleStartEdit}
-                title="Double-click to edit label"
+                onDoubleClick={edgeData?.readOnly ? undefined : handleStartEdit}
+                title={edgeData?.readOnly ? undefined : 'Double-click to edit label'}
               >
                 {label || 'Edge'}
               </div>

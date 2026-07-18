@@ -80,6 +80,49 @@ describe('TopMenu', () => {
     onEdgeRoutingChange: vi.fn(),
   }
 
+  it('removes every document mutation control in read-only mode', () => {
+    render(
+      <TopMenu
+        {...defaultProps}
+        readOnly
+        exportPlugins={[
+          {
+            format: 'json',
+            menuLabel: 'Export JSON',
+            description: 'JSON format',
+            extension: '.json',
+            export: vi.fn(),
+          },
+        ]}
+        importPlugins={[
+          {
+            format: 'json',
+            menuLabel: 'Import JSON',
+            description: 'JSON format',
+            extensions: ['.json'],
+            import: vi.fn(),
+          },
+        ]}
+        onManageDocuments={vi.fn()}
+      />
+    )
+
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'History' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Insert' })).not.toBeInTheDocument()
+
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'File' }))
+    expect(screen.getByRole('button', { name: 'Export JSON' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Import JSON' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'My Diagrams...' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clear All' })).not.toBeInTheDocument()
+
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'View' }))
+    expect(screen.getByRole('button', { name: 'Fit View' })).toBeInTheDocument()
+    expect(screen.queryByTestId('layout-settings-mock')).not.toBeInTheDocument()
+    expect(screen.queryByText('Appearance')).not.toBeInTheDocument()
+  })
+
   it('should include all supported layout algorithms', () => {
     render(<TopMenu {...defaultProps} />)
 

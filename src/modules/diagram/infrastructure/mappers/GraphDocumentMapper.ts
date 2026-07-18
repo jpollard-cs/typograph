@@ -101,7 +101,16 @@ export class GraphDocumentMapper {
         const edgeIdResult = EdgeId.fromString(e.id)
         if (edgeIdResult.isFailure()) return null
 
-        return new Edge(edgeIdResult.getValue(), e.source, e.target, e.label, e.style, e.data)
+        return new Edge(
+          edgeIdResult.getValue(),
+          e.source,
+          e.target,
+          e.label,
+          e.style,
+          e.data,
+          e.sourceHandle,
+          e.targetHandle
+        )
       })
       .filter((e): e is Edge => e !== null)
 
@@ -151,6 +160,8 @@ export class GraphDocumentMapper {
       label: e.label,
       style: e.style,
       data: e.data,
+      sourceHandle: e.sourceHandle,
+      targetHandle: e.targetHandle,
     }))
 
     const events: TGraphEvent[] = domain.events.map((ev: GraphDomainEvent) =>

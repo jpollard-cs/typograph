@@ -132,6 +132,31 @@ describe('useGraphDocument hook', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     localStorage.clear()
+    delete window.__EMBEDDED_DIAGRAM__
+    delete window.__TYPOGRAPH_CLI_RUNTIME__
+  })
+
+  it('sends editor mutations to the CLI runtime persistence bridge', async () => {
+    const persistDocument = vi.fn()
+    window.__TYPOGRAPH_CLI_RUNTIME__ = {
+      mode: 'editor',
+      persistDocument,
+    }
+
+    const { result, unmount } = renderHook(() => useGraphDocument())
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+
+    act(() => {
+      result.current.updateTitle('Persisted through CLI')
+    })
+
+    await waitFor(() => expect(persistDocument).toHaveBeenCalled())
+    expect(persistDocument.mock.lastCall?.[0]).toMatchObject({
+      kind: 'orchestrator.graph',
+      title: 'Persisted through CLI',
+    })
+
+    unmount()
   })
 
   it('should load graph on mount without infinite re-renders', async () => {

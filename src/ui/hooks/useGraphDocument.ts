@@ -60,6 +60,10 @@ function getEmbeddedDiagram() {
   return null
 }
 
+function getCliRuntime() {
+  return typeof window !== 'undefined' ? window.__TYPOGRAPH_CLI_RUNTIME__ : undefined
+}
+
 /**
  * Check if we're running in a test environment
  */
@@ -335,7 +339,7 @@ export function useGraphDocument() {
   }, [])
 
   const scheduleRegistryTouch = useCallback(() => {
-    if (isTestEnvironment()) return
+    if (isTestEnvironment() || getCliRuntime()) return
     const docId = docIdRef.current
     if (!docId) return
     if (registryTouchTimeout.current) {
@@ -404,7 +408,12 @@ export function useGraphDocument() {
         if (isMountedRef.current) {
           setVersion((v) => v + 1)
         }
-        scheduleRegistryTouch()
+        const runtime = getCliRuntime()
+        if (runtime?.mode === 'editor' && runtime.persistDocument) {
+          runtime.persistDocument(GraphDocumentMapper.toDTO(nextService.getDomainDocument()))
+        } else {
+          scheduleRegistryTouch()
+        }
       })
     },
     [scheduleRegistryTouch, unsubscribeService]
@@ -438,7 +447,7 @@ export function useGraphDocument() {
 
         // Create Yjs repository
         // In test environments, we still use IndexedDB via fake-indexeddb
-        const repo = new YjsGraphRepository(!isTestEnvironment())
+        const repo = new YjsGraphRepository(!isTestEnvironment() && !getCliRuntime())
 
         await repo.initialize(docId)
 
@@ -1018,7 +1027,10 @@ export function useGraphDocument() {
       newService.connect(repo, { overwrite: true })
       bindService(newService)
 
-      if (!isTestEnvironment()) {
+      const runtime = getCliRuntime()
+      if (runtime?.mode === 'editor' && runtime.persistDocument) {
+        runtime.persistDocument(GraphDocumentMapper.toDTO(newDoc))
+      } else if (!isTestEnvironment()) {
         const docId = docIdRef.current
         documentRegistry.update(docId, { title: newDoc.title, lastModified: Date.now() })
       }

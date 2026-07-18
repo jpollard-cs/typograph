@@ -110,6 +110,7 @@ export default typescript.config(
       'dist',
       '**/dist/**',
       'dist-export-template',
+      'packages/cli/runtime/**',
       'node_modules',
       '.git',
       'coverage',
