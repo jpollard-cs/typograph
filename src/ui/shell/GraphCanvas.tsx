@@ -42,8 +42,8 @@ const LARGE_GRAPH_EDGE_TYPES = { smart: SimpleEdge }
 interface GraphCanvasProps {
   nodes: AppNode[]
   edges: AppEdge[]
-  onNodesChange: (changes: NodeChange[]) => void
-  onEdgesChange: (changes: EdgeChange[]) => void
+  onNodesChange: (changes: NodeChange<AppNode>[]) => void
+  onEdgesChange: (changes: EdgeChange<AppEdge>[]) => void
   onNodeDragStart: OnNodeDrag<AppNode>
   onNodeDrag: OnNodeDrag<AppNode>
   onNodeDragStop: OnNodeDrag<AppNode>
@@ -131,7 +131,7 @@ export const GraphCanvas = memo(function GraphCanvas({
         <Background
           {...getBackgroundConfig((background as 'none' | 'dots' | 'lines' | 'cross') || 'dots')}
         />
-        <Controls />
+        <Controls showInteractive={!readOnly} />
         {showMinimap && nodes.length < 500 && <MiniMap pannable zoomable />}
       </ReactFlow>
     </GraphSelectionCountContext.Provider>

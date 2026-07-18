@@ -21,6 +21,8 @@ typograph format <file> (--check | --write)
 typograph migrate <file> [--to 2.0.0] [--write] [--discard-history]
 typograph open <file> [--readonly] [--no-open] [--port <port>]
 typograph view <file> [--no-open] [--port <port>]
+typograph bundle <file> [-o <file>] [--frozen-lockfile]
+typograph eject <file> [-o <file>] [--frozen-lockfile] [--strict-portable]
 ```
 
 `open` launches the packaged editor and saves validated changes atomically back
@@ -30,10 +32,23 @@ port by default, expose only packaged runtime assets and the selected document,
 and never upload the diagram. The browser runtime intentionally excludes the
 Tron audio mode and its media asset.
 
+`bundle` resolves data-only type packs and embeds their effective node type
+definitions into a new `.bundled.typograph.json` document. Exact pack versions
+and integrity digests remain recorded as provenance. `--frozen-lockfile`
+requires the project configuration and artifacts to match `typograph.lock.json`.
+
+`eject` produces one read-only HTML file containing the installed CLI version's
+minified viewer, styles, fonts, and bundled canonical document. It opens directly
+from `file://`, makes no runtime network requests, and lets the reader download
+the canonical JSON. Mermaid ELK diagrams fall back to the bundled Dagre layout,
+and `tron-music` renders as visual-only Tron without audio. `--strict-portable`
+conservatively rejects any URL-like string in the document.
+
+Both commands create new outputs and refuse to overwrite existing files. The
+source document is never modified.
+
 Licenses and notices for the runtime and CLI dependencies bundled into this
 dependency-free package are included in `THIRD_PARTY_LICENSES/`. Packaging
 fails closed when a dependency introduces an unreviewed license expression.
 
-Type-pack and profile validation commands are also included. Portable `bundle`
-and self-contained `eject` output are being delivered as the next stacked
-addition to this package.
+Type-pack and profile validation commands are also included.

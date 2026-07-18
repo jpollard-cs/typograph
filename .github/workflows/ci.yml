@@ -157,6 +157,9 @@ jobs:
 
       - run: pnpm run build:skip-validation
 
+      - name: Install Playwright Browser (Chromium)
+        run: pnpm exec playwright install --with-deps chromium
+
       - name: Smoke-test packed CLI artifact
         run: pnpm run test:cli:pack:skip-build
 

@@ -5,6 +5,7 @@ import { homedir } from 'node:os'
 import * as path from 'node:path'
 import { TextDecoder } from 'node:util'
 
+import { isContainedPath } from './pathSecurity'
 import {
   LockfileSchema,
   ProfileSchema,
@@ -116,14 +117,6 @@ function formatSchemaIssues(
     .join('; ')
 }
 
-function isContainedPath(root: string, candidate: string): boolean {
-  const relative = path.relative(root, candidate)
-  return (
-    relative === '' ||
-    (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
-  )
-}
-
 function assertJsonComplexity(value: unknown, filePath: string): void {
   const pending: Array<{ value: unknown; depth: number }> = [{ value, depth: 0 }]
   let values = 0
@@ -195,7 +188,7 @@ async function readArtifact<T>({
     )
   }
 
-  if (!isContainedPath(canonicalRoot, canonicalFile)) {
+  if (!isContainedPath(canonicalRoot, canonicalFile, { allowRoot: true })) {
     throw new TypeSystemFileError(
       'outside-root',
       filePath,

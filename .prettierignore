@@ -16,3 +16,6 @@ packages/cli/schema/*.json
 
 # Hashed browser assets generated during CLI builds
 packages/cli/runtime
+
+# Generated self-contained viewer template
+packages/cli/eject

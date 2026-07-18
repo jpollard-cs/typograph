@@ -8,6 +8,7 @@
   },
   "files": [
     "dist",
+    "eject",
     "runtime",
     "schema",
     "THIRD_PARTY_LICENSES",

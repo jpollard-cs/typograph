@@ -2,6 +2,7 @@ import { Command } from 'commander'
 
 import { registerDocumentCommands } from './documentCommands'
 import { PROCESS_IO, type CliIO } from './io'
+import { registerPortableCommands } from './portableCommands'
 import { registerServeCommands } from './serveCommands'
 import { registerTypeSystemCommands } from './typeCommands'
 import packageMetadata from '../../packages/cli/package.json'
@@ -9,6 +10,7 @@ import packageMetadata from '../../packages/cli/package.json'
 export interface CreateCliProgramOptions {
   cwd?: () => string
   io?: CliIO
+  ejectDirectory?: string
   runtimeDirectory?: string
   runtimeVersion?: string
   browserLauncher?: (url: string) => Promise<void>
@@ -25,6 +27,11 @@ export function createCliProgram(options: CreateCliProgramOptions = {}): Command
     .version(runtimeVersion)
 
   registerDocumentCommands(program, { cwd: options.cwd, io, runtimeVersion })
+  registerPortableCommands(program, io, {
+    cwd: options.cwd,
+    ejectDirectory: options.ejectDirectory,
+    runtimeVersion,
+  })
   registerServeCommands(program, io, {
     browserLauncher: options.browserLauncher,
     cwd: options.cwd,
