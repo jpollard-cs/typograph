@@ -5,12 +5,15 @@ This document answers two practical questions:
 1. How do we keep UI hooks simple (not fully event-sourcing aware)?
 2. How do we still get a reliable offline ledger and deterministic reconciliation?
 
-## Current implementation snapshot (2026-02-16)
+## Current implementation snapshot (2026-07-18)
 
 - Node/edge CRUD commands use typed envelopes (`commandId`, `baseVersion`, `type`, `actorId`, `createdAt`, `payload`) with explicit `accepted/rejected` outcomes.
 - Command execution rejects stale versions deterministically (`STALE_BASE_VERSION`).
 - `useGraphDocument` routes node/edge CRUD through `executeGraphCommand(...)`.
-- Repository exposes semantic ledger export/import (`metadata + events`).
+- Repository exposes events-only semantic ledger export/import (`metadata + events`).
+- Yjs + IndexedDB provide durable local projection state, but nodes and edges are whole-object map values and markdown is not `Y.Text`.
+- Portable JSON does not retain Yjs causal history; there is no source-control merge command or conflict workspace yet.
+- Current matrix tests share one repository rather than partitioning and rejoining independent replicas.
 - Durable outbox records, sync cursors, and hosted reconciliation loop are not implemented yet.
 
 ## Architecture Typograph (Target)
@@ -125,15 +128,16 @@ The API contract stays consistent, so UI code remains stable.
 
 ## Implementation Status and Required Changes
 
-| Component                     | Current role                                      | Status  | Required change                                                                                                              |
-| ----------------------------- | ------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `useGraphDocument` / hooks    | App orchestration + command meta creation         | Partial | Route remaining topology mutations (`createGroupWithChildren`, layout-related multi-entity changes) through command boundary |
-| `CollaborativeDiagramService` | Command orchestration and repository coordination | Partial | Extend command handling from CRUD into atomic multi-entity operations                                                        |
-| `YjsGraphRepository`          | Projection persistence + event/meta storage       | Partial | Keep as projection store and add richer ledger metadata lifecycle (`accepted/rejected/confirmed`)                            |
-| Local persistence             | Yjs + metadata                                    | Missing | Add durable outbox + sync cursor state                                                                                       |
-| Network layer                 | Provider-specific sync                            | Missing | Add sequenced command sync protocol with idempotency/version checks                                                          |
-| Conflict UX                   | Error surfaced from domain errors                 | Partial | Add explicit reconciliation hints and user-facing conflict flows                                                             |
-| Test suite                    | Unit/e2e behavior tests                           | Partial | Add remaining matrix coverage for atomic overlap conflicts and offline replay                                                |
+| Component                     | Current role                                      | Status      | Required change                                                                                                              |
+| ----------------------------- | ------------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `useGraphDocument` / hooks    | App orchestration + command meta creation         | Partial     | Route remaining topology mutations (`createGroupWithChildren`, layout-related multi-entity changes) through command boundary |
+| `CollaborativeDiagramService` | Command orchestration and repository coordination | Partial     | Extend command handling from CRUD into atomic multi-entity operations                                                        |
+| `YjsGraphRepository`          | Projection persistence + event/meta storage       | Partial     | Keep as projection store and add richer ledger metadata lifecycle (`accepted/rejected/confirmed`)                            |
+| Local projection persistence  | Yjs + IndexedDB                                   | Implemented | Retain while consolidating duplicate Yjs wrappers                                                                            |
+| Outbox and sync cursors       | None                                              | Missing     | Add durable outbox + sync cursor state                                                                                       |
+| Network layer                 | Provider-specific sync                            | Missing     | Add sequenced command sync protocol with idempotency/version checks                                                          |
+| Conflict UX                   | Error surfaced from domain errors                 | Partial     | Add explicit reconciliation hints and user-facing conflict flows                                                             |
+| Test suite                    | Unit/e2e behavior tests                           | Partial     | Add remaining matrix coverage for atomic overlap conflicts and offline replay                                                |
 
 ## Recommended Initial Data Shapes
 
