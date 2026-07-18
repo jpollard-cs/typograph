@@ -1,4 +1,4 @@
-import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, Github, Home } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ExternalLink, Github, Home } from 'lucide-react'
 import { useState, type KeyboardEvent } from 'react'
 
 import editorOverviewImage from './assets/editor-overview.jpg'
@@ -292,7 +292,7 @@ export function DocsPage() {
       <header className="docs-header">
         <div className="docs-header-inner">
           <a className="docs-brand" href="../?landing=true" aria-label="Typograph home">
-            <BookOpen aria-hidden="true" size={21} />
+            <img className="docs-brand-mark" src="../favicon.svg" alt="" aria-hidden="true" />
             <span>Typograph</span>
             <strong>Docs</strong>
           </a>

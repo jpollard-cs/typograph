@@ -71,14 +71,10 @@ body:has(.landing-page) {
 }
 
 .landing-brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   width: 36px;
   height: 36px;
-  color: #07100d;
-  background: #94e6c4;
-  border-radius: 6px;
+  flex: 0 0 36px;
+  display: block;
 }
 
 .landing-header-actions {
@@ -530,6 +526,7 @@ body:has(.landing-page) {
   .landing-brand-mark {
     width: 34px;
     height: 34px;
+    flex-basis: 34px;
   }
 
   .landing-docs-link span,

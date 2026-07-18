@@ -86,6 +86,13 @@ summary:focus-visible {
   font-weight: 750;
 }
 
+.docs-brand-mark {
+  display: block;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+}
+
 .docs-brand strong {
   color: #c9c2ff;
   font-size: 14px;
