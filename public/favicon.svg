@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Typograph">
+  <rect x="2" y="2" width="60" height="60" rx="12" fill="#101216" />
+
+  <path d="M11 19L18 12H52L45 19Z" fill="#C9C1FF" />
+  <path d="M45 19L52 12V22L45 29Z" fill="#FFB39E" />
+  <path d="M33 29L40 22H52L45 29Z" fill="#FFB39E" />
+  <path d="M33 29L40 22V46L33 53Z" fill="#FFB39E" />
+  <path d="M23 53L30 46H40L33 53Z" fill="#FFB39E" />
+
+  <path d="M11 19H45V29H33V53H23V29H11Z" fill="#94E6C4" />
+</svg>

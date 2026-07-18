@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 
 const productTourSlides = [
   'Canvas',
@@ -9,12 +9,28 @@ const productTourSlides = [
   'Mobile',
 ] as const
 
+async function expectImageLoaded(image: Locator) {
+  await expect(image).toBeVisible()
+  await expect
+    .poll(() =>
+      image.evaluate((element) => {
+        const asset = element as HTMLImageElement
+        return asset.complete && asset.naturalWidth > 0 && asset.naturalHeight > 0
+      })
+    )
+    .toBe(true)
+}
+
 test.describe('Documentation', () => {
   test('is reachable from the landing page', { tag: '@smoke' }, async ({ page }) => {
     await page.goto('/?landing=true')
+    await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', /\/favicon\.svg$/)
+    await expectImageLoaded(page.locator('.landing-brand-mark'))
     await page.getByRole('link', { name: 'Docs', exact: true }).click()
 
     await expect(page).toHaveURL(/\/docs\/$/)
+    await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', /\/favicon\.svg$/)
+    await expectImageLoaded(page.locator('.docs-brand-mark'))
     await expect(
       page.getByRole('heading', { name: 'Local diagrams that travel with the work' })
     ).toBeVisible()
@@ -24,17 +40,7 @@ test.describe('Documentation', () => {
     for (const slide of productTourSlides) {
       await tour.getByRole('button', { name: slide, exact: true }).click()
       const image = tour.getByRole('img')
-      await expect(image).toBeVisible()
-      await expect
-        .poll(() =>
-          image.evaluate((element) => {
-            const screenshot = element as HTMLImageElement
-            return (
-              screenshot.complete && screenshot.naturalWidth > 0 && screenshot.naturalHeight > 0
-            )
-          })
-        )
-        .toBe(true)
+      await expectImageLoaded(image)
     }
   })
 
