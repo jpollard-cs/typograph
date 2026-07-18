@@ -56,6 +56,7 @@ describe('createNodeVisualResolver', () => {
     expect(original.borderColor).not.toBe('#ff0000')
     expect(sameKindWithDifferentDocumentColors.bgColor).toBe(original.bgColor)
     expect(sameKindWithDifferentDocumentColors.borderColor).toBe(original.borderColor)
+    expect(sameKindWithDifferentDocumentColors).toBe(original)
   })
 
   it('uses a dark palette variant without changing remote reference styling', () => {

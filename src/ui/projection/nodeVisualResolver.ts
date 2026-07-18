@@ -53,10 +53,6 @@ export function createNodeVisualResolver({
     },
 
     colorsFor(request) {
-      const key = colorRequestKey(request)
-      const cached = renderColors.get(key)
-      if (cached) return cached
-
       const projectedColors = projectNodeColorsForVision({
         colors: {
           bgColor: request.bgColor,
@@ -68,6 +64,10 @@ export function createNodeVisualResolver({
         mode: colorVisionMode,
         theme,
       })
+      const key = colorRequestKey({ ...request, ...projectedColors })
+      const cached = renderColors.get(key)
+      if (cached) return cached
+
       const resolved = resolveNodeRenderColors({
         theme,
         kind: request.kind,
