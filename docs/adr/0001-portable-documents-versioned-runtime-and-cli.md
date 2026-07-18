@@ -513,6 +513,69 @@ implementation pass:
 - Add Mermaid block-to-PNG rendering with explicit dimensions, scale, background,
   and theme controls.
 
+### AI-native interoperability and provenance
+
+Before exposing documents to agent-controlled workflows, write a dedicated ADR
+and threat model covering these follow-ups:
+
+- Add a project-scoped
+  [MCP adapter](https://modelcontextprotocol.io/specification/2025-11-25/server/index)
+  over application use-case ports rather than repositories or aggregates. Start
+  with local `stdio`, read-only resources and tools, no network access, and an
+  explicit opt-in write mode. Use separate create, rename, connect, move, and
+  delete tools rather than a generic patch, upsert, shell, or arbitrary-path tool.
+  Require an expected document revision or digest for mutations and support
+  plan/diff before apply. Represent long-running render and export work as
+  cancellable MCP tasks rather than blocking tool calls.
+- Give every tool exact input and output schemas, validate untrusted DTOs once at
+  the adapter boundary, map them into trusted domain commands, and return typed
+  tool-execution errors. Treat labels, descriptions, type packs, imported
+  resources, and tool results as untrusted data rather than instructions. Do not
+  recursively decode embedded content; enforce byte, depth, expansion, time,
+  memory, and invocation limits after any declared decoding step.
+- Define capability tiers for inspect-only, local mutation, publication/network,
+  and executable-plugin workflows. Keep the first tier read-only by default;
+  require explicit server startup capabilities and client confirmation for
+  mutations, destructive operations, external transmission, or plugin execution.
+  Record tool calls and resulting domain events in an auditable log. A future
+  remote HTTP transport requires a separate review against the
+  [MCP authorization and security guidance](https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices)
+  for OAuth, audience-bound tokens, least-privilege scopes, HTTPS, session
+  isolation, and token-passthrough prevention.
+- Generate the conventional software SBOM and signed MCP
+  [`server.json` metadata](https://modelcontextprotocol.io/registry/about) for an
+  MCP-only distribution. Add a
+  [CycloneDX AI/ML-BOM](https://www.cyclonedx.org/capabilities/mlbom/) or
+  [SPDX 3.0.1 AI Profile](https://spdx.github.io/spdx-spec/v3.0.1/model/AI/AI/)
+  only when a deployment actually contains or configures models, datasets,
+  prompts, policies, or model services. Inventory exact provider/model
+  identifiers, datasets, prompt and policy versions, tool-schema versions,
+  plugins, network destinations, hashes, licenses, evaluations, and provenance.
+  State explicitly that a BOM provides inventory and traceability, not
+  prompt-injection defense. Treat registry discovery as metadata rather than
+  trust, and independently verify package hashes, signatures, and provenance.
+- Prototype detached document signatures over a strict
+  [RFC 8785 canonical](https://www.rfc-editor.org/info/rfc8785/) document digest
+  plus the type-pack/profile lock digest. Prefer a versioned sidecar
+  [Sigstore bundle](https://docs.sigstore.dev/cosign/signing/signing_with_blobs/),
+  with signer identity, issuer or key, timestamp, transparency proof, and the
+  exact covered media type visible to the verifier. Model `sign`, `verify`, and
+  trust-policy management as separate CLI use cases, and return verification
+  states such as verified, unsigned, untrusted signer, invalid, and dependency
+  mismatch as data. Trust policy must pin accepted identities or keys; any valid
+  signature is not automatically trusted. Use a
+  [DSSE](https://github.com/secure-systems-lab/dsse) or in-toto attestation when
+  semantic provenance claims are needed rather than inventing a signature
+  envelope.
+- Sign type packs, profiles, executable plugins, runtime releases, and final HTML
+  artifacts independently so a document signature cannot imply trust in mutable
+  dependencies. Evaluate
+  [C2PA Content Credentials](https://spec.c2pa.org/specifications/specifications/2.4/index.html)
+  separately for rendered PDF or PNG provenance. Maintain adversarial fixtures
+  for encoded instructions, Unicode controls, oversized expansion, stale
+  revisions, confused-deputy flows, and cross-document data exfiltration at each
+  capability tier.
+
 ## Alternatives rejected
 
 - Website-only viewing: it does not provide version pinning or durable offline use.
