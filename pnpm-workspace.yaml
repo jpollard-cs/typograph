@@ -1,0 +1,25 @@
+packages:
+  - '.'
+
+minimumReleaseAge: 10080
+minimumReleaseAgeIgnoreMissingTime: false
+minimumReleaseAgeStrict: true
+trustPolicy: no-downgrade
+trustPolicyIgnoreAfter: 525600
+trustLockfile: false
+blockExoticSubdeps: true
+strictDepBuilds: true
+verifyDepsBeforeRun: error
+engineStrict: true
+nodeVersion: 22.22.1
+enableGlobalVirtualStore: false
+
+allowBuilds:
+  esbuild: false
+
+overrides:
+  'minimatch@<3.1.4': 3.1.4
+  'brace-expansion@<1.1.13': 1.1.13
+  'flatted@<=3.4.1': 3.4.2
+  'ajv@<6.14.0': 6.14.0
+  'js-yaml@>=4.0.0 <=4.1.1': 4.2.0

@@ -1,0 +1,12 @@
+# Supply-chain and execution boundaries require maintainer review.
+/.github/workflows/ @jpollard-cs
+/.github/dependabot.yml @jpollard-cs
+/.husky/ @jpollard-cs
+/.nvmrc @jpollard-cs
+/package.json @jpollard-cs
+/packages/cli/package.json @jpollard-cs
+/pnpm-lock.yaml @jpollard-cs
+/pnpm-workspace.yaml @jpollard-cs
+/SECURITY.md @jpollard-cs
+/socket.yml @jpollard-cs
+/scripts/check-workflow-pins.mjs @jpollard-cs
