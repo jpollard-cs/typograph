@@ -6,6 +6,8 @@ import { GraphDocument } from '../../../modules/diagram/domain/models/GraphDocum
 import { COMPACT_HANDLE_BITS } from '../../utils/compactHandles'
 import { useGraphSync } from '../useGraphSync'
 
+import type { TTheme } from '../../../core/graphSchema'
+import type { ColorVisionMode } from '../../../services/preferences'
 import type { AppNode } from '../../../types/reactflow'
 
 describe('useGraphSync', () => {
@@ -53,6 +55,8 @@ describe('useGraphSync', () => {
 
   const createDefaultProps = () => ({
     doc: createMockDoc(),
+    colorVisionMode: 'default' as ColorVisionMode,
+    renderTheme: 'light' as TTheme,
     version: 1,
     setRFNodes: vi.fn(),
     setRFEdges: vi.fn(),
@@ -610,6 +614,7 @@ describe('useGraphSync', () => {
 
   it('applies node type theme overrides for the active document theme', () => {
     const props = createDefaultProps()
+    props.renderTheme = 'dark'
     props.doc = createMockDoc({
       theme: 'dark',
       nodes: [

@@ -5,6 +5,17 @@ import { AdvancedSettingsModal } from '../AdvancedSettingsModal'
 
 describe('AdvancedSettingsModal', () => {
   let originalMatchMedia: typeof window.matchMedia | undefined
+  const defaultProps = {
+    preventBrowserZoom: true,
+    onPreventBrowserZoomChange: vi.fn(),
+    reduceMotion: false,
+    onReduceMotionChange: vi.fn(),
+    highContrast: false,
+    onHighContrastChange: vi.fn(),
+    colorVisionMode: 'default' as const,
+    onColorVisionModeChange: vi.fn(),
+    onClose: vi.fn(),
+  }
 
   beforeEach(() => {
     originalMatchMedia = window.matchMedia
@@ -39,37 +50,25 @@ describe('AdvancedSettingsModal', () => {
   }
 
   it('renders tabbed groups and switches panels', () => {
-    render(
-      <AdvancedSettingsModal
-        preventBrowserZoom={true}
-        onPreventBrowserZoomChange={vi.fn()}
-        onClose={vi.fn()}
-      />
-    )
+    render(<AdvancedSettingsModal {...defaultProps} />)
 
     const viewSettingsTab = screen.getByRole('tab', { name: 'View Settings' })
     const accessibilityTab = screen.getByRole('tab', { name: 'Accessibility' })
 
     expect(viewSettingsTab).toHaveAttribute('aria-selected', 'false')
     expect(accessibilityTab).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByText(/Keep zoom interactions in-app/i)).toBeInTheDocument()
+    expect(screen.getByText(/Reduce motion/i)).toBeInTheDocument()
 
     fireEvent.click(viewSettingsTab)
 
     expect(viewSettingsTab).toHaveAttribute('aria-selected', 'true')
     expect(accessibilityTab).toHaveAttribute('aria-selected', 'false')
     expect(screen.getByRole('heading', { name: 'View Settings' })).toBeInTheDocument()
+    expect(screen.getByText(/Keep zoom interactions in-app/i)).toBeInTheDocument()
   })
 
   it('opens to the requested initial tab', () => {
-    render(
-      <AdvancedSettingsModal
-        preventBrowserZoom={true}
-        onPreventBrowserZoomChange={vi.fn()}
-        onClose={vi.fn()}
-        initialTab="view"
-      />
-    )
+    render(<AdvancedSettingsModal {...defaultProps} initialTab="view" />)
 
     expect(screen.getByRole('tab', { name: 'View Settings' })).toHaveAttribute(
       'aria-selected',
@@ -81,28 +80,46 @@ describe('AdvancedSettingsModal', () => {
     const onPreventBrowserZoomChange = vi.fn()
     render(
       <AdvancedSettingsModal
-        preventBrowserZoom={true}
+        {...defaultProps}
         onPreventBrowserZoomChange={onPreventBrowserZoomChange}
-        onClose={vi.fn()}
+        initialTab="view"
       />
     )
 
-    const checkbox = screen.getByRole('checkbox')
+    const checkbox = screen.getByRole('checkbox', { name: /Keep zoom interactions in-app/i })
     fireEvent.click(checkbox)
 
     expect(onPreventBrowserZoomChange).toHaveBeenCalledWith(false)
   })
 
+  it('updates accessibility preferences through explicit controls', () => {
+    const onReduceMotionChange = vi.fn()
+    const onHighContrastChange = vi.fn()
+    const onColorVisionModeChange = vi.fn()
+    render(
+      <AdvancedSettingsModal
+        {...defaultProps}
+        onReduceMotionChange={onReduceMotionChange}
+        onHighContrastChange={onHighContrastChange}
+        onColorVisionModeChange={onColorVisionModeChange}
+      />
+    )
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Reduce motion/i }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /Increase contrast/i }))
+    fireEvent.change(screen.getByLabelText('Node color separation'), {
+      target: { value: 'red-green' },
+    })
+
+    expect(onReduceMotionChange).toHaveBeenCalledWith(true)
+    expect(onHighContrastChange).toHaveBeenCalledWith(true)
+    expect(onColorVisionModeChange).toHaveBeenCalledWith('red-green')
+  })
+
   it('uses a mobile-native tab select on small viewports', () => {
     setMatchMedia(true)
 
-    render(
-      <AdvancedSettingsModal
-        preventBrowserZoom={true}
-        onPreventBrowserZoomChange={vi.fn()}
-        onClose={vi.fn()}
-      />
-    )
+    render(<AdvancedSettingsModal {...defaultProps} />)
 
     const selector = screen.getByLabelText('Section')
     expect(selector).toBeInTheDocument()

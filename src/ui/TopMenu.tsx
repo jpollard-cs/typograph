@@ -49,7 +49,7 @@ type Props = {
 
   // Theme and appearance
   themePlugins?: IThemePlugin[]
-  tronMusicUnlocked?: boolean
+  tronThemesUnlocked?: boolean
   theme: TTheme
   onThemeChange: (theme: TTheme) => void
   background: TBackgroundPattern
@@ -200,7 +200,10 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
   const themeOptions: Array<{ id: TTheme; label: string }> = useMemo(() => {
     if (props.themePlugins && props.themePlugins.length > 0) {
       return [...props.themePlugins]
-        .filter((plugin) => plugin.id !== 'tron-music' || props.tronMusicUnlocked)
+        .filter(
+          (plugin) =>
+            (plugin.id !== 'tron' && plugin.id !== 'tron-music') || props.tronThemesUnlocked
+        )
         .sort(
           (a, b) =>
             (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER) ||
@@ -215,12 +218,14 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
       { id: 'neutral', label: 'Neutral' },
       { id: 'blueprint', label: 'Blueprint' },
       { id: 'pastel', label: 'Pastel' },
-      { id: 'tron', label: '✨ Tron Glow' },
-      ...(props.tronMusicUnlocked
-        ? ([{ id: 'tron-music', label: '☝🏻 that, but with music' }] as const)
+      ...(props.tronThemesUnlocked
+        ? ([
+            { id: 'tron', label: 'Tron Glow' },
+            { id: 'tron-music', label: 'Tron Glow with music' },
+          ] as const)
         : []),
     ]
-  }, [props.themePlugins, props.tronMusicUnlocked])
+  }, [props.themePlugins, props.tronThemesUnlocked])
 
   return (
     <div className={`top-menu ${isMobile && activeMenu ? 'menu-open' : ''}`} ref={menuRef}>
@@ -668,49 +673,55 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
         )}
       </div>
 
-      {/* Global Search Bar */}
-      <div className="global-search-container">
-        <i className="fa-solid fa-search search-icon" />
-        <input
-          className="global-search-input"
-          placeholder="Search..."
-          value={props.filterText || ''}
-          onChange={(e) => props.onFilterChange?.(e.target.value)}
-        />
-        {props.filterText && (
-          <button className="search-clear-btn" onClick={() => props.onFilterChange?.('')}>
-            ✕
-          </button>
-        )}
-      </div>
+      <div className="menu-utilities">
+        <div className="global-search-container">
+          <i className="fa-solid fa-search search-icon" aria-hidden="true" />
+          <input
+            className="global-search-input"
+            aria-label="Search nodes"
+            placeholder="Search..."
+            value={props.filterText || ''}
+            onChange={(e) => props.onFilterChange?.(e.target.value)}
+          />
+          {props.filterText && (
+            <button
+              className="search-clear-btn"
+              aria-label="Clear node search"
+              onClick={() => props.onFilterChange?.('')}
+            >
+              ✕
+            </button>
+          )}
+        </div>
 
-      <div className="toolbar-actions">
-        {props.statusIndicator}
-        {!props.readOnly && props.onOpenAdvancedSettings && (
-          <button
-            className="action-btn settings-btn toolbar-settings-btn"
-            onClick={() => props.onOpenAdvancedSettings?.('view')}
-            title="Open advanced view settings"
-            aria-label="Open advanced settings"
-          >
-            <i className="fa-solid fa-sliders" aria-hidden="true" />
-          </button>
-        )}
-        {!props.readOnly && props.selectionCount === 2 && (
-          <button className="action-btn primary" onClick={props.onConnect}>
-            Connect Nodes
-          </button>
-        )}
-        {!props.readOnly && props.selectionCount >= 2 && props.onGroup && (
-          <button className="action-btn secondary" onClick={props.onGroup}>
-            Group Nodes
-          </button>
-        )}
-        {!props.readOnly && props.selectionCount > 0 && !props.hideDeleteAction && (
-          <button className="action-btn" onClick={props.onDelete}>
-            Delete ({props.selectionCount})
-          </button>
-        )}
+        <div className="toolbar-actions">
+          {props.statusIndicator}
+          {!props.readOnly && props.selectionCount === 2 && (
+            <button className="action-btn primary" onClick={props.onConnect}>
+              Connect Nodes
+            </button>
+          )}
+          {!props.readOnly && props.selectionCount >= 2 && props.onGroup && (
+            <button className="action-btn secondary" onClick={props.onGroup}>
+              Group Nodes
+            </button>
+          )}
+          {!props.readOnly && props.selectionCount > 0 && !props.hideDeleteAction && (
+            <button className="action-btn" onClick={props.onDelete}>
+              Delete ({props.selectionCount})
+            </button>
+          )}
+          {!props.readOnly && props.onOpenAdvancedSettings && (
+            <button
+              className="action-btn settings-btn toolbar-settings-btn"
+              onClick={() => props.onOpenAdvancedSettings?.('view')}
+              title="Open advanced view settings"
+              aria-label="Open advanced settings"
+            >
+              <i className="fa-solid fa-sliders" aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
 
       {!props.readOnly && (
@@ -762,8 +773,8 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
         .top-menu {
           display: flex;
           align-items: center;
-          justify-content: space-between;
-            background: var(--panel, #fff);
+          justify-content: flex-start;
+          background: var(--panel, #fff);
           border-bottom: 1px solid var(--muted, #ddd);
           padding: 0 16px;
           height: 48px;
@@ -773,6 +784,15 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
           z-index: 3000; /* High z-index to stay above canvas and right panel */
           white-space: nowrap; /* Prevent wrapping */
         }
+
+        .menu-utilities {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+            margin-left: auto;
+            flex-shrink: 0;
+        }
         
         .global-search-container {
             display: flex;
@@ -781,7 +801,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
             border: 1px solid var(--border, #e5e7eb);
             border-radius: 8px;
             padding: 4px 8px;
-            margin: 0 16px;
+            margin: 0;
             width: 200px;
             transition: all 0.2s ease;
         }
@@ -879,27 +899,6 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
           overflow-y: auto;
         }
         
-        /* Dropdown Select Styling (matching LayoutSettings) */
-        .setting-select {
-          padding: 10px 14px;
-          border: 1px solid var(--border, #e5e7eb);
-          border-radius: 10px;
-          background: var(--panel, white);
-          color: var(--ink, #374151);
-          font-size: 14px;
-          font-weight: 500;
-          cursor: pointer;
-          box-shadow: 0 1px 2px rgba(0,0,0,0.04);
-          transition: all 0.15s ease;
-          -webkit-appearance: none;
-          appearance: none;
-          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-          background-repeat: no-repeat;
-          background-position: right 12px center;
-          padding-right: 36px;
-          width: 100%;
-          box-sizing: border-box;
-        }
         button.menu-action-btn .btn-icon-left {
             font-size: 14px;
             opacity: 0.9;
@@ -946,25 +945,6 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 color: var(--btn-ink) !important;
                 border: 1px solid var(--border) !important;
             }
-        }
-
-        /* Match LayoutSettings labels */
-        .setting-group {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-        .setting-label {
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--muted, #374151);
-            letter-spacing: -0.1px;
-        }
-        
-        .setting-select:focus {
-          outline: none;
-          border-color: #16a34a;
-          box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
         }
 
         /* Mobile overlay for dismissing menus */
@@ -1110,6 +1090,19 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
             .menu-btn,
             .toolbar-actions {
                 flex-shrink: 0;
+            }
+
+            .menu-utilities {
+                position: sticky;
+                right: 0;
+                z-index: 3001;
+                padding-left: 8px;
+                background: var(--panel, #fff);
+                box-shadow: -8px 0 10px -10px rgba(0, 0, 0, 0.45);
+            }
+
+            .global-search-input {
+                font-size: 16px;
             }
             
             .top-menu.menu-open {
@@ -1307,35 +1300,6 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 letter-spacing: 0.8px;
                 background: none;
                 border: none;
-            }
-            
-            .dropdown-select {
-                padding: 4px 20px 16px;
-                background: none;
-            }
-            
-            .dropdown-select select {
-                padding: 14px 16px;
-                font-size: 16px;
-                border-radius: 12px;
-                border: 1px solid var(--border, #e5e7eb);
-                background: var(--panel, white);
-                box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-                font-weight: 500;
-                color: var(--ink, #374151);
-                transition: all 0.15s ease;
-                -webkit-appearance: none;
-                appearance: none;
-                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-                background-repeat: no-repeat;
-                background-position: right 12px center;
-                padding-right: 40px;
-            }
-            
-            .dropdown-select select:focus {
-                outline: none;
-                border-color: #16a34a;
-                box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
             }
             
             .menu-group {
@@ -1577,53 +1541,14 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
           font-weight: 600;
           color: var(--muted, #6b7280);
           text-transform: uppercase;
-          letter-spacing: 0.5px;
+          letter-spacing: 0;
           margin-bottom: 6px;
-        }
-        
-        .layout-settings-container .setting-select {
-          padding: 10px 14px;
-          border-radius: 10px;
-          border: 1px solid var(--border, #e5e7eb);
-          background: var(--panel, #ffffff);
-          font-size: 14px;
-          font-weight: 500;
-          color: var(--ink, #374151);
-          box-shadow: 0 1px 2px rgba(0,0,0,0.04);
-          transition: all 0.15s ease;
-        }
-        
-        .layout-settings-container .setting-select:hover {
-          border-color: var(--muted, #d1d5db);
-        }
-        
-        .layout-settings-container .setting-select:focus {
-          outline: none;
-          border-color: var(--accent, #16a34a);
-          box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.1);
         }
         
         .layout-settings-container .setting-description {
           font-size: 12px;
           color: var(--muted, #9ca3af);
           margin-top: 4px;
-        }
-        .dropdown-select {
-          padding: 4px 8px;
-        }
-        .dropdown-select select {
-          width: 100%;
-          padding: 6px 8px;
-          border: 1px solid #ddd;
-          border-radius: 4px;
-          font-size: 13px;
-          background: white;
-          cursor: pointer;
-          color: #333;
-        }
-        .dropdown-select select:focus {
-          outline: none;
-          border-color: #0d47a1;
         }
         .view-dropdown {
           min-width: 280px;

@@ -16,7 +16,7 @@ test.describe('Documentation', () => {
 
     await expect(page).toHaveURL(/\/docs\/$/)
     await expect(
-      page.getByRole('heading', { name: 'Local diagrams, pinned runtime' })
+      page.getByRole('heading', { name: 'Local diagrams that travel with the work' })
     ).toBeVisible()
     await expect(page.getByText('Version 0.1 release candidate')).toBeVisible()
 
@@ -44,7 +44,7 @@ test.describe('Documentation', () => {
 
     await expect(page.getByText('On this page')).toBeVisible()
     await expect(
-      page.getByRole('heading', { name: 'Local diagrams, pinned runtime' })
+      page.getByRole('heading', { name: 'Local diagrams that travel with the work' })
     ).toBeVisible()
 
     const tour = page.getByRole('region', { name: 'Typograph editor tour' })

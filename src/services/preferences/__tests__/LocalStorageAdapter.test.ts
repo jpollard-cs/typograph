@@ -47,17 +47,9 @@ describe('LocalStorageAdapter', () => {
 
     it('returns parsed preferences when stored', async () => {
       const prefs: UserPreferences = {
+        ...DEFAULT_PREFERENCES,
         showMinimap: false,
-        hideUnlinked: false,
-        preventBrowserZoom: true,
         theme: 'dark',
-        documentPreviewEditorSide: 'left',
-        documentPanelDesktopMode: 'quarter',
-        documentPanelMobileMode: 'hidden',
-        documentPreviewFocusMode: false,
-        documentPanelSelectionDocId: null,
-        documentPanelSelectedNodeId: null,
-        documentPanelSelectedEdgeId: null,
         layoutDefaults: { layered: { direction: 'DOWN' } },
       }
       mockStorage['diagram-manager.preferences'] = JSON.stringify(prefs)
@@ -134,18 +126,9 @@ describe('LocalStorageAdapter', () => {
   describe('save', () => {
     it('persists preferences to localStorage', async () => {
       const prefs: UserPreferences = {
+        ...DEFAULT_PREFERENCES,
         showMinimap: false,
-        hideUnlinked: false,
-        preventBrowserZoom: true,
         theme: 'light',
-        documentPreviewEditorSide: 'left',
-        documentPanelDesktopMode: 'quarter',
-        documentPanelMobileMode: 'hidden',
-        documentPreviewFocusMode: false,
-        documentPanelSelectionDocId: null,
-        documentPanelSelectedNodeId: null,
-        documentPanelSelectedEdgeId: null,
-        layoutDefaults: {},
       }
 
       await adapter.save(prefs)

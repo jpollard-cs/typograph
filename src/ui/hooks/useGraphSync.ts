@@ -16,9 +16,13 @@ import { isLargeGraph } from '../utils/graphPerformance'
 import { computeLineageVisibility, LineageResult } from '../utils/lineageUtils'
 import { reconcileById } from '../utils/reconcileById'
 
+import type { TTheme } from '../../core/graphSchema'
+import type { ColorVisionMode } from '../../services/preferences'
+
 interface UseGraphSyncProps {
   doc: GraphDocument | undefined
-
+  colorVisionMode: ColorVisionMode
+  renderTheme: TTheme
   version: number
   setRFNodes: React.Dispatch<React.SetStateAction<AppNode[]>>
   setRFEdges: React.Dispatch<React.SetStateAction<AppEdge[]>>
@@ -51,6 +55,8 @@ interface UseGraphSyncProps {
 
 export function useGraphSync({
   doc,
+  colorVisionMode,
+  renderTheme,
   version,
   setRFNodes,
   setRFEdges,
@@ -84,13 +90,13 @@ export function useGraphSync({
   // Extract appearance config to stable values
   const appearanceConfig = useMemo(
     () =>
-      resolveMermaidAppearanceConfig(doc?.theme || 'light', {
+      resolveMermaidAppearanceConfig(renderTheme, {
         mermaidTheme: doc?.configuration?.appearance?.mermaidTheme,
         mermaidThemeVariables: doc?.configuration?.appearance?.mermaidThemeVariables,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- version signals in-place appearance mutations
     [
-      doc?.theme,
+      renderTheme,
       doc?.configuration?.appearance?.mermaidTheme,
       doc?.configuration?.appearance?.mermaidThemeVariables,
       version,
@@ -140,11 +146,12 @@ export function useGraphSync({
   const nodeVisuals = useMemo(
     () =>
       createNodeVisualResolver({
+        colorVisionMode,
         nodeTypes: doc?.configuration?.nodeTypes,
-        theme: doc?.theme ?? 'light',
+        theme: renderTheme,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- version signals in-place type-system mutations
-    [doc?.configuration?.nodeTypes, doc?.theme, version]
+    [colorVisionMode, doc?.configuration?.nodeTypes, renderTheme, version]
   )
   const compactHandleMasks = useMemo(() => buildCompactHandleMasks(domainEdges), [domainEdges])
 

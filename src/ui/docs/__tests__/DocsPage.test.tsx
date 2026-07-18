@@ -11,7 +11,7 @@ describe('DocsPage', () => {
     render(<DocsPage />)
 
     expect(
-      screen.getByRole('heading', { name: 'Local diagrams, pinned runtime' })
+      screen.getByRole('heading', { name: 'Local diagrams that travel with the work' })
     ).toBeInTheDocument()
     expect(
       screen.getByText('evolve beside the system and documentation they explain', { exact: false })
