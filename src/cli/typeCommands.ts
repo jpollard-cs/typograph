@@ -4,11 +4,35 @@ import { Command } from 'commander'
 
 import { PROCESS_IO, errorMessage, type CliIO } from './io'
 import { resolveProjectTypeSystem } from './projectTypeSystem'
-import { loadProfileFile, loadTypePackFile } from './typeSystemFiles'
+import { registerTypeLifecycleCommands } from './typeLifecycleCommands'
+import {
+  getUserTypeSystemPaths,
+  loadProfileFile,
+  loadTypePackFile,
+  type UserTypeSystemPaths,
+} from './typeSystemFiles'
+import {
+  createTypeSystemLifecycleUseCases,
+  type TypeSystemLifecycleUseCases,
+} from './typeSystemLifecycle'
 
 export type TypeCommandIO = CliIO
 
-export function registerTypeSystemCommands(program: Command, io: TypeCommandIO = PROCESS_IO): void {
+export interface TypeSystemCommandOptions {
+  cwd?: () => string
+  io?: TypeCommandIO
+  lifecycle?: TypeSystemLifecycleUseCases
+  userPaths?: UserTypeSystemPaths
+}
+
+export function registerTypeSystemCommands(
+  program: Command,
+  options: TypeSystemCommandOptions = {}
+): void {
+  const cwd = options.cwd ?? (() => process.cwd())
+  const io = options.io ?? PROCESS_IO
+  const lifecycle = options.lifecycle ?? createTypeSystemLifecycleUseCases()
+  const userPaths = options.userPaths ?? getUserTypeSystemPaths()
   const types = program.command('types').description('Validate and resolve declarative type packs')
 
   types
@@ -17,7 +41,7 @@ export function registerTypeSystemCommands(program: Command, io: TypeCommandIO =
     .option('--json', 'Print machine-readable output')
     .action(async (filename: string, options: { json?: boolean }) => {
       try {
-        const filePath = path.resolve(process.cwd(), filename)
+        const filePath = path.resolve(cwd(), filename)
         const loaded = await loadTypePackFile(filePath)
         const result = {
           id: loaded.artifact.id,
@@ -50,13 +74,11 @@ export function registerTypeSystemCommands(program: Command, io: TypeCommandIO =
         options: { frozen?: boolean; json?: boolean; user?: boolean }
       ) => {
         try {
-          const result = await resolveProjectTypeSystem(
-            path.resolve(process.cwd(), directory ?? '.'),
-            {
-              frozen: options.frozen,
-              includeUserArtifacts: options.user,
-            }
-          )
+          const result = await resolveProjectTypeSystem(path.resolve(cwd(), directory ?? '.'), {
+            frozen: options.frozen,
+            includeUserArtifacts: options.user,
+            userPaths,
+          })
           const output = {
             diagnostics: result.resolution.diagnostics,
             ok: result.resolution.ok,
@@ -99,7 +121,7 @@ export function registerTypeSystemCommands(program: Command, io: TypeCommandIO =
     .option('--json', 'Print machine-readable output')
     .action(async (filename: string, options: { json?: boolean }) => {
       try {
-        const filePath = path.resolve(process.cwd(), filename)
+        const filePath = path.resolve(cwd(), filename)
         const loaded = await loadProfileFile(filePath)
         const result = {
           id: loaded.artifact.id,
@@ -119,4 +141,6 @@ export function registerTypeSystemCommands(program: Command, io: TypeCommandIO =
         io.setExitCode(1)
       }
     })
+
+  registerTypeLifecycleCommands({ cwd, io, lifecycle, profiles, types, userPaths })
 }

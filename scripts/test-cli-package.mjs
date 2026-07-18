@@ -37,6 +37,7 @@ function run(command, args, options = {}) {
       ...process.env,
       NO_COLOR: '1',
       npm_config_cache: join(temporaryRoot, 'npm-cache'),
+      ...options.env,
     },
     stdio: options.stdio ?? 'pipe',
   })
@@ -545,7 +546,8 @@ try {
   }
   const packContent = `${JSON.stringify(pack, null, 2)}\n`
   const packIntegrity = sha256Integrity(packContent)
-  writeFileSync(join(consumerDirectory, packSource), packContent)
+  const packFile = join(consumerDirectory, packSource)
+  writeFileSync(packFile, packContent)
   writeFileSync(
     join(consumerDirectory, 'typograph.config.json'),
     `${JSON.stringify(
@@ -558,24 +560,84 @@ try {
       2
     )}\n`
   )
-  writeFileSync(
-    join(consumerDirectory, 'typograph.lock.json'),
-    `${JSON.stringify(
-      {
-        kind: 'typograph.lock',
-        schemaVersion: '1.0.0',
-        typePacks: [
-          {
-            id: '@acme/platform',
-            version: '1.2.3',
-            integrity: packIntegrity,
-            source: packSource,
-          },
-        ],
-      },
-      null,
-      2
-    )}\n`
+
+  const isolatedUserEnvironment = {
+    APPDATA: join(temporaryRoot, 'user-data/roaming'),
+    HOME: join(temporaryRoot, 'user-home'),
+    LOCALAPPDATA: join(temporaryRoot, 'user-data/local'),
+    USERPROFILE: join(temporaryRoot, 'user-home'),
+    XDG_CONFIG_HOME: join(temporaryRoot, 'user-config'),
+    XDG_DATA_HOME: join(temporaryRoot, 'user-data'),
+  }
+  const installedPack = JSON.parse(
+    run(process.execPath, [cli, 'types', 'install', packFile, '--json'], {
+      env: isolatedUserEnvironment,
+    })
+  )
+  assert(installedPack.ok && installedPack.kind === 'type-pack', 'Packed CLI pack install failed')
+  assert(
+    readFileSync(installedPack.filePath, 'utf8') === packContent,
+    'Packed CLI pack install changed the validated bytes'
+  )
+
+  const profileDirectory = join(consumerDirectory, 'profiles')
+  mkdirSync(profileDirectory)
+  const profileFile = join(profileDirectory, 'architecture.typograph-profile.json')
+  const profileContent = `${JSON.stringify(
+    {
+      kind: 'typograph.profile',
+      schemaVersion: '1.0.0',
+      id: '@acme/architecture',
+      version: '1.0.0',
+      typePacks: ['@acme/platform'],
+      suggestedPlugins: ['@acme/validator'],
+    },
+    null,
+    2
+  )}\n`
+  writeFileSync(profileFile, profileContent)
+  const installedProfile = JSON.parse(
+    run(process.execPath, [cli, 'profiles', 'install', profileFile, '--json'], {
+      env: isolatedUserEnvironment,
+    })
+  )
+  assert(
+    installedProfile.ok && installedProfile.kind === 'profile',
+    'Packed CLI profile install failed'
+  )
+  assert(
+    readFileSync(installedProfile.filePath, 'utf8') === profileContent,
+    'Packed CLI profile install changed the validated bytes'
+  )
+
+  const createdLock = JSON.parse(
+    run(
+      process.execPath,
+      [cli, 'types', 'lock', 'create', consumerDirectory, '--no-user', '--json'],
+      { env: isolatedUserEnvironment }
+    )
+  )
+  assert(
+    createdLock.ok && createdLock.action === 'created' && createdLock.typePackCount === 1,
+    'Packed CLI did not create the project type-system lock'
+  )
+  const lockfile = JSON.parse(readFileSync(join(consumerDirectory, 'typograph.lock.json'), 'utf8'))
+  assert(
+    lockfile.typePacks?.length === 1 &&
+      lockfile.typePacks[0].version === '1.2.3' &&
+      lockfile.typePacks[0].integrity === packIntegrity,
+    'Packed CLI lockfile does not pin the exact project pack'
+  )
+  const refreshedLock = JSON.parse(
+    run(
+      process.execPath,
+      [cli, 'types', 'lock', 'refresh', consumerDirectory, '--no-user', '--json'],
+      { env: isolatedUserEnvironment }
+    )
+  )
+  assert(
+    refreshedLock.ok && refreshedLock.action === 'refreshed' && !refreshedLock.changed,
+    'Packed CLI changed an already-current project lock'
   )
 
   run(process.execPath, [cli, 'bundle', diagram, '--frozen-lockfile'])

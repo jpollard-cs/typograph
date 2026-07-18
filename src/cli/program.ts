@@ -38,6 +38,6 @@ export function createCliProgram(options: CreateCliProgramOptions = {}): Command
     runtimeDirectory: options.runtimeDirectory,
     runtimeVersion,
   })
-  registerTypeSystemCommands(program, io)
+  registerTypeSystemCommands(program, { cwd: options.cwd, io })
   return program
 }
