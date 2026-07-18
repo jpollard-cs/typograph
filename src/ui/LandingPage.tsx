@@ -99,8 +99,8 @@ export function LandingPage({ onLaunch, tronMusicUnlocked }: Props) {
           </div>
           <h3>Source Control Native</h3>
           <p>
-            Canonical JSON and deterministic formatting keep diagram changes inspectable in normal
-            commits and pull requests.
+            Your diagrams evolve beside the source and documentation they explain. Canonical JSON
+            keeps every change inspectable in normal commits and pull requests.
           </p>
         </div>
         <div className="feature-card">
