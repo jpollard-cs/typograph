@@ -20,6 +20,11 @@ describe('DocsPage', () => {
     ).toBeInTheDocument()
     expect(screen.getAllByText('typograph eject', { exact: false })).toHaveLength(2)
     expect(screen.getAllByText('typograph render mermaid', { exact: false })).toHaveLength(2)
+    expect(screen.getAllByText('typograph merge', { exact: false })).toHaveLength(2)
+    expect(screen.getByRole('heading', { name: 'Review and merge' })).toBeInTheDocument()
+    expect(
+      screen.getByText('A conflicted merge never writes a document', { exact: false })
+    ).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Image rendering' })).toBeInTheDocument()
     expect(
       screen.getByText('same Mermaid and ELK layout support', { exact: false })

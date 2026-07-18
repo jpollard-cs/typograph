@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import * as path from 'node:path'
 
@@ -35,6 +35,7 @@ describe('document file safety', () => {
       DocumentFileError
     )
     await expect(readFile(filePath, 'utf8')).resolves.toBe('{}\n')
+    await expect(readdir(directory)).resolves.toEqual(['new.typograph.json'])
   })
 
   it('atomically replaces regular files but not symbolic links', async () => {

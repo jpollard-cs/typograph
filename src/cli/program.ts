@@ -1,6 +1,7 @@
 import { Command } from 'commander'
 
 import { registerDocumentCommands } from './documentCommands'
+import { registerDocumentComparisonCommands } from './documentComparisonCommands'
 import { PROCESS_IO, type CliIO } from './io'
 import { registerPortableCommands } from './portableCommands'
 import { registerRenderCommands } from './renderCommands'
@@ -31,6 +32,7 @@ export function createCliProgram(options: CreateCliProgramOptions = {}): Command
     .version(runtimeVersion)
 
   registerDocumentCommands(program, { cwd: options.cwd, io, runtimeVersion })
+  registerDocumentComparisonCommands(program, { cwd: options.cwd, io, runtimeVersion })
   registerPortableCommands(program, io, {
     cwd: options.cwd,
     ejectDirectory: options.ejectDirectory,

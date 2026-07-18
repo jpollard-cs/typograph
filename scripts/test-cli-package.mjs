@@ -627,6 +627,54 @@ try {
   run(process.execPath, [cli, 'validate', diagram])
   run(process.execPath, [cli, 'format', diagram, '--check'])
 
+  const mergeBase = JSON.parse(readFileSync(diagram, 'utf8'))
+  const mergeOurs = structuredClone(mergeBase)
+  const mergeTheirs = structuredClone(mergeBase)
+  mergeOurs.title = 'Packed CLI merge: ours'
+  mergeTheirs.theme = 'pastel'
+  const mergeOursFile = join(consumerDirectory, 'merge-ours.typograph.json')
+  const mergeTheirsFile = join(consumerDirectory, 'merge-theirs.typograph.json')
+  const mergeOutput = join(consumerDirectory, 'merge-output.typograph.json')
+  writeFileSync(mergeOursFile, `${JSON.stringify(mergeOurs, null, 2)}\n`)
+  writeFileSync(mergeTheirsFile, `${JSON.stringify(mergeTheirs, null, 2)}\n`)
+
+  const diffFailure = runFailure(process.execPath, [
+    cli,
+    'diff',
+    diagram,
+    mergeOursFile,
+    '--check',
+    '--json',
+  ])
+  const diffResult = JSON.parse(diffFailure.stdout)
+  assert(
+    diffResult.status === 'different' &&
+      diffResult.changes.some((change) => change.path === '/title'),
+    'Packed CLI semantic diff did not report the title change'
+  )
+
+  const mergeResult = JSON.parse(
+    run(process.execPath, [
+      cli,
+      'merge',
+      '--base',
+      diagram,
+      '--ours',
+      mergeOursFile,
+      '--theirs',
+      mergeTheirsFile,
+      '--output',
+      mergeOutput,
+      '--json',
+    ])
+  )
+  const mergedDocument = JSON.parse(readFileSync(mergeOutput, 'utf8'))
+  assert(mergeResult.status === 'merged', 'Packed CLI semantic merge was not automatic')
+  assert(
+    mergedDocument.title === mergeOurs.title && mergedDocument.theme === mergeTheirs.theme,
+    'Packed CLI semantic merge did not preserve independent changes'
+  )
+
   await testViewer(cli, diagram)
   await testEditor(cli, diagram)
   run(process.execPath, [cli, 'validate', diagram])

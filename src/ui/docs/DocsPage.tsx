@@ -220,6 +220,13 @@ const commandGroups = [
   },
   {
     commands: [
+      ['diff', 'Compare portable documents by stable graph identity.'],
+      ['merge', 'Perform a validated three-way merge from a common ancestor.'],
+    ],
+    title: 'Review and merge',
+  },
+  {
+    commands: [
       ['open', 'Run the local browser editor packaged with this CLI.'],
       ['view', 'Run the packaged read-only browser viewer.'],
     ],
@@ -370,7 +377,7 @@ npx typograph open architecture.typograph.json`}</code>
             </p>
             <ul>
               <li>Review deterministic JSON changes in normal pull requests.</li>
-              <li>Open the same data in the website or a project-pinned CLI.</li>
+              <li>Open the same data in the website or the local CLI.</li>
               <li>Validate it with the published JSON Schema included in the CLI package.</li>
               <li>Retain ownership and licensing control over your document data.</li>
             </ul>
@@ -391,6 +398,27 @@ npx typograph format architecture.typograph.json --check`}</code>
             ))}
             <p>
               Run <code>npx typograph &lt;command&gt; --help</code> for command-specific options.
+            </p>
+            <h3>Semantic review and merge</h3>
+            <p>
+              Compare graph entities by stable ID and combine independent changes from two branches.
+              A conflicted merge never writes a document; it can write a data-only review report
+              with actionable paths and the exact input digests instead.
+            </p>
+            <pre>
+              <code>{`npx typograph diff before.typograph.json after.typograph.json --check
+npx typograph merge \\
+  --base ancestor.typograph.json \\
+  --ours current.typograph.json \\
+  --theirs incoming.typograph.json \\
+  --output merged.typograph.json \\
+  --report merged.typograph.merge.json`}</code>
+            </pre>
+            <p>
+              Merge exits <code>0</code> after an automatic merge, <code>1</code> when review is
+              required, and <code>2</code> for invalid input or an operational failure. Use{' '}
+              <code>--check</code> to classify without writing a document and <code>--json</code>{' '}
+              for typed automation output.
             </p>
             <h3>Mermaid to PNG</h3>
             <p>
@@ -463,8 +491,9 @@ npx typograph types resolve . --frozen-lockfile`}</code>
             <h2>Compatibility</h2>
             <p>
               Documents declare a schema version and minimum runtime version. The CLI rejects a
-              document that requires a newer runtime instead of guessing how to interpret it. Keep
-              the exact CLI dependency in source control and update it deliberately.
+              document that requires a newer runtime instead of guessing how to interpret it. Teams
+              that need reproducible project tooling can record an exact CLI dependency in source
+              control.
             </p>
             <pre>
               <code>{`npx typograph validate architecture.typograph.json --json

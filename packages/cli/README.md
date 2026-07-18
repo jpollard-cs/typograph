@@ -1,6 +1,6 @@
 # @typograph/cli
 
-Version-pinned, local-first tools for portable Typograph diagrams.
+Local-first tools for portable Typograph diagrams.
 
 ```bash
 npm install --save-dev --save-exact @typograph/cli@0.1.0
@@ -27,6 +27,29 @@ typograph migrate <file> [--to 2.0.0] [--write] [--discard-history]
 typograph open <file> [--readonly] [--no-open] [--port <port>]
 typograph view <file> [--no-open] [--port <port>]
 ```
+
+## Review and merge
+
+```text
+typograph diff <before> <after> [--check] [--json]
+typograph merge --base <file> --ours <file> --theirs <file>
+  (--output <file> | --check) [--report <file>] [--json]
+```
+
+`diff` compares nodes, edges, node types, dependency locks, templates, and
+extension data by semantic identity instead of array index. Ordinary differences
+exit successfully; `--check` uses the conventional diff exit codes: `0` for
+identical, `1` for different, and `2` for invalid input or an operational failure.
+
+`merge` performs a three-way merge from an explicit common ancestor. Independent
+changes are written to a new canonical document; the command never replaces an
+existing output. When review is required, exit code `1` is returned and no
+document is written. `--report` then creates a data-only conflict report with the
+candidate, typed conflicts, notices, absolute input paths, and SHA-256 digests of
+the exact input bytes. Invalid input and operational failures exit `2`.
+
+`--check` classifies a merge without writing a document. A report is created only
+when conflicts exist. Merge and diff do not load or execute plugin hooks.
 
 ## Portable artifacts
 

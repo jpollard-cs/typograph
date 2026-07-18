@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { open, lstat, rename, unlink } from 'node:fs/promises'
+import { link, lstat, open, rename, unlink } from 'node:fs/promises'
 import * as path from 'node:path'
 import { TextDecoder } from 'node:util'
 
@@ -153,11 +153,18 @@ export async function readDocumentJson(filePath: string): Promise<LoadedDocument
 
 export async function writeNewDocumentFile(filePath: string, content: string): Promise<void> {
   const resolvedPath = path.resolve(filePath)
+  const temporaryPath = path.join(
+    path.dirname(resolvedPath),
+    `.${path.basename(resolvedPath)}.${process.pid}.${randomBytes(8).toString('hex')}.tmp`
+  )
   let handle
   try {
-    handle = await open(resolvedPath, 'wx', 0o644)
+    handle = await open(temporaryPath, 'wx', 0o644)
     await handle.writeFile(content, 'utf8')
     await handle.sync()
+    await handle.close()
+    handle = undefined
+    await link(temporaryPath, resolvedPath)
   } catch (error) {
     if (isNodeError(error) && error.code === 'EEXIST') {
       throw new DocumentFileError(
@@ -169,6 +176,7 @@ export async function writeNewDocumentFile(filePath: string, content: string): P
     throw error
   } finally {
     await handle?.close()
+    await unlink(temporaryPath).catch(() => undefined)
   }
 }
 
