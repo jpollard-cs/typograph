@@ -3,6 +3,7 @@ import { beforeEach, vi } from 'vitest'
 
 import { getContrastRatio } from '../../../core/themeUtils'
 import { GraphDocument } from '../../../modules/diagram/domain/models/GraphDocument'
+import { COMPACT_HANDLE_BITS } from '../../utils/compactHandles'
 import { useGraphSync } from '../useGraphSync'
 
 import type { AppNode } from '../../../types/reactflow'
@@ -115,6 +116,73 @@ describe('useGraphSync', () => {
 
     expect(props.setRFNodes).toHaveBeenCalled()
     expect(props.setRFEdges).toHaveBeenCalled()
+  })
+
+  it('snapshots domain collections once per document version', () => {
+    const baseDoc = createMockDoc() as unknown as Record<string, unknown>
+    const nodes = baseDoc.nodes
+    const edges = baseDoc.edges
+    let nodeReads = 0
+    let edgeReads = 0
+    const doc = { ...baseDoc }
+
+    Object.defineProperties(doc, {
+      nodes: {
+        configurable: true,
+        get: () => {
+          nodeReads += 1
+          return nodes
+        },
+      },
+      edges: {
+        configurable: true,
+        get: () => {
+          edgeReads += 1
+          return edges
+        },
+      },
+    })
+
+    const props = { ...createDefaultProps(), doc: doc as unknown as GraphDocument }
+    const { rerender } = renderHook(({ version }) => useGraphSync({ ...props, version }), {
+      initialProps: { version: 1 },
+    })
+
+    expect(nodeReads).toBe(1)
+    expect(edgeReads).toBe(1)
+
+    rerender({ version: 1 })
+    expect(nodeReads).toBe(1)
+    expect(edgeReads).toBe(1)
+
+    rerender({ version: 2 })
+    expect(nodeReads).toBe(2)
+    expect(edgeReads).toBe(2)
+  })
+
+  it('reuses unchanged node and edge objects during a partial sync', () => {
+    const props = createDefaultProps()
+    renderHook(() => useGraphSync(props))
+
+    const setNodesUpdater = props.setRFNodes.mock.calls[0]?.[0]
+    const setEdgesUpdater = props.setRFEdges.mock.calls[0]?.[0]
+    const freshNodes = setNodesUpdater([]) as AppNode[]
+    const freshEdges = setEdgesUpdater([])
+    const staleNodes = [
+      {
+        ...freshNodes[0],
+        data: { ...freshNodes[0].data, label: 'Stale label' },
+      },
+      freshNodes[1],
+    ]
+
+    const nextNodes = setNodesUpdater(staleNodes) as AppNode[]
+    const nextEdges = setEdgesUpdater(freshEdges)
+
+    expect(nextNodes).not.toBe(staleNodes)
+    expect(nextNodes[0]).not.toBe(staleNodes[0])
+    expect(nextNodes[1]).toBe(staleNodes[1])
+    expect(nextEdges).toBe(freshEdges)
   })
 
   it('keeps parentId after in-place doc mutation when version changes', () => {
@@ -260,6 +328,31 @@ describe('useGraphSync', () => {
     const mappedNodes = setNodesUpdater([])
     expect(mappedNodes).toHaveLength(1)
     expect(mappedNodes[0].data.descriptionPanelHeight).toBe(920)
+  })
+
+  it('maps the graph size and referenced directional handles into node data', () => {
+    const props = createDefaultProps()
+    props.doc = createMockDoc({
+      edges: [
+        {
+          id: { toString: () => 'edge-directional' },
+          source: 'node-1',
+          target: 'node-2',
+          sourceHandle: 'source-right',
+          targetHandle: 'target-left',
+          label: '',
+          data: {},
+        },
+      ],
+    })
+
+    renderHook(() => useGraphSync(props))
+
+    const setNodesUpdater = props.setRFNodes.mock.calls[0]?.[0]
+    const mappedNodes = setNodesUpdater([]) as AppNode[]
+    expect(mappedNodes[0].data.nodeCount).toBe(2)
+    expect(mappedNodes[0].data.compactHandleMask).toBe(COMPACT_HANDLE_BITS.sourceRight)
+    expect(mappedNodes[1].data.compactHandleMask).toBe(COMPACT_HANDLE_BITS.targetLeft)
   })
 
   it('does not skip node updates when descriptionPanelHeight changes', () => {

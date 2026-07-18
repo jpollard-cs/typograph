@@ -1,13 +1,20 @@
 import { MarkerType } from '@xyflow/react'
 import { useCallback, useEffect, useMemo } from 'react'
 
-import { resolveNodeTypeStyle } from '../../core/nodeTypeStyles'
-import { resolveMermaidAppearanceConfig, resolveNodeRenderColors } from '../../core/themeUtils'
+import { resolveMermaidAppearanceConfig } from '../../core/themeUtils'
 import { Edge as DomainEdge } from '../../modules/diagram/domain/models/Edge'
 import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
 import { Node as DomainNode } from '../../modules/diagram/domain/models/Node'
 import { AppEdge, AppNode } from '../../types/reactflow'
+import { createNodeVisualResolver } from '../projection/nodeVisualResolver'
+import {
+  areProjectedEdgesEqual,
+  areProjectedNodesEqual,
+} from '../projection/reactFlowElementEquality'
+import { buildCompactHandleMasks } from '../utils/compactHandles'
+import { isLargeGraph } from '../utils/graphPerformance'
 import { computeLineageVisibility, LineageResult } from '../utils/lineageUtils'
+import { reconcileById } from '../utils/reconcileById'
 
 interface UseGraphSyncProps {
   doc: GraphDocument | undefined
@@ -68,6 +75,12 @@ export function useGraphSync({
   hideUnlinked,
   readOnly = false,
 }: UseGraphSyncProps) {
+  // The aggregate mutates in place; version is the repository's explicit change signal.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const domainNodes = useMemo(() => doc?.nodes ?? [], [doc, version])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const domainEdges = useMemo(() => doc?.edges ?? [], [doc, version])
+
   // Extract appearance config to stable values
   const appearanceConfig = useMemo(
     () =>
@@ -75,6 +88,7 @@ export function useGraphSync({
         mermaidTheme: doc?.configuration?.appearance?.mermaidTheme,
         mermaidThemeVariables: doc?.configuration?.appearance?.mermaidThemeVariables,
       }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- version signals in-place appearance mutations
     [
       doc?.theme,
       doc?.configuration?.appearance?.mermaidTheme,
@@ -88,34 +102,29 @@ export function useGraphSync({
   const lineageVisibility: LineageResult | null = useMemo(() => {
     if (!lineageMode || !doc) return null
     // Convert domain nodes/edges to the format expected by lineageUtils
-    const nodes = doc.nodes.map((n) => ({ id: n.id.toString(), parentId: n.parentId }))
-    const edges = doc.edges.map((e) => ({
+    const nodes = domainNodes.map((n) => ({ id: n.id.toString(), parentId: n.parentId }))
+    const edges = domainEdges.map((e) => ({
       id: e.id.toString(),
       source: e.source,
       target: e.target,
       arrowDirection: e.style?.arrowDirection,
     }))
     return computeLineageVisibility(lineageMode.nodeId, lineageMode.direction, nodes, edges)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- version triggers recompute on edge changes
-  }, [lineageMode, doc, version])
+  }, [lineageMode, doc, domainEdges, domainNodes])
 
   // Memoize node lookups to avoid O(N²) operations inside toRFNode
   // These Maps/Sets enable O(1) lookups instead of O(N) .find()/.some()
   const nodeMap = useMemo(() => {
-    if (!doc) return new Map<string, DomainNode>()
-    return new Map(doc.nodes.map((n) => [n.id.toString(), n]))
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- doc mutates in place; version is required as the change signal
-  }, [doc, version])
+    return new Map(domainNodes.map((n) => [n.id.toString(), n]))
+  }, [domainNodes])
 
   const nodeChildrenSet = useMemo(() => {
-    if (!doc) return new Set<string>()
     const setWithChildren = new Set<string>()
-    doc.nodes.forEach((n) => {
+    domainNodes.forEach((n) => {
       if (n.parentId) setWithChildren.add(n.parentId)
     })
     return setWithChildren
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- doc mutates in place; version is required as the change signal
-  }, [doc, version])
+  }, [domainNodes])
 
   const nodeTypeById = useMemo(() => {
     if (!doc?.configuration?.nodeTypes) return new Map<string, { remoteIcon?: string }>()
@@ -128,8 +137,18 @@ export function useGraphSync({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- doc mutates in place; version is required as the change signal
   }, [doc?.configuration?.nodeTypes, version])
 
+  const nodeVisuals = useMemo(
+    () =>
+      createNodeVisualResolver({
+        nodeTypes: doc?.configuration?.nodeTypes,
+        theme: doc?.theme ?? 'light',
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- version signals in-place type-system mutations
+    [doc?.configuration?.nodeTypes, doc?.theme, version]
+  )
+  const compactHandleMasks = useMemo(() => buildCompactHandleMasks(domainEdges), [domainEdges])
+
   const nestingDepthCache = useMemo(() => {
-    if (!doc) return new Map<string, number>()
     const cache = new Map<string, number>()
 
     const computeDepth = (nodeId: string): number => {
@@ -145,26 +164,53 @@ export function useGraphSync({
     }
 
     // Pre-compute all depths
-    doc.nodes.forEach((n) => computeDepth(n.id.toString()))
+    domainNodes.forEach((n) => computeDepth(n.id.toString()))
     return cache
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- doc mutates in place; version is required as the change signal
-  }, [doc, nodeMap, version])
+  }, [domainNodes, nodeMap])
 
   // Compute set of node IDs that have at least one edge (for hideUnlinked feature)
   const linkedNodeIds = useMemo(() => {
-    if (!doc) return new Set<string>()
+    if (!hideUnlinked) return new Set<string>()
     const linked = new Set<string>()
-    doc.edges.forEach((e) => {
+    domainEdges.forEach((e) => {
       linked.add(e.source)
       linked.add(e.target)
     })
     // Also include nodes with children (groups) - they should never be hidden
-    doc.nodes.forEach((n) => {
+    domainNodes.forEach((n) => {
       if (n.parentId) linked.add(n.parentId)
     })
     return linked
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- doc mutates in place; version is required as the change signal
-  }, [doc, version])
+  }, [domainEdges, domainNodes, hideUnlinked])
+
+  const orderedDomainNodes = useMemo(() => {
+    if (!domainNodes.some((node) => node.parentId)) return domainNodes
+
+    const visited = new Set<string>()
+    const ordered: DomainNode[] = []
+
+    const visit = (node: DomainNode) => {
+      const nodeId = node.id.toString()
+      if (visited.has(nodeId)) return
+
+      if (node.parentId) {
+        const parent = nodeMap.get(node.parentId)
+        if (parent) {
+          visit(parent)
+        } else {
+          console.warn(
+            `[App] Orphaned node ${nodeId} has parentId=${node.parentId} but parent not found.`
+          )
+        }
+      }
+
+      visited.add(nodeId)
+      ordered.push(node)
+    }
+
+    domainNodes.forEach(visit)
+    return ordered
+  }, [domainNodes, nodeMap])
 
   const toRFNode = useCallback(
     (n: DomainNode): AppNode => {
@@ -179,11 +225,7 @@ export function useGraphSync({
         typeof dataDTO?.descriptionPanelHeight === 'number'
           ? dataDTO.descriptionPanelHeight
           : undefined
-      const resolvedTypeStyle = resolveNodeTypeStyle(
-        doc?.configuration?.nodeTypes,
-        semanticKind,
-        doc?.theme ?? 'light'
-      )
+      const resolvedTypeStyle = nodeVisuals.styleFor(semanticKind)
       const typeDef = nodeTypeById.get(semanticKind)
       const isRemoteReference = typeof dataDTO?.graphId === 'string' && dataDTO.graphId.length > 0
       const remoteIndicatorIcon =
@@ -205,8 +247,7 @@ export function useGraphSync({
       const rawBgColor = n.data.bgColor ?? inheritedTypeStyle?.bgColor
       const rawTextColor = n.data.textColor ?? inheritedTypeStyle?.textColor
       const rawBorderColor = (dataDTO?.borderColor as string) ?? inheritedTypeStyle?.borderColor
-      const renderColors = resolveNodeRenderColors({
-        theme: doc?.theme ?? 'light',
+      const renderColors = nodeVisuals.colorsFor({
         kind: semanticKind,
         isRemote: isRemoteReference,
         bgColor: rawBgColor,
@@ -309,8 +350,8 @@ export function useGraphSync({
           isDragTarget: dragTargetGroupId === n.id.toString(),
           isDragLeaving: dragLeavingGroupId === n.id.toString(),
           nestingDepth,
-          // Performance: Pass node count so BoxNode can disable expansion for large graphs
-          nodeCount: doc?.nodes.length ?? 0,
+          nodeCount: domainNodes.length,
+          compactHandleMask: compactHandleMasks.get(n.id.toString()) ?? 0,
           // Lineage badge - show on the target node
           lineageBadge:
             lineageMode && lineageMode.nodeId === n.id.toString()
@@ -326,8 +367,11 @@ export function useGraphSync({
     },
     [
       doc,
+      domainNodes.length,
       nodeChildrenSet,
       nodeTypeById,
+      nodeVisuals,
+      compactHandleMasks,
       nodeMap,
       nestingDepthCache,
       appearanceConfig,
@@ -353,8 +397,10 @@ export function useGraphSync({
     ]
   )
 
+  const largeGraph = isLargeGraph(domainNodes.length)
+
   const toRFEdge = useCallback(
-    (e: DomainEdge) => {
+    (e: DomainEdge): AppEdge => {
       const arrowDirection = e.style?.arrowDirection || 'to-target'
       const edgeColor = e.style?.color || 'var(--accent)'
 
@@ -384,7 +430,7 @@ export function useGraphSync({
         targetHandle: e.targetHandle,
         label: e.label ?? '',
         type: 'smart' as const,
-        animated: e.style?.animated ?? true,
+        animated: largeGraph ? false : (e.style?.animated ?? true),
         markerEnd,
         markerStart,
         style: {
@@ -399,120 +445,15 @@ export function useGraphSync({
             : (id: string, label: string) => relabelEdge(id, label),
           onStyleChange: readOnly
             ? undefined
-            : (id: string, style: Record<string, unknown>) =>
-                restyleEdge(id, style as NonNullable<DomainEdge['style']>),
+            : (id: string, style: NonNullable<DomainEdge['style']>) => restyleEdge(id, style),
           pathType: e.style?.type || 'default',
           arrowDirection,
           readOnly,
         },
       }
     },
-    [readOnly, removeEdge, relabelEdge, restyleEdge]
+    [largeGraph, readOnly, removeEdge, relabelEdge, restyleEdge]
   )
-
-  const stringArrayEqual = (a: unknown, b: unknown): boolean => {
-    const arrA = Array.isArray(a) ? (a as string[]) : []
-    const arrB = Array.isArray(b) ? (b as string[]) : []
-    if (arrA.length !== arrB.length) return false
-    for (let i = 0; i < arrA.length; i++) {
-      if (arrA[i] !== arrB[i]) return false
-    }
-    return true
-  }
-
-  const availableTypesEqual = (a: unknown, b: unknown): boolean => {
-    const arrA = Array.isArray(a) ? (a as Array<Record<string, unknown>>) : []
-    const arrB = Array.isArray(b) ? (b as Array<Record<string, unknown>>) : []
-    if (arrA.length !== arrB.length) return false
-
-    for (let i = 0; i < arrA.length; i++) {
-      const typeA = arrA[i]
-      const typeB = arrB[i]
-      if (!typeA || !typeB) return false
-      if (typeA.type !== typeB.type) return false
-      if (typeA.label !== typeB.label) return false
-      if (typeA.icon !== typeB.icon) return false
-      if (typeA.remoteIcon !== typeB.remoteIcon) return false
-    }
-
-    return true
-  }
-
-  const stringRecordEqual = (a: unknown, b: unknown): boolean => {
-    const recA = a && typeof a === 'object' ? (a as Record<string, unknown>) : {}
-    const recB = b && typeof b === 'object' ? (b as Record<string, unknown>) : {}
-    const keysA = Object.keys(recA)
-    const keysB = Object.keys(recB)
-    if (keysA.length !== keysB.length) return false
-
-    for (const key of keysA) {
-      if (typeof recA[key] !== 'string') return false
-      if (recA[key] !== recB[key]) return false
-    }
-
-    return true
-  }
-
-  // Helper: Deep compare nodes to avoid unnecessary updates
-  // We ignore callbacks in data and focus on visual properties
-  const nodesEqual = (a: AppNode, b: AppNode): boolean => {
-    if (a.id !== b.id) return false
-    if (a.type !== b.type) return false
-    // compare position (float tolerance not strictly needed as they are usually same numbers, but exact check is fine)
-    if (a.position.x !== b.position.x) return false
-    if (a.position.y !== b.position.y) return false
-    if (a.width !== b.width) return false
-    if (a.height !== b.height) return false
-    if (a.parentId !== b.parentId) return false
-    if (a.zIndex !== b.zIndex) return false
-    if (a.hidden !== b.hidden) return false
-    if (a.selected !== b.selected) return false
-    if (a.dragging !== b.dragging) return false
-    if (a.draggable !== b.draggable) return false
-
-    // Data Comparison - explicitly check visual fields
-    const d1 = a.data as Record<string, unknown>
-    const d2 = b.data as Record<string, unknown>
-
-    if (d1.label !== d2.label) return false
-    if (d1.kind !== d2.kind) return false
-    if (d1.description !== d2.description) return false
-    if (d1.descriptionPanelHeight !== d2.descriptionPanelHeight) return false
-    if (d1.graphId !== d2.graphId) return false
-    if (d1.remoteIndicatorIcon !== d2.remoteIndicatorIcon) return false
-    if (d1.bgColor !== d2.bgColor) return false
-    if (d1.bgOpacity !== d2.bgOpacity) return false
-    if (d1.textColor !== d2.textColor) return false
-    if (d1.borderColor !== d2.borderColor) return false
-    if (d1.renderBgColor !== d2.renderBgColor) return false
-    if (d1.renderTextColor !== d2.renderTextColor) return false
-    if (d1.renderMutedColor !== d2.renderMutedColor) return false
-    if (d1.renderBorderColor !== d2.renderBorderColor) return false
-    if (d1.contentBgColor !== d2.contentBgColor) return false
-    if (d1.readOnly !== d2.readOnly) return false
-    if (d1.isGroupSelected !== d2.isGroupSelected) return false
-    if (d1.isDragTarget !== d2.isDragTarget) return false
-    if (d1.isDragLeaving !== d2.isDragLeaving) return false
-    if (d1.nestingDepth !== d2.nestingDepth) return false
-
-    // Check lineage badge structure
-    const lb1 = d1.lineageBadge as { direction: string } | null
-    const lb2 = d2.lineageBadge as { direction: string } | null
-    if (lb1?.direction !== lb2?.direction) return false
-    if ((lb1 === null) !== (lb2 === null)) return false
-
-    // Link mode state - required for nodes to update when entering/exiting link mode
-    if (d1.linkMode !== d2.linkMode) return false
-    if (d1.isLinkModeFirstNode !== d2.isLinkModeFirstNode) return false
-    if (!stringArrayEqual(d1.quickActionTypeIds, d2.quickActionTypeIds)) return false
-    if (!availableTypesEqual(d1.availableTypes, d2.availableTypes)) return false
-    if (d1.mermaidTheme !== d2.mermaidTheme) return false
-    if (d1.mermaidDarkMode !== d2.mermaidDarkMode) return false
-    if (!stringRecordEqual(d1.mermaidThemeVariables, d2.mermaidThemeVariables)) return false
-
-    // Ignore callbacks (onDelete, etc) as they are recreated but functionally same
-    return true
-  }
 
   // Sync Domain -> RF
   useEffect(() => {
@@ -535,38 +476,7 @@ export function useGraphSync({
         ])
       )
 
-      // Sort nodes to ensure parents are always before children
-      // This fixes "Parent node not found" errors in React Flow
-      const sortedDomainNodes = [...doc.nodes]
-      const nodeMap = new Map(sortedDomainNodes.map((n) => [n.id.toString(), n]))
-      const visited = new Set<string>()
-      const result: typeof doc.nodes = []
-
-      const visit = (n: (typeof doc.nodes)[0]) => {
-        if (visited.has(n.id.toString())) return
-
-        // If this node has a parent, ensure parent is visited first
-        if (n.parentId) {
-          const parent = nodeMap.get(n.parentId)
-          if (parent) {
-            visit(parent)
-          } else {
-            // Orphaned node: parent doesn't exist
-            // We'll clear the parentId in toRFNode to avoid ReactFlow errors
-            console.warn(
-              `[App] Orphaned node ${n.id.toString()} has parentId=${n.parentId} but parent not found.`
-            )
-          }
-        }
-
-        visited.add(n.id.toString())
-        result.push(n)
-      }
-
-      sortedDomainNodes.forEach((n) => visit(n))
-
-      // 1. Generate the CANDIDATE new list of nodes
-      const candidateNodes = result.map((n: DomainNode) => {
+      const candidateNodes = orderedDomainNodes.map((n: DomainNode) => {
         const fresh = toRFNode(n)
         const ui = uiStateMap.get(fresh.id)
 
@@ -631,29 +541,14 @@ export function useGraphSync({
         return fresh
       })
 
-      // 2. Optimization: Check if the list is actually different from currentNodes
-      if (candidateNodes.length === currentNodes.length) {
-        let hasChanges = false
-        for (let i = 0; i < candidateNodes.length; i++) {
-          if (!nodesEqual(candidateNodes[i], currentNodes[i])) {
-            hasChanges = true
-            break
-          }
-        }
-        if (!hasChanges) {
-          // console.log('[useGraphSync] Skipping node update - no visual changes')
-          return currentNodes // Return STRICT EQUAL reference to prevent rerender
-        }
-      }
-
-      return candidateNodes
+      return reconcileById(currentNodes, candidateNodes, areProjectedNodesEqual)
     })
 
     setRFEdges((currentEdges) => {
       // Similar logic for edges
       const uiStateMap = new Map(currentEdges.map((e) => [e.id, { selected: e.selected }]))
 
-      return doc.edges.map((e) => {
+      const candidateEdges = domainEdges.map((e) => {
         const fresh = toRFEdge(e)
         const ui = uiStateMap.get(fresh.id)
 
@@ -671,11 +566,13 @@ export function useGraphSync({
         const baseEdge = ui ? { ...fresh, selected: ui.selected } : fresh
         return { ...baseEdge, hidden: isHiddenByLineage || isHiddenByUnlinked }
       })
+
+      return reconcileById(currentEdges, candidateEdges, areProjectedEdgesEqual)
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- nodesEqual is a local comparator used only inside this effect
   }, [
     doc,
-    version,
+    domainEdges,
+    orderedDomainNodes,
     toRFNode,
     toRFEdge,
     setRFNodes,

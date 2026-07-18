@@ -227,9 +227,7 @@ export function RightPanel({
   // Compute DAG status for lineage buttons
   // Include version to recompute when edges or their properties change
   const graphIsDAG = useMemo(() => {
-    // Trigger re-calculation on version change
-    void version
-    if (!domainDoc) return true
+    if (!domainDoc || (!selectedNode && !lineageMode)) return true
     const edgeList = domainDoc.edges.map((e) => ({
       id: e.id.toString(),
       source: e.source,
@@ -237,7 +235,8 @@ export function RightPanel({
       arrowDirection: e.style?.arrowDirection,
     }))
     return isDAG(edgeList)
-  }, [domainDoc, version])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- version signals in-place aggregate mutations
+  }, [domainDoc, lineageMode, selectedNode, version])
 
   // Reset custom width when changing modes
   useEffect(() => {

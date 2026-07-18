@@ -79,13 +79,10 @@ export const GraphCanvas = memo(function GraphCanvas({
     }
     return count
   }, [edges, nodes])
-  const renderEdges = useMemo(
-    () =>
-      largeGraph
-        ? edges.map((edge) => (edge.animated === false ? edge : { ...edge, animated: false }))
-        : edges,
-    [edges, largeGraph]
-  )
+  const renderEdges = useMemo(() => {
+    if (!largeGraph || !edges.some((edge) => edge.animated !== false)) return edges
+    return edges.map((edge) => (edge.animated === false ? edge : { ...edge, animated: false }))
+  }, [edges, largeGraph])
 
   return (
     <GraphSelectionCountContext.Provider value={selectionCount}>
