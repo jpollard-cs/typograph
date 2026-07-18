@@ -15,7 +15,7 @@ describe('DocsPage', () => {
     ).toBeInTheDocument()
     expect(screen.getAllByText('typograph eject', { exact: false })).toHaveLength(2)
     expect(
-      screen.getByText('typograph types resolve . --frozen', { exact: false })
+      screen.getByText('typograph types resolve . --frozen-lockfile', { exact: false })
     ).toBeInTheDocument()
     expect(screen.getByText('typograph types lock create .', { exact: false })).toBeInTheDocument()
     expect(

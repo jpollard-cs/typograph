@@ -45,7 +45,7 @@ user scope, then create and commit a deterministic project lock:
 npx typograph types install ./types/platform.typograph-types.json
 npx typograph profiles install ./profiles/architecture.typograph-profile.json
 npx typograph types lock create .
-npx typograph types resolve . --frozen
+npx typograph types resolve . --frozen-lockfile
 ```
 
 `types lock create` refuses an existing lockfile. Use the distinct

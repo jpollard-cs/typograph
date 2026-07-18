@@ -165,7 +165,7 @@ npx typograph profiles validate architecture.typograph-profile.json
 npx typograph types install service.typograph-types.json
 npx typograph profiles install architecture.typograph-profile.json
 npx typograph types lock create .
-npx typograph types resolve . --frozen`}</code>
+npx typograph types resolve . --frozen-lockfile`}</code>
             </pre>
             <p>
               Project sources live in <code>typograph.config.json</code>. Exact versions, source
