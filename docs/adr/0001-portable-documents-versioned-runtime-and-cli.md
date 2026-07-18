@@ -350,6 +350,7 @@ typograph format <file> (--check | --write)
 typograph migrate <file> [--to <schema-version>] [--write]
 typograph bundle <file> [-o <file>] [--frozen-lockfile]
 typograph eject <file> [-o <file>] [--inline-assets] [--strict-portable]
+typograph render mermaid <file> [-o <file>] [--theme <theme>] [--background <color>] [--scale <factor>] [--browser <path>] [--json]
 typograph types validate <file> [--json]
 typograph types install <file> [--json]
 typograph types lock create [directory] [--no-user] [--json]
@@ -367,6 +368,43 @@ file. Other transforms may remain under `export`, but HTML export is an alias fo
 Listing, removal, project-scoped installation, and profile application remain
 later explicit use cases. They must not be approximated through an install
 upsert or an option-heavy generic mutation command.
+
+### Mermaid PNG rendering
+
+`render mermaid` is an explicit image-rendering use case, separate from document
+mutation and portable HTML ejection. It reads one bounded UTF-8 Mermaid source,
+renders it, and creates one PNG without overwriting an existing path. Expected
+source, browser, syntax, size, timeout, and output failures use typed `Result`
+values; impossible runtime-integrity failures remain loud.
+
+The editor and CLI renderer consume the same browser-safe Mermaid preparation,
+ELK registration, diagnostics, SVG sizing, and PNG rasterization modules. This is
+an internal source and build boundary, not a separately published package or a
+public compatibility surface. Flowcharts default to the bundled ELK renderer in
+both consumers unless the source explicitly chooses a layout. User source is
+parsed before Typograph adds its render-only theme and layout directive so
+diagnostic lines refer to user-authored text.
+
+The command uses an installed Chromium-based browser rather than adding a
+browser download or native image dependency to the published CLI. Browser
+discovery supports Chrome, Chromium, Edge, and Brave, plus the explicit
+`TYPOGRAPH_CHROMIUM_PATH` environment variable or `--browser` path. The runtime:
+
+- loads only assets covered by the packaged runtime manifest and verifies each
+  asset's size and SHA-256 digest before starting the browser;
+- binds an ephemeral `127.0.0.1` server with an unguessable session token and
+  validates `Host`, `Origin`, fetch site, method, media type, and body limits;
+- uses a fresh temporary browser profile, restrictive CSP and permissions
+  policy, and host-resolution rules that deny non-loopback names;
+- retains Chromium's native process sandbox and never uses `--no-sandbox`; and
+- validates the returned PNG signature, dimensions, declared layout engine, and
+  size before allowing the output repository to create the file.
+
+Loopback binding and a token reduce local exposure but are not substitutes for
+process isolation. The Chromium sandbox is the execution-containment boundary;
+artifact provenance and attestation establish what was distributed, while CSP,
+network restrictions, verified assets, and protocol validation constrain what
+that code can do at runtime.
 
 ### Local editor server
 
@@ -536,8 +574,8 @@ implementation pass:
   behind worker ports when profiling justifies the added boundary.
 - Add deterministic document-to-PDF rendering suitable for node-oriented reports
   and source-controlled automation.
-- Add Mermaid block-to-PNG rendering with explicit dimensions, scale, background,
-  and theme controls.
+- Add syntax-highlighted code-to-PNG rendering for document systems that require
+  source examples to be embedded as images.
 
 ### AI-native interoperability and provenance
 

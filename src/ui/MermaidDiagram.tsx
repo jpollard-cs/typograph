@@ -12,6 +12,17 @@ import {
 import { createPortal } from 'react-dom'
 
 import { buildMermaidErrorDiagnostic } from './utils/mermaidErrorDiagnostics'
+import {
+  ensureMermaidElkLayout,
+  normalizeMermaidSource,
+  planMermaidLayout,
+  prepareMermaidRenderSource,
+  resetMermaidElkLayoutCacheForTests,
+} from '../core/mermaid/renderPreparation'
+import {
+  extractMermaidSvgDimensions,
+  type MermaidSvgDimensions,
+} from '../core/mermaid/svgDimensions'
 import { getContrastRatio, resolveReadableTextColor } from '../core/themeUtils'
 
 import type { TMermaidTheme } from '../core/graphSchema'
@@ -41,12 +52,6 @@ type MermaidViewTransform = {
   y: number
 }
 
-type MermaidSvgDimensions = {
-  width: number
-  height: number
-  aspect: number
-}
-
 const DEFAULT_TRANSFORM: MermaidViewTransform = {
   scale: 1,
   x: 0,
@@ -58,127 +63,12 @@ const ZOOM_STEP = 0.25
 const VIEWPORT_HORIZONTAL_PADDING = 28
 const MERMAID_FULLSCREEN_BODY_ATTR = 'data-mermaid-fullscreen-open'
 
-let elkLayoutReady: boolean | null = null
-let elkLayoutPromise: Promise<boolean> | null = null
 let hasWarnedMissingElkLayout = false
 
 // Test hook: reset module-level layout loader cache to keep unit tests isolated.
 export function __resetMermaidLayoutCacheForTests() {
-  elkLayoutReady = null
-  elkLayoutPromise = null
+  resetMermaidElkLayoutCacheForTests()
   hasWarnedMissingElkLayout = false
-}
-
-function requestsElkLayout(source: string): boolean {
-  return (
-    /^\s*flowchart-elk\b/m.test(source) ||
-    /\blayout\s*:\s*elk\b/i.test(source) ||
-    /\bdefaultRenderer\s*:\s*elk\b/i.test(source)
-  )
-}
-
-function fallbackElkLayoutToDagre(source: string): string {
-  return source
-    .replace(/^\s*flowchart-elk\b/gim, (value) => value.replace(/flowchart-elk/i, 'flowchart'))
-    .replace(/\blayout\s*:\s*elk\b/gi, (value) => value.replace(/elk/i, 'dagre'))
-    .replace(/\bdefaultRenderer\s*:\s*elk\b/gi, (value) => value.replace(/elk/i, 'dagre-wrapper'))
-}
-
-function appendThemeInitDirective(
-  source: string,
-  options: {
-    theme: TMermaidTheme
-    themeVariables?: Record<string, string>
-    darkMode: boolean
-    flowchartDefaultRenderer?: 'elk'
-  }
-): string {
-  const init: Record<string, unknown> = {
-    theme: options.theme,
-    darkMode: options.darkMode,
-  }
-  if (options.themeVariables && Object.keys(options.themeVariables).length > 0) {
-    init.themeVariables = options.themeVariables
-  }
-  if (options.flowchartDefaultRenderer) {
-    init.flowchart = {
-      defaultRenderer: options.flowchartDefaultRenderer,
-    }
-  }
-  const directive = `%%{init: ${JSON.stringify(init)}}%%`
-  return `${source.trimEnd()}\n${directive}`
-}
-
-async function ensureElkLayoutSupport(): Promise<boolean> {
-  if (elkLayoutReady !== null) return elkLayoutReady
-  if (elkLayoutPromise) return elkLayoutPromise
-
-  elkLayoutPromise = (async () => {
-    try {
-      const module = await import('@mermaid-js/layout-elk')
-      const candidate = module as
-        | {
-            default?: unknown
-            layoutLoaders?: unknown
-            loaders?: unknown
-          }
-        | undefined
-
-      const loaders =
-        (Array.isArray(candidate?.default) ? candidate.default : null) ||
-        (Array.isArray(candidate?.layoutLoaders) ? candidate.layoutLoaders : null) ||
-        (Array.isArray(candidate?.loaders) ? candidate.loaders : null) ||
-        (Array.isArray(module) ? module : null)
-
-      if (!loaders || !loaders.length) {
-        elkLayoutReady = false
-        return false
-      }
-
-      mermaid.registerLayoutLoaders(loaders as never)
-      elkLayoutReady = true
-      return true
-    } catch {
-      elkLayoutReady = false
-      return false
-    } finally {
-      elkLayoutPromise = null
-    }
-  })()
-
-  return elkLayoutPromise
-}
-
-function parseSvgDimension(value: string | undefined): number | null {
-  if (!value) return null
-  if (value.includes('%')) return null
-  const parsed = Number.parseFloat(value)
-  if (!Number.isFinite(parsed) || parsed <= 0) return null
-  return parsed
-}
-
-function extractSvgDimensions(svgMarkup: string): MermaidSvgDimensions | null {
-  const viewBoxMatch = svgMarkup.match(/\bviewBox=["']([^"']+)["']/i)
-  if (viewBoxMatch) {
-    const values = viewBoxMatch[1].trim().split(/[\s,]+/)
-    if (values.length === 4) {
-      const width = Number.parseFloat(values[2])
-      const height = Number.parseFloat(values[3])
-      if (Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0) {
-        return { width, height, aspect: width / height }
-      }
-    }
-  }
-
-  const widthMatch = svgMarkup.match(/\bwidth=["']([^"']+)["']/i)
-  const heightMatch = svgMarkup.match(/\bheight=["']([^"']+)["']/i)
-  const width = parseSvgDimension(widthMatch?.[1])
-  const height = parseSvgDimension(heightMatch?.[1])
-  if (width && height) {
-    return { width, height, aspect: width / height }
-  }
-
-  return null
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -511,33 +401,6 @@ function applyEdgeLabelContrast(
       node.setAttribute('style', style)
     })
   })
-}
-
-function stripLeadingMermaidFrontmatter(source: string): string {
-  if (!source.startsWith('---')) return source
-  const closingMatch = source.match(/^---\s*\n[\s\S]*?\n---\s*\n?/)
-  if (!closingMatch) return source
-  return source.slice(closingMatch[0].length).trimStart()
-}
-
-function isFlowchartDiagram(source: string): boolean {
-  const declarationSource = stripLeadingMermaidFrontmatter(source)
-  return /^\s*(graph|flowchart|flowchart-elk)\b/m.test(declarationSource)
-}
-
-function hasExplicitFlowchartLayoutConfig(source: string): boolean {
-  return (
-    /^\s*flowchart-elk\b/m.test(source) ||
-    /^\s*layout\s*:/im.test(source) ||
-    /\bdefaultRenderer\s*:/i.test(source)
-  )
-}
-
-function hasMermaidDiagramDeclaration(source: string): boolean {
-  const declarationSource = stripLeadingMermaidFrontmatter(source)
-  return /^\s*(graph|flowchart|sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|gitGraph|journey|mindmap|quadrantChart|requirementDiagram|c4Context)\b/m.test(
-    declarationSource
-  )
 }
 
 function applyMermaidContrastAdjustments(
@@ -1051,47 +914,29 @@ export const MermaidDiagram = memo(function MermaidDiagram({
         return
       }
 
-      let processedCode = code.trim()
-
-      // Basic cleanup: remove leading 'mermaid' keyword if present (common mistake in markdown blocks)
-      if (processedCode.startsWith('mermaid')) {
-        processedCode = processedCode.substring(7).trim()
-      }
-
-      // Auto-detect graph TD if not specified
-      // Using multiline regex matching to ignore leading comments/whitespace issues
-      if (!hasMermaidDiagramDeclaration(processedCode)) {
-        if (processedCode.includes('-->') || processedCode.includes('---')) {
-          processedCode = 'graph TD\n' + processedCode
-        }
-      }
-
-      let renderCode = processedCode
-      const explicitElkRequest = requestsElkLayout(renderCode)
-      const shouldDefaultFlowchartToElk =
-        isFlowchartDiagram(renderCode) && !hasExplicitFlowchartLayoutConfig(renderCode)
-      const needsElkSupport = explicitElkRequest || shouldDefaultFlowchartToElk
+      const processedCode = normalizeMermaidSource(code)
+      const layoutPlan = planMermaidLayout(processedCode)
 
       let hasElkLayout = false
-      if (needsElkSupport) {
-        hasElkLayout = await ensureElkLayoutSupport()
+      if (layoutPlan.needsElkSupport) {
+        hasElkLayout = await ensureMermaidElkLayout(mermaid)
       }
 
-      if (explicitElkRequest && !hasElkLayout) {
+      if (layoutPlan.explicitElkRequest && !hasElkLayout) {
         if (!hasWarnedMissingElkLayout) {
           hasWarnedMissingElkLayout = true
           console.warn(
             '[MermaidDiagram] `layout: elk` requested but `@mermaid-js/layout-elk` is not installed. Falling back to dagre.'
           )
         }
-        renderCode = fallbackElkLayoutToDagre(renderCode)
       }
 
-      renderCode = appendThemeInitDirective(renderCode, {
+      const renderCode = prepareMermaidRenderSource({
         theme,
         themeVariables,
         darkMode,
-        flowchartDefaultRenderer: shouldDefaultFlowchartToElk && hasElkLayout ? 'elk' : undefined,
+        hasElkLayout,
+        plan: layoutPlan,
       })
 
       // Skip re-rendering if NO inputs have changed (code, theme, or variables)
@@ -1113,7 +958,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
 
       try {
         // Parse first to catch syntax errors before attempting render
-        await mermaid.parse(renderCode)
+        await mermaid.parse(processedCode)
 
         if (cancelled) return
 
@@ -1137,7 +982,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
         lastRenderedVariablesRef.current = themeVariablesKey
         lastRenderedDarkModeRef.current = darkMode
         setSvg(contrastAdjustedSvg)
-        setSvgDimensions(extractSvgDimensions(contrastAdjustedSvg))
+        setSvgDimensions(extractMermaidSvgDimensions(contrastAdjustedSvg))
         if (shouldResetView) {
           resetView()
         }

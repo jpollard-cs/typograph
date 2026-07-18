@@ -484,6 +484,14 @@ summary:focus-visible {
   overflow-x: auto;
 }
 
+.docs-command-group + .docs-command-group {
+  margin-top: 30px;
+}
+
+.docs-command-group .docs-table-scroll {
+  margin: 10px 0 0;
+}
+
 .docs-content table {
   width: 100%;
   border-collapse: collapse;

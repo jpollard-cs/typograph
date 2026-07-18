@@ -85,6 +85,19 @@ the candidate identity changes and affected scenarios must be repeated.
 - [ ] Confirm Tron documents render without audio controls or bundled audio media.
 - [ ] Confirm all required portable-runtime license and source notices are present.
 
+## Mermaid PNG rendering
+
+- [ ] Render a representative flowchart with `typograph render mermaid` and confirm the CLI reports `ELK` layout.
+- [ ] Inspect the PNG at 1x and 2x scale for complete labels, arrows, shapes, padding, and nonblank pixels.
+- [ ] Repeat with dark, neutral, transparent, and explicit hex backgrounds.
+- [ ] Confirm an existing output is rejected before Chromium starts and its bytes remain unchanged.
+- [ ] Confirm malformed Mermaid returns a nonzero exit code, source excerpt, and structured `--json` diagnostic.
+- [ ] Confirm missing, empty, oversized, and invalid UTF-8 sources fail without creating output.
+- [ ] Confirm automatic browser discovery and explicit `--browser` selection on each supported operating system.
+- [ ] Inspect the render session and confirm it uses only verified loopback runtime assets with no external requests.
+- [ ] Confirm temporary browser profiles are removed after success, failure, and timeout.
+- [ ] Tamper with a packaged render asset and confirm integrity verification fails before Chromium launches.
+
 ## Performance and resilience
 
 - [ ] Run the supported stress test with at least 1,000 representative nodes.

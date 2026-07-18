@@ -3,9 +3,12 @@ import { Command } from 'commander'
 import { registerDocumentCommands } from './documentCommands'
 import { PROCESS_IO, type CliIO } from './io'
 import { registerPortableCommands } from './portableCommands'
+import { registerRenderCommands } from './renderCommands'
 import { registerServeCommands } from './serveCommands'
 import { registerTypeSystemCommands } from './typeCommands'
 import packageMetadata from '../../packages/cli/package.json'
+
+import type { MermaidRenderingUseCases } from './rendering'
 
 export interface CreateCliProgramOptions {
   cwd?: () => string
@@ -14,6 +17,7 @@ export interface CreateCliProgramOptions {
   runtimeDirectory?: string
   runtimeVersion?: string
   browserLauncher?: (url: string) => Promise<void>
+  mermaidRenderingUseCases?: MermaidRenderingUseCases
 }
 
 export function createCliProgram(options: CreateCliProgramOptions = {}): Command {
@@ -31,6 +35,11 @@ export function createCliProgram(options: CreateCliProgramOptions = {}): Command
     cwd: options.cwd,
     ejectDirectory: options.ejectDirectory,
     runtimeVersion,
+  })
+  registerRenderCommands(program, io, {
+    cwd: options.cwd,
+    runtimeDirectory: options.runtimeDirectory,
+    useCases: options.mermaidRenderingUseCases,
   })
   registerServeCommands(program, io, {
     browserLauncher: options.browserLauncher,

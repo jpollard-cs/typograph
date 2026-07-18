@@ -208,15 +208,36 @@ function ProductTourCarousel() {
   )
 }
 
-const commands = [
-  ['new', 'Create a Typograph JSON document.'],
-  ['validate', 'Validate a Typograph document or supported legacy input.'],
-  ['format', 'Check or write deterministic JSON formatting.'],
-  ['migrate', 'Convert supported legacy data to the current schema.'],
-  ['open', 'Run this installed version of the local browser editor.'],
-  ['view', 'Run this installed version of the read-only browser viewer.'],
-  ['bundle', 'Embed resolved data-only type definitions into one document.'],
-  ['eject', 'Create a read-only, self-contained offline HTML file.'],
+const commandGroups = [
+  {
+    commands: [
+      ['new', 'Create a Typograph JSON document.'],
+      ['validate', 'Validate a Typograph document or supported legacy input.'],
+      ['format', 'Check or write deterministic JSON formatting.'],
+      ['migrate', 'Convert supported legacy data to the current schema.'],
+    ],
+    title: 'Document data',
+  },
+  {
+    commands: [
+      ['open', 'Run the local browser editor packaged with this CLI.'],
+      ['view', 'Run the packaged read-only browser viewer.'],
+    ],
+    title: 'Local editor and viewer',
+  },
+  {
+    commands: [
+      ['bundle', 'Embed resolved data-only type definitions into one document.'],
+      ['eject', 'Create a read-only, self-contained offline HTML file.'],
+    ],
+    title: 'Portable artifacts',
+  },
+  {
+    commands: [
+      ['render mermaid', 'Render Mermaid source to PNG with Typograph Mermaid and ELK support.'],
+    ],
+    title: 'Image rendering',
+  },
 ] as const
 
 function SectionNav() {
@@ -231,27 +252,36 @@ function SectionNav() {
   )
 }
 
-function CommandTable() {
+function CommandTable({
+  commands,
+  title,
+}: {
+  commands: ReadonlyArray<readonly [string, string]>
+  title: string
+}) {
   return (
-    <div className="docs-table-scroll">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Command</th>
-            <th scope="col">Purpose</th>
-          </tr>
-        </thead>
-        <tbody>
-          {commands.map(([command, purpose]) => (
-            <tr key={command}>
-              <th scope="row">
-                <code>typograph {command}</code>
-              </th>
-              <td>{purpose}</td>
+    <div className="docs-command-group">
+      <h3>{title}</h3>
+      <div className="docs-table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Command</th>
+              <th scope="col">Purpose</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {commands.map(([command, purpose]) => (
+              <tr key={command}>
+                <th scope="row">
+                  <code>typograph {command}</code>
+                </th>
+                <td>{purpose}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }
@@ -355,9 +385,26 @@ npx typograph format architecture.typograph.json --check`}</code>
               Commands use assets packaged with the installed CLI. Ordinary document operations do
               not fetch a runtime or upload diagram data.
             </p>
-            <CommandTable />
+            {commandGroups.map((group) => (
+              <CommandTable key={group.title} commands={group.commands} title={group.title} />
+            ))}
             <p>
               Run <code>npx typograph &lt;command&gt; --help</code> for command-specific options.
+            </p>
+            <h3>Mermaid to PNG</h3>
+            <p>
+              Render a standalone Mermaid source file with the same Mermaid and ELK layout support
+              used by the editor. The command runs in an installed Chromium-based browser, keeps
+              source data on the machine, and refuses to overwrite an existing image.
+            </p>
+            <pre>
+              <code>{`npx typograph render mermaid request-flow.mmd \\
+  --output request-flow.png --theme neutral --scale 2`}</code>
+            </pre>
+            <p>
+              Use <code>--background transparent</code> for compositing, <code>--json</code> for
+              automation, or <code>--browser &lt;path&gt;</code> when browser discovery needs help.
+              Syntax failures include a machine-readable diagnostic and a source excerpt.
             </p>
           </section>
 
@@ -430,6 +477,11 @@ npx typograph migrate legacy.json --write`}</code>
               <li>
                 <code>open</code> and <code>view</code> bind to the loopback interface and use a
                 random session token.
+              </li>
+              <li>
+                <code>render mermaid</code> uses verified packaged assets, a tokenized loopback
+                session, a temporary browser profile, restrictive browser policy, and Chromium's
+                native process sandbox.
               </li>
               <li>The read-only viewer exposes no document write endpoint.</li>
               <li>Editor saves are schema-validated and written atomically.</li>

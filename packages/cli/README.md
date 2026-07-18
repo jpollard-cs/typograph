@@ -12,15 +12,25 @@ npx typograph open architecture.typograph.json
 The package bundles its command runtime and has no install scripts or runtime
 package dependencies. Ordinary commands do not download code or diagram data.
 
-## Document commands
+## Document data
 
 ```text
 typograph new <file> [--title <title>]
 typograph validate <file> [--json]
 typograph format <file> (--check | --write)
 typograph migrate <file> [--to 2.0.0] [--write] [--discard-history]
+```
+
+## Local editor and viewer
+
+```text
 typograph open <file> [--readonly] [--no-open] [--port <port>]
 typograph view <file> [--no-open] [--port <port>]
+```
+
+## Portable artifacts
+
+```text
 typograph bundle <file> [-o <file>] [--frozen-lockfile]
 typograph eject <file> [-o <file>] [--frozen-lockfile] [--strict-portable]
 ```
@@ -46,6 +56,29 @@ conservatively rejects any URL-like string in the document.
 
 Both commands create new outputs and refuse to overwrite existing files. The
 source document is never modified.
+
+## Image rendering
+
+```text
+typograph render mermaid <file> [-o <file>]
+  [--theme default|dark|forest|neutral|base]
+  [--background white|black|transparent|#RRGGBB]
+  [--scale 1|2|3|4] [--browser <path>] [--json]
+```
+
+`render mermaid` creates a PNG from a standalone Mermaid source file. Flowcharts
+use the same bundled ELK layout support as the editor unless the source explicitly
+selects another layout. The default output is `<source-name>.png` beside the
+source, with a white background and 2x scale. Existing output is rejected before
+the browser starts and is never overwritten.
+
+Rendering uses a locally installed Chromium-based browser. The CLI discovers
+Chrome, Chromium, Edge, or Brave, or accepts `TYPOGRAPH_CHROMIUM_PATH` and
+`--browser <path>`. It serves only integrity-checked packaged assets through a
+tokenized `127.0.0.1` session, uses an isolated temporary browser profile, keeps
+Chromium's process sandbox enabled, and does not upload Mermaid source. Syntax
+failures include line information, a source excerpt, and a structured error when
+`--json` is selected.
 
 ## Type packs and profiles
 

@@ -1,11 +1,11 @@
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 
 import { Command, InvalidArgumentError } from 'commander'
 
 import { launchBrowser } from './browserLauncher'
 import { errorMessage, type CliIO } from './io'
 import { startLocalRuntimeServer, type LocalRuntimeServer } from './localServer'
+import { packagedRuntimeDirectory } from './runtimeAssets'
 
 export interface ServeCommandDependencies {
   browserLauncher?: (url: string) => Promise<void>
@@ -26,10 +26,6 @@ function parsePort(value: string): number {
     throw new InvalidArgumentError('Port must be an integer from 0 to 65535')
   }
   return port
-}
-
-function packagedRuntimeDirectory(): string {
-  return fileURLToPath(new URL('../runtime/', import.meta.url))
 }
 
 async function waitForShutdown(localServer: LocalRuntimeServer): Promise<void> {

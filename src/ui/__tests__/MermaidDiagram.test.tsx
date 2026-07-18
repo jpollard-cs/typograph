@@ -79,8 +79,10 @@ describe('MermaidDiagram zoom controls', () => {
     await renderDiagram()
 
     const parseInput = mockedMermaid.parse.mock.calls.at(-1)?.[0]
+    const renderInput = mockedMermaid.render.mock.calls.at(-1)?.[1]
     expect(typeof parseInput).toBe('string')
-    expect(parseInput as string).toContain('"flowchart":{"defaultRenderer":"elk"}')
+    expect(parseInput as string).not.toContain('%%{init:')
+    expect(renderInput as string).toContain('"flowchart":{"defaultRenderer":"elk"}')
     expect(mockedMermaid.registerLayoutLoaders).toHaveBeenCalled()
   })
 
@@ -502,10 +504,12 @@ A --> B`}
     })
 
     const parseCall = mockedMermaid.parse.mock.calls.at(-1)?.[0] as string
+    const renderCall = mockedMermaid.render.mock.calls.at(-1)?.[1] as string
     expect(parseCall.startsWith('graph TD\n---')).toBe(false)
     expect(parseCall.trimStart().startsWith('---')).toBe(true)
     expect(parseCall).toContain('layout: dagre')
-    expect(parseCall).toContain('%%{init:')
+    expect(parseCall).not.toContain('%%{init:')
+    expect(renderCall).toContain('%%{init:')
   })
 
   it('falls back elk layout config to dagre when elk loader is unavailable', async () => {
@@ -539,8 +543,10 @@ A --> B`}
     })
 
     const parseCall = mockedMermaid.parse.mock.calls.at(-1)?.[0] as string
-    expect(parseCall).toContain('layout: dagre')
-    expect(parseCall).not.toContain('layout: elk')
+    const renderCall = mockedMermaid.render.mock.calls.at(-1)?.[1] as string
+    expect(parseCall).toContain('layout: elk')
+    expect(renderCall).toContain('layout: dagre')
+    expect(renderCall).not.toContain('layout: elk')
     expect(warnSpy).toHaveBeenCalled()
     warnSpy.mockRestore()
   })
