@@ -169,7 +169,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
   const [syncedTitle, setSyncedTitle] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!data.graphId) return
+    if (!data.graphId || data.readOnly) return
 
     // Import lazily to avoid circular dependencies if possible, or assume it's available in scope
     // But since we can't dynamic import easily inside component without async,
@@ -186,7 +186,7 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
       if (updated) setSyncedTitle(updated.title)
     })
     return unsubscribe
-  }, [data.graphId])
+  }, [data.graphId, data.readOnly])
 
   // Use synced title if available, otherwise fallback to data.label
   const displayLabel = syncedTitle || data.label

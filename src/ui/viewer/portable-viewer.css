@@ -1,0 +1,111 @@
+.portable-viewer {
+  display: grid;
+  grid-template-rows: 52px minmax(0, 1fr);
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--bg, #f7f7f8);
+  color: var(--ink, #202124);
+}
+
+.portable-viewer-header {
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 7px 10px 7px 14px;
+  border-bottom: 1px solid var(--border, #d4d4d8);
+  background: var(--panel, #fff);
+}
+
+.portable-viewer-title-group {
+  min-width: 0;
+}
+
+.portable-viewer-title-group h1 {
+  overflow: hidden;
+  margin: 0;
+  color: var(--ink, #202124);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portable-viewer-title-group span {
+  display: block;
+  overflow: hidden;
+  color: var(--muted, #52525b);
+  font-size: 11px;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portable-viewer-icon-button {
+  display: inline-flex;
+  flex: 0 0 36px;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border, #d4d4d8);
+  border-radius: 6px;
+  background: var(--panel, #fff);
+  color: var(--ink, #202124);
+  cursor: pointer;
+}
+
+.portable-viewer-icon-button:hover {
+  border-color: var(--accent, #2563eb);
+  color: var(--accent, #2563eb);
+}
+
+.portable-viewer-icon-button:focus-visible {
+  outline: 2px solid var(--accent, #2563eb);
+  outline-offset: 2px;
+}
+
+.portable-viewer > .canvas-container {
+  min-width: 0;
+  min-height: 0;
+}
+
+.cli-runtime-error {
+  width: min(560px, calc(100% - 32px));
+  margin: 64px auto;
+  color: #202124;
+  font-family: system-ui, sans-serif;
+}
+
+.cli-runtime-error h1 {
+  margin: 0 0 12px;
+  font-size: 22px;
+  letter-spacing: 0;
+}
+
+.cli-runtime-error p {
+  margin: 0;
+  color: #52525b;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .portable-viewer {
+    grid-template-rows: 48px minmax(0, 1fr);
+  }
+
+  .portable-viewer-header {
+    padding: 5px 6px 5px 10px;
+  }
+
+  .portable-viewer-title-group h1 {
+    font-size: 14px;
+  }
+}

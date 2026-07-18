@@ -9,6 +9,7 @@ import { LARGE_GRAPH_NODE_THRESHOLD } from '../utils/graphPerformance'
 import type { AppEdge, AppNode } from '../../types/reactflow'
 
 const reactFlowSpy = vi.fn()
+const controlsSpy = vi.fn()
 
 vi.mock('@xyflow/react', () => ({
   ReactFlow: (props: any) => {
@@ -21,7 +22,10 @@ vi.mock('@xyflow/react', () => ({
     Lines: 'lines',
     Cross: 'cross',
   },
-  Controls: () => <div data-testid="controls" />,
+  Controls: (props: any) => {
+    controlsSpy(props)
+    return <div data-testid="controls" />
+  },
   MiniMap: () => <div data-testid="minimap" />,
   MarkerType: { ArrowClosed: 'ArrowClosed' },
 }))
@@ -43,6 +47,7 @@ describe('GraphCanvas browser zoom behavior', () => {
 
   beforeEach(() => {
     reactFlowSpy.mockClear()
+    controlsSpy.mockClear()
   })
 
   const createNodes = (count: number): AppNode[] =>
@@ -81,6 +86,17 @@ describe('GraphCanvas browser zoom behavior', () => {
     expect(props.zoomOnPinch).toBe(false)
     expect(props.zoomOnDoubleClick).toBe(false)
     expect(props.preventScrolling).toBe(false)
+  })
+
+  it('removes graph mutations and the interactivity toggle in read-only mode', () => {
+    render(<GraphCanvas {...baseProps} readOnly={true} />)
+
+    const props = reactFlowSpy.mock.calls.at(-1)?.[0]
+    expect(props.nodesDraggable).toBe(false)
+    expect(props.nodesConnectable).toBe(false)
+    expect(props.edgesReconnectable).toBe(false)
+    expect(props.deleteKeyCode).toBeNull()
+    expect(controlsSpy.mock.calls.at(-1)?.[0].showInteractive).toBe(false)
   })
 
   it('keeps the full renderers for ordinary diagrams', () => {

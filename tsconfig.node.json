@@ -14,6 +14,7 @@
     "vite.config.ts",
     "vite.config.cli.ts",
     "vite.config.cli-runtime.ts",
+    "vite.config.cli-eject.ts",
     "vite.config.export.ts",
     "scripts/**/*.ts"
   ]

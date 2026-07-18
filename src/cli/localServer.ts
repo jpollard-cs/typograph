@@ -9,6 +9,7 @@ import {
   readDocumentJson,
   writeDocumentFileAtomic,
 } from './documentFiles'
+import { isContainedPath } from './pathSecurity'
 import {
   assertRuntimeCompatibility,
   inspectDocument,
@@ -96,11 +97,6 @@ function isSafeManifestPath(fileName: string): boolean {
   if (!fileName || fileName.startsWith('/') || fileName.includes('\\')) return false
   const segments = fileName.split('/')
   return segments.every((segment) => segment !== '' && segment !== '.' && segment !== '..')
-}
-
-function isContainedPath(root: string, candidate: string): boolean {
-  const relative = path.relative(root, candidate)
-  return relative !== '' && !relative.startsWith(`..${path.sep}`) && relative !== '..'
 }
 
 async function loadRuntimeAssets(runtimeDirectory: string): Promise<Map<string, RuntimeAsset>> {

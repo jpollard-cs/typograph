@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src blob: data:; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="typograph-runtime-version" content="__TYPOGRAPH_RUNTIME_VERSION__" />
+    <meta name="typograph-schema-version" content="__TYPOGRAPH_SCHEMA_VERSION__" />
+    <meta name="typograph-source-sha256" content="__TYPOGRAPH_SOURCE_SHA256__" />
+    <title>Typograph Diagram</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script id="typograph-document" type="application/json">
+      __TYPOGRAPH_DOCUMENT_JSON__
+    </script>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

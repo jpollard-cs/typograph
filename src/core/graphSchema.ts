@@ -204,9 +204,17 @@ export const GraphEvent: z.ZodType<TGraphEvent> = z.lazy(() =>
  * - 'tron': Futuristic Tron-inspired theme with glowing effects and 3D background
  * - 'tron-music': Tron theme with audio-reactive waveforms
  */
-export const ThemeEnum = z
-  .enum(['light', 'dark', 'neutral', 'blueprint', 'pastel', 'tron', 'tron-music'])
-  .default('light')
+const ThemeNameEnum = z.enum([
+  'light',
+  'dark',
+  'neutral',
+  'blueprint',
+  'pastel',
+  'tron',
+  'tron-music',
+])
+
+export const ThemeEnum = ThemeNameEnum.default('light')
 
 /**
  * Shared node type style schema.
@@ -220,7 +228,7 @@ export const NodeTypeStyleSchema = preservingUnknown(
     /** HINT: Default shape for all nodes of this type */
     shape: NodeShapeEnum.optional(),
     /** HINT: Legacy field - scoped style override for one theme */
-    themeScope: ThemeEnum.optional(),
+    themeScope: ThemeNameEnum.optional(),
   })
 )
 

@@ -326,7 +326,6 @@
                     ]
                   },
                   "themeScope": {
-                    "default": "light",
                     "type": "string",
                     "enum": [
                       "light",
