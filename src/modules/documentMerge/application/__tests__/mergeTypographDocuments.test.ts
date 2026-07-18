@@ -418,6 +418,7 @@ describe('mergeTypographDocuments conflicts', () => {
     expect(result.conflicts[0]).toMatchObject({
       kind: 'layout',
       nodeIds: ['a', 'b', 'c', 'd'],
+      path: '/snapshot/nodes',
     })
   })
 })
