@@ -1,0 +1,1005 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "const": "typograph.document"
+    },
+    "schemaVersion": {
+      "type": "string",
+      "maxLength": 128,
+      "allOf": [
+        {
+          "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$"
+        },
+        {
+          "pattern": "^2\\."
+        }
+      ]
+    },
+    "createdWith": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$"
+    },
+    "minimumRuntimeVersion": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$"
+    },
+    "title": {
+      "type": "string",
+      "maxLength": 4096
+    },
+    "theme": {
+      "default": "light",
+      "type": "string",
+      "enum": [
+        "light",
+        "dark",
+        "neutral",
+        "blueprint",
+        "pastel",
+        "tron",
+        "tron-music"
+      ]
+    },
+    "snapshot": {
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "position": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y"
+                ],
+                "additionalProperties": {}
+              },
+              "parentId": {
+                "type": "string"
+              },
+              "data": {
+                "default": {},
+                "type": "object",
+                "properties": {
+                  "description": {
+                    "type": "string"
+                  },
+                  "descriptionPanelHeight": {
+                    "type": "number"
+                  },
+                  "notes": {
+                    "type": "string"
+                  },
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "doc": {
+                    "type": "object",
+                    "properties": {
+                      "markdown": {
+                        "type": "string"
+                      },
+                      "mermaid": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": {}
+                  },
+                  "graphId": {
+                    "type": "string"
+                  },
+                  "remoteIcon": {
+                    "type": "string"
+                  },
+                  "bgColor": {
+                    "type": "string"
+                  },
+                  "bgOpacity": {
+                    "type": "number"
+                  },
+                  "textColor": {
+                    "type": "string"
+                  },
+                  "borderColor": {
+                    "type": "string"
+                  },
+                  "shape": {
+                    "default": "rounded",
+                    "type": "string",
+                    "enum": [
+                      "rounded",
+                      "sharp",
+                      "pill",
+                      "card",
+                      "minimal"
+                    ]
+                  },
+                  "expanded": {
+                    "type": "boolean"
+                  },
+                  "width": {
+                    "type": "number"
+                  },
+                  "height": {
+                    "type": "number"
+                  },
+                  "preCollapseWidth": {
+                    "type": "number"
+                  },
+                  "preCollapseHeight": {
+                    "type": "number"
+                  },
+                  "childCentroid": {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y"
+                    ],
+                    "additionalProperties": {}
+                  }
+                },
+                "additionalProperties": {}
+              }
+            },
+            "required": [
+              "id",
+              "type",
+              "label",
+              "position",
+              "data"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string"
+              },
+              "sourceHandle": {
+                "type": "string"
+              },
+              "targetHandle": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "style": {
+                "type": "object",
+                "properties": {
+                  "dashed": {
+                    "type": "boolean"
+                  },
+                  "animated": {
+                    "type": "boolean"
+                  },
+                  "color": {
+                    "type": "string"
+                  },
+                  "width": {
+                    "type": "number"
+                  },
+                  "type": {
+                    "default": "default",
+                    "type": "string",
+                    "enum": [
+                      "default",
+                      "straight",
+                      "step",
+                      "smoothstep",
+                      "bezier"
+                    ]
+                  },
+                  "arrowDirection": {
+                    "type": "string",
+                    "enum": [
+                      "to-target",
+                      "to-source",
+                      "both",
+                      "none"
+                    ]
+                  }
+                },
+                "additionalProperties": {}
+              },
+              "data": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              }
+            },
+            "required": [
+              "id",
+              "source",
+              "target"
+            ],
+            "additionalProperties": {}
+          }
+        }
+      },
+      "required": [
+        "nodes",
+        "edges"
+      ],
+      "additionalProperties": {}
+    },
+    "configuration": {
+      "type": "object",
+      "properties": {
+        "nodeTypes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "traits": {
+                "maxItems": 64,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 128,
+                  "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$"
+                }
+              },
+              "propertiesSchema": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              },
+              "style": {
+                "type": "object",
+                "properties": {
+                  "bgColor": {
+                    "type": "string"
+                  },
+                  "textColor": {
+                    "type": "string"
+                  },
+                  "borderColor": {
+                    "type": "string"
+                  },
+                  "shape": {
+                    "default": "rounded",
+                    "type": "string",
+                    "enum": [
+                      "rounded",
+                      "sharp",
+                      "pill",
+                      "card",
+                      "minimal"
+                    ]
+                  },
+                  "themeScope": {
+                    "default": "light",
+                    "type": "string",
+                    "enum": [
+                      "light",
+                      "dark",
+                      "neutral",
+                      "blueprint",
+                      "pastel",
+                      "tron",
+                      "tron-music"
+                    ]
+                  }
+                },
+                "additionalProperties": {}
+              },
+              "themeStyles": {
+                "type": "object",
+                "properties": {
+                  "light": {
+                    "type": "object",
+                    "properties": {
+                      "bgColor": {
+                        "type": "string"
+                      },
+                      "textColor": {
+                        "type": "string"
+                      },
+                      "borderColor": {
+                        "type": "string"
+                      },
+                      "shape": {
+                        "default": "rounded",
+                        "type": "string",
+                        "enum": [
+                          "rounded",
+                          "sharp",
+                          "pill",
+                          "card",
+                          "minimal"
+                        ]
+                      }
+                    },
+                    "additionalProperties": {}
+                  },
+                  "dark": {
+                    "type": "object",
+                    "properties": {
+                      "bgColor": {
+                        "type": "string"
+                      },
+                      "textColor": {
+                        "type": "string"
+                      },
+                      "borderColor": {
+                        "type": "string"
+                      },
+                      "shape": {
+                        "default": "rounded",
+                        "type": "string",
+                        "enum": [
+                          "rounded",
+                          "sharp",
+                          "pill",
+                          "card",
+                          "minimal"
+                        ]
+                      }
+                    },
+                    "additionalProperties": {}
+                  },
+                  "neutral": {
+                    "type": "object",
+                    "properties": {
+                      "bgColor": {
+                        "type": "string"
+                      },
+                      "textColor": {
+                        "type": "string"
+                      },
+                      "borderColor": {
+                        "type": "string"
+                      },
+                      "shape": {
+                        "default": "rounded",
+                        "type": "string",
+                        "enum": [
+                          "rounded",
+                          "sharp",
+                          "pill",
+                          "card",
+                          "minimal"
+                        ]
+                      }
+                    },
+                    "additionalProperties": {}
+                  },
+                  "blueprint": {
+                    "type": "object",
+                    "properties": {
+                      "bgColor": {
+                        "type": "string"
+                      },
+                      "textColor": {
+                        "type": "string"
+                      },
+                      "borderColor": {
+                        "type": "string"
+                      },
+                      "shape": {
+                        "default": "rounded",
+                        "type": "string",
+                        "enum": [
+                          "rounded",
+                          "sharp",
+                          "pill",
+                          "card",
+                          "minimal"
+                        ]
+                      }
+                    },
+                    "additionalProperties": {}
+                  },
+                  "pastel": {
+                    "type": "object",
+                    "properties": {
+                      "bgColor": {
+                        "type": "string"
+                      },
+                      "textColor": {
+                        "type": "string"
+                      },
+                      "borderColor": {
+                        "type": "string"
+                      },
+                      "shape": {
+                        "default": "rounded",
+                        "type": "string",
+                        "enum": [
+                          "rounded",
+                          "sharp",
+                          "pill",
+                          "card",
+                          "minimal"
+                        ]
+                      }
+                    },
+                    "additionalProperties": {}
+                  },
+                  "tron": {
+                    "type": "object",
+                    "properties": {
+                      "bgColor": {
+                        "type": "string"
+                      },
+                      "textColor": {
+                        "type": "string"
+                      },
+                      "borderColor": {
+                        "type": "string"
+                      },
+                      "shape": {
+                        "default": "rounded",
+                        "type": "string",
+                        "enum": [
+                          "rounded",
+                          "sharp",
+                          "pill",
+                          "card",
+                          "minimal"
+                        ]
+                      }
+                    },
+                    "additionalProperties": {}
+                  },
+                  "tron-music": {
+                    "type": "object",
+                    "properties": {
+                      "bgColor": {
+                        "type": "string"
+                      },
+                      "textColor": {
+                        "type": "string"
+                      },
+                      "borderColor": {
+                        "type": "string"
+                      },
+                      "shape": {
+                        "default": "rounded",
+                        "type": "string",
+                        "enum": [
+                          "rounded",
+                          "sharp",
+                          "pill",
+                          "card",
+                          "minimal"
+                        ]
+                      }
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "additionalProperties": {}
+              },
+              "icon": {
+                "type": "string"
+              },
+              "remoteIcon": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "label"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "quickActionTypes": {
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "appearance": {
+          "type": "object",
+          "properties": {
+            "background": {
+              "default": "dots",
+              "type": "string",
+              "enum": [
+                "dots",
+                "lines",
+                "cross",
+                "none"
+              ]
+            },
+            "defaultNodeShape": {
+              "default": "rounded",
+              "type": "string",
+              "enum": [
+                "rounded",
+                "sharp",
+                "pill",
+                "card",
+                "minimal"
+              ]
+            },
+            "defaultEdgeType": {
+              "default": "default",
+              "type": "string",
+              "enum": [
+                "default",
+                "straight",
+                "step",
+                "smoothstep",
+                "bezier"
+              ]
+            },
+            "mermaidTheme": {
+              "default": "default",
+              "type": "string",
+              "enum": [
+                "default",
+                "dark",
+                "forest",
+                "neutral",
+                "base"
+              ]
+            },
+            "mermaidThemeVariables": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": {}
+        },
+        "layout": {
+          "type": "object",
+          "properties": {
+            "algorithm": {
+              "default": "layered",
+              "type": "string",
+              "enum": [
+                "layered",
+                "force",
+                "radial",
+                "tree",
+                "mrtree",
+                "box",
+                "stress"
+              ]
+            },
+            "direction": {
+              "default": "RIGHT",
+              "type": "string",
+              "enum": [
+                "RIGHT",
+                "DOWN",
+                "LEFT",
+                "UP"
+              ]
+            },
+            "edgeRouting": {
+              "default": "ORTHOGONAL",
+              "type": "string",
+              "enum": [
+                "ORTHOGONAL",
+                "POLYLINE",
+                "SPLINES"
+              ]
+            },
+            "nodeSpacing": {
+              "type": "number"
+            },
+            "layerSpacing": {
+              "type": "number"
+            },
+            "autoLayoutOnGroup": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": {}
+        },
+        "constraints": {
+          "type": "object",
+          "properties": {
+            "allowCycles": {
+              "default": true,
+              "type": "boolean"
+            },
+            "maxNestingDepth": {
+              "default": 5,
+              "type": "number"
+            }
+          },
+          "required": [
+            "allowCycles",
+            "maxNestingDepth"
+          ],
+          "additionalProperties": {}
+        }
+      },
+      "additionalProperties": {}
+    },
+    "typeDependencies": {
+      "maxItems": 256,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 128,
+            "pattern": "^@[a-z0-9](?:[a-z0-9._-]{0,62})\\/[a-z0-9](?:[a-z0-9._-]{0,62})$"
+          },
+          "version": {
+            "type": "string",
+            "maxLength": 128,
+            "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$"
+          },
+          "integrity": {
+            "type": "string",
+            "pattern": "^sha256-[A-Za-z0-9+/]{43}=$"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "integrity"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "templates": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "nodes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y"
+                  ],
+                  "additionalProperties": {}
+                },
+                "parentId": {
+                  "type": "string"
+                },
+                "data": {
+                  "default": {},
+                  "type": "object",
+                  "properties": {
+                    "description": {
+                      "type": "string"
+                    },
+                    "descriptionPanelHeight": {
+                      "type": "number"
+                    },
+                    "notes": {
+                      "type": "string"
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "doc": {
+                      "type": "object",
+                      "properties": {
+                        "markdown": {
+                          "type": "string"
+                        },
+                        "mermaid": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": {}
+                    },
+                    "graphId": {
+                      "type": "string"
+                    },
+                    "remoteIcon": {
+                      "type": "string"
+                    },
+                    "bgColor": {
+                      "type": "string"
+                    },
+                    "bgOpacity": {
+                      "type": "number"
+                    },
+                    "textColor": {
+                      "type": "string"
+                    },
+                    "borderColor": {
+                      "type": "string"
+                    },
+                    "shape": {
+                      "default": "rounded",
+                      "type": "string",
+                      "enum": [
+                        "rounded",
+                        "sharp",
+                        "pill",
+                        "card",
+                        "minimal"
+                      ]
+                    },
+                    "expanded": {
+                      "type": "boolean"
+                    },
+                    "width": {
+                      "type": "number"
+                    },
+                    "height": {
+                      "type": "number"
+                    },
+                    "preCollapseWidth": {
+                      "type": "number"
+                    },
+                    "preCollapseHeight": {
+                      "type": "number"
+                    },
+                    "childCentroid": {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  },
+                  "additionalProperties": {}
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "label",
+                "position",
+                "data"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": "string"
+                },
+                "sourceHandle": {
+                  "type": "string"
+                },
+                "targetHandle": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "style": {
+                  "type": "object",
+                  "properties": {
+                    "dashed": {
+                      "type": "boolean"
+                    },
+                    "animated": {
+                      "type": "boolean"
+                    },
+                    "color": {
+                      "type": "string"
+                    },
+                    "width": {
+                      "type": "number"
+                    },
+                    "type": {
+                      "default": "default",
+                      "type": "string",
+                      "enum": [
+                        "default",
+                        "straight",
+                        "step",
+                        "smoothstep",
+                        "bezier"
+                      ]
+                    },
+                    "arrowDirection": {
+                      "type": "string",
+                      "enum": [
+                        "to-target",
+                        "to-source",
+                        "both",
+                        "none"
+                      ]
+                    }
+                  },
+                  "additionalProperties": {}
+                },
+                "data": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                }
+              },
+              "required": [
+                "id",
+                "source",
+                "target"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "nodes",
+          "edges"
+        ],
+        "additionalProperties": {}
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/__schema0"
+      }
+    },
+    "extensions": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "maxLength": 128
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/__schema0"
+      }
+    }
+  },
+  "required": [
+    "kind",
+    "schemaVersion",
+    "createdWith",
+    "snapshot",
+    "configuration",
+    "extensions"
+  ],
+  "additionalProperties": {
+    "$ref": "#/$defs/__schema0"
+  },
+  "$defs": {
+    "__schema0": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema0"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/__schema0"
+          }
+        }
+      ]
+    }
+  },
+  "$id": "https://typograph.dev/schema/typograph-document.json",
+  "title": "Typograph Document"
+}
