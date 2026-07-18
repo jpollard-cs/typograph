@@ -1,6 +1,13 @@
 import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, Github, Home } from 'lucide-react'
 import { useState, type KeyboardEvent } from 'react'
 
+import editorOverviewImage from './assets/editor-overview.jpg'
+import layoutThemeControlsImage from './assets/layout-theme-controls.jpg'
+import mobileEditorActionsImage from './assets/mobile-editor-actions.jpg'
+import nodeEditorPreviewImage from './assets/node-editor-preview.jpg'
+import richNodeDocumentationImage from './assets/rich-node-documentation.jpg'
+import typeIconManagementImage from './assets/type-icon-management.jpg'
+
 const sections = [
   { id: 'get-started', label: 'Get started' },
   { id: 'product-tour', label: 'Product tour' },
@@ -33,7 +40,7 @@ const tourSlides = [
     title: 'A canvas for the whole system.',
     body: 'Navigate a connected architecture, filter it, change layouts, and keep the document controls within reach.',
     alt: 'Typograph editor showing a connected system map and document controls',
-    src: './editor-overview.jpg',
+    src: editorOverviewImage,
     width: 960,
     height: 640,
     orientation: 'landscape',
@@ -45,7 +52,7 @@ const tourSlides = [
     title: 'Edit and preview in one place.',
     body: 'Write Markdown and Mermaid together while the rendered documentation stays visible beside the source.',
     alt: 'Typograph node editor with Markdown source and rendered Mermaid preview side by side',
-    src: './node-editor-preview.jpg',
+    src: nodeEditorPreviewImage,
     width: 960,
     height: 640,
     orientation: 'landscape',
@@ -57,7 +64,7 @@ const tourSlides = [
     title: 'Give every node real depth.',
     body: 'Open a node as a focused document with headings, lists, code, and interactive Mermaid diagrams.',
     alt: 'Typograph rich node documentation modal with responsibilities and a Mermaid flowchart',
-    src: './rich-node-documentation.jpg',
+    src: richNodeDocumentationImage,
     width: 960,
     height: 640,
     orientation: 'landscape',
@@ -69,7 +76,7 @@ const tourSlides = [
     title: 'Manage types and icons.',
     body: 'Create reusable visual vocabularies with labels, colors, styles, and a searchable icon library.',
     alt: 'Typograph node type manager showing a searchable library of configurable icons',
-    src: './type-icon-management.jpg',
+    src: typeIconManagementImage,
     width: 960,
     height: 640,
     orientation: 'landscape',
@@ -81,7 +88,7 @@ const tourSlides = [
     title: 'Change the view, not the data.',
     body: 'Switch algorithms, directions, routing, backgrounds, and themes without changing the underlying document.',
     alt: 'Typograph View menu showing graph layout algorithms, edge routing, backgrounds, and themes',
-    src: './layout-theme-controls.jpg',
+    src: layoutThemeControlsImage,
     width: 960,
     height: 640,
     orientation: 'landscape',
@@ -93,7 +100,7 @@ const tourSlides = [
     title: 'Edit the graph on the fly.',
     body: 'Large touch controls open focused menus for adding, connecting, grouping, and managing nodes from a phone-sized browser.',
     alt: 'Typograph mobile editor with a system map, large touch controls, and the quick actions menu open',
-    src: './mobile-editor-actions.jpg',
+    src: mobileEditorActionsImage,
     width: 390,
     height: 844,
     orientation: 'portrait',

@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test'
 
+const productTourSlides = [
+  'Canvas',
+  'Live editing',
+  'Node docs',
+  'Types & icons',
+  'Layouts & theme',
+  'Mobile',
+] as const
+
 test.describe('Documentation', () => {
   test('is reachable from the landing page', { tag: '@smoke' }, async ({ page }) => {
     await page.goto('/?landing=true')
@@ -10,6 +19,23 @@ test.describe('Documentation', () => {
       page.getByRole('heading', { name: 'Local diagrams, pinned runtime' })
     ).toBeVisible()
     await expect(page.getByText('Version 0.1 release candidate')).toBeVisible()
+
+    const tour = page.getByRole('region', { name: 'Typograph editor tour' })
+    for (const slide of productTourSlides) {
+      await tour.getByRole('button', { name: slide, exact: true }).click()
+      const image = tour.getByRole('img')
+      await expect(image).toBeVisible()
+      await expect
+        .poll(() =>
+          image.evaluate((element) => {
+            const screenshot = element as HTMLImageElement
+            return (
+              screenshot.complete && screenshot.naturalWidth > 0 && screenshot.naturalHeight > 0
+            )
+          })
+        )
+        .toBe(true)
+    }
   })
 
   test('keeps navigation and content usable on a narrow viewport', async ({ page }) => {

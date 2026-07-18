@@ -1,6 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
+import editorOverviewImage from '../assets/editor-overview.jpg'
+import mobileEditorActionsImage from '../assets/mobile-editor-actions.jpg'
+import nodeEditorPreviewImage from '../assets/node-editor-preview.jpg'
 import { DocsPage } from '../DocsPage'
 
 describe('DocsPage', () => {
@@ -26,7 +29,7 @@ describe('DocsPage', () => {
       screen.getByRole('img', {
         name: 'Typograph editor showing a connected system map and document controls',
       })
-    ).toHaveAttribute('src', './editor-overview.jpg')
+    ).toHaveAttribute('src', editorOverviewImage)
     expect(screen.queryByText('Apache-2.0', { exact: false })).not.toBeInTheDocument()
   })
 
@@ -38,14 +41,14 @@ describe('DocsPage', () => {
       screen.getByRole('img', {
         name: 'Typograph node editor with Markdown source and rendered Mermaid preview side by side',
       })
-    ).toHaveAttribute('src', './node-editor-preview.jpg')
+    ).toHaveAttribute('src', nodeEditorPreviewImage)
 
     fireEvent.click(screen.getByRole('button', { name: 'Mobile' }))
     expect(
       screen.getByRole('img', {
         name: 'Typograph mobile editor with a system map, large touch controls, and the quick actions menu open',
       })
-    ).toHaveAttribute('src', './mobile-editor-actions.jpg')
+    ).toHaveAttribute('src', mobileEditorActionsImage)
 
     fireEvent.click(screen.getByRole('button', { name: 'Next screenshot' }))
     expect(
