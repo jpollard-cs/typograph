@@ -14,9 +14,12 @@ export interface BoxNodeData {
   kind: string
   description?: string
   descriptionPanelHeight?: number
+  graphId?: string
   bgColor?: string
+  bgOpacity?: number
   textColor?: string
   borderColor?: string
+  contentBgColor?: string
   customBgColor?: string
   customTextColor?: string
   renderBgColor?: string
@@ -43,7 +46,20 @@ export interface BoxNodeData {
   mermaidThemeVariables?: Record<string, string>
   mermaidDarkMode?: boolean
   remoteIndicatorIcon?: string
+  height?: number
+  selectionCount?: number
+  nodeCount?: number
+  compactHandleMask?: number
+  isGroupSelected?: boolean
+  isDragTarget?: boolean
+  isDragLeaving?: boolean
+  nestingDepth?: number
+  lineageBadge?: {
+    direction: 'upstream' | 'downstream'
+    onExit?: () => void
+  } | null
   readOnly?: boolean
+  onResize?: (width: number, height: number) => void
 
   // Allow additional properties for compatibility
   [key: string]: unknown
@@ -59,6 +75,9 @@ export type AppNode = Node<BoxNodeData, 'box' | 'group'>
  */
 export interface AppEdgeData {
   label?: string
+  pathType?: string
+  arrowDirection?: string
+  readOnly?: boolean
   // Allow additional properties for compatibility
   [key: string]: unknown
 }

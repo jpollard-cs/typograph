@@ -16,13 +16,18 @@ interface CycleDetectionPanelProps {
 export function CycleDetectionPanel({ doc, version = 0 }: CycleDetectionPanelProps) {
   const { setNodes, setEdges } = useReactFlow()
 
-  // Use version as dependency to force recomputation when graph changes
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const cycles = useMemo(() => doc?.cycles || [], [version, doc])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const isAcyclic = useMemo(() => doc?.isAcyclic ?? true, [version, doc])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const sccs = useMemo(() => doc?.stronglyConnectedComponents || [], [version, doc])
+  const { cycles, isAcyclic, sccs } = useMemo(() => {
+    if (!doc) return { cycles: [], isAcyclic: true, sccs: [] }
+
+    const detectedCycles = doc.cycles
+    const acyclic = detectedCycles.length === 0
+    return {
+      cycles: detectedCycles,
+      isAcyclic: acyclic,
+      sccs: acyclic ? [] : doc.stronglyConnectedComponents,
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- version signals in-place graph mutations
+  }, [doc, version])
 
   const highlightCycle = useCallback(
     (cycle: string[]) => {

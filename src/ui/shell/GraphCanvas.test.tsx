@@ -28,6 +28,7 @@ vi.mock('@xyflow/react', () => ({
   },
   MiniMap: () => <div data-testid="minimap" />,
   MarkerType: { ArrowClosed: 'ArrowClosed' },
+  Position: { Top: 'top', Right: 'right', Bottom: 'bottom', Left: 'left' },
 }))
 
 describe('GraphCanvas browser zoom behavior', () => {

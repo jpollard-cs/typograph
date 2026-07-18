@@ -242,7 +242,7 @@ export function Shell({
 
   // Check if graph is DAG - used to auto-exit lineage mode on cycle
   const graphIsDAG = useMemo(() => {
-    if (!doc) return true
+    if (!doc || !lineageMode) return true
     const edges = doc.edges.map((e) => ({
       id: e.id.toString(),
       source: e.source,
@@ -251,7 +251,7 @@ export function Shell({
     }))
     return isDAG(edges)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- version triggers recompute on edge changes
-  }, [doc, version])
+  }, [doc, lineageMode, version])
 
   // Auto-exit lineage mode if graph becomes cyclic
   useEffect(() => {
@@ -427,13 +427,23 @@ export function Shell({
   })
 
   const selectedNodeId = useMemo(() => {
-    const selectedNodes = rfNodes.filter((node) => node.selected)
-    return selectedNodes.length === 1 ? selectedNodes[0].id : null
+    let selectedId: string | null = null
+    for (const node of rfNodes) {
+      if (!node.selected) continue
+      if (selectedId !== null) return null
+      selectedId = node.id
+    }
+    return selectedId
   }, [rfNodes])
 
   const selectedEdgeId = useMemo(() => {
-    const selectedEdges = rfEdges.filter((edge) => edge.selected)
-    return selectedEdges.length === 1 ? selectedEdges[0].id : null
+    let selectedId: string | null = null
+    for (const edge of rfEdges) {
+      if (!edge.selected) continue
+      if (selectedId !== null) return null
+      selectedId = edge.id
+    }
+    return selectedId
   }, [rfEdges])
 
   const restoredSelectionDocRef = useRef<string | null>(null)
@@ -583,27 +593,35 @@ export function Shell({
 
   // Compute visible nodes based on filters
   const visibleNodesData = useMemo(() => {
-    if (!doc) return { nodes: [], nodeIds: new Set<string>() }
+    if (!doc) return { nodeIds: new Set<string>() }
 
     const nodeIds = new Set<string>()
-
-    const filtered = doc.nodes.filter((n) => {
+    const filterTerm = filterText.toLowerCase()
+    for (const node of doc.nodes) {
       // Search check
-      if (filterText) {
-        const term = filterText.toLowerCase()
-        const matchLabel = n.label.toLowerCase().includes(term)
-        const matchDesc = n.data.description?.toLowerCase().includes(term)
-        return matchLabel || matchDesc
+      if (filterTerm) {
+        const matchLabel = node.label.toLowerCase().includes(filterTerm)
+        const matchDesc = node.data.description?.toLowerCase().includes(filterTerm)
+        if (!matchLabel && !matchDesc) continue
       }
 
-      return true
-    })
+      nodeIds.add(String(node.id))
+    }
 
-    filtered.forEach((n) => nodeIds.add(String(n.id)))
-
-    return { nodes: filtered, nodeIds }
+    return { nodeIds }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- doc mutates in place; version is required as the change signal
   }, [doc, filterText, version])
+  const visibleGraphElements = useMemo(() => {
+    if (!filterText) return { nodes: rfNodes, edges: rfEdges }
+
+    const visibleNodeIds = visibleNodesData.nodeIds
+    return {
+      nodes: rfNodes.filter((node) => visibleNodeIds.has(node.id)),
+      edges: rfEdges.filter(
+        (edge) => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target)
+      ),
+    }
+  }, [filterText, rfEdges, rfNodes, visibleNodesData.nodeIds])
   const visibleNodeCountRef = useRef(0)
   visibleNodeCountRef.current = visibleNodesData.nodeIds.size
   const { handleLayout } = useLayoutHandlers({
@@ -1309,30 +1327,20 @@ export function Shell({
           {tronMusicActive && tronAudioSrc && (
             <TronAudioControls audioSrc={tronAudioSrc} onFrequencyData={setFrequencyData} />
           )}
-          {(() => {
-            const visibleNodes = rfNodes.filter((n) => visibleNodesData.nodeIds.has(n.id))
-            const visibleEdges = rfEdges.filter(
-              (e) =>
-                visibleNodesData.nodeIds.has(e.source) && visibleNodesData.nodeIds.has(e.target)
-            )
-
-            return (
-              <GraphCanvas
-                nodes={visibleNodes}
-                edges={visibleEdges}
-                onNodesChange={onNodesChange}
-                onEdgesChange={onEdgesChangeRF}
-                onNodeDragStart={onNodeDragStart}
-                onNodeDrag={combinedOnNodeDrag}
-                onNodeDragStop={combinedOnNodeDragStop}
-                onNodeClick={onNodeClick}
-                showMinimap={showMinimap}
-                background={doc.configuration?.appearance?.background || 'dots'}
-                preventBrowserZoom={userPrefs.preventBrowserZoom}
-                readOnly={readOnly}
-              />
-            )
-          })()}
+          <GraphCanvas
+            nodes={visibleGraphElements.nodes}
+            edges={visibleGraphElements.edges}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChangeRF}
+            onNodeDragStart={onNodeDragStart}
+            onNodeDrag={combinedOnNodeDrag}
+            onNodeDragStop={combinedOnNodeDragStop}
+            onNodeClick={onNodeClick}
+            showMinimap={showMinimap}
+            background={doc.configuration?.appearance?.background || 'dots'}
+            preventBrowserZoom={userPrefs.preventBrowserZoom}
+            readOnly={readOnly}
+          />
         </div>
       </div>
 
