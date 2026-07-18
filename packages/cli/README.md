@@ -38,9 +38,9 @@ and integrity digests remain recorded as provenance. `--frozen-lockfile`
 requires the project configuration and artifacts to match `typograph.lock.json`.
 
 `eject` produces one read-only HTML file containing the installed CLI version's
-minified viewer, styles, fonts, and bundled canonical document. It opens directly
+minified viewer, styles, fonts, and bundled validated document. It opens directly
 from `file://`, makes no runtime network requests, and lets the reader download
-the canonical JSON. Mermaid ELK diagrams fall back to the bundled Dagre layout,
+the embedded Typograph JSON. Mermaid ELK diagrams fall back to the bundled Dagre layout,
 and `tron-music` renders as visual-only Tron without audio. `--strict-portable`
 conservatively rejects any URL-like string in the document.
 
@@ -54,7 +54,7 @@ typograph types validate <file> [--json]
 typograph types install <file> [--json]
 typograph types lock create [directory] [--no-user] [--json]
 typograph types lock refresh [directory] [--no-user] [--json]
-typograph types resolve [directory] [--frozen] [--no-user] [--json]
+typograph types resolve [directory] [--frozen-lockfile] [--no-user] [--json]
 typograph profiles validate <file> [--json]
 typograph profiles install <file> [--json]
 ```

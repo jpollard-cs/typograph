@@ -287,7 +287,7 @@ async function testEjectedViewer(
     )
 
     const downloadPromise = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Download canonical JSON' }).click()
+    await page.getByRole('button', { name: 'Download Typograph JSON' }).click()
     const download = await downloadPromise
     assert(
       download.suggestedFilename().endsWith('.typograph.json'),
@@ -298,7 +298,7 @@ async function testEjectedViewer(
     const downloadedDocument = JSON.parse(readFileSync(downloadedPath, 'utf8'))
     assert(
       JSON.stringify(downloadedDocument) === JSON.stringify(expectedDocument),
-      'Ejected JSON download differs from the bundled canonical document'
+      'Ejected JSON download differs from the bundled Typograph document'
     )
 
     assert(
@@ -316,7 +316,7 @@ async function testEjectedViewer(
     await assertGraphFramed(page, 2, `${browserName} ejected mobile viewer`)
     const titleBox = await page.locator('.portable-viewer-title-group').boundingBox()
     const downloadBox = await page
-      .getByRole('button', { name: 'Download canonical JSON' })
+      .getByRole('button', { name: 'Download Typograph JSON' })
       .boundingBox()
     assert(titleBox && downloadBox, 'Ejected mobile header did not render')
     assert(
@@ -638,6 +638,17 @@ try {
   assert(
     refreshedLock.ok && refreshedLock.action === 'refreshed' && !refreshedLock.changed,
     'Packed CLI changed an already-current project lock'
+  )
+  const frozenResolution = JSON.parse(
+    run(
+      process.execPath,
+      [cli, 'types', 'resolve', consumerDirectory, '--frozen-lockfile', '--no-user', '--json'],
+      { env: isolatedUserEnvironment }
+    )
+  )
+  assert(
+    frozenResolution.ok && frozenResolution.types?.includes('@acme/platform/service'),
+    'Packed CLI did not resolve the project through its frozen lockfile'
   )
 
   run(process.execPath, [cli, 'bundle', diagram, '--frozen-lockfile'])

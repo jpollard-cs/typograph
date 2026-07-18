@@ -1,6 +1,6 @@
 # Typograph
 
-Typograph is a local-first diagram editor. Canonical JSON documents contain data,
+Typograph is a local-first diagram editor. Portable JSON documents contain data,
 not an application runtime, so they remain reviewable in source control and can
 be opened by a deliberately selected Typograph version.
 
@@ -45,7 +45,7 @@ user scope, then create and commit a deterministic project lock:
 npx typograph types install ./types/platform.typograph-types.json
 npx typograph profiles install ./profiles/architecture.typograph-profile.json
 npx typograph types lock create .
-npx typograph types resolve . --frozen
+npx typograph types resolve . --frozen-lockfile
 ```
 
 `types lock create` refuses an existing lockfile. Use the distinct

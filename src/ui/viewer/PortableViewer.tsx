@@ -75,8 +75,8 @@ function ViewerCanvas({ document: canonical, runtimeVersion, sourceJson }: Porta
         <button
           className="portable-viewer-icon-button"
           type="button"
-          aria-label="Download canonical JSON"
-          title="Download canonical JSON"
+          aria-label="Download Typograph JSON"
+          title="Download Typograph JSON"
           onClick={downloadSource}
         >
           <Download aria-hidden="true" size={18} />

@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import * as path from 'node:path'
 
@@ -146,7 +146,7 @@ describe('type-system CLI commands', () => {
       'types',
       'resolve',
       root,
-      '--frozen',
+      '--frozen-lockfile',
       '--no-user',
       '--json',
     ])
@@ -279,7 +279,7 @@ describe('type-system CLI commands', () => {
       'types',
       'resolve',
       '.',
-      '--frozen',
+      '--frozen-lockfile',
       '--no-user',
       '--json',
     ])
@@ -431,6 +431,7 @@ describe('type-system CLI commands', () => {
       const packFile = path.join(root, 'platform.typograph-types.json')
       await writeJson(packFile, typePack())
       await mkdir(paths.packsDirectory, { recursive: true })
+      const canonicalPacksDirectory = await realpath(paths.packsDirectory)
       await symlink(outside, path.join(paths.packsDirectory, '@acme'))
 
       const harness = commandHarness({ cwd: root, userPaths: paths })
@@ -444,7 +445,12 @@ describe('type-system CLI commands', () => {
       ])
 
       expect(JSON.parse(harness.output[0] ?? '{}')).toEqual(
-        expect.objectContaining({ error: expect.objectContaining({ code: 'unsupported-file' }) })
+        expect.objectContaining({
+          error: expect.objectContaining({
+            code: 'unsupported-file',
+            filePath: path.join(canonicalPacksDirectory, '@acme'),
+          }),
+        })
       )
       expect(harness.exitCodes).toEqual([1])
       await expect(

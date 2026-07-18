@@ -1,6 +1,9 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
+import editorOverviewImage from '../assets/editor-overview.jpg'
+import mobileEditorActionsImage from '../assets/mobile-editor-actions.jpg'
+import nodeEditorPreviewImage from '../assets/node-editor-preview.jpg'
 import { DocsPage } from '../DocsPage'
 
 describe('DocsPage', () => {
@@ -11,17 +14,57 @@ describe('DocsPage', () => {
       screen.getByRole('heading', { name: 'Local diagrams, pinned runtime' })
     ).toBeInTheDocument()
     expect(
-      screen.getByText('evolve beside the code and documentation they explain', { exact: false })
+      screen.getByText('evolve beside the system and documentation they explain', { exact: false })
     ).toBeInTheDocument()
     expect(screen.getAllByText('typograph eject', { exact: false })).toHaveLength(2)
     expect(
-      screen.getByText('typograph types resolve . --frozen', { exact: false })
+      screen.getByText('typograph types resolve . --frozen-lockfile', { exact: false })
     ).toBeInTheDocument()
     expect(screen.getByText('typograph types lock create .', { exact: false })).toBeInTheDocument()
     expect(
       screen.getByText('Version 0.1 is a release candidate', { exact: false })
     ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'See the system and the reasoning.' })).toBeVisible()
+    expect(
+      screen.getByRole('img', {
+        name: 'Typograph editor showing a connected system map and document controls',
+      })
+    ).toHaveAttribute('src', editorOverviewImage)
     expect(screen.queryByText('Apache-2.0', { exact: false })).not.toBeInTheDocument()
+  })
+
+  it('moves through the product tour with direct and sequential controls', () => {
+    render(<DocsPage />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Live editing' }))
+    expect(
+      screen.getByRole('img', {
+        name: 'Typograph node editor with Markdown source and rendered Mermaid preview side by side',
+      })
+    ).toHaveAttribute('src', nodeEditorPreviewImage)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mobile' }))
+    expect(
+      screen.getByRole('img', {
+        name: 'Typograph mobile editor with a system map, large touch controls, and the quick actions menu open',
+      })
+    ).toHaveAttribute('src', mobileEditorActionsImage)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next screenshot' }))
+    expect(
+      screen.getByRole('img', {
+        name: 'Typograph editor showing a connected system map and document controls',
+      })
+    ).toBeVisible()
+
+    fireEvent.keyDown(screen.getByRole('region', { name: 'Typograph editor tour' }), {
+      key: 'ArrowLeft',
+    })
+    expect(
+      screen.getByRole('img', {
+        name: 'Typograph mobile editor with a system map, large touch controls, and the quick actions menu open',
+      })
+    ).toBeVisible()
   })
 
   it('links back to the editor and the canonical source repository', () => {

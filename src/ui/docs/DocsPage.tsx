@@ -1,7 +1,16 @@
-import { BookOpen, ExternalLink, Github, Home } from 'lucide-react'
+import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, Github, Home } from 'lucide-react'
+import { useState, type KeyboardEvent } from 'react'
+
+import editorOverviewImage from './assets/editor-overview.jpg'
+import layoutThemeControlsImage from './assets/layout-theme-controls.jpg'
+import mobileEditorActionsImage from './assets/mobile-editor-actions.jpg'
+import nodeEditorPreviewImage from './assets/node-editor-preview.jpg'
+import richNodeDocumentationImage from './assets/rich-node-documentation.jpg'
+import typeIconManagementImage from './assets/type-icon-management.jpg'
 
 const sections = [
   { id: 'get-started', label: 'Get started' },
+  { id: 'product-tour', label: 'Product tour' },
   { id: 'documents', label: 'Documents' },
   { id: 'commands', label: 'CLI commands' },
   { id: 'type-systems', label: 'Type systems' },
@@ -11,9 +20,197 @@ const sections = [
   { id: 'release-status', label: 'Release status' },
 ] as const
 
+interface TourSlide {
+  readonly alt: string
+  readonly body: string
+  readonly height: number
+  readonly id: string
+  readonly label: string
+  readonly orientation: 'landscape' | 'portrait'
+  readonly src: string
+  readonly title: string
+  readonly tone: 'coral' | 'mint' | 'rose' | 'sky' | 'violet'
+  readonly width: number
+}
+
+const tourSlides = [
+  {
+    id: 'canvas',
+    label: 'Canvas',
+    title: 'A canvas for the whole system.',
+    body: 'Navigate a connected architecture, filter it, change layouts, and keep the document controls within reach.',
+    alt: 'Typograph editor showing a connected system map and document controls',
+    src: editorOverviewImage,
+    width: 960,
+    height: 640,
+    orientation: 'landscape',
+    tone: 'mint',
+  },
+  {
+    id: 'live-editing',
+    label: 'Live editing',
+    title: 'Edit and preview in one place.',
+    body: 'Write Markdown and Mermaid together while the rendered documentation stays visible beside the source.',
+    alt: 'Typograph node editor with Markdown source and rendered Mermaid preview side by side',
+    src: nodeEditorPreviewImage,
+    width: 960,
+    height: 640,
+    orientation: 'landscape',
+    tone: 'violet',
+  },
+  {
+    id: 'node-docs',
+    label: 'Node docs',
+    title: 'Give every node real depth.',
+    body: 'Open a node as a focused document with headings, lists, code, and interactive Mermaid diagrams.',
+    alt: 'Typograph rich node documentation modal with responsibilities and a Mermaid flowchart',
+    src: richNodeDocumentationImage,
+    width: 960,
+    height: 640,
+    orientation: 'landscape',
+    tone: 'sky',
+  },
+  {
+    id: 'types',
+    label: 'Types & icons',
+    title: 'Manage types and icons.',
+    body: 'Create reusable visual vocabularies with labels, colors, styles, and a searchable icon library.',
+    alt: 'Typograph node type manager showing a searchable library of configurable icons',
+    src: typeIconManagementImage,
+    width: 960,
+    height: 640,
+    orientation: 'landscape',
+    tone: 'rose',
+  },
+  {
+    id: 'layouts',
+    label: 'Layouts & theme',
+    title: 'Change the view, not the data.',
+    body: 'Switch algorithms, directions, routing, backgrounds, and themes without changing the underlying document.',
+    alt: 'Typograph View menu showing graph layout algorithms, edge routing, backgrounds, and themes',
+    src: layoutThemeControlsImage,
+    width: 960,
+    height: 640,
+    orientation: 'landscape',
+    tone: 'coral',
+  },
+  {
+    id: 'mobile',
+    label: 'Mobile',
+    title: 'Edit the graph on the fly.',
+    body: 'Large touch controls open focused menus for adding, connecting, grouping, and managing nodes from a phone-sized browser.',
+    alt: 'Typograph mobile editor with a system map, large touch controls, and the quick actions menu open',
+    src: mobileEditorActionsImage,
+    width: 390,
+    height: 844,
+    orientation: 'portrait',
+    tone: 'mint',
+  },
+] as const satisfies readonly TourSlide[]
+
+type TourSlideId = (typeof tourSlides)[number]['id']
+
+function ProductTourCarousel() {
+  const [activeId, setActiveId] = useState<TourSlideId>('canvas')
+  const activeIndex = tourSlides.findIndex((slide) => slide.id === activeId)
+  if (activeIndex < 0) throw new Error(`Product tour invariant failed for '${activeId}'`)
+
+  const activeSlide = tourSlides[activeIndex]
+  if (!activeSlide) throw new Error(`Product tour index invariant failed for '${activeIndex}'`)
+
+  const move = (offset: -1 | 1) => {
+    const nextIndex = (activeIndex + offset + tourSlides.length) % tourSlides.length
+    const nextSlide = tourSlides[nextIndex]
+    if (!nextSlide) throw new Error(`Product tour index invariant failed for '${nextIndex}'`)
+    setActiveId(nextSlide.id)
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      move(-1)
+    }
+    if (event.key === 'ArrowRight') {
+      event.preventDefault()
+      move(1)
+    }
+  }
+
+  return (
+    <div
+      className="docs-carousel"
+      role="region"
+      aria-label="Typograph editor tour"
+      aria-roledescription="carousel"
+      tabIndex={0}
+      onKeyDown={handleKeyDown}
+    >
+      <div
+        className={`docs-carousel-stage docs-carousel-${activeSlide.orientation} docs-carousel-tone-${activeSlide.tone}`}
+      >
+        <div className="docs-carousel-media" id="docs-carousel-slide">
+          <img
+            key={activeSlide.id}
+            src={activeSlide.src}
+            alt={activeSlide.alt}
+            width={activeSlide.width}
+            height={activeSlide.height}
+            data-orientation={activeSlide.orientation}
+          />
+        </div>
+        <button
+          type="button"
+          className="docs-carousel-control docs-carousel-previous"
+          onClick={() => move(-1)}
+          aria-label="Previous screenshot"
+          title="Previous screenshot"
+        >
+          <ChevronLeft aria-hidden="true" size={22} />
+        </button>
+        <button
+          type="button"
+          className="docs-carousel-control docs-carousel-next"
+          onClick={() => move(1)}
+          aria-label="Next screenshot"
+          title="Next screenshot"
+        >
+          <ChevronRight aria-hidden="true" size={22} />
+        </button>
+      </div>
+
+      <div className="docs-carousel-caption" aria-live="polite" aria-atomic="true">
+        <div>
+          <span>
+            {String(activeIndex + 1).padStart(2, '0')} /{' '}
+            {String(tourSlides.length).padStart(2, '0')}
+          </span>
+          <h3>{activeSlide.title}</h3>
+        </div>
+        <p>{activeSlide.body}</p>
+      </div>
+
+      <nav className="docs-carousel-rail" aria-label="Choose a product screenshot">
+        {tourSlides.map((slide, index) => (
+          <button
+            key={slide.id}
+            type="button"
+            className={slide.id === activeId ? 'active' : ''}
+            aria-pressed={slide.id === activeId}
+            aria-controls="docs-carousel-slide"
+            onClick={() => setActiveId(slide.id)}
+          >
+            <span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+            {slide.label}
+          </button>
+        ))}
+      </nav>
+    </div>
+  )
+}
+
 const commands = [
-  ['new', 'Create a canonical Typograph JSON document.'],
-  ['validate', 'Validate a canonical document or supported legacy input.'],
+  ['new', 'Create a Typograph JSON document.'],
+  ['validate', 'Validate a Typograph document or supported legacy input.'],
   ['format', 'Check or write deterministic JSON formatting.'],
   ['migrate', 'Convert supported legacy data to the current schema.'],
   ['open', 'Run this installed version of the local browser editor.'],
@@ -106,7 +303,7 @@ export function DocsPage() {
             <p className="docs-kicker">Version 0.1 release candidate</p>
             <h1>Local diagrams, pinned runtime</h1>
             <p className="docs-lede">
-              Typograph documents are source-controlled JSON data that evolve beside the code and
+              Typograph documents are source-controlled JSON data that evolve beside the system and
               documentation they explain. Pin the CLI version that opens them so a future website
               release cannot silently change your project runtime.
             </p>
@@ -121,13 +318,24 @@ npx typograph open architecture.typograph.json`}</code>
             </pre>
           </section>
 
+          <section id="product-tour" className="docs-product-tour">
+            <p className="docs-kicker">Inside the editor</p>
+            <h2>See the system and the reasoning.</h2>
+            <p className="docs-tour-lede">
+              Move from a whole-system map to the documentation inside one node without leaving the
+              browser. The same document can carry diagrams, decisions, notes, code, and reusable
+              visual conventions.
+            </p>
+            <ProductTourCarousel />
+          </section>
+
           <section id="documents">
             <h2>Documents</h2>
             <p>
-              A canonical <code>.typograph.json</code> file contains graph data, configuration,
-              optional type dependencies, and compatibility metadata. It does not contain the editor
-              runtime. Keep it beside the code or documentation it describes so related changes can
-              travel through the same commits and pull requests.
+              A <code>.typograph.json</code> file contains graph data, configuration, optional type
+              dependencies, and compatibility metadata. It does not contain the editor runtime. Keep
+              it beside the project material it describes, including code or documentation, so
+              related changes can travel through the same commits and pull requests.
             </p>
             <ul>
               <li>Review deterministic JSON changes in normal pull requests.</li>
@@ -165,7 +373,7 @@ npx typograph profiles validate architecture.typograph-profile.json
 npx typograph types install service.typograph-types.json
 npx typograph profiles install architecture.typograph-profile.json
 npx typograph types lock create .
-npx typograph types resolve . --frozen`}</code>
+npx typograph types resolve . --frozen-lockfile`}</code>
             </pre>
             <p>
               Project sources live in <code>typograph.config.json</code>. Exact versions, source

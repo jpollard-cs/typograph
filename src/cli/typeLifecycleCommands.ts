@@ -6,14 +6,35 @@ import type { UserTypeSystemPaths } from './typeSystemFiles'
 import type { TypeSystemLifecycleUseCases } from './typeSystemLifecycle'
 import type { Command } from 'commander'
 
-interface UseCaseFailure {
+interface BasicUseCaseFailure {
   readonly code: string
   readonly message: string
 }
 
+interface FileUseCaseFailure extends BasicUseCaseFailure {
+  readonly filePath: string
+}
+
+interface DiagnosticUseCaseFailure extends BasicUseCaseFailure {
+  readonly diagnostics: readonly { readonly code: string; readonly message: string }[]
+}
+
+type UseCaseFailure = BasicUseCaseFailure | FileUseCaseFailure | DiagnosticUseCaseFailure
+
+function hasStringProperty<Key extends string>(
+  value: object,
+  key: Key
+): value is Record<Key, string> {
+  return key in value && typeof (value as Record<Key, unknown>)[key] === 'string'
+}
+
 function failureDetails(error: unknown): UseCaseFailure {
-  if (error instanceof Error && 'code' in error && typeof error.code === 'string') {
-    return { code: error.code, message: error.message }
+  if (error instanceof Error && hasStringProperty(error, 'code')) {
+    const failure = { code: error.code, message: error.message }
+    if (hasStringProperty(error, 'filePath')) {
+      return { ...failure, filePath: error.filePath }
+    }
+    return failure
   }
   return { code: 'unexpected-failure', message: errorMessage(error) }
 }
@@ -27,8 +48,8 @@ function reportFailure(
     io.output(JSON.stringify({ error: failure, ok: false }, null, 2))
   } else {
     io.error(`${options.prefix}: ${failure.message}`)
-    if ('diagnostics' in failure && Array.isArray(failure.diagnostics)) {
-      failure.diagnostics.forEach((diagnostic: { code: string; message: string }) => {
+    if ('diagnostics' in failure) {
+      failure.diagnostics.forEach((diagnostic) => {
         io.error(`- ${diagnostic.code}: ${diagnostic.message}`)
       })
     }
