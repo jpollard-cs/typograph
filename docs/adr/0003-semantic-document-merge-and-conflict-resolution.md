@@ -1,12 +1,15 @@
 # ADR-0003: Semantic document merge and conflict resolution
 
-- Status: Proposed
+- Status: Accepted; implementation in progress
 - Date: 2026-07-18
 - Related:
   - `docs/adr/0001-portable-documents-versioned-runtime-and-cli.md`
   - `docs/ADR_001_HYBRID_COLLABORATION_MODEL.md`
   - `docs/COLLABORATION_ARCHITECTURE.md`
   - `docs/OFFLINE_COLLABORATION_MODEL.md`
+  - `docs/spec/typograph-document-2.0.md`
+  - `docs/spec/typograph-merge-1.0.md`
+  - `docs/spec/plugin-mutation-1.0-draft.md`
 
 ## Context
 
@@ -80,9 +83,10 @@ The use case accepts an object parameter so the roles cannot be confused:
 mergeTypographDocuments({ base, ours, theirs, policy })
 ```
 
-Invalid files, unsupported schema versions, and incompatible document identities
-are rejected at the boundary. Ordinary semantic conflicts produce
-`needs-review`. Impossible internal states remain loud failures.
+Invalid files and unsupported schema versions are rejected at the boundary.
+Schema 2 has no document identity field, so callers establish ancestry out of
+band; a future explicit identity must also match. Ordinary semantic conflicts
+produce `needs-review`. Impossible internal states remain loud failures.
 
 ## Domain events as optional merge evidence
 
@@ -285,8 +289,14 @@ workflows, but it is not the source-control merge format.
 
 Merge operates on validated data only. Opening a merge report does not execute
 plugins or extension code. Unknown extension fields use the generic recursive
-policy until a separately trusted, data-only resolver contract exists. Inputs and
-reports have byte, depth, entity-count, and conflict-count limits.
+policy until a separately trusted, data-only resolver contract exists. Stateful
+plugins may have lifecycle hooks when their runtime is explicitly installed,
+trusted, enabled, and capability-scoped. Hooks receive immutable context and a
+typed host command port; merge, diff, validation, journal replay, and document
+preview never invoke them. Plugins declare extension merge semantics as
+validated data, as specified in
+`docs/spec/plugin-mutation-1.0-draft.md`. Inputs and reports have byte, depth,
+entity-count, and conflict-count limits.
 
 ## Delivery sequence
 
