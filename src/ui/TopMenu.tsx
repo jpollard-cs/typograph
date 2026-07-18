@@ -47,6 +47,7 @@ type Props = {
 
   // Theme and appearance
   themePlugins?: IThemePlugin[]
+  tronMusicUnlocked?: boolean
   theme: TTheme
   onThemeChange: (theme: TTheme) => void
   background: TBackgroundPattern
@@ -197,6 +198,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
   const themeOptions: Array<{ id: TTheme; label: string }> = useMemo(() => {
     if (props.themePlugins && props.themePlugins.length > 0) {
       return [...props.themePlugins]
+        .filter((plugin) => plugin.id !== 'tron-music' || props.tronMusicUnlocked)
         .sort(
           (a, b) =>
             (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER) ||
@@ -212,9 +214,11 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
       { id: 'blueprint', label: 'Blueprint' },
       { id: 'pastel', label: 'Pastel' },
       { id: 'tron', label: '✨ Tron Glow' },
-      { id: 'tron-music', label: '☝🏻 that, but with music' },
+      ...(props.tronMusicUnlocked
+        ? ([{ id: 'tron-music', label: '☝🏻 that, but with music' }] as const)
+        : []),
     ]
-  }, [props.themePlugins])
+  }, [props.themePlugins, props.tronMusicUnlocked])
 
   return (
     <div className={`top-menu ${isMobile && activeMenu ? 'menu-open' : ''}`} ref={menuRef}>

@@ -339,6 +339,36 @@ describe('TopMenu', () => {
       // Sorted by sortOrder
       expect(options).toEqual(['light', 'dark'])
     })
+
+    it('hides the Tron music theme until it is unlocked', () => {
+      const themePlugins = [
+        {
+          id: 'tron' as const,
+          label: 'Tron Glow',
+          description: 'Tron theme',
+          sortOrder: 60,
+        },
+        {
+          id: 'tron-music' as const,
+          label: 'Tron Music',
+          description: 'Audio-reactive Tron theme',
+          sortOrder: 70,
+        },
+      ]
+
+      const { rerender } = render(<TopMenu {...defaultProps} themePlugins={themePlugins} />)
+      fireEvent.mouseEnter(screen.getByText('View'))
+
+      let themeSelect = screen.getByLabelText<HTMLSelectElement>('Theme')
+      expect(Array.from(themeSelect.options, (option) => option.value)).toEqual(['tron'])
+
+      rerender(<TopMenu {...defaultProps} themePlugins={themePlugins} tronMusicUnlocked={true} />)
+      themeSelect = screen.getByLabelText<HTMLSelectElement>('Theme')
+      expect(Array.from(themeSelect.options, (option) => option.value)).toEqual([
+        'tron',
+        'tron-music',
+      ])
+    })
   })
 
   describe('View Menu - Advanced Settings', () => {
