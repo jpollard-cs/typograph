@@ -31,6 +31,10 @@ pnpm test:ci
 pnpm test:e2e:smoke
 ```
 
+## Architecture Decisions
+
+- [ADR 0001: Portable Documents, Versioned Runtime, and CLI](docs/adr/0001-portable-documents-versioned-runtime-and-cli.md)
+
 ## Themes and Appearance
 
 ### Themes
