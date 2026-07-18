@@ -292,6 +292,27 @@ describe('resolveProjectTypeSystem', () => {
     expect(result.resolution.packs).toEqual([])
   })
 
+  it('describes profile ambiguity without implying that an absent lockfile was used', async () => {
+    const root = await temporaryDirectory()
+    const firstSource = './profiles/service-one.typograph-profile.json'
+    const secondSource = './profiles/service-two.typograph-profile.json'
+    await writeJson(path.join(root, firstSource), profile())
+    await writeJson(path.join(root, secondSource), { ...profile(), version: '2.0.0' })
+    await writeJson(path.join(root, 'typograph.config.json'), {
+      kind: 'typograph.config',
+      schemaVersion: '1.0.0',
+      profiles: [firstSource, secondSource, '@acme/service-design'],
+    })
+
+    await expect(
+      resolveProjectTypeSystem(root, { includeUserArtifacts: false })
+    ).rejects.toMatchObject({
+      code: 'profile-resolution-ambiguous',
+      message:
+        "Profile '@acme/service-design' resolves to multiple distinct artifacts at the same precedence",
+    })
+  })
+
   it('returns an unresolved diagnostic instead of rewriting or substituting a missing pack', async () => {
     const root = await temporaryDirectory()
     await writeJson(path.join(root, 'typograph.config.json'), {

@@ -136,10 +136,18 @@ function resolveProfileById(
       ({ profile }) => `${profile.artifact.version}\0${profile.integrity}\0${profile.source}`
     )
   )
-  if (matching.length === 0 || artifacts.size > 1) {
+  if (matching.length === 0) {
     throw new ProjectTypeSystemError(
       'profile-resolution-ambiguous',
-      `Profile '${profileId}' does not resolve to one locked artifact`
+      `Profile '${profileId}' does not match the artifact pinned in typograph.lock.json`
+    )
+  }
+  if (artifacts.size > 1) {
+    throw new ProjectTypeSystemError(
+      'profile-resolution-ambiguous',
+      locked
+        ? `Profile '${profileId}' matches multiple distinct locked artifacts`
+        : `Profile '${profileId}' resolves to multiple distinct artifacts at the same precedence`
     )
   }
 
