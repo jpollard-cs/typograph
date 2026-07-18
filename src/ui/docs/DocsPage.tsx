@@ -320,13 +320,6 @@ npx typograph open architecture.typograph.json`}</code>
               visual conventions.
             </p>
             <ProductTourCarousel />
-            <aside className="docs-roadmap-line" aria-label="Planned remote references">
-              <strong>Foundation in place; signed remote references are planned.</strong> Typograph
-              already supports local graph-reference nodes and plugin registration. The next step is
-              a capability-scoped resolver for data-only graphs in object storage such as S3, with
-              content-digest, cryptographic identity, schema, and trust-policy verification before a
-              reference is presented as trusted.
-            </aside>
           </section>
 
           <section id="documents">

@@ -27,9 +27,6 @@ describe('DocsPage', () => {
         name: 'Typograph editor showing a connected system map and document controls',
       })
     ).toHaveAttribute('src', './editor-overview.jpg')
-    expect(
-      screen.getByRole('complementary', { name: 'Planned remote references' })
-    ).toHaveTextContent('Foundation in place; signed remote references are planned.')
     expect(screen.queryByText('Apache-2.0', { exact: false })).not.toBeInTheDocument()
   })
 

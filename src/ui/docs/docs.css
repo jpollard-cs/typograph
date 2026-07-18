@@ -466,20 +466,6 @@ summary:focus-visible {
   outline-offset: -3px;
 }
 
-.docs-roadmap-line {
-  max-width: 780px;
-  margin: 26px 0 0;
-  padding: 3px 0 3px 18px;
-  border-left: 3px solid #79add2;
-  color: #554f62;
-  font-size: 15px;
-  line-height: 1.65;
-}
-
-.docs-roadmap-line strong {
-  color: #312d3b;
-}
-
 @keyframes docs-carousel-enter {
   from {
     opacity: 0.72;
