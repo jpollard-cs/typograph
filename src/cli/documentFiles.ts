@@ -158,25 +158,29 @@ export async function writeNewDocumentFile(filePath: string, content: string): P
     `.${path.basename(resolvedPath)}.${process.pid}.${randomBytes(8).toString('hex')}.tmp`
   )
   let handle
+  let ownsTemporaryFile = false
   try {
     handle = await open(temporaryPath, 'wx', 0o644)
+    ownsTemporaryFile = true
     await handle.writeFile(content, 'utf8')
     await handle.sync()
     await handle.close()
     handle = undefined
-    await link(temporaryPath, resolvedPath)
-  } catch (error) {
-    if (isNodeError(error) && error.code === 'EEXIST') {
-      throw new DocumentFileError(
-        'file-exists',
-        resolvedPath,
-        `Document '${resolvedPath}' already exists`
-      )
+    try {
+      await link(temporaryPath, resolvedPath)
+    } catch (error) {
+      if (isNodeError(error) && error.code === 'EEXIST') {
+        throw new DocumentFileError(
+          'file-exists',
+          resolvedPath,
+          `Document '${resolvedPath}' already exists`
+        )
+      }
+      throw error
     }
-    throw error
   } finally {
     await handle?.close()
-    await unlink(temporaryPath).catch(() => undefined)
+    if (ownsTemporaryFile) await unlink(temporaryPath).catch(() => undefined)
   }
 }
 
