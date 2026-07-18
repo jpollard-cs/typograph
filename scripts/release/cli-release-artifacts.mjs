@@ -112,6 +112,15 @@ function artifactRecord({ bytes, file, mediaType }) {
   return { file, mediaType, bytes: bytes.byteLength, sha256: sha256(bytes) }
 }
 
+function artifactRecordsMatch(left, right) {
+  return (
+    left.file === right.file &&
+    left.mediaType === right.mediaType &&
+    left.bytes === right.bytes &&
+    left.sha256 === right.sha256
+  )
+}
+
 function releaseManifest({ packageManifest, source, tarball, sbom, inventory }) {
   return {
     schemaVersion: 1,
@@ -421,11 +430,11 @@ export async function verifyCliReleaseDirectory({ directory, expectedSource, rel
     mediaType: manifest.sbom.artifact.mediaType,
   })
   assert(
-    JSON.stringify(actualTarball) === JSON.stringify(manifest.package.artifact),
+    artifactRecordsMatch(actualTarball, manifest.package.artifact),
     'Release tarball integrity check failed'
   )
   assert(
-    JSON.stringify(actualSbom) === JSON.stringify(manifest.sbom.artifact),
+    artifactRecordsMatch(actualSbom, manifest.sbom.artifact),
     'Release SBOM integrity check failed'
   )
   assert(

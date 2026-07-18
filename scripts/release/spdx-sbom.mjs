@@ -60,10 +60,16 @@ function dependencyPackage(dependency) {
  */
 export function cliDependencyInventorySha256(inventory) {
   const normalizedInventory = inventory
-    .map(({ key, license, name, repository, version }) => ({
+    .map(({ homepage, key, license, licenseDocuments, name, notice, repository, version }) => ({
+      homepage: homepage ?? null,
       key,
       license: normalizeLicense(license),
+      licenseDocuments: licenseDocuments.map(({ fileName, sha256: digest }) => ({
+        fileName,
+        sha256: digest,
+      })),
       name,
+      notice: notice ?? null,
       repository: repository ?? null,
       version,
     }))

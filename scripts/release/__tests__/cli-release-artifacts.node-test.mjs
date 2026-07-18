@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, describe, it } from 'node:test'
 
 import { createCliReleaseEvidence, verifyCliReleaseDirectory } from '../cli-release-artifacts.mjs'
+import { cliDependencyInventorySha256 } from '../spdx-sbom.mjs'
 
 const source = {
   commit: 'a'.repeat(40),
@@ -104,6 +105,61 @@ describe('CLI release artifact evidence', () => {
       releaseTag: false,
     })
     assert.deepEqual(verified, evidence.manifest)
+  })
+
+  it('accepts semantically identical artifact records with reordered keys', async () => {
+    const evidence = createEvidence()
+    const directory = await writeEvidence(evidence)
+    const artifact = evidence.manifest.package.artifact
+    const sbomArtifact = evidence.manifest.sbom.artifact
+    const reorderedManifest = {
+      ...evidence.manifest,
+      package: {
+        ...evidence.manifest.package,
+        artifact: {
+          sha256: artifact.sha256,
+          bytes: artifact.bytes,
+          mediaType: artifact.mediaType,
+          file: artifact.file,
+        },
+      },
+      sbom: {
+        ...evidence.manifest.sbom,
+        artifact: {
+          sha256: sbomArtifact.sha256,
+          bytes: sbomArtifact.bytes,
+          mediaType: sbomArtifact.mediaType,
+          file: sbomArtifact.file,
+        },
+      },
+    }
+    await writeFile(
+      join(directory, 'release-manifest.json'),
+      `${JSON.stringify(reorderedManifest, null, 2)}\n`
+    )
+
+    const verified = await verifyCliReleaseDirectory({
+      directory,
+      expectedSource: source,
+      releaseTag: false,
+    })
+    assert.deepEqual(verified, reorderedManifest)
+  })
+
+  it('binds artifact-affecting inventory metadata into its identity', () => {
+    const baseline = cliDependencyInventorySha256(inventory)
+    const withNotice = structuredClone(inventory)
+    withNotice[0].notice = 'A dedicated notice'
+    const withHomepage = structuredClone(inventory)
+    withHomepage[0].homepage = 'https://example.com/revised-alpha'
+    const withLicenseDocument = structuredClone(inventory)
+    withLicenseDocument[0].licenseDocuments = [
+      { fileName: 'LICENSE', sha256: 'b'.repeat(64), text: 'license text' },
+    ]
+
+    assert.notEqual(cliDependencyInventorySha256(withNotice), baseline)
+    assert.notEqual(cliDependencyInventorySha256(withHomepage), baseline)
+    assert.notEqual(cliDependencyInventorySha256(withLicenseDocument), baseline)
   })
 
   it('rejects a tag that does not match the package version', () => {
