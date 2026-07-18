@@ -3,9 +3,9 @@
 
   <path d="M11 19L18 12H52L45 19Z" fill="#C9C1FF" />
   <path d="M45 19L52 12V22L45 29Z" fill="#FFB39E" />
-  <path d="M33 29L40 22H52L45 29Z" fill="#7F72D8" />
-  <path d="M33 29L40 22V46L33 53Z" fill="#FF9F89" />
-  <path d="M23 53L30 46H40L33 53Z" fill="#7F72D8" />
+  <path d="M33 29L40 22H52L45 29Z" fill="#C9C1FF" />
+  <path d="M33 29L40 22V46L33 53Z" fill="#FFB39E" />
+  <path d="M23 53L30 46H40L33 53Z" fill="#C9C1FF" />
 
   <path d="M11 19H45V29H33V53H23V29H11Z" fill="#94E6C4" />
 </svg>
