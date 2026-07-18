@@ -1,7 +1,7 @@
 import { DEFAULT_PREFERENCES } from './defaults'
 import { LocalStorageAdapter } from './LocalStorageAdapter'
 
-import type { IPreferencesStorage, UserPreferences } from './IPreferencesStorage'
+import type { ColorVisionMode, IPreferencesStorage, UserPreferences } from './IPreferencesStorage'
 
 type Subscriber = (prefs: UserPreferences) => void
 type LayoutDefaults = NonNullable<UserPreferences['layoutDefaults']>
@@ -15,10 +15,11 @@ function isLayoutDefaultsEntry(value: unknown): value is LayoutDefaultsEntry {
   return isRecord(value)
 }
 
-function normalizeImportedPreferences(
-  current: UserPreferences,
-  imported: unknown
-): UserPreferences {
+function isColorVisionMode(value: unknown): value is ColorVisionMode {
+  return value === 'default' || value === 'red-green' || value === 'blue-yellow'
+}
+
+function normalizePreferences(current: UserPreferences, imported: unknown): UserPreferences {
   if (!isRecord(imported)) {
     throw new Error('Preferences import must be a JSON object.')
   }
@@ -33,6 +34,13 @@ function normalizeImportedPreferences(
       typeof imported.preventBrowserZoom === 'boolean'
         ? imported.preventBrowserZoom
         : current.preventBrowserZoom,
+    reduceMotion:
+      typeof imported.reduceMotion === 'boolean' ? imported.reduceMotion : current.reduceMotion,
+    highContrast:
+      typeof imported.highContrast === 'boolean' ? imported.highContrast : current.highContrast,
+    colorVisionMode: isColorVisionMode(imported.colorVisionMode)
+      ? imported.colorVisionMode
+      : current.colorVisionMode,
     theme:
       imported.theme === 'light' || imported.theme === 'dark' || imported.theme === 'system'
         ? imported.theme
@@ -115,19 +123,7 @@ export class UserPreferencesService {
       try {
         const stored = await this.storage.load()
         if (stored) {
-          const merged: UserPreferences = {
-            ...DEFAULT_PREFERENCES,
-            ...stored,
-          }
-
-          if (stored.layoutDefaults) {
-            merged.layoutDefaults = {
-              ...DEFAULT_PREFERENCES.layoutDefaults,
-              ...stored.layoutDefaults,
-            }
-          }
-
-          this.currentPrefs = merged
+          this.currentPrefs = normalizePreferences(DEFAULT_PREFERENCES, stored)
         }
       } catch {
         // Use defaults on error
@@ -219,7 +215,7 @@ export class UserPreferencesService {
       throw new Error('Invalid JSON in preferences file.')
     }
 
-    const normalized = normalizeImportedPreferences(this.currentPrefs, parsed)
+    const normalized = normalizePreferences(this.currentPrefs, parsed)
     this.currentPrefs = normalized
     await this.storage.save(normalized)
     this.notifySubscribers()

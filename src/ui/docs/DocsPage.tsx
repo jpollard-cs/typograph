@@ -301,11 +301,11 @@ export function DocsPage() {
         <main className="docs-content">
           <section id="get-started">
             <p className="docs-kicker">Version 0.1 release candidate</p>
-            <h1>Local diagrams, pinned runtime</h1>
+            <h1>Local diagrams that travel with the work</h1>
             <p className="docs-lede">
               Typograph documents are source-controlled JSON data that evolve beside the system and
-              documentation they explain. Pin the CLI version that opens them so a future website
-              release cannot silently change your project runtime.
+              documentation they explain. Open them in the browser, keep them wherever they belong,
+              and bring in the CLI when your workflow benefits from local validation or automation.
             </p>
             <div className="docs-note" role="note">
               <strong>Pre-release:</strong> The package name and version below are the intended

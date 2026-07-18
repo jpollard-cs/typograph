@@ -48,21 +48,7 @@ export function MobileControlBar({
   const containerRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
 
-  // Reset iOS viewport zoom after search interaction
-  const resetViewport = useCallback(() => {
-    // Blur the search input to remove focus
-    if (searchInputRef.current) {
-      searchInputRef.current.blur()
-    }
-
-    // Small scroll to trigger iOS zoom reset
-    // iOS resets zoom when scrolling happens after input blur
-    const scrollTop = window.pageYOffset
-    window.scrollTo({ top: scrollTop + 1, behavior: 'auto' })
-    setTimeout(() => {
-      window.scrollTo({ top: scrollTop, behavior: 'auto' })
-    }, 10)
-  }, [])
+  const blurSearchInput = useCallback(() => searchInputRef.current?.blur(), [])
 
   // Close menus on click outside
   useEffect(() => {
@@ -72,12 +58,12 @@ export function MobileControlBar({
         setShowNodeTypes(false)
         setFilter('')
         setSearchFocused(false)
-        resetViewport()
+        blurSearchInput()
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [resetViewport])
+  }, [blurSearchInput])
 
   const toggleMenu = (menu: 'panel' | 'actions') => {
     setActiveMenu(activeMenu === menu ? null : menu)
@@ -249,7 +235,7 @@ export function MobileControlBar({
                       setActiveMenu(null)
                       setShowNodeTypes(false)
                       setFilter('')
-                      resetViewport()
+                      blurSearchInput()
                     }}
                   >
                     <span className="menu-icon">
@@ -276,7 +262,7 @@ export function MobileControlBar({
                       setActiveMenu(null)
                       setShowNodeTypes(false)
                       setFilter('')
-                      resetViewport()
+                      blurSearchInput()
                     }}
                     title="Referenced Graph"
                   >
@@ -297,7 +283,7 @@ export function MobileControlBar({
                       onAddNode(t.type)
                       setActiveMenu(null)
                       setShowNodeTypes(false)
-                      resetViewport()
+                      blurSearchInput()
                     }}
                   >
                     <span className="menu-icon">
@@ -312,7 +298,7 @@ export function MobileControlBar({
                 className="mobile-menu-btn secondary"
                 onClick={() => {
                   handleBack()
-                  resetViewport()
+                  blurSearchInput()
                 }}
               >
                 <i className="fa-solid fa-chevron-left" />

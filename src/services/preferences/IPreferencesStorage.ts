@@ -1,5 +1,7 @@
 import type { TLayoutAlgorithm, TLayoutDirection, TEdgeRouting } from '../../core/graphSchema'
 
+export type ColorVisionMode = 'default' | 'red-green' | 'blue-yellow'
+
 /**
  * User preferences that persist across sessions.
  * These are app-level settings that stay local, NOT document-level settings.
@@ -11,6 +13,12 @@ export interface UserPreferences {
   hideUnlinked: boolean
   /** Whether to block browser-level zoom shortcuts/gestures and keep zoom in-app */
   preventBrowserZoom: boolean
+  /** Whether to reduce non-essential animation and transition effects */
+  reduceMotion: boolean
+  /** Whether to strengthen UI borders, text contrast, and focus indicators */
+  highContrast: boolean
+  /** Alternate node palette for common color-vision differences */
+  colorVisionMode: ColorVisionMode
   /** App-level theme preference: explicit choice or follow system */
   theme: 'light' | 'dark' | 'system'
   /** Description editor side in desktop document preview mode */

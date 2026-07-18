@@ -14,7 +14,7 @@ import { AdvancedSettingsModal, type AdvancedSettingsTab } from '../AdvancedSett
 import { GroupModeBanner, LinkModeBanner, PostGroupBanner } from './banners'
 import { GraphCanvas } from './GraphCanvas'
 import { STRESS_TEST_ENABLED } from '../../core/config'
-import { TGraphDoc } from '../../core/graphSchema'
+import { TGraphDoc, type TTheme } from '../../core/graphSchema'
 import { cryptoRandomId } from '../../core/history'
 import { pluginRegistry } from '../../core/plugins/registry'
 import {
@@ -63,6 +63,10 @@ import { findConnectedNodePosition, findOpenPositionNearPoint } from '../utils/n
 
 type MobilePanelMode = 'hidden' | 'half' | 'full'
 type AppNodeDragEvent = Parameters<OnNodeDrag<AppNode>>[0]
+
+function isTronTheme(theme: TTheme | undefined): theme is 'tron' | 'tron-music' {
+  return theme === 'tron' || theme === 'tron-music'
+}
 
 type InitialPanelState = {
   desktopMode: DesktopPanelMode
@@ -126,14 +130,14 @@ function getInitialPanelStateFromStorage(): InitialPanelState {
 type ShellProps = {
   statusIndicator?: React.ReactNode
   tronAudioSrc?: string
-  tronMusicUnlocked?: boolean
+  tronThemesUnlocked?: boolean
   readOnly?: boolean
 }
 
 export function Shell({
   statusIndicator,
   tronAudioSrc,
-  tronMusicUnlocked = false,
+  tronThemesUnlocked = false,
   readOnly = false,
 }: ShellProps) {
   const { fitView, setViewport, screenToFlowPosition, getIntersectingNodes } = useReactFlow()
@@ -190,12 +194,13 @@ export function Shell({
   const showMinimap = userPrefs.showMinimap
 
   // Check for reduced motion preference (memoized)
-  const prefersReducedMotion = useMemo(
+  const systemPrefersReducedMotion = useMemo(
     () =>
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     []
   )
+  const prefersReducedMotion = systemPrefersReducedMotion || userPrefs.reduceMotion
 
   const [showDocManager, setShowDocManager] = useState(false)
   const [showAdvancedSettings, setShowAdvancedSettings] = useState(false)
@@ -270,7 +275,7 @@ export function Shell({
   rfNodeCountRef.current = rfNodes.length
 
   // Keep browser/page zoom from hijacking the app layout when enabled.
-  usePageZoomGuard(userPrefs.preventBrowserZoom)
+  usePageZoomGuard(!readOnly && userPrefs.preventBrowserZoom)
 
   useEffect(() => {
     const handleResize = () => {
@@ -896,8 +901,12 @@ export function Shell({
 
   // Apply theme
   const theme = doc?.theme
-  const displayedTheme = theme === 'tron-music' && !tronMusicUnlocked ? 'tron' : theme
-  const tronMusicActive = theme === 'tron-music' && tronMusicUnlocked && !!tronAudioSrc
+  const tronThemeAvailable = tronThemesUnlocked && !isMobileViewport
+  const tronVisualsActive = isTronTheme(theme) && tronThemeAvailable
+  const displayedTheme: TTheme | undefined =
+    isTronTheme(theme) && !tronThemeAvailable ? 'dark' : theme
+  const tronMusicActive =
+    theme === 'tron-music' && tronThemeAvailable && !prefersReducedMotion && !!tronAudioSrc
   const hasDoc = !!doc
   useEffect(() => {
     if (hasDoc) {
@@ -917,6 +926,8 @@ export function Shell({
   // Use the sync hook
   useGraphSync({
     doc: doc || undefined,
+    colorVisionMode: userPrefs.colorVisionMode,
+    renderTheme: displayedTheme || 'light',
     version,
     setRFNodes,
     setRFEdges,
@@ -1170,12 +1181,12 @@ export function Shell({
 
   const mermaidAppearanceConfig = useMemo(
     () =>
-      resolveMermaidAppearanceConfig(doc?.theme || 'light', {
+      resolveMermaidAppearanceConfig(displayedTheme || 'light', {
         mermaidTheme: doc?.configuration?.appearance?.mermaidTheme,
         mermaidThemeVariables: doc?.configuration?.appearance?.mermaidThemeVariables,
       }),
     [
-      doc?.theme,
+      displayedTheme,
       doc?.configuration?.appearance?.mermaidTheme,
       doc?.configuration?.appearance?.mermaidThemeVariables,
     ]
@@ -1184,7 +1195,11 @@ export function Shell({
   if (!doc || isLoading) return <div className="loading">Loading Diagram...</div>
 
   return (
-    <div className="app">
+    <div
+      className={`app${userPrefs.reduceMotion ? ' a11y-reduce-motion' : ''}${userPrefs.highContrast ? ' a11y-high-contrast' : ''}`}
+      data-color-vision={userPrefs.colorVisionMode}
+      data-render-theme={displayedTheme || 'light'}
+    >
       <FPSMonitor />
       {/* Recovery Alert omitted for now - repo handles it */}
 
@@ -1203,6 +1218,12 @@ export function Shell({
         <AdvancedSettingsModal
           preventBrowserZoom={userPrefs.preventBrowserZoom}
           onPreventBrowserZoomChange={(enabled) => updatePrefs({ preventBrowserZoom: enabled })}
+          reduceMotion={userPrefs.reduceMotion}
+          onReduceMotionChange={(enabled) => updatePrefs({ reduceMotion: enabled })}
+          highContrast={userPrefs.highContrast}
+          onHighContrastChange={(enabled) => updatePrefs({ highContrast: enabled })}
+          colorVisionMode={userPrefs.colorVisionMode}
+          onColorVisionModeChange={(mode) => updatePrefs({ colorVisionMode: mode })}
           initialTab={advancedSettingsInitialTab}
           onClose={() => setShowAdvancedSettings(false)}
         />
@@ -1235,7 +1256,7 @@ export function Shell({
             .filter((plugin) => !readOnly || plugin.format === 'json')}
           importPlugins={pluginRegistry.getAllImportPlugins()}
           themePlugins={pluginRegistry.getAllThemePlugins()}
-          tronMusicUnlocked={tronMusicUnlocked}
+          tronThemesUnlocked={tronThemeAvailable}
           onExport={(format) => void handlePluginExport(format)}
           onImport={(format, file) => void handlePluginImport(format, file)}
           onExportPreferences={handleExportPreferences}
@@ -1312,14 +1333,12 @@ export function Shell({
           />
         )}
 
-        <div
-          className={`canvas-container ${doc.theme === 'tron' || doc.theme === 'tron-music' ? 'tron-theme' : ''}`}
-        >
-          {(doc.theme === 'tron' || doc.theme === 'tron-music') && (
+        <div className={`canvas-container${tronVisualsActive ? ' tron-theme' : ''}`}>
+          {tronVisualsActive && (
             <TronBackground
-              particleCount={isMobileViewport ? 36 : 120}
+              particleCount={120}
               showScanline={true}
-              showHorizonGlow={!isMobileViewport}
+              showHorizonGlow={true}
               reducedMotion={prefersReducedMotion}
               frequencyData={tronMusicActive ? frequencyData : null}
             />

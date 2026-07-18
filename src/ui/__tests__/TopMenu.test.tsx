@@ -383,8 +383,14 @@ describe('TopMenu', () => {
       expect(options).toEqual(['light', 'dark'])
     })
 
-    it('hides the Tron music theme until it is unlocked', () => {
+    it('hides both Tron themes until the easter egg is unlocked', () => {
       const themePlugins = [
+        {
+          id: 'light' as const,
+          label: 'Light',
+          description: 'Light theme',
+          sortOrder: 10,
+        },
         {
           id: 'tron' as const,
           label: 'Tron Glow',
@@ -403,11 +409,12 @@ describe('TopMenu', () => {
       fireEvent.mouseEnter(screen.getByText('View'))
 
       let themeSelect = screen.getByLabelText<HTMLSelectElement>('Theme')
-      expect(Array.from(themeSelect.options, (option) => option.value)).toEqual(['tron'])
+      expect(Array.from(themeSelect.options, (option) => option.value)).toEqual(['light'])
 
-      rerender(<TopMenu {...defaultProps} themePlugins={themePlugins} tronMusicUnlocked={true} />)
+      rerender(<TopMenu {...defaultProps} themePlugins={themePlugins} tronThemesUnlocked={true} />)
       themeSelect = screen.getByLabelText<HTMLSelectElement>('Theme')
       expect(Array.from(themeSelect.options, (option) => option.value)).toEqual([
+        'light',
         'tron',
         'tron-music',
       ])

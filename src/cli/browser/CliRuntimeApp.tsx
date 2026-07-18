@@ -44,7 +44,7 @@ export function CliRuntimeApp({ client }: CliRuntimeAppProps) {
       <Shell
         readOnly={client.mode === 'viewer'}
         statusIndicator={<SaveStatus client={client} />}
-        tronMusicUnlocked={false}
+        tronThemesUnlocked={false}
       />
     </ReactFlowProvider>
   )

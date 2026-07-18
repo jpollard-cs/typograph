@@ -73,22 +73,9 @@ export function QuickActionsFab({
     }
   }, [onConfirmGroup])
 
-  // Reset iOS viewport zoom after search interaction
-  const resetViewport = useCallback(() => {
-    // Blur search inputs
-    if (searchInputRef.current) {
-      searchInputRef.current.blur()
-    }
-    if (mobileSearchRef.current) {
-      mobileSearchRef.current.blur()
-    }
-
-    // Small scroll to trigger iOS zoom reset
-    const scrollTop = window.pageYOffset
-    window.scrollTo({ top: scrollTop + 1, behavior: 'auto' })
-    setTimeout(() => {
-      window.scrollTo({ top: scrollTop, behavior: 'auto' })
-    }, 10)
+  const blurSearchInputs = useCallback(() => {
+    searchInputRef.current?.blur()
+    mobileSearchRef.current?.blur()
   }, [])
 
   // Close on click outside
@@ -99,12 +86,12 @@ export function QuickActionsFab({
         setShowNodeTypes(false)
         setFilter('')
         setSearchFocused(false)
-        resetViewport()
+        blurSearchInputs()
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [resetViewport])
+  }, [blurSearchInputs])
 
   const handleToggle = useCallback(() => {
     if (isExpanded) {
@@ -127,9 +114,9 @@ export function QuickActionsFab({
       setIsExpanded(false)
       setShowNodeTypes(false)
       setFilter('')
-      resetViewport()
+      blurSearchInputs()
     },
-    [onAddNode, resetViewport]
+    [blurSearchInputs, onAddNode]
   )
 
   const handleBack = useCallback(() => {
@@ -139,8 +126,8 @@ export function QuickActionsFab({
     } else {
       setShowNodeTypes(false)
     }
-    resetViewport()
-  }, [searchFocused, filter, resetViewport])
+    blurSearchInputs()
+  }, [blurSearchInputs, searchFocused, filter])
 
   const handleDelete = useCallback(() => {
     if (onDeleteSelected) {
@@ -165,9 +152,9 @@ export function QuickActionsFab({
       setShowNodeTypes(false)
       setIsExpanded(false)
       setFilter('')
-      resetViewport()
+      blurSearchInputs()
     }
-  }, [onInsertGraphRefLinked, resetViewport])
+  }, [blurSearchInputs, onInsertGraphRefLinked])
 
   // Get quick types (configured max 4)
   const quickTypes = getQuickActionTypes(nodeTypes, quickActionTypeIds)

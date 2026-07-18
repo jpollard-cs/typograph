@@ -7,7 +7,7 @@ import { LandingPage } from './LandingPage'
 import { Shell } from './shell/Shell'
 
 export default function App() {
-  const tronMusicUnlocked = useKonamiUnlock()
+  const easterEggsUnlocked = useKonamiUnlock()
   const hasSavedDoc = !!localStorage.getItem('diagram-manager.doc')
   const isLocal =
     window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
@@ -18,7 +18,7 @@ export default function App() {
   if (showLanding) {
     return (
       <LandingPage
-        tronMusicUnlocked={tronMusicUnlocked}
+        easterEggsUnlocked={easterEggsUnlocked}
         onLaunch={() => {
           // Clear landing param so reload doesn't force landing again
           const url = new URL(window.location.href)
@@ -32,7 +32,7 @@ export default function App() {
 
   return (
     <ReactFlowProvider>
-      <Shell tronAudioSrc="/tron_theme_audio.mp3" tronMusicUnlocked={tronMusicUnlocked} />
+      <Shell tronAudioSrc="/tron_theme_audio.mp3" tronThemesUnlocked={easterEggsUnlocked} />
     </ReactFlowProvider>
   )
 }

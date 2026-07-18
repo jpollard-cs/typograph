@@ -18,7 +18,7 @@ import './landing.css'
 
 type Props = {
   onLaunch: () => void
-  tronMusicUnlocked: boolean
+  easterEggsUnlocked: boolean
 }
 
 const capabilities = [
@@ -41,8 +41,8 @@ const capabilities = [
     accent: 'rose',
   },
   {
-    title: 'Version-pinned CLI',
-    description: 'Open a document with the runtime version chosen by your project.',
+    title: 'CLI when you need it',
+    description: 'Validate files, pin an editor version for a project, or eject an offline viewer.',
     icon: SquareTerminal,
     accent: 'violet',
   },
@@ -60,7 +60,7 @@ const capabilities = [
   },
 ] as const
 
-export function LandingPage({ onLaunch, tronMusicUnlocked }: Props) {
+export function LandingPage({ onLaunch, easterEggsUnlocked }: Props) {
   const backgroundRef = useRef<HTMLElement | null>(null)
   const [frequencyData, setFrequencyData] = useState<Uint8Array | null>(null)
 
@@ -90,7 +90,7 @@ export function LandingPage({ onLaunch, tronMusicUnlocked }: Props) {
     <div className="landing-page">
       <LandingBackground frequencyData={frequencyData} />
 
-      {tronMusicUnlocked && (
+      {easterEggsUnlocked && (
         <TronAudioControls audioSrc="/tron_theme_audio.mp3" onFrequencyData={setFrequencyData} />
       )}
 
@@ -154,8 +154,8 @@ export function LandingPage({ onLaunch, tronMusicUnlocked }: Props) {
                 <dd>Portable JSON</dd>
               </div>
               <div>
-                <dt>Runtime</dt>
-                <dd>Version you choose</dd>
+                <dt>Account</dt>
+                <dd>Not required</dd>
               </div>
               <div>
                 <dt>Storage</dt>
@@ -169,7 +169,7 @@ export function LandingPage({ onLaunch, tronMusicUnlocked }: Props) {
           <div className="capabilities-inner">
             <div className="section-heading">
               <p className="section-kicker">One durable format</p>
-              <h2 id="capabilities-title">Keep the diagram close to the system.</h2>
+              <h2 id="capabilities-title">Keep the diagram close to what it explains.</h2>
               <p>
                 Typograph joins visual structure and deep documentation without turning either one
                 into service-owned data.
@@ -191,19 +191,26 @@ export function LandingPage({ onLaunch, tronMusicUnlocked }: Props) {
           </div>
         </section>
 
-        <section className="runtime-story" aria-labelledby="runtime-story-title">
-          <div className="runtime-story-inner">
-            <div className="runtime-story-copy">
-              <p className="section-kicker">Versioned by your project</p>
-              <h2 id="runtime-story-title">Open it now. Open the same version later.</h2>
+        <section className="document-story" aria-labelledby="document-story-title">
+          <div className="document-story-inner">
+            <div className="document-story-copy">
+              <p className="section-kicker">Detail without clutter</p>
+              <h2 id="document-story-title">See the whole. Open the reasoning.</h2>
               <p>
-                Commit the document and an exact CLI dependency together. Your diagram remains plain
-                data while the editor runtime changes only when you choose to update it.
+                Keep the canvas easy to scan, then open any node as a focused document with
+                Markdown, code, decisions, links, and rendered Mermaid diagrams.
               </p>
             </div>
-            <pre aria-label="Install and open Typograph with a pinned CLI version">
-              <code>{`npm install --save-dev --save-exact @typograph/cli@0.1.0
-npx typograph open architecture.typograph.json`}</code>
+            <pre aria-label="Example rich node document">
+              <code>{`# Checkout reliability
+
+**Decision:** Retry idempotent payment requests at the boundary.
+
+\`\`\`mermaid
+flowchart LR
+  Browser --> API --> Payments
+  Payments --> Ledger
+\`\`\``}</code>
             </pre>
           </div>
         </section>

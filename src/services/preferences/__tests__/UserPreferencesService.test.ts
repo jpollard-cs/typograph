@@ -42,18 +42,9 @@ describe('UserPreferencesService', () => {
 
     it('returns stored preferences merged with defaults', async () => {
       mockStorage.data = {
+        ...DEFAULT_PREFERENCES,
         showMinimap: false,
-        hideUnlinked: false,
-        preventBrowserZoom: true,
         theme: 'dark',
-        documentPreviewEditorSide: 'left',
-        documentPanelDesktopMode: 'quarter',
-        documentPanelMobileMode: 'hidden',
-        documentPreviewFocusMode: false,
-        documentPanelSelectionDocId: null,
-        documentPanelSelectedNodeId: null,
-        documentPanelSelectedEdgeId: null,
-        layoutDefaults: {},
       }
       service = new UserPreferencesService(mockStorage)
 
@@ -73,17 +64,9 @@ describe('UserPreferencesService', () => {
 
     it('deep merges layoutDefaults from storage with defaults', async () => {
       mockStorage.data = {
+        ...DEFAULT_PREFERENCES,
         showMinimap: true,
-        hideUnlinked: false,
-        preventBrowserZoom: true,
         theme: 'dark',
-        documentPreviewEditorSide: 'left',
-        documentPanelDesktopMode: 'quarter',
-        documentPanelMobileMode: 'hidden',
-        documentPreviewFocusMode: false,
-        documentPanelSelectionDocId: null,
-        documentPanelSelectedNodeId: null,
-        documentPanelSelectedEdgeId: null,
         layoutDefaults: { layered: { direction: 'DOWN', nodeSpacing: 120 } },
       }
       service = new UserPreferencesService(mockStorage)
@@ -178,6 +161,27 @@ describe('UserPreferencesService', () => {
       expect(snapshot.showMinimap).toBe(false)
       expect(snapshot.theme).toBe('dark')
       expect(snapshot.documentPreviewEditorSide).toBe('right')
+    })
+
+    it('validates accessibility preferences during import', async () => {
+      await service.importFromJson(
+        JSON.stringify({
+          reduceMotion: true,
+          highContrast: true,
+          colorVisionMode: 'red-green',
+        })
+      )
+
+      expect(service.getSnapshot()).toEqual(
+        expect.objectContaining({
+          reduceMotion: true,
+          highContrast: true,
+          colorVisionMode: 'red-green',
+        })
+      )
+
+      await service.importFromJson(JSON.stringify({ colorVisionMode: 'sepia' }))
+      expect(service.getSnapshot().colorVisionMode).toBe('red-green')
     })
 
     it('throws on invalid import json', async () => {

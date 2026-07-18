@@ -1,7 +1,9 @@
+import { projectNodeColorsForVision } from './colorVisionPalette'
 import { resolveNodeTypeStyle } from '../../core/nodeTypeStyles'
 import { resolveNodeRenderColors, type NodeRenderColors } from '../../core/themeUtils'
 
 import type { TGraphDoc, TTheme } from '../../core/graphSchema'
+import type { ColorVisionMode } from '../../services/preferences'
 
 type NodeTypeDefinition = NonNullable<NonNullable<TGraphDoc['configuration']>['nodeTypes']>[number]
 
@@ -19,6 +21,7 @@ export interface NodeVisualResolver {
 }
 
 interface NodeVisualResolverOptions {
+  colorVisionMode: ColorVisionMode
   nodeTypes: NodeTypeDefinition[] | undefined
   theme: TTheme
 }
@@ -34,6 +37,7 @@ function colorRequestKey(request: NodeColorRequest): string {
 }
 
 export function createNodeVisualResolver({
+  colorVisionMode,
   nodeTypes,
   theme,
 }: NodeVisualResolverOptions): NodeVisualResolver {
@@ -53,13 +57,24 @@ export function createNodeVisualResolver({
       const cached = renderColors.get(key)
       if (cached) return cached
 
+      const projectedColors = projectNodeColorsForVision({
+        colors: {
+          bgColor: request.bgColor,
+          borderColor: request.borderColor,
+          textColor: request.textColor,
+        },
+        isRemote: request.isRemote,
+        kind: request.kind,
+        mode: colorVisionMode,
+        theme,
+      })
       const resolved = resolveNodeRenderColors({
         theme,
         kind: request.kind,
         isRemote: request.isRemote,
-        bgColor: request.bgColor,
-        textColor: request.textColor,
-        borderColor: request.borderColor,
+        bgColor: projectedColors.bgColor,
+        textColor: projectedColors.textColor,
+        borderColor: projectedColors.borderColor,
       })
       renderColors.set(key, resolved)
       return resolved
