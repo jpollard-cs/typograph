@@ -24,10 +24,14 @@ jobs:
           persist-credentials: false
 
       - name: Review dependency changes
-        if: ${{ github.event_name == 'pull_request' }}
+        if: ${{ github.event_name == 'pull_request' && github.event.repository.private == false }}
         uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48 # v4
         with:
           fail-on-severity: moderate
+
+      - name: Explain private-repository dependency review coverage
+        if: ${{ github.event_name == 'pull_request' && github.event.repository.private }}
+        run: echo "::notice::GitHub dependency review requires GitHub Advanced Security while this repository is private; pnpm audit and Socket remain enforced."
 
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6
 
