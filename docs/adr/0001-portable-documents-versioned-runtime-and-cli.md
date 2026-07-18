@@ -236,6 +236,19 @@ and explicitly installed user packs. It does not fetch URLs or execute npm
 installation. A future registry may distribute signed data archives, but adding a
 network source requires a separate security review.
 
+V1 installation is deliberately user-scoped and create-only. It copies the exact
+validated artifact bytes into Typograph's operating-system data directory. An
+artifact at the same ID and version is a conflict; installation never behaves as
+an upsert and never invokes a package manager, lifecycle hook, suggested plugin,
+or remote source.
+
+Lock creation and refresh are separate use cases with opposite preconditions.
+`types lock create` refuses an existing lockfile. `types lock refresh` requires
+one, resolves the current configured artifacts without using the old lock as its
+selection answer, and replaces it atomically only when the on-disk integrity still
+matches what was read. Missing, conflicting, stale, and unresolved states are
+returned as typed failures rather than silently repaired.
+
 Opening an unresolved document preserves every node and renders unknown types
 with a generic fallback. Editing type-specific properties is disabled until the
 dependency is resolved. Validation reports the unresolved dependency without
@@ -337,19 +350,23 @@ typograph format <file> (--check | --write)
 typograph migrate <file> [--to <schema-version>] [--write]
 typograph bundle <file> [-o <file>] [--frozen-lockfile]
 typograph eject <file> [-o <file>] [--inline-assets] [--strict-portable]
-typograph types list [--user | --project]
-typograph types install <file> [--user | --project]
-typograph types remove <id> [--user | --project]
-typograph types validate <file>
-typograph profiles list [--user | --project]
-typograph profiles install <file> [--user | --project]
-typograph profiles apply <id> [--to <file>]
+typograph types validate <file> [--json]
+typograph types install <file> [--json]
+typograph types lock create [directory] [--no-user] [--json]
+typograph types lock refresh [directory] [--no-user] [--json]
+typograph types resolve [directory] [--frozen] [--no-user] [--json]
+typograph profiles validate <file> [--json]
+typograph profiles install <file> [--json]
 ```
 
 `view` is a read-only form of `open`. `eject` specifically means embedding the
 installed CLI package's viewer runtime and the document into one immutable HTML
 file. Other transforms may remain under `export`, but HTML export is an alias for
 `eject`, not a separate implementation.
+
+Listing, removal, project-scoped installation, and profile application remain
+later explicit use cases. They must not be approximated through an install
+upsert or an option-heavy generic mutation command.
 
 ### Local editor server
 
@@ -447,6 +464,13 @@ The document layer is browser- and Node-compatible and imports neither UI nor
 filesystem code. Browser code does not import Node built-ins. CLI configuration
 and filesystem handling do not leak into browser bundles.
 
+Type-system lifecycle commands use an application port with separate create-lock,
+refresh-lock, install-pack, and install-profile use cases. Expected conflicts are
+discriminated result data that command adapters must handle. The filesystem
+repository maps the lock aggregate to canonical JSON, preserves validated bytes
+during installation, and owns create-only and atomic-replacement mechanics.
+Unexpected I/O failures and impossible aggregate invariants remain loud.
+
 Implementation proceeds in this order:
 
 1. Establish the canonical schema, type-pack and profile schemas, deterministic
@@ -500,8 +524,8 @@ implementation pass:
   branch rules as part of release readiness.
 - Refine third-party notices from the reviewed production dependency closure to
   an exact build-module inventory while retaining fail-closed license review.
-- Standardize expected-failure handling across application and CLI use cases on
-  strongly typed, discriminated `Result` contracts, following the
+- Continue standardizing expected-failure handling across application and CLI use
+  cases on strongly typed, discriminated `Result` contracts, following the
   [functional error handling pattern](https://khalilstemmler.com/articles/enterprise-typescript-nodejs/functional-error-handling/).
   Validate untrusted DTOs at adapter boundaries, use explicit repository
   mappers, remove nullable and primitive-or-value-object repository contracts,
