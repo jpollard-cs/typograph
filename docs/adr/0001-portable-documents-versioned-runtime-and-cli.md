@@ -354,7 +354,7 @@ typograph types validate <file> [--json]
 typograph types install <file> [--json]
 typograph types lock create [directory] [--no-user] [--json]
 typograph types lock refresh [directory] [--no-user] [--json]
-typograph types resolve [directory] [--frozen] [--no-user] [--json]
+typograph types resolve [directory] [--frozen-lockfile] [--no-user] [--json]
 typograph profiles validate <file> [--json]
 typograph profiles install <file> [--json]
 ```
