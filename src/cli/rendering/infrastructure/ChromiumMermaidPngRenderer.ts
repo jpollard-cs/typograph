@@ -22,6 +22,16 @@ type BrowserRaceOutcome =
   | { readonly kind: 'browser-exit'; readonly code: number | null; readonly signal: string | null }
   | { readonly kind: 'timeout' }
 
+type CleanupResource = 'browser' | 'profile directory' | 'render server'
+
+interface CleanupFailure {
+  readonly cause: unknown
+  readonly resource: CleanupResource
+}
+
+const PROFILE_REMOVAL_MAX_RETRIES = 5
+const PROFILE_REMOVAL_RETRY_DELAY_MS = 100
+
 function browserArguments(profileDirectory: string, url: string): string[] {
   return [
     '--headless=new',
@@ -80,29 +90,44 @@ async function cleanupRendererResources(request: {
   profileDirectory?: string
   server?: MermaidRenderServer
 }): Promise<void> {
-  const failures: unknown[] = []
+  const failures: CleanupFailure[] = []
   if (request.child) {
     try {
       await stopBrowser(request.child)
     } catch (error) {
-      failures.push(error)
+      failures.push({ cause: error, resource: 'browser' })
     }
   }
   if (request.server) {
     try {
       await request.server.close()
     } catch (error) {
-      failures.push(error)
+      failures.push({ cause: error, resource: 'render server' })
     }
   }
   if (request.profileDirectory) {
     try {
-      await rm(request.profileDirectory, { force: true, recursive: true })
+      await rm(request.profileDirectory, {
+        force: true,
+        maxRetries: PROFILE_REMOVAL_MAX_RETRIES,
+        recursive: true,
+        retryDelay: PROFILE_REMOVAL_RETRY_DELAY_MS,
+      })
     } catch (error) {
-      failures.push(error)
+      failures.push({ cause: error, resource: 'profile directory' })
     }
   }
-  if (failures.length > 0) throw new AggregateError(failures, 'Mermaid renderer cleanup failed')
+  if (failures.length > 0) {
+    const details = failures
+      .map(({ cause, resource }) =>
+        `${resource}: ${cause instanceof Error ? cause.message : String(cause)}`.trim()
+      )
+      .join('; ')
+    throw new AggregateError(
+      failures.map(({ cause }) => cause),
+      `Mermaid renderer cleanup failed (${details})`
+    )
+  }
 }
 
 function mapRenderFailure(
