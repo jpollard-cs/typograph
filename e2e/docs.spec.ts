@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 test.describe('Documentation', () => {
   test('is reachable from the landing page', { tag: '@smoke' }, async ({ page }) => {
     await page.goto('/?landing=true')
-    await page.getByRole('link', { name: 'Documentation' }).click()
+    await page.getByRole('link', { name: 'Docs', exact: true }).click()
 
     await expect(page).toHaveURL(/\/docs\/$/)
     await expect(
@@ -20,6 +20,20 @@ test.describe('Documentation', () => {
     await expect(
       page.getByRole('heading', { name: 'Local diagrams, pinned runtime' })
     ).toBeVisible()
+
+    const tour = page.getByRole('region', { name: 'Typograph editor tour' })
+    await tour.getByRole('button', { name: 'Mobile', exact: true }).click()
+
+    const portraitIsContained = await tour.locator('.docs-carousel-stage').evaluate((stage) => {
+      const image = stage.querySelector('img')
+      if (!image) return false
+
+      const stageBounds = stage.getBoundingClientRect()
+      const imageBounds = image.getBoundingClientRect()
+      return imageBounds.width <= stageBounds.width && imageBounds.height <= stageBounds.height
+    })
+
+    expect(portraitIsContained).toBe(true)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   })
 })

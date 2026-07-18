@@ -11,7 +11,7 @@ describe('DocsPage', () => {
       screen.getByRole('heading', { name: 'Local diagrams, pinned runtime' })
     ).toBeInTheDocument()
     expect(
-      screen.getByText('evolve beside the code and documentation they explain', { exact: false })
+      screen.getByText('evolve beside the system and documentation they explain', { exact: false })
     ).toBeInTheDocument()
     expect(screen.getAllByText('typograph eject', { exact: false })).toHaveLength(2)
     expect(
@@ -24,9 +24,12 @@ describe('DocsPage', () => {
     expect(screen.getByRole('heading', { name: 'See the system and the reasoning.' })).toBeVisible()
     expect(
       screen.getByRole('img', {
-        name: 'Typograph editor showing a connected software architecture graph and document controls',
+        name: 'Typograph editor showing a connected system map and document controls',
       })
     ).toHaveAttribute('src', './editor-overview.jpg')
+    expect(
+      screen.getByRole('complementary', { name: 'Planned remote references' })
+    ).toHaveTextContent('Foundation in place; signed remote references are planned.')
     expect(screen.queryByText('Apache-2.0', { exact: false })).not.toBeInTheDocument()
   })
 
@@ -43,14 +46,14 @@ describe('DocsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mobile' }))
     expect(
       screen.getByRole('img', {
-        name: 'Typograph architecture graph adapted to a narrow mobile screen',
+        name: 'Typograph mobile editor with a system map, large touch controls, and the quick actions menu open',
       })
-    ).toHaveAttribute('src', './mobile-editor.jpg')
+    ).toHaveAttribute('src', './mobile-editor-actions.jpg')
 
     fireEvent.click(screen.getByRole('button', { name: 'Next screenshot' }))
     expect(
       screen.getByRole('img', {
-        name: 'Typograph editor showing a connected software architecture graph and document controls',
+        name: 'Typograph editor showing a connected system map and document controls',
       })
     ).toBeVisible()
 
@@ -59,7 +62,7 @@ describe('DocsPage', () => {
     })
     expect(
       screen.getByRole('img', {
-        name: 'Typograph architecture graph adapted to a narrow mobile screen',
+        name: 'Typograph mobile editor with a system map, large touch controls, and the quick actions menu open',
       })
     ).toBeVisible()
   })

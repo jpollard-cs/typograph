@@ -32,7 +32,7 @@ const tourSlides = [
     label: 'Canvas',
     title: 'A canvas for the whole system.',
     body: 'Navigate a connected architecture, filter it, change layouts, and keep the document controls within reach.',
-    alt: 'Typograph editor showing a connected software architecture graph and document controls',
+    alt: 'Typograph editor showing a connected system map and document controls',
     src: './editor-overview.jpg',
     width: 960,
     height: 640,
@@ -90,10 +90,10 @@ const tourSlides = [
   {
     id: 'mobile',
     label: 'Mobile',
-    title: 'Take the graph with you.',
-    body: 'Inspect and navigate the same portable diagram from a phone-sized browser when you are away from a desk.',
-    alt: 'Typograph architecture graph adapted to a narrow mobile screen',
-    src: './mobile-editor.jpg',
+    title: 'Edit the graph on the fly.',
+    body: 'Large touch controls open focused menus for adding, connecting, grouping, and managing nodes from a phone-sized browser.',
+    alt: 'Typograph mobile editor with a system map, large touch controls, and the quick actions menu open',
+    src: './mobile-editor-actions.jpg',
     width: 390,
     height: 844,
     orientation: 'portrait',
@@ -202,8 +202,8 @@ function ProductTourCarousel() {
 }
 
 const commands = [
-  ['new', 'Create a canonical Typograph JSON document.'],
-  ['validate', 'Validate a canonical document or supported legacy input.'],
+  ['new', 'Create a Typograph JSON document.'],
+  ['validate', 'Validate a Typograph document or supported legacy input.'],
   ['format', 'Check or write deterministic JSON formatting.'],
   ['migrate', 'Convert supported legacy data to the current schema.'],
   ['open', 'Run this installed version of the local browser editor.'],
@@ -296,7 +296,7 @@ export function DocsPage() {
             <p className="docs-kicker">Version 0.1 release candidate</p>
             <h1>Local diagrams, pinned runtime</h1>
             <p className="docs-lede">
-              Typograph documents are source-controlled JSON data that evolve beside the code and
+              Typograph documents are source-controlled JSON data that evolve beside the system and
               documentation they explain. Pin the CLI version that opens them so a future website
               release cannot silently change your project runtime.
             </p>
@@ -316,19 +316,26 @@ npx typograph open architecture.typograph.json`}</code>
             <h2>See the system and the reasoning.</h2>
             <p className="docs-tour-lede">
               Move from a whole-system map to the documentation inside one node without leaving the
-              browser. The same document can carry diagrams, decisions, code, and reusable visual
-              conventions.
+              browser. The same document can carry diagrams, decisions, notes, code, and reusable
+              visual conventions.
             </p>
             <ProductTourCarousel />
+            <aside className="docs-roadmap-line" aria-label="Planned remote references">
+              <strong>Foundation in place; signed remote references are planned.</strong> Typograph
+              already supports local graph-reference nodes and plugin registration. The next step is
+              a capability-scoped resolver for data-only graphs in object storage such as S3, with
+              content-digest, cryptographic identity, schema, and trust-policy verification before a
+              reference is presented as trusted.
+            </aside>
           </section>
 
           <section id="documents">
             <h2>Documents</h2>
             <p>
-              A canonical <code>.typograph.json</code> file contains graph data, configuration,
-              optional type dependencies, and compatibility metadata. It does not contain the editor
-              runtime. Keep it beside the code or documentation it describes so related changes can
-              travel through the same commits and pull requests.
+              A <code>.typograph.json</code> file contains graph data, configuration, optional type
+              dependencies, and compatibility metadata. It does not contain the editor runtime. Keep
+              it beside the project material it describes, including code or documentation, so
+              related changes can travel through the same commits and pull requests.
             </p>
             <ul>
               <li>Review deterministic JSON changes in normal pull requests.</li>

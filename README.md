@@ -1,6 +1,6 @@
 # Typograph
 
-Typograph is a local-first diagram editor. Canonical JSON documents contain data,
+Typograph is a local-first diagram editor. Portable JSON documents contain data,
 not an application runtime, so they remain reviewable in source control and can
 be opened by a deliberately selected Typograph version.
 

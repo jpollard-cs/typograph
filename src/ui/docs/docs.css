@@ -329,9 +329,15 @@ summary:focus-visible {
   animation: docs-carousel-enter 220ms ease-out;
 }
 
+.docs-carousel-portrait .docs-carousel-media {
+  position: relative;
+}
+
 .docs-carousel-portrait .docs-carousel-media img {
-  width: auto;
-  max-width: 100%;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   object-position: center;
 }
@@ -458,6 +464,20 @@ summary:focus-visible {
 .docs-carousel-rail button:focus-visible {
   outline: 3px solid #8175dc;
   outline-offset: -3px;
+}
+
+.docs-roadmap-line {
+  max-width: 780px;
+  margin: 26px 0 0;
+  padding: 3px 0 3px 18px;
+  border-left: 3px solid #79add2;
+  color: #554f62;
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.docs-roadmap-line strong {
+  color: #312d3b;
 }
 
 @keyframes docs-carousel-enter {

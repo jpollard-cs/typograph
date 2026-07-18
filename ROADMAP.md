@@ -35,6 +35,16 @@ Typograph deployment.
 
 - Finish project lock, install, and refresh workflows for shareable type packs
   and task profiles.
+- Promote the existing local graph-reference flow into distinct
+  `LocalGraphReference` and `SignedRemoteGraphReference` value objects instead of
+  extending one optional-field shape with transport and signature concerns.
+- Add an asynchronous graph-reference resolver port with typed, recoverable trust
+  failures. Capability-scoped adapters may fetch data-only graphs from object
+  storage such as S3, but must verify a signed manifest, content digest,
+  cryptographic identity, schema, and explicit trust policy before presenting a
+  reference as trusted.
+- Keep fetched graphs data-only and grant network access separately; opening a
+  document must never execute remote graph data.
 - Extract a versioned, capability-scoped plugin protocol from the application
   core before supporting third-party executable plugins.
 - Provide trusted built-in plugins for common workflows without granting them

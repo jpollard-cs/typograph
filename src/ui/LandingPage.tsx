@@ -131,10 +131,12 @@ export function LandingPage({ onLaunch, tronMusicUnlocked }: Props) {
               Diagram docs that live with the work
             </p>
             <h1 id="landing-title">Typograph</h1>
-            <p className="hero-statement">Visual documentation that evolves with your code.</p>
+            <p className="hero-statement">
+              Visual documentation that evolves with the system it explains.
+            </p>
             <p className="hero-summary">
-              Map systems, explain decisions, and keep the result as portable JSON. No account, no
-              hosted project, and no dependency on tomorrow&apos;s website release.
+              Map systems, explain decisions, and keep the result as portable JSON. No account or
+              hosted project required. Work in the browser and keep the files wherever they belong.
             </p>
             <div className="cta-group">
               <button className="btn-primary" onClick={onLaunch}>
@@ -149,11 +151,11 @@ export function LandingPage({ onLaunch, tronMusicUnlocked }: Props) {
             <dl className="hero-proof">
               <div>
                 <dt>Format</dt>
-                <dd>Canonical JSON</dd>
+                <dd>Portable JSON</dd>
               </div>
               <div>
                 <dt>Runtime</dt>
-                <dd>Project pinned</dd>
+                <dd>Version you choose</dd>
               </div>
               <div>
                 <dt>Storage</dt>
