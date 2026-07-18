@@ -26,6 +26,11 @@ describe('DocsPage', () => {
       screen.getByText('A conflicted merge never writes a document', { exact: false })
     ).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Image rendering' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'How document merging works' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Plugin mutation protocol' })).toBeInTheDocument()
+    expect(
+      screen.getByText('not functionality available in version 0.1', { exact: false })
+    ).toBeInTheDocument()
     expect(
       screen.getByText('same Mermaid and ELK layout support', { exact: false })
     ).toBeInTheDocument()
@@ -43,6 +48,28 @@ describe('DocsPage', () => {
       })
     ).toHaveAttribute('src', editorOverviewImage)
     expect(screen.queryByText('Apache-2.0', { exact: false })).not.toBeInTheDocument()
+  })
+
+  it('links the CLI guide to the merge walkthrough and its formal specifications', () => {
+    render(<DocsPage />)
+
+    expect(
+      screen.getByRole('link', { name: 'Walk through the document model and merge decisions' })
+    ).toHaveAttribute('href', '#document-merge')
+    expect(screen.getByRole('link', { name: /portable document 2.0/ })).toHaveAttribute(
+      'href',
+      'https://github.com/jpollard-cs/typograph/blob/main/docs/spec/typograph-document-2.0.md'
+    )
+    expect(screen.getByRole('link', { name: /semantic merge 1.0/ })).toHaveAttribute(
+      'href',
+      'https://github.com/jpollard-cs/typograph/blob/main/docs/spec/typograph-merge-1.0.md'
+    )
+    expect(
+      screen.getByRole('link', { name: /plugin mutation protocol 1.0 draft/ })
+    ).toHaveAttribute(
+      'href',
+      'https://github.com/jpollard-cs/typograph/blob/main/docs/spec/plugin-mutation-1.0-draft.md'
+    )
   })
 
   it('moves through the product tour with direct and sequential controls', () => {
