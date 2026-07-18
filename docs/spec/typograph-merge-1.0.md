@@ -132,5 +132,6 @@ documents and merge reports MUST NOT carry executable resolver code.
 ## Security limits
 
 Adapters MUST bound input bytes, JSON depth, JSON value count, entity count, and
-conflict count. Limit failures produce `rejected`. Opening a document or merge
-report MUST NOT install, fetch, or execute a plugin.
+conflict count. A combined candidate MUST satisfy the same JSON depth, value,
+and entity limits as an input document. Limit failures produce `rejected`.
+Opening a document or merge report MUST NOT install, fetch, or execute a plugin.

@@ -18,6 +18,11 @@ import {
   type JsonSlot,
 } from './json'
 import {
+  MAX_MERGE_JSON_DEPTH,
+  MAX_MERGE_JSON_VALUES,
+  validateJsonComplexity,
+} from './jsonComplexity'
+import {
   duplicateEquivalentEdgeNotices,
   groupedLayoutNodeIds,
   minimumRuntimeNotices,
@@ -102,6 +107,25 @@ class DocumentMergeSession {
     if (this.limitExceeded) return this.conflictLimitRejection()
     if (!isJsonObject(rawCandidate)) {
       throw new Error('Document merge produced a non-object root')
+    }
+
+    const complexityIssues = validateJsonComplexity({
+      maxDepth: MAX_MERGE_JSON_DEPTH,
+      maxValues: MAX_MERGE_JSON_VALUES,
+      value: rawCandidate,
+    })
+    if (complexityIssues.length > 0) {
+      return {
+        errors: [
+          {
+            code: 'merge-limit-exceeded',
+            input: 'merge',
+            issues: complexityIssues,
+            message: 'Merged candidate exceeds JSON complexity limits',
+          },
+        ],
+        status: 'rejected',
+      }
     }
 
     const notices: MergeNotice[] = minimumRuntimeNotices(this.request)

@@ -14,7 +14,7 @@ export {
 export { MAX_MERGE_CONFLICTS } from './domain/mergeCanonicalDocuments'
 export { GROUPED_LAYOUT_FRACTION, MIN_GROUPED_LAYOUT_NODES } from './domain/mergeAnalysis'
 export { MAX_MERGE_ENTITIES } from './domain/documentIntegrity'
-export { MAX_MERGE_JSON_DEPTH, MAX_MERGE_JSON_VALUES } from './application/jsonInputSafety'
+export { MAX_MERGE_JSON_DEPTH, MAX_MERGE_JSON_VALUES } from './domain/jsonComplexity'
 export type {
   DiffDocumentResult,
   DocumentChange,

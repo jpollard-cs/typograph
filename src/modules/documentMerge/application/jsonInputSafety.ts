@@ -1,9 +1,7 @@
+import { MAX_MERGE_JSON_DEPTH, MAX_MERGE_JSON_VALUES } from '../domain/jsonComplexity'
 import { formatDocumentPath, type DocumentPath } from '../domain/path'
 
 import type { DocumentInputIssue } from '../domain/types'
-
-export const MAX_MERGE_JSON_DEPTH = 128
-export const MAX_MERGE_JSON_VALUES = 1_000_000
 
 interface PendingValue {
   readonly depth: number
