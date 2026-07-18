@@ -10,6 +10,9 @@ describe('DocsPage', () => {
     expect(
       screen.getByRole('heading', { name: 'Local diagrams, pinned runtime' })
     ).toBeInTheDocument()
+    expect(
+      screen.getByText('evolve beside the code and documentation they explain', { exact: false })
+    ).toBeInTheDocument()
     expect(screen.getAllByText('typograph eject', { exact: false })).toHaveLength(2)
     expect(
       screen.getByText('typograph types resolve . --frozen', { exact: false })
@@ -18,6 +21,7 @@ describe('DocsPage', () => {
     expect(
       screen.getByText('Version 0.1 is a release candidate', { exact: false })
     ).toBeInTheDocument()
+    expect(screen.queryByText('Apache-2.0', { exact: false })).not.toBeInTheDocument()
   })
 
   it('links back to the editor and the canonical source repository', () => {

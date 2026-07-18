@@ -106,8 +106,9 @@ export function DocsPage() {
             <p className="docs-kicker">Version 0.1 release candidate</p>
             <h1>Local diagrams, pinned runtime</h1>
             <p className="docs-lede">
-              Typograph documents are source-controlled JSON data. Pin the CLI version that opens
-              them so a future website release cannot silently change your project runtime.
+              Typograph documents are source-controlled JSON data that evolve beside the code and
+              documentation they explain. Pin the CLI version that opens them so a future website
+              release cannot silently change your project runtime.
             </p>
             <div className="docs-note" role="note">
               <strong>Pre-release:</strong> The package name and version below are the intended
@@ -125,12 +126,13 @@ npx typograph open architecture.typograph.json`}</code>
             <p>
               A canonical <code>.typograph.json</code> file contains graph data, configuration,
               optional type dependencies, and compatibility metadata. It does not contain the editor
-              runtime. Keep it beside the code or documentation it describes.
+              runtime. Keep it beside the code or documentation it describes so related changes can
+              travel through the same commits and pull requests.
             </p>
             <ul>
               <li>Review deterministic JSON changes in normal pull requests.</li>
               <li>Open the same data in the website or a project-pinned CLI.</li>
-              <li>Validate it with the Apache-2.0 JSON Schema from the CLI package.</li>
+              <li>Validate it with the published JSON Schema included in the CLI package.</li>
               <li>Retain ownership and licensing control over your document data.</li>
             </ul>
             <pre>
@@ -199,12 +201,6 @@ npx typograph types resolve . --frozen`}</code>
               <code>{`npx typograph eject architecture.typograph.json \\
   --frozen-lockfile --strict-portable`}</code>
             </pre>
-            <div className="docs-note docs-note-warning" role="note">
-              <strong>Licensing boundary:</strong> The release candidate still embeds AGPL-covered
-              viewer code. A separately licensed portable runtime is required before the stable
-              release so sharing an exported diagram does not create unintended core-license
-              obligations.
-            </div>
           </section>
 
           <section id="compatibility">
@@ -255,6 +251,10 @@ npx typograph migrate legacy.json --write`}</code>
               cover the packed CLI in Chromium, Firefox, and WebKit. The exact tarball must still
               pass maintainer UAT, and the portable runtime must be separated before npm
               publication.
+            </p>
+            <p>
+              Package licenses, third-party notices, and extension boundaries are maintained with
+              the source repository and included in published distributions.
             </p>
             <p>
               Track implementation and review in the{' '}
