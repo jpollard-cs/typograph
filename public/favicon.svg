@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Typograph">
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="#101216" />
+  <path d="M10 2H54L62 10V54L54 62H10L2 54V10Z" fill="#101216" />
   <path
-    d="M19 20H45M32 20V44"
+    d="M16 20H48M32 20V46"
     fill="none"
     stroke="#F7F8FA"
-    stroke-linecap="round"
-    stroke-width="6"
+    stroke-linecap="square"
+    stroke-width="4"
   />
-  <rect x="11" y="12" width="16" height="16" rx="5" fill="#94E6C4" />
-  <rect x="37" y="12" width="16" height="16" rx="5" fill="#94E6C4" />
-  <rect x="24" y="36" width="16" height="16" rx="5" fill="#FFB39E" />
+  <path d="M10 12H22L27 17V23L22 28H10L5 23V17Z" fill="#94E6C4" />
+  <path d="M42 12H54L59 17V23L54 28H42L37 23V17Z" fill="#94E6C4" />
+  <path d="M26 38H38L43 43V49L38 54H26L21 49V43Z" fill="#FFB39E" />
 </svg>
