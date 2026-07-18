@@ -37,3 +37,8 @@ debug-*.ts
 scripts/debug-*.ts
 blob-report/
 tmp/
+/release-candidate/
+/release-tooling/
+/npm-cli/
+/packages/cli/eject/
+/packages/cli/runtime/

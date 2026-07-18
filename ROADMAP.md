@@ -7,14 +7,19 @@ Typograph deployment.
 
 ## Release Readiness
 
+- The release workflow now creates a deterministic CLI candidate, SPDX 2.3 SBOM,
+  checksums, GitHub attestations, and an npm OIDC staging request without a
+  long-lived publish token. Complete the external bootstrap and protected-
+  environment setup in `docs/RELEASING.md` before using a stable tag.
 - Complete maintainer UAT against the exact packed `@typograph/cli` tarball.
-- Publish from GitHub Actions through npm trusted publishing (OIDC), without a
-  long-lived npm write token.
-- Generate npm provenance and a GitHub attestation for the release tarball, then
-  document how consumers can verify both.
-- Produce and attest an SPDX SBOM for each CLI release.
-- Move GitHub Pages deployment to GitHub's first-party OIDC-backed Pages actions
-  with a protected `github-pages` environment.
+- Make the release repository public so npm provenance and GitHub artifact
+  attestations are available, then bootstrap `@typograph/cli` once and configure
+  its stage-only trusted publisher.
+- Before changing visibility, scan every Git ref for secrets, rotate any exposed
+  credentials, and choose an audited clean public root or complete GitHub's full
+  sensitive-data removal process.
+- GitHub Pages now deploys through GitHub's first-party OIDC-backed Pages
+  actions and a protected `github-pages` environment.
 - Gate dependency and license changes with Socket, lockfile review, stale-package
   checks, generated third-party notices, and explicit license-policy approval.
 - Extract and verify the portable viewer runtime before the first stable release.
