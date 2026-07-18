@@ -9,20 +9,21 @@ import { EdgeId, NodeId, GraphId } from '../../modules/diagram/domain/shared/Ent
 
 // Cap each idle slice while still using the browser's remaining-time budget.
 const MAX_NODES_PER_IDLE_SLICE = 500
+const FALLBACK_IDLE_BUDGET_MS = 8
 
 // Polyfill for requestIdleCallback (Safari doesn't support it)
 const requestIdleCallback: (cb: IdleRequestCallback, options?: IdleRequestOptions) => number =
   typeof window !== 'undefined' && 'requestIdleCallback' in window
     ? window.requestIdleCallback.bind(window)
     : (cb: IdleRequestCallback) => {
-        const id = window.setTimeout(
-          () =>
-            cb({
-              didTimeout: false,
-              timeRemaining: () => 50,
-            }),
-          1
-        )
+        const id = window.setTimeout(() => {
+          const sliceStartedAt = window.performance.now()
+          cb({
+            didTimeout: false,
+            timeRemaining: () =>
+              Math.max(0, FALLBACK_IDLE_BUDGET_MS - (window.performance.now() - sliceStartedAt)),
+          })
+        }, 1)
         return id
       }
 
