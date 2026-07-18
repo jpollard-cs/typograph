@@ -500,6 +500,12 @@ implementation pass:
   branch rules as part of release readiness.
 - Refine third-party notices from the reviewed production dependency closure to
   an exact build-module inventory while retaining fail-closed license review.
+- Standardize expected-failure handling across application and CLI use cases on
+  strongly typed, discriminated `Result` contracts, following the
+  [functional error handling pattern](https://khalilstemmler.com/articles/enterprise-typescript-nodejs/functional-error-handling/).
+  Validate untrusted DTOs at adapter boundaries, use explicit repository
+  mappers, remove nullable and primitive-or-value-object repository contracts,
+  and reserve exceptions for impossible invariants.
 - Add deterministic document-to-PDF rendering suitable for node-oriented reports
   and source-controlled automation.
 - Add Mermaid block-to-PNG rendering with explicit dimensions, scale, background,
