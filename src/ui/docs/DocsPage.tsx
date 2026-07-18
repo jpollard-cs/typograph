@@ -244,7 +244,7 @@ npx typograph migrate legacy.json --write`}</code>
             <p>
               Version 0.1 is a release candidate, not a completed public release. Automated tests
               cover the packed CLI in Chromium, Firefox, and WebKit. The exact tarball must still
-              pass maintainer UAT, legal review, and portable-runtime extraction before npm
+              pass maintainer UAT, and the portable runtime must be separated before npm
               publication.
             </p>
             <p>

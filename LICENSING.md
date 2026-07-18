@@ -44,16 +44,16 @@ the AGPL unless separately licensed.
 A self-contained HTML export includes executable Typograph viewer code in
 addition to the user's document. That runtime is currently covered by the AGPL.
 The first stable CLI release is blocked on extracting and licensing a minimal
-portable viewer runtime under permissive terms, or obtaining reviewed legal
-language that provides equivalent output permissions. This keeps exported
-documents portable without creating a broad exception around the editor or CLI.
+portable viewer runtime under permissive terms, or publishing a narrow output
+exception that provides equivalent portability. This keeps exported documents
+portable without creating a broad exception around the editor or CLI.
 
 ## Contributions and commercial licensing
 
 Dual licensing requires the project to retain the right to license every core
 contribution commercially. Before external code contributions are merged, the
-project will adopt a contributor agreement reviewed for that purpose. A
-Developer Certificate of Origin alone does not grant relicensing rights.
+project will adopt a contributor agreement for that purpose. A Developer
+Certificate of Origin alone does not grant relicensing rights.
 
 Third-party dependencies remain governed by their own licenses. Their notices
 are included with published packages where required.

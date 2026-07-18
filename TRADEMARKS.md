@@ -1,9 +1,10 @@
 # Typograph trademark policy
 
-This policy covers the Typograph name, logo, and other source-identifying brand
-assets. It is an operational draft pending review by trademark counsel. Nothing
-here limits rights that applicable law provides without permission, including
-fair and nominative use.
+This project policy covers the Typograph name, logo, and other
+source-identifying brand assets. It is intended to keep official releases easy
+to identify, not to prevent truthful discussion or compatibility claims.
+Nothing here limits rights that applicable law provides without permission,
+including fair and nominative use.
 
 ## Uses that do not require permission
 

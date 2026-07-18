@@ -1,6 +1,6 @@
 # ADR 0002: Licensing, extension, and portability boundaries
 
-- Status: Accepted architecture; public release blocked on legal review
+- Status: Accepted; release implementation in progress
 - Date: 2026-07-17
 - Decision owners: Typograph maintainers
 
@@ -57,10 +57,10 @@ Independent plugins that use only this port may use any license. Code that
 modifies, links through internal APIs, or incorporates the core does not become
 an independent plugin merely because it is labeled one.
 
-An explicit plugin exception will be considered only if counsel concludes the
-separate package and protocol do not provide enough certainty. Any exception
-must be narrow enough that it cannot be used to replace core modules
-proprietarily.
+No plugin exception is planned. If the separate package and protocol prove too
+narrow for real integrations, maintainers may revise this decision and publish
+a focused exception. Any exception must remain narrow enough that it cannot be
+used to replace core modules proprietarily.
 
 ### Portable runtime
 
@@ -89,8 +89,7 @@ used for provenance but is not a substitute for those rights.
 
 The first public stable CLI release requires:
 
-1. review of the licensing plan, contributor agreement, and trademark policy by
-   qualified counsel;
+1. publication of the final licensing, contributor, and trademark policies;
 2. extraction and license verification of the portable viewer runtime;
 3. unambiguous package-level license metadata and included license texts;
 4. a generated third-party notice inventory for every distributed runtime;
@@ -111,5 +110,5 @@ does not satisfy it.
 - Documents and validators remain portable across implementations.
 - The portable viewer cannot accidentally become a permissive back door into
   editor functionality.
-- Maintaining commercial licensing rights adds contributor-governance work and
-  requires legal review before accepting external code.
+- Maintaining commercial licensing rights adds contributor-governance work
+  before accepting external code.

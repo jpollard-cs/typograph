@@ -32,7 +32,7 @@ the candidate identity changes and affected scenarios must be repeated.
 - [ ] Unit, integration, smoke, and packed-package tests pass.
 - [ ] Packed viewer tests pass in Chromium, Firefox, and WebKit.
 - [ ] Third-party notices match the bundled runtime.
-- [ ] Core, schema, and future portable-runtime license boundaries pass legal review.
+- [ ] Core, schema, and future portable-runtime packages match the published license boundaries.
 - [ ] No install scripts or runtime package dependencies appear in the packed CLI.
 
 ## Clean installation
