@@ -144,9 +144,10 @@ export function LandingPage({ onLaunch, tronMusicUnlocked }: Props) {
           </div>
           <h3>Portable</h3>
           <p>
-            Export to JSON with nodes, edges, and custom types. Run{' '}
-            <code>npx typograph open my-diagram.json</code> to launch a local editor. Alternatively,
-            eject into a standalone HTML file.
+            Keep diagrams as source-controlled JSON. Install an exact CLI runtime with{' '}
+            <code>npm install --save-dev --save-exact @typograph/cli@0.1.0</code>, then run{' '}
+            <code>npx typograph open my-diagram.typograph.json</code> or eject a standalone HTML
+            file.
           </p>
         </div>
       </section>

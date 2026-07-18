@@ -2,6 +2,7 @@
   "name": "@typograph/cli",
   "version": "0.1.0",
   "description": "Version-pinned local tools for portable Typograph diagrams",
+  "license": "Apache-2.0",
   "type": "module",
   "bin": {
     "typograph": "dist/typograph.js"
@@ -9,6 +10,7 @@
   "files": [
     "dist",
     "eject",
+    "LICENSE",
     "runtime",
     "schema",
     "THIRD_PARTY_LICENSES",
