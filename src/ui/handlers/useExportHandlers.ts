@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 
 import { DEFAULT_CONFIG } from '../../core/config'
-import { pluginRegistry } from '../../core/plugins'
+import { pluginRegistry } from '../../core/plugins/registry'
 import { GraphDocumentMapper } from '../../modules/diagram/infrastructure/mappers/GraphDocumentMapper'
 
 import type { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'

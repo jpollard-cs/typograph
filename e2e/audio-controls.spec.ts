@@ -1,5 +1,24 @@
 import { test, expect, Page } from '@playwright/test'
 
+const KONAMI_SEQUENCE = [
+  'ArrowUp',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowLeft',
+  'ArrowRight',
+  'b',
+  'a',
+]
+
+async function unlockAudioControls(page: Page) {
+  for (const key of KONAMI_SEQUENCE) {
+    await page.keyboard.press(key)
+  }
+}
+
 test.describe('Audio Controls on Landing Page', () => {
   let page: Page
 
@@ -11,6 +30,8 @@ test.describe('Audio Controls on Landing Page', () => {
 
     // Wait for landing page to load
     await expect(page.locator('.landing-page')).toBeVisible({ timeout: 5000 })
+    await expect(page.locator('.tron-audio-controls')).toHaveCount(0)
+    await unlockAudioControls(page)
   })
 
   test.afterEach(async () => {
@@ -126,6 +147,8 @@ test.describe('Audio Controls on Landing Page', () => {
     // Reload the page (with landing=true parameter to ensure landing page shows)
     await page.goto('/?landing=true')
     await expect(page.locator('.landing-page')).toBeVisible({ timeout: 5000 })
+    await expect(audioControls).toHaveCount(0)
+    await unlockAudioControls(page)
     await expect(audioControls).toBeVisible()
 
     // Check that mute state persisted
@@ -199,6 +222,7 @@ test.describe('Audio Controls on Landing Page', () => {
     await page.setViewportSize({ width: 375, height: 667 })
     await page.goto('/?landing=true')
     await expect(page.locator('.landing-page')).toBeVisible({ timeout: 5000 })
+    await unlockAudioControls(page)
 
     const audioControls = page.locator('.tron-audio-controls')
     await expect(audioControls).toBeVisible()
@@ -245,6 +269,7 @@ test.describe('Audio Controls on Landing Page', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/?landing=true')
     await expect(page.locator('.landing-page')).toBeVisible({ timeout: 5000 })
+    await unlockAudioControls(page)
 
     const audioControls = page.locator('.tron-audio-controls')
     const playButton = audioControls.locator('button').first()
@@ -310,5 +335,28 @@ test.describe('Audio Controls on Landing Page', () => {
     // Verify buttons are interactive
     const playButton = audioControls.locator('button').first()
     await expect(playButton).toBeEnabled()
+  })
+})
+
+test.describe('Tron music theme unlock', () => {
+  test('reveals the editor theme without starting audio', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 800 })
+    await page.goto('/')
+
+    await page.getByRole('button', { name: 'View', exact: true }).hover()
+    const themeSelect = page.getByLabel('Theme')
+    const musicOption = themeSelect.locator('option[value="tron-music"]')
+
+    await expect(musicOption).toHaveCount(0)
+    await expect(page.locator('.tron-audio-controls')).toHaveCount(0)
+
+    await unlockAudioControls(page)
+    await expect(musicOption).toHaveCount(1)
+
+    await themeSelect.selectOption('tron-music')
+    const audioControls = page.locator('.tron-audio-controls')
+    await expect(audioControls).toBeVisible()
+    await expect(audioControls.getByRole('button', { name: 'Play' })).toBeVisible()
+    await expect(audioControls.getByRole('button', { name: 'Pause' })).toHaveCount(0)
   })
 })

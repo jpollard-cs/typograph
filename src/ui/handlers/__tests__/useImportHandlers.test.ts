@@ -21,7 +21,7 @@ vi.mock('../../../modules/diagram/infrastructure/mappers/GraphDocumentMapper', (
   },
 }))
 
-vi.mock('../../../core/plugins', () => ({
+vi.mock('../../../core/plugins/registry', () => ({
   pluginRegistry: {
     getImportPlugin: getImportPluginMock,
   },

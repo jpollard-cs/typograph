@@ -10,5 +10,11 @@
     "strict": true,
     "noEmit": true
   },
-  "include": ["vite.config.ts", "vite.config.cli.ts", "vite.config.export.ts", "scripts/**/*.ts"]
+  "include": [
+    "vite.config.ts",
+    "vite.config.cli.ts",
+    "vite.config.cli-runtime.ts",
+    "vite.config.export.ts",
+    "scripts/**/*.ts"
+  ]
 }

@@ -10,6 +10,35 @@ import { GraphDocumentMapper } from '../GraphDocumentMapper'
 import type { NodeDataUpdatedEvent } from '../../../domain/events/GraphDomainEvent'
 
 describe('GraphDocumentMapper', () => {
+  it('preserves edge handles across full document round trips', () => {
+    const dto = GraphDoc.parse({
+      kind: 'orchestrator.graph',
+      version: '1.1.0',
+      title: 'Edge handles',
+      theme: 'neutral',
+      snapshot: {
+        nodes: [],
+        edges: [
+          {
+            id: 'edge-1',
+            source: 'node-1',
+            target: 'node-2',
+            sourceHandle: 'right-source',
+            targetHandle: 'left-target',
+          },
+        ],
+      },
+      events: [],
+    })
+
+    const restored = GraphDocumentMapper.toDTO(GraphDocumentMapper.toDomain(dto))
+
+    expect(restored.snapshot.edges[0]).toMatchObject({
+      sourceHandle: 'right-source',
+      targetHandle: 'left-target',
+    })
+  })
+
   it('preserves exact type-pack dependencies across domain round trips', () => {
     const dependencies = [
       {

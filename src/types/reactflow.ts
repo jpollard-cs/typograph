@@ -43,6 +43,7 @@ export interface BoxNodeData {
   mermaidThemeVariables?: Record<string, string>
   mermaidDarkMode?: boolean
   remoteIndicatorIcon?: string
+  readOnly?: boolean
 
   // Allow additional properties for compatibility
   [key: string]: unknown

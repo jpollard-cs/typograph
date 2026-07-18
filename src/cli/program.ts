@@ -2,13 +2,16 @@ import { Command } from 'commander'
 
 import { registerDocumentCommands } from './documentCommands'
 import { PROCESS_IO, type CliIO } from './io'
+import { registerServeCommands } from './serveCommands'
 import { registerTypeSystemCommands } from './typeCommands'
 import packageMetadata from '../../packages/cli/package.json'
 
 export interface CreateCliProgramOptions {
   cwd?: () => string
   io?: CliIO
+  runtimeDirectory?: string
   runtimeVersion?: string
+  browserLauncher?: (url: string) => Promise<void>
 }
 
 export function createCliProgram(options: CreateCliProgramOptions = {}): Command {
@@ -22,6 +25,12 @@ export function createCliProgram(options: CreateCliProgramOptions = {}): Command
     .version(runtimeVersion)
 
   registerDocumentCommands(program, { cwd: options.cwd, io, runtimeVersion })
+  registerServeCommands(program, io, {
+    browserLauncher: options.browserLauncher,
+    cwd: options.cwd,
+    runtimeDirectory: options.runtimeDirectory,
+    runtimeVersion,
+  })
   registerTypeSystemCommands(program, io)
   return program
 }

@@ -2,10 +2,12 @@ import { ReactFlowProvider } from '@xyflow/react'
 import { useState } from 'react'
 import '@xyflow/react/dist/style.css'
 
+import { useKonamiUnlock } from './hooks/useKonamiUnlock'
 import { LandingPage } from './LandingPage'
 import { Shell } from './shell/Shell'
 
 export default function App() {
+  const tronMusicUnlocked = useKonamiUnlock()
   const hasSavedDoc = !!localStorage.getItem('diagram-manager.doc')
   const isLocal =
     window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
@@ -16,6 +18,7 @@ export default function App() {
   if (showLanding) {
     return (
       <LandingPage
+        tronMusicUnlocked={tronMusicUnlocked}
         onLaunch={() => {
           // Clear landing param so reload doesn't force landing again
           const url = new URL(window.location.href)
@@ -29,7 +32,7 @@ export default function App() {
 
   return (
     <ReactFlowProvider>
-      <Shell />
+      <Shell tronAudioSrc="/tron_theme_audio.mp3" tronMusicUnlocked={tronMusicUnlocked} />
     </ReactFlowProvider>
   )
 }
