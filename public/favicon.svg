@@ -1,13 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Typograph">
-  <path d="M10 2H54L62 10V54L54 62H10L2 54V10Z" fill="#101216" />
-  <path
-    d="M16 20H48M32 20V46"
-    fill="none"
-    stroke="#F7F8FA"
-    stroke-linecap="square"
-    stroke-width="4"
-  />
-  <path d="M10 12H22L27 17V23L22 28H10L5 23V17Z" fill="#94E6C4" />
-  <path d="M42 12H54L59 17V23L54 28H42L37 23V17Z" fill="#94E6C4" />
-  <path d="M26 38H38L43 43V49L38 54H26L21 49V43Z" fill="#FFB39E" />
+  <rect x="2" y="2" width="60" height="60" rx="12" fill="#101216" />
+
+  <path d="M11 19L18 12H52L45 19Z" fill="#C9C1FF" />
+  <path d="M45 19L52 12V22L45 29Z" fill="#FFB39E" />
+  <path d="M33 29L40 22H52L45 29Z" fill="#7F72D8" />
+  <path d="M33 29L40 22V46L33 53Z" fill="#FF9F89" />
+  <path d="M23 53L30 46H40L33 53Z" fill="#7F72D8" />
+
+  <path d="M11 19H45V29H33V53H23V29H11Z" fill="#94E6C4" />
 </svg>
