@@ -1,3 +1,5 @@
+import '../browser/strictCsp'
+
 import ReactDOM from 'react-dom/client'
 
 import { parseCanonicalDocument, serializeDocument } from '../../core/document'

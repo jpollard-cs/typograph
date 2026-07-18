@@ -193,6 +193,20 @@ import type { MyType } from './types'
 
 ## Pull Request Process
 
+### Contribution licensing
+
+The core application and CLI are licensed under `AGPL-3.0-or-later`, and the
+project intends to make separately negotiated commercial licenses available.
+That model requires the project to retain commercial relicensing rights for all
+core contributions.
+
+The project has not yet published its contributor agreement. Until that simple
+signing workflow is available, maintainers will not merge third-party code
+contributions into the dual-licensed core. Issues, design feedback, testing, and
+documentation feedback remain welcome. A Developer Certificate of Origin
+sign-off may later be required for provenance, but it does not replace the
+contributor agreement.
+
 1. **Create a branch:**
 
    ```bash

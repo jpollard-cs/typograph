@@ -16,13 +16,18 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-import { chromium } from '@playwright/test'
+import { chromium, firefox, webkit } from '@playwright/test'
 
 const repositoryRoot = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const packageRoot = join(repositoryRoot, 'packages/cli')
 const temporaryRoot = mkdtempSync(join(tmpdir(), 'typograph-cli-pack-'))
 const activeServers = new Set()
 const MAX_PACKED_BYTES = 6 * 1024 * 1024
+const EJECT_BROWSERS = [
+  { name: 'Chromium', type: chromium },
+  { name: 'Firefox', type: firefox },
+  { name: 'WebKit', type: webkit },
+]
 
 function run(command, args, options = {}) {
   return execFileSync(command, args, {
@@ -216,8 +221,14 @@ async function assertGraphFramed(page, expectedNodeCount, label) {
   )
 }
 
-async function testEjectedViewer(htmlPath, expectedDocument, hostileTitle) {
-  const browser = await chromium.launch({ headless: true })
+async function testEjectedViewer(
+  browserName,
+  browserType,
+  htmlPath,
+  expectedDocument,
+  hostileTitle
+) {
+  const browser = await browserType.launch({ headless: true })
   try {
     const context = await browser.newContext({ acceptDownloads: true })
     const page = await context.newPage()
@@ -228,6 +239,7 @@ async function testEjectedViewer(htmlPath, expectedDocument, hostileTitle) {
       remoteRequests.push(route.request().url())
       await route.abort()
     })
+    page.on('websocket', (socket) => remoteRequests.push(socket.url()))
     page.on('console', (message) => {
       if (message.type() === 'error') browserErrors.push(message.text())
     })
@@ -236,7 +248,7 @@ async function testEjectedViewer(htmlPath, expectedDocument, hostileTitle) {
     await page.goto(pathToFileURL(htmlPath).href, { waitUntil: 'load' })
     const canvas = page.getByTestId('graph-canvas')
     await canvas.waitFor({ state: 'visible' })
-    await assertGraphFramed(page, 2, 'Ejected desktop viewer')
+    await assertGraphFramed(page, 2, `${browserName} ejected desktop viewer`)
 
     assert((await canvas.getAttribute('data-node-count')) === '2', 'Ejected node count mismatch')
     assert((await canvas.getAttribute('data-edge-count')) === '1', 'Ejected edge count mismatch')
@@ -288,13 +300,19 @@ async function testEjectedViewer(htmlPath, expectedDocument, hostileTitle) {
       'Ejected JSON download differs from the bundled canonical document'
     )
 
-    assert(remoteRequests.length === 0, `Ejected viewer requested: ${remoteRequests.join(', ')}`)
-    assert(browserErrors.length === 0, `Ejected viewer errors: ${browserErrors.join('; ')}`)
+    assert(
+      remoteRequests.length === 0,
+      `${browserName} ejected viewer requested: ${remoteRequests.join(', ')}`
+    )
+    assert(
+      browserErrors.length === 0,
+      `${browserName} ejected viewer errors: ${browserErrors.join('; ')}`
+    )
 
     await page.setViewportSize({ width: 390, height: 844 })
     await page.reload({ waitUntil: 'load' })
     await canvas.waitFor({ state: 'visible' })
-    await assertGraphFramed(page, 2, 'Ejected mobile viewer')
+    await assertGraphFramed(page, 2, `${browserName} ejected mobile viewer`)
     const titleBox = await page.locator('.portable-viewer-title-group').boundingBox()
     const downloadBox = await page
       .getByRole('button', { name: 'Download canonical JSON' })
@@ -311,9 +329,12 @@ async function testEjectedViewer(htmlPath, expectedDocument, hostileTitle) {
     )
     assert(
       remoteRequests.length === 0,
-      `Ejected mobile viewer requested: ${remoteRequests.join(', ')}`
+      `${browserName} ejected mobile viewer requested: ${remoteRequests.join(', ')}`
     )
-    assert(browserErrors.length === 0, `Ejected mobile viewer errors: ${browserErrors.join('; ')}`)
+    assert(
+      browserErrors.length === 0,
+      `${browserName} ejected mobile viewer errors: ${browserErrors.join('; ')}`
+    )
     await context.close()
   } finally {
     await browser.close()
@@ -330,6 +351,7 @@ try {
   )
   const runtimeFiles = Object.keys(runtimeManifest.files).map((file) => `runtime/${file}`)
   const expectedFiles = [
+    'LICENSE',
     'README.md',
     'dist/typograph.js',
     'eject/template-manifest.json',
@@ -337,6 +359,7 @@ try {
     'package.json',
     'runtime/asset-manifest.json',
     ...runtimeFiles,
+    'schema/LICENSE',
     'schema/typograph-document.schema.json',
     'THIRD_PARTY_LICENSES/DEPENDENCIES.txt',
     'THIRD_PARTY_LICENSES/FONT-AWESOME.txt',
@@ -344,6 +367,11 @@ try {
   if (JSON.stringify(packedFiles) !== JSON.stringify(expectedFiles)) {
     throw new Error(`Unexpected packed files: ${packedFiles.join(', ')}`)
   }
+  assert(
+    readFileSync(join(repositoryRoot, 'LICENSE'), 'utf8') ===
+      readFileSync(join(packageRoot, 'LICENSE'), 'utf8'),
+    'Published CLI license differs from the repository license'
+  )
   const dependencyNotices = readFileSync(
     join(packageRoot, 'THIRD_PARTY_LICENSES/DEPENDENCIES.txt'),
     'utf8'
@@ -429,6 +457,17 @@ try {
   if (installedPackage.scripts || installedPackage.dependencies) {
     throw new Error('Published CLI must not contain lifecycle scripts or runtime dependencies')
   }
+  assert(
+    installedPackage.license === 'AGPL-3.0-or-later',
+    'Published CLI license metadata mismatch'
+  )
+  assert(statSync(join(installedRoot, 'LICENSE')).isFile(), 'Published CLI is missing LICENSE')
+  assert(
+    readFileSync(join(installedRoot, 'schema/LICENSE'), 'utf8').includes(
+      'Apache License\n                           Version 2.0'
+    ),
+    'Published document schema is missing its Apache-2.0 license'
+  )
   if (!statSync(join(installedRoot, 'schema/typograph-document.schema.json')).isFile()) {
     throw new Error('Published CLI is missing its document JSON Schema')
   }
@@ -588,7 +627,9 @@ try {
   assert(ejectOverwriteRejected, 'Eject command overwrote an existing output')
   assert(readFileSync(ejectedPath, 'utf8') === ejectedText, 'Rejected eject changed its output')
 
-  await testEjectedViewer(ejectedPath, bundledDocument, hostileTitle)
+  for (const browser of EJECT_BROWSERS) {
+    await testEjectedViewer(browser.name, browser.type, ejectedPath, bundledDocument, hostileTitle)
+  }
 
   const legacy = join(consumerDirectory, 'legacy.json')
   writeFileSync(

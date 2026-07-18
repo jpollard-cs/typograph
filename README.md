@@ -1,6 +1,8 @@
-# Diagram Manager (local-only)
+# Typograph
 
-Single React app for editing and laying out your Orchestrator diagram. No remote viewer, no server required.
+Typograph is a local-first diagram editor. Canonical JSON documents contain data,
+not an application runtime, so they remain reviewable in source control and can
+be opened by a deliberately selected Typograph version.
 
 ## Features
 
@@ -14,15 +16,42 @@ Single React app for editing and laying out your Orchestrator diagram. No remote
 - **Custom Node Types**: Define and manage your own node types with colors and icons
 - **LocalStorage Autosave**: Automatic recovery of unsaved work
 
-## Quickstart
+## Version-pinned CLI
+
+Install an exact CLI version in a project so normal commands never depend on the
+website's current release:
 
 ```bash
-# Node 20+ or 22 works great (npm 10+ included)
-npm install
-npm run dev
+npm install --save-dev --save-exact @typograph/cli@0.1.0
+npx typograph new architecture.typograph.json
+npx typograph open architecture.typograph.json
+npx typograph view architecture.typograph.json
+npx typograph bundle architecture.typograph.json --frozen-lockfile
+npx typograph eject architecture.typograph.json --frozen-lockfile --strict-portable
 ```
 
-Then open http://localhost:5173. Use **Import JSON** to load an existing doc, or start from scratch and **Export JSON** when done.
+`open` serves the packaged editor on a token-protected loopback URL and saves
+validated changes atomically. `view` has no write endpoint. `bundle` materializes
+data-only type-pack dependencies, while `eject` creates a single offline,
+read-only HTML viewer. None of these commands upload the document.
+
+See [`packages/cli/README.md`](packages/cli/README.md) for the complete command
+contract and security boundaries.
+
+The versioned user documentation is published alongside the application at
+<https://jpollard-cs.github.io/typograph/docs/>.
+
+## Development
+
+```bash
+corepack enable
+pnpm install --frozen-lockfile
+pnpm run dev
+```
+
+Development uses Node 22.22.1 or newer within the range declared in
+`package.json`, plus the exact pnpm release pinned there. Then open
+http://localhost:5173.
 
 ## Testing
 
@@ -160,7 +189,11 @@ Define new node types in the **Manage Node Types** panel:
 
 ### Plugin System
 
-Typograph supports a plugin architecture for custom export and import formats. See `docs/PLUGIN_ARCHITECTURE.md` for comprehensive documentation.
+Typograph contains an internal plugin registry for built-in export and import
+formats. The stable, separately licensed third-party plugin SDK has not shipped
+yet. See `docs/PLUGIN_ARCHITECTURE.md` for the current internal architecture and
+`docs/adr/0002-licensing-extension-and-portability-boundaries.md` for the public
+plugin boundary decision.
 
 **Built-in Plugins:**
 
@@ -194,6 +227,18 @@ The schema is designed for extension:
 - See `src/core/graphSchema.ts` for comprehensive JSDoc hints
 - All enums and types include AI/Copilot-friendly documentation
 - Add custom fields to node `data` or `metadata`
+
+## Licensing
+
+The editor and CLI are licensed under `AGPL-3.0-or-later`. The published document
+JSON Schema is licensed separately under Apache-2.0 so independent tools can
+interoperate with Typograph documents. Typograph does not claim ownership of
+user-authored diagrams or type data.
+
+See [LICENSING.md](LICENSING.md) for the package boundaries and commercial
+licensing model, and [TRADEMARKS.md](TRADEMARKS.md) for use of the Typograph name
+and logo. The contributor agreement, portable-runtime license, and maintainer
+[UAT sign-off](docs/UAT.md) remain public release gates.
 
 ---
 

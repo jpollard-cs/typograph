@@ -1,0 +1,34 @@
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+
+import { DocsPage } from '../DocsPage'
+
+describe('DocsPage', () => {
+  it('publishes the current CLI contract and release status', () => {
+    render(<DocsPage />)
+
+    expect(
+      screen.getByRole('heading', { name: 'Local diagrams, pinned runtime' })
+    ).toBeInTheDocument()
+    expect(screen.getAllByText('typograph eject', { exact: false })).toHaveLength(2)
+    expect(
+      screen.getByText('typograph types resolve . --frozen', { exact: false })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Version 0.1 is a release candidate', { exact: false })
+    ).toBeInTheDocument()
+  })
+
+  it('links back to the editor and the canonical source repository', () => {
+    render(<DocsPage />)
+
+    expect(screen.getByRole('link', { name: 'Typograph home' })).toHaveAttribute(
+      'href',
+      '../?landing=true'
+    )
+    expect(screen.getByRole('link', { name: 'Typograph source on GitHub' })).toHaveAttribute(
+      'href',
+      'https://github.com/jpollard-cs/typograph'
+    )
+  })
+})
