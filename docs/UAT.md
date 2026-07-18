@@ -32,6 +32,10 @@ the candidate identity changes and affected scenarios must be repeated.
 - [ ] Unit, integration, smoke, and packed-package tests pass.
 - [ ] Packed viewer tests pass in Chromium, Firefox, and WebKit.
 - [ ] Third-party notices match the bundled runtime.
+- [ ] The release dry run produces an SPDX 2.3 SBOM, `SHA256SUMS`, and a release
+      manifest.
+- [ ] `pnpm run release:cli:verify` accepts the downloaded candidate without
+      modification.
 - [ ] Core, schema, and future portable-runtime packages match the published license boundaries.
 - [ ] No install scripts or runtime package dependencies appear in the packed CLI.
 
@@ -100,6 +104,7 @@ the candidate identity changes and affected scenarios must be repeated.
 - [ ] Confirm lockfile and template integrity checks fail closed after tampering.
 - [ ] Confirm the packed artifact contains only the allowlisted files.
 - [ ] Review npm provenance, repository URL, issue URL, license metadata, and notices.
+- [ ] Confirm the tagged workflow requests OIDC only in the no-checkout attestation and staging job.
 
 ## Documentation and product claims
 
@@ -121,3 +126,7 @@ linked exception.
 - Exceptions and issue links:
 - Maintainer name:
 - Date:
+
+After sign-off, follow [RELEASING.md](RELEASING.md). Approve the protected GitHub
+environment only if the tagged workflow reproduces the SHA-256 recorded above,
+then independently review and approve npm's staged package with 2FA.
