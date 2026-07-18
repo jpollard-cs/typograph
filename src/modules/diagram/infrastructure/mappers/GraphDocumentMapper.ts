@@ -125,6 +125,7 @@ export class GraphDocumentMapper {
       userId,
       theme: dto.theme,
       configuration: dto.configuration,
+      typeDependencies: dto.typeDependencies,
     })
 
     // Fail safe: return new empty doc or throw?
@@ -161,6 +162,7 @@ export class GraphDocumentMapper {
       title: domain.title,
       theme: domain.theme,
       configuration: domain.configuration as TGraphDoc['configuration'],
+      typeDependencies: domain.typeDependencies,
       snapshot: {
         nodes,
         edges,

@@ -3,6 +3,7 @@
  * Implementations: YjsCollaborativeDocument, (future: Automerge, etc.)
  */
 
+import type { TGraphDoc } from '../../../../core/graphSchema'
 import type { EdgeStyle } from '../models/Edge'
 import type { NodeDTO } from '../models/Node'
 
@@ -27,6 +28,7 @@ export interface GraphMetadata {
   title: string
   theme: GraphTheme
   configuration?: Record<string, unknown>
+  typeDependencies?: TGraphDoc['typeDependencies']
 }
 
 export interface GraphState {

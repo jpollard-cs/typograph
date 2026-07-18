@@ -4,7 +4,7 @@ const devStressTestRequested =
   typeof window !== 'undefined' &&
   new URLSearchParams(window.location.search).get('devStressTest') === '1'
 
-export const STRESS_TEST_ENABLED = import.meta.env.DEV && devStressTestRequested
+export const STRESS_TEST_ENABLED = Boolean(import.meta.env?.DEV && devStressTestRequested)
 
 const NodeTypeThemeStyleConfig = z.object({
   bgColor: z.string().optional(),
@@ -98,43 +98,4 @@ export const DEFAULT_CONFIG: TTypographConfig = {
       icon: '⚡',
     },
   ],
-}
-
-export async function loadConfig(cwd: string = process.cwd()): Promise<TTypographConfig> {
-  // TODO: Implement robust config search up the tree (currently basic implementation)
-  // TODO: Implement merging of imported schemas (handling duplicates/overrides)
-  // In a real implementation, this would search up the tree for typograph.json
-  // For now, we'll just return the default config or try to read from the current directory
-  // We need to use dynamic imports or fs/promises which might not be available in the browser bundle
-  // so this code should be careful about environment.
-
-  // Since this is for the CLI, we can assume node environment.
-  // But we need to be careful if this file is imported in the browser.
-
-  if (typeof process !== 'undefined' && process.versions && process.versions.node) {
-    try {
-      const fs = await import('fs/promises')
-      const path = await import('path')
-
-      let current = cwd
-      while (current !== '/') {
-        const configPath = path.join(current, 'typograph.json')
-        try {
-          await fs.access(configPath)
-          const content = await fs.readFile(configPath, 'utf-8')
-          const raw: unknown = JSON.parse(content)
-          return TypographConfig.parse(raw)
-        } catch {
-          // continue searching
-        }
-        const parent = path.dirname(current)
-        if (parent === current) break
-        current = parent
-      }
-    } catch (e) {
-      console.warn('Failed to load config, using default', e)
-    }
-  }
-
-  return DEFAULT_CONFIG
 }

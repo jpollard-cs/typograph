@@ -465,6 +465,7 @@ describe('YjsCollaborativeDocument', () => {
         meta: {
           title: 'Migrated Graph',
           theme: 'light' as const,
+          typeDependencies: [],
         },
       }
 
@@ -478,6 +479,7 @@ describe('YjsCollaborativeDocument', () => {
       expect(migratedDoc.getNode('n1')?.label).toBe('Existing Node')
       expect(migratedDoc.getEdge('e1')).toBeDefined()
       expect(migratedDoc.getState().meta.title).toBe('Migrated Graph')
+      expect(migratedDoc.getState().meta.typeDependencies).toEqual([])
 
       // Undo stack should be cleared after migration
       expect(migratedDoc.getUndoManager().canUndo()).toBe(false)

@@ -71,7 +71,8 @@ export class GraphDocument {
     private _cursor: number,
     public readonly userId?: UserId,
     public theme: TTheme = 'light',
-    public configuration?: GraphConfiguration
+    public configuration?: GraphConfiguration,
+    public typeDependencies?: TGraphDoc['typeDependencies']
   ) {
     this.registry = new EventHandlerRegistry()
 
@@ -88,6 +89,7 @@ export class GraphDocument {
     userId?: string
     id?: string
     configuration?: GraphConfiguration
+    typeDependencies?: TGraphDoc['typeDependencies']
   }): Result<GraphDocument, DomainError> {
     if (props.title.trim().length === 0) {
       return Result.fail(DomainErrors.emptyField('title'))
@@ -106,7 +108,8 @@ export class GraphDocument {
         0,
         userId,
         'light',
-        props.configuration
+        props.configuration,
+        props.typeDependencies
       )
     )
   }
@@ -121,6 +124,7 @@ export class GraphDocument {
     userId?: string
     theme?: string
     configuration?: GraphConfiguration
+    typeDependencies?: TGraphDoc['typeDependencies']
   }): Result<GraphDocument, DomainError> {
     const nodeMap = new Map<string, Node>()
     props.nodes.forEach((n) => nodeMap.set(n.id.toString(), n))
@@ -143,7 +147,8 @@ export class GraphDocument {
         props.cursor,
         userId,
         props.theme as TTheme,
-        props.configuration
+        props.configuration,
+        props.typeDependencies
       )
     )
   }
@@ -227,6 +232,7 @@ export class GraphDocument {
         title: this.title,
         theme: this.theme,
         configuration: this.configuration as Record<string, unknown>,
+        typeDependencies: this.typeDependencies,
       })
     })
 
@@ -277,8 +283,9 @@ export class GraphDocument {
     this.title = metadata.title
     this.theme = metadata.theme as TTheme
     if (metadata.configuration) {
-      this.configuration = metadata.configuration as GraphConfiguration
+      this.configuration = metadata.configuration
     }
+    this.typeDependencies = metadata.typeDependencies
 
     // Invalidate caches
     this.invalidateCycleCache()
@@ -791,6 +798,18 @@ export class GraphDocument {
       this._repository!.updateMetadata({
         configuration: this.configuration as Record<string, unknown>,
       })
+    }
+
+    return Result.ok()
+  }
+
+  updateTypeDependencies(
+    dependencies: NonNullable<TGraphDoc['typeDependencies']>
+  ): Result<void, DomainError> {
+    this.typeDependencies = dependencies
+
+    if (this.hasRepository) {
+      this._repository!.updateMetadata({ typeDependencies: dependencies })
     }
 
     return Result.ok()

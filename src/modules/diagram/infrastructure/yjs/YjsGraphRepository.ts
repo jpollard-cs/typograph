@@ -170,6 +170,7 @@ export class YjsGraphRepository implements IGraphStateRepository {
       theme: (this.yMeta.get('theme') as string) || 'light',
       version: (this.yMeta.get('version') as number) || CURRENT_SCHEMA_VERSION,
       configuration: this.yMeta.get('configuration') as Record<string, unknown> | undefined,
+      typeDependencies: this.yMeta.get('typeDependencies') as GraphMetadata['typeDependencies'],
     }
   }
 
@@ -244,6 +245,9 @@ export class YjsGraphRepository implements IGraphStateRepository {
       if (patch.title !== undefined) this.yMeta.set('title', patch.title)
       if (patch.theme !== undefined) this.yMeta.set('theme', patch.theme)
       if (patch.configuration !== undefined) this.yMeta.set('configuration', patch.configuration)
+      if (patch.typeDependencies !== undefined) {
+        this.yMeta.set('typeDependencies', patch.typeDependencies)
+      }
     }, this.currentOrigin)
 
     // Metadata-only writes can race a rapid reload in tests and manual usage.
@@ -519,6 +523,11 @@ export class YjsGraphRepository implements IGraphStateRepository {
         this.yMeta.set('configuration', data.metadata.configuration)
       } else {
         this.yMeta.delete('configuration')
+      }
+      if (data.metadata.typeDependencies !== undefined) {
+        this.yMeta.set('typeDependencies', data.metadata.typeDependencies)
+      } else {
+        this.yMeta.delete('typeDependencies')
       }
     }, this.currentOrigin)
 

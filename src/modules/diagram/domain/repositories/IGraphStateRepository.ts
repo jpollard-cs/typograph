@@ -16,7 +16,7 @@
 
 import { GraphDomainEvent } from '../events/GraphDomainEvent'
 
-import type { TGraphNode, TGraphEdge } from '../../../../core/graphSchema'
+import type { TGraphDoc, TGraphNode, TGraphEdge } from '../../../../core/graphSchema'
 
 // ============================================================================
 // Repository State Types
@@ -34,6 +34,7 @@ export interface GraphMetadata {
   theme: string
   version: number
   configuration?: Record<string, unknown>
+  typeDependencies?: TGraphDoc['typeDependencies']
 }
 
 export interface SemanticLedgerSnapshot {

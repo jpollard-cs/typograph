@@ -149,8 +149,11 @@ export class YjsCollaborativeDocument implements ICollaborativeDocument {
         // Import metadata
         doc.yMeta.set('title', state.meta.title)
         doc.yMeta.set('theme', state.meta.theme)
-        if (state.meta.configuration) {
+        if (state.meta.configuration !== undefined) {
           doc.yMeta.set('configuration', state.meta.configuration)
+        }
+        if (state.meta.typeDependencies !== undefined) {
+          doc.yMeta.set('typeDependencies', state.meta.typeDependencies)
         }
       }, 'migration')
 
@@ -238,6 +241,7 @@ export class YjsCollaborativeDocument implements ICollaborativeDocument {
         title: (this.yMeta.get('title') as string) || 'Untitled',
         theme: (this.yMeta.get('theme') as 'light' | 'dark') || 'light',
         configuration: this.yMeta.get('configuration') as Record<string, unknown> | undefined,
+        typeDependencies: this.yMeta.get('typeDependencies') as GraphMetadata['typeDependencies'],
       },
     }
   }
@@ -312,6 +316,9 @@ export class YjsCollaborativeDocument implements ICollaborativeDocument {
       if (patch.title !== undefined) this.yMeta.set('title', patch.title)
       if (patch.theme !== undefined) this.yMeta.set('theme', patch.theme)
       if (patch.configuration !== undefined) this.yMeta.set('configuration', patch.configuration)
+      if (patch.typeDependencies !== undefined) {
+        this.yMeta.set('typeDependencies', patch.typeDependencies)
+      }
     }, this.userId)
   }
 

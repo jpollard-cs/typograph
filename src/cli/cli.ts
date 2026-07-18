@@ -5,12 +5,15 @@ import * as path from 'path'
 
 import { Command } from 'commander'
 
-import { loadConfig } from '../core/config'
+import { loadLegacyConfig } from './loadLegacyConfig'
+import { registerTypeSystemCommands } from './typeCommands'
 import { pluginRegistry } from '../core/plugins'
 
 const program = new Command()
 
 program.name('typograph').description('CLI for Typograph architectural diagrams').version('0.1.0')
+
+registerTypeSystemCommands(program)
 
 program
   .command('init')
@@ -77,7 +80,7 @@ program
         return
       }
 
-      const config = await loadConfig()
+      const config = await loadLegacyConfig()
 
       // Get the export plugin for the specified format
       const exportPlugin = pluginRegistry.getExportPlugin(options.format)

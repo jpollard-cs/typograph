@@ -123,8 +123,10 @@ type EdgeMutationPatch = {
   targetHandle?: string
 }
 
-function getDefinedKeys(patch: Record<string, unknown>): string[] {
-  return Object.keys(patch).filter((key) => patch[key] !== undefined)
+function getDefinedKeys(patch: object): string[] {
+  return Object.entries(patch)
+    .filter(([, value]) => value !== undefined)
+    .map(([key]) => key)
 }
 
 function hasExactDefinedKeys(definedKeys: string[], expectedKeys: string[]): boolean {
@@ -176,7 +178,7 @@ function selectNodeCommandDrafts(
   nodeId: string,
   patch: NodeMutationPatch
 ): NodeCommandDraft[] | null {
-  const definedKeys = getDefinedKeys(patch as Record<string, unknown>)
+  const definedKeys = getDefinedKeys(patch)
 
   if (hasExactDefinedKeys(definedKeys, ['label']) && patch.label !== undefined) {
     return [{ type: 'RenameNode', payload: { nodeId, label: patch.label } }]
@@ -270,7 +272,7 @@ function selectEdgeCommandDrafts(
   edgeId: string,
   patch: EdgeMutationPatch
 ): EdgeCommandDraft[] | null {
-  const definedKeys = getDefinedKeys(patch as Record<string, unknown>)
+  const definedKeys = getDefinedKeys(patch)
 
   if (hasExactDefinedKeys(definedKeys, ['label']) && patch.label !== undefined) {
     return [{ type: 'RelabelEdge', payload: { edgeId, label: patch.label } }]
@@ -449,15 +451,20 @@ export function useGraphDocument() {
 
         // Check if repository has existing data
         const snapshot = repo.getSnapshot()
-        const hasExistingData = snapshot.nodes.size > 0
+        const existingMetadata = repo.getMetadata()
+        const hasExistingData =
+          snapshot.nodes.size > 0 ||
+          snapshot.edges.size > 0 ||
+          existingMetadata.title !== 'Untitled' ||
+          existingMetadata.configuration !== undefined ||
+          existingMetadata.typeDependencies !== undefined
 
         let doc: GraphDocument
 
         if (hasExistingData) {
           // Load configuration from metadata or fallback to default
-          const metadata = repo.getMetadata()
-          let configuration: TGraphDoc['configuration'] | undefined = metadata.configuration as
-            TGraphDoc['configuration'] | undefined
+          const metadata = existingMetadata
+          let configuration: TGraphDoc['configuration'] | undefined = metadata.configuration
           if (!configuration || !configuration.nodeTypes || configuration.nodeTypes.length === 0) {
             const defaultConfiguration = DEFAULT_DOC.configuration
             if (!defaultConfiguration || !defaultConfiguration.nodeTypes) {
@@ -475,14 +482,15 @@ export function useGraphDocument() {
             }
 
             // Repair stale/partial metadata so future loads are consistent.
-            repo.updateMetadata({ configuration: configuration as Record<string, unknown> })
+            repo.updateMetadata({ configuration })
           }
 
           // Create document and sync from repository
           const existingInfo = !isTestEnvironment() ? documentRegistry.get(docId) : undefined
           const createResult = GraphDocument.create({
-            title: repo.getMetadata().title || existingInfo?.title || 'Untitled',
+            title: metadata.title || existingInfo?.title || 'Untitled',
             configuration,
+            typeDependencies: metadata.typeDependencies,
           })
           doc = createResult.getValue()
 
@@ -734,7 +742,7 @@ export function useGraphDocument() {
       if (!service) return false
       const drafts = selectNodeCommandDrafts(id, patch)
       if (!drafts) {
-        const patchKeys = getDefinedKeys(patch as Record<string, unknown>)
+        const patchKeys = getDefinedKeys(patch)
         const readablePatchKeys = patchKeys.length > 0 ? patchKeys.join(', ') : 'none'
         const error = DomainErrors.customValidation(
           `Unsupported node patch shape. Allowed operations must map to explicit use cases. Received keys: ${readablePatchKeys}`
@@ -934,7 +942,7 @@ export function useGraphDocument() {
       if (!service) return false
       const drafts = selectEdgeCommandDrafts(edgeId, patch)
       if (!drafts) {
-        const patchKeys = getDefinedKeys(patch as Record<string, unknown>)
+        const patchKeys = getDefinedKeys(patch)
         const readablePatchKeys = patchKeys.length > 0 ? patchKeys.join(', ') : 'none'
         const error = DomainErrors.customValidation(
           `Unsupported edge patch shape. Allowed operations must map to explicit use cases. Received keys: ${readablePatchKeys}`

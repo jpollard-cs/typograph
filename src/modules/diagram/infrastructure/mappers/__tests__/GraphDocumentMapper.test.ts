@@ -10,6 +10,28 @@ import { GraphDocumentMapper } from '../GraphDocumentMapper'
 import type { NodeDataUpdatedEvent } from '../../../domain/events/GraphDomainEvent'
 
 describe('GraphDocumentMapper', () => {
+  it('preserves exact type-pack dependencies across domain round trips', () => {
+    const dependencies = [
+      {
+        id: '@acme/platform',
+        version: '1.0.0',
+        integrity: `sha256-${'A'.repeat(43)}=`,
+      },
+    ]
+    const dto = GraphDoc.parse({
+      kind: 'orchestrator.graph',
+      version: '1.1.0',
+      title: 'External Types',
+      theme: 'neutral',
+      snapshot: { nodes: [], edges: [] },
+      events: [],
+      typeDependencies: dependencies,
+    })
+
+    const restored = GraphDocumentMapper.toDTO(GraphDocumentMapper.toDomain(dto))
+    expect(restored.typeDependencies).toEqual(dependencies)
+  })
+
   describe('Event ID Stability', () => {
     it('should preserve event IDs when converting to DTO and back to domain', () => {
       // Create a document and add a node to generate an event

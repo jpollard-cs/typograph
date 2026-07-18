@@ -1,6 +1,11 @@
 import { z } from 'zod'
 
 import { elkLayout } from './elkLayout'
+import {
+  TraitIdSchema,
+  TypePackDependenciesSchema,
+  TypePropertiesSchema,
+} from './typeSystem/schemas'
 
 /**
  * HINT: Node type identifier - can be any string representing a domain concept
@@ -235,6 +240,10 @@ export const NodeTypeThemeStylesSchema = z
 export const NodeTypeDefinitionSchema = z.object({
   type: z.string(),
   label: z.string(),
+  /** Declarative capabilities supplied by an external type pack */
+  traits: z.array(TraitIdSchema).max(64).optional(),
+  /** Data-only JSON Schema for custom node properties */
+  propertiesSchema: TypePropertiesSchema.optional(),
   style: NodeTypeStyleSchema.optional(),
   themeStyles: NodeTypeThemeStylesSchema.optional(),
   icon: z.string().optional(),
@@ -343,6 +352,8 @@ export const GraphDoc = z.object({
         .optional(),
     })
     .optional(),
+  /** Exact external type-pack artifacts required to interpret this document */
+  typeDependencies: TypePackDependenciesSchema.optional(),
   templates: z.record(z.string(), GraphState).optional(),
   metadata: z.record(z.string(), z.any()).optional(),
 })
