@@ -47,15 +47,20 @@ export function LandingPage({ onLaunch, tronMusicUnlocked }: Props) {
 
       <header className="landing-header">
         <div className="logo">Typograph</div>
-        <a
-          href="https://github.com/jpollard-cs/typograph"
-          className="github-icon-link"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="View on GitHub"
-        >
-          <i className="fa-brands fa-github"></i>
-        </a>
+        <div className="landing-header-actions">
+          <a href="./docs/" className="landing-docs-link">
+            Documentation
+          </a>
+          <a
+            href="https://github.com/jpollard-cs/typograph"
+            className="github-icon-link"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="View on GitHub"
+          >
+            <i className="fa-brands fa-github"></i>
+          </a>
+        </div>
       </header>
 
       <main className="hero">
@@ -90,12 +95,12 @@ export function LandingPage({ onLaunch, tronMusicUnlocked }: Props) {
         </div>
         <div className="feature-card">
           <div className="feature-icon">
-            <i className="fa-solid fa-users"></i>
+            <i className="fa-solid fa-code-branch"></i>
           </div>
-          <h3>Collaborative</h3>
+          <h3>Source Control Native</h3>
           <p>
-            Work together in real-time with built-in collaboration features powered by CRDT
-            technology.
+            Canonical JSON and deterministic formatting keep diagram changes inspectable in normal
+            commits and pull requests.
           </p>
         </div>
         <div className="feature-card">
@@ -112,10 +117,10 @@ export function LandingPage({ onLaunch, tronMusicUnlocked }: Props) {
           <div className="feature-icon">
             <i className="fa-solid fa-puzzle-piece"></i>
           </div>
-          <h3>Extensible Plugin Architecture</h3>
+          <h3>Shareable Type Systems</h3>
           <p>
-            Create your own node types, export formats, etc.. Hook into various events and add
-            custom behaviors and validation.
+            Validate and resolve data-only type packs and task profiles without executing package
+            code. A capability-scoped plugin SDK is planned.
           </p>
         </div>
         <div className="feature-card">

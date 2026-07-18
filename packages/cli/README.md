@@ -51,4 +51,10 @@ Licenses and notices for the runtime and CLI dependencies bundled into this
 dependency-free package are included in `THIRD_PARTY_LICENSES/`. Packaging
 fails closed when a dependency introduces an unreviewed license expression.
 
+The CLI and its bundled editor/viewer code are licensed under
+`AGPL-3.0-or-later`. The document JSON Schema in `schema/` is independently
+licensed under Apache-2.0. A self-contained HTML export currently embeds
+AGPL-covered viewer code; extracting a permissively licensed portable runtime is
+a stable-release gate documented in the repository's `LICENSING.md`.
+
 Type-pack and profile validation commands are also included.

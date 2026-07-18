@@ -38,6 +38,9 @@ read-only HTML viewer. None of these commands upload the document.
 See [`packages/cli/README.md`](packages/cli/README.md) for the complete command
 contract and security boundaries.
 
+The versioned user documentation is published alongside the application at
+<https://jpollard-cs.github.io/typograph/docs/>.
+
 ## Development
 
 ```bash
@@ -182,7 +185,11 @@ Define new node types in the **Manage Node Types** panel:
 
 ### Plugin System
 
-Typograph supports a plugin architecture for custom export and import formats. See `docs/PLUGIN_ARCHITECTURE.md` for comprehensive documentation.
+Typograph contains an internal plugin registry for built-in export and import
+formats. The stable, separately licensed third-party plugin SDK has not shipped
+yet. See `docs/PLUGIN_ARCHITECTURE.md` for the current internal architecture and
+`docs/adr/0002-licensing-extension-and-portability-boundaries.md` for the public
+plugin boundary decision.
 
 **Built-in Plugins:**
 
@@ -216,6 +223,18 @@ The schema is designed for extension:
 - See `src/core/graphSchema.ts` for comprehensive JSDoc hints
 - All enums and types include AI/Copilot-friendly documentation
 - Add custom fields to node `data` or `metadata`
+
+## Licensing
+
+The editor and CLI are licensed under `AGPL-3.0-or-later`. The published document
+JSON Schema is licensed separately under Apache-2.0 so independent tools can
+interoperate with Typograph documents. Typograph does not claim ownership of
+user-authored diagrams or type data.
+
+See [LICENSING.md](LICENSING.md) for the package boundaries and commercial
+licensing model, and [TRADEMARKS.md](TRADEMARKS.md) for use of the Typograph name
+and logo. The contributor agreement, portable-runtime license, and maintainer
+[UAT sign-off](docs/UAT.md) remain public release gates.
 
 ---
 

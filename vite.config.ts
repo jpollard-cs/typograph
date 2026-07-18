@@ -21,5 +21,11 @@ export default defineConfig(({ command: _command }) => ({
   },
   build: {
     target: 'esnext',
+    rollupOptions: {
+      input: {
+        app: resolve(__dirname, 'index.html'),
+        docs: resolve(__dirname, 'docs/index.html'),
+      },
+    },
   },
 }))

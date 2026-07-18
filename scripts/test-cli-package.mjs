@@ -358,6 +358,7 @@ try {
     'package.json',
     'runtime/asset-manifest.json',
     ...runtimeFiles,
+    'schema/LICENSE',
     'schema/typograph-document.schema.json',
     'THIRD_PARTY_LICENSES/DEPENDENCIES.txt',
     'THIRD_PARTY_LICENSES/FONT-AWESOME.txt',
@@ -455,8 +456,17 @@ try {
   if (installedPackage.scripts || installedPackage.dependencies) {
     throw new Error('Published CLI must not contain lifecycle scripts or runtime dependencies')
   }
-  assert(installedPackage.license === 'Apache-2.0', 'Published CLI license metadata mismatch')
+  assert(
+    installedPackage.license === 'AGPL-3.0-or-later',
+    'Published CLI license metadata mismatch'
+  )
   assert(statSync(join(installedRoot, 'LICENSE')).isFile(), 'Published CLI is missing LICENSE')
+  assert(
+    readFileSync(join(installedRoot, 'schema/LICENSE'), 'utf8').includes(
+      'Apache License\n                           Version 2.0'
+    ),
+    'Published document schema is missing its Apache-2.0 license'
+  )
   if (!statSync(join(installedRoot, 'schema/typograph-document.schema.json')).isFile()) {
     throw new Error('Published CLI is missing its document JSON Schema')
   }

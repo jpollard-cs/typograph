@@ -1,5 +1,13 @@
 # Plugin Architecture Guide
 
+> **Current status:** This document describes Typograph's internal plugin
+> registry and built-in extension points. It is not yet a stable third-party
+> plugin SDK, and code importing these application internals remains part of the
+> AGPL-covered core. The public plugin protocol will be extracted into a
+> separately versioned Apache-2.0 package before proprietary plugins are
+> supported. See
+> `docs/adr/0002-licensing-extension-and-portability-boundaries.md`.
+
 ## Table of Contents
 
 1. [Overview](#overview)

@@ -128,6 +128,25 @@ html {
   -webkit-text-fill-color: transparent;
 }
 
+.landing-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.landing-docs-link {
+  color: #d5e7e8;
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.landing-docs-link:hover {
+  color: #00eaff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 .github-icon-link {
   width: 44px;
   height: 44px;
