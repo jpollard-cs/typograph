@@ -192,6 +192,9 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium firefox webkit
 
       - name: Smoke-test packed CLI artifact
+        # The runner-installed Chrome has an AppArmor-compatible sandbox profile.
+        env:
+          TYPOGRAPH_CLI_SMOKE_BROWSER: /usr/bin/google-chrome
         run: pnpm run test:cli:pack:skip-build
 
       - name: Upload build artifacts

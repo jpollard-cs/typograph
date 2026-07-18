@@ -28,6 +28,7 @@ const EJECT_BROWSERS = [
   { name: 'Firefox', type: firefox },
   { name: 'WebKit', type: webkit },
 ]
+const CLI_RENDER_BROWSER_PATH = process.env.TYPOGRAPH_CLI_SMOKE_BROWSER ?? chromium.executablePath()
 
 function run(command, args, options = {}) {
   return execFileSync(command, args, {
@@ -41,6 +42,18 @@ function run(command, args, options = {}) {
     },
     stdio: options.stdio ?? 'pipe',
   })
+}
+
+function runFailure(command, args, options = {}) {
+  try {
+    run(command, args, options)
+  } catch (error) {
+    return {
+      stderr: String(error?.stderr ?? ''),
+      stdout: String(error?.stdout ?? ''),
+    }
+  }
+  throw new Error(`Expected ${command} ${args.join(' ')} to fail`)
 }
 
 function assert(condition, message) {
@@ -191,6 +204,50 @@ async function testEditor(cli, diagram) {
     )
   } finally {
     await stopCliServer(child)
+  }
+}
+
+async function assertRenderedPng(filePath, expected) {
+  const bytes = readFileSync(filePath)
+  assert(
+    bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])),
+    'Rendered Mermaid output is not a PNG'
+  )
+
+  const browser = await chromium.launch({ headless: true })
+  try {
+    const page = await browser.newPage()
+    const inspected = await page.evaluate(
+      async (source) => {
+        const image = new Image()
+        image.src = source
+        await image.decode()
+        const canvas = document.createElement('canvas')
+        canvas.width = image.naturalWidth
+        canvas.height = image.naturalHeight
+        const context = canvas.getContext('2d')
+        if (!context) throw new Error('Canvas 2D context unavailable')
+        context.drawImage(image, 0, 0)
+        const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
+        let visiblePixels = 0
+        for (let offset = 0; offset < pixels.length; offset += 4) {
+          if (
+            pixels[offset + 3] > 0 &&
+            (pixels[offset] < 245 || pixels[offset + 1] < 245 || pixels[offset + 2] < 245)
+          ) {
+            visiblePixels += 1
+          }
+        }
+        return { height: canvas.height, visiblePixels, width: canvas.width }
+      },
+      `data:image/png;base64,${bytes.toString('base64')}`
+    )
+
+    assert(inspected.width === expected.width, 'Rendered PNG width does not match CLI metadata')
+    assert(inspected.height === expected.height, 'Rendered PNG height does not match CLI metadata')
+    assert(inspected.visiblePixels > 1_000, 'Rendered Mermaid PNG appears blank')
+  } finally {
+    await browser.close()
   }
 }
 
@@ -383,7 +440,7 @@ try {
   for (const file of runtimeFiles) {
     assert(!/\.(?:map|mp3|ogg|wav)$/i.test(file), `Forbidden runtime artifact: ${file}`)
   }
-  for (const entry of ['editor.html', 'viewer.html']) {
+  for (const entry of ['editor.html', 'mermaid-renderer.html', 'viewer.html']) {
     const html = readFileSync(join(packageRoot, 'runtime', entry), 'utf8')
     assert(!/(?:src|href)=["'](?:https?:)?\/\//i.test(html), `${entry} loads a remote asset`)
   }
@@ -478,6 +535,92 @@ try {
   if (version !== installedPackage.version) {
     throw new Error(`CLI version ${version} does not match package ${installedPackage.version}`)
   }
+
+  const mermaidSource = join(consumerDirectory, 'request-flow.mmd')
+  const mermaidPng = join(consumerDirectory, 'request-flow.png')
+  writeFileSync(
+    mermaidSource,
+    [
+      'flowchart LR',
+      '  request[Incoming request] --> validate{Valid?}',
+      '  validate -->|yes| queue[Job queue]',
+      '  validate -->|no| reject[Actionable error]',
+      '  queue --> workerA[Worker A]',
+      '  queue --> workerB[Worker B]',
+      '  workerA --> store[(Portable artifact)]',
+      '  workerB --> store',
+      '',
+    ].join('\n')
+  )
+  const renderedMermaid = JSON.parse(
+    run(process.execPath, [
+      cli,
+      'render',
+      'mermaid',
+      mermaidSource,
+      '--output',
+      mermaidPng,
+      '--browser',
+      CLI_RENDER_BROWSER_PATH,
+      '--theme',
+      'neutral',
+      '--scale',
+      '2',
+      '--json',
+    ])
+  )
+  assert(
+    renderedMermaid.ok && renderedMermaid.layoutEngine === 'elk',
+    'Packed CLI did not render Mermaid through ELK'
+  )
+  assert(
+    renderedMermaid.outputFile === mermaidPng &&
+      renderedMermaid.width > 100 &&
+      renderedMermaid.height > 100,
+    'Packed CLI returned invalid Mermaid PNG metadata'
+  )
+  await assertRenderedPng(mermaidPng, renderedMermaid)
+
+  const renderedPngBefore = readFileSync(mermaidPng)
+  const overwriteFailure = runFailure(process.execPath, [
+    cli,
+    'render',
+    'mermaid',
+    mermaidSource,
+    '--output',
+    mermaidPng,
+    '--browser',
+    CLI_RENDER_BROWSER_PATH,
+    '--json',
+  ])
+  const overwriteError = JSON.parse(overwriteFailure.stdout)
+  assert(
+    !overwriteError.ok && overwriteError.error?.code === 'output-exists',
+    'Packed CLI did not reject an existing Mermaid PNG output'
+  )
+  assert(
+    readFileSync(mermaidPng).equals(renderedPngBefore),
+    'Rejected Mermaid render changed its existing output'
+  )
+
+  const invalidMermaidSource = join(consumerDirectory, 'invalid.mmd')
+  writeFileSync(invalidMermaidSource, 'flowchart LR\n  request[Unclosed node --> result\n')
+  const invalidRenderFailure = runFailure(process.execPath, [
+    cli,
+    'render',
+    'mermaid',
+    invalidMermaidSource,
+    '--browser',
+    CLI_RENDER_BROWSER_PATH,
+    '--json',
+  ])
+  const invalidRenderError = JSON.parse(invalidRenderFailure.stdout)
+  assert(
+    !invalidRenderError.ok &&
+      invalidRenderError.error?.code === 'mermaid-invalid' &&
+      invalidRenderError.error?.diagnostic?.sourceExcerpt,
+    'Packed CLI Mermaid syntax failure is not actionable'
+  )
 
   const diagram = join(consumerDirectory, 'architecture.typograph.json')
   run(process.execPath, [cli, 'new', diagram, '--title', 'Packed CLI Smoke Test'])

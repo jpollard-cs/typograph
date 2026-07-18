@@ -68,6 +68,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         editor: path.resolve(browserRoot, 'editor.html'),
+        mermaidRenderer: path.resolve(browserRoot, 'mermaid-renderer.html'),
         viewer: path.resolve(browserRoot, 'viewer.html'),
       },
       output: {

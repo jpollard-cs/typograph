@@ -28,12 +28,18 @@ npx typograph open architecture.typograph.json
 npx typograph view architecture.typograph.json
 npx typograph bundle architecture.typograph.json --frozen-lockfile
 npx typograph eject architecture.typograph.json --frozen-lockfile --strict-portable
+npx typograph render mermaid request-flow.mmd --output request-flow.png
 ```
 
 `open` serves the packaged editor on a token-protected loopback URL and saves
 validated changes atomically. `view` has no write endpoint. `bundle` materializes
 data-only type-pack dependencies, while `eject` creates a single offline,
 read-only HTML viewer. None of these commands upload the document.
+
+`render mermaid` turns standalone Mermaid source into PNG using the same bundled
+ELK layout support as the editor. It runs in a locally installed Chromium-based
+browser, reports actionable syntax diagnostics, and never overwrites an existing
+image.
 
 See [`packages/cli/README.md`](packages/cli/README.md) for the complete command
 contract and security boundaries.

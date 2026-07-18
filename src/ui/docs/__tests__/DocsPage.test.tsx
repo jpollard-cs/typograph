@@ -17,6 +17,11 @@ describe('DocsPage', () => {
       screen.getByText('evolve beside the system and documentation they explain', { exact: false })
     ).toBeInTheDocument()
     expect(screen.getAllByText('typograph eject', { exact: false })).toHaveLength(2)
+    expect(screen.getAllByText('typograph render mermaid', { exact: false })).toHaveLength(2)
+    expect(screen.getByRole('heading', { name: 'Image rendering' })).toBeInTheDocument()
+    expect(
+      screen.getByText('same Mermaid and ELK layout support', { exact: false })
+    ).toBeInTheDocument()
     expect(
       screen.getByText('typograph types resolve . --frozen-lockfile', { exact: false })
     ).toBeInTheDocument()
