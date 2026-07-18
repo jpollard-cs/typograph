@@ -33,7 +33,8 @@
     "lint:fix": "eslint . --ext ts,tsx --fix",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,mjs,json,md,css}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,mjs,json,md,css}\"",
-    "test:ci": "vitest run --reporter=verbose",
+    "test:ci": "vitest run --reporter=verbose && pnpm run test:release",
+    "test:release": "node --test scripts/release/__tests__/*.node-test.mjs",
     "test:unit": "vitest run --reporter=verbose",
     "test:theme-contrast": "vitest run src/core/__tests__/themeContrast.test.ts --reporter=verbose",
     "test:e2e": "playwright test",
@@ -41,6 +42,8 @@
     "test:e2e:stress": "playwright test e2e/stress-performance.spec.ts --project=chromium --workers=1",
     "test:cli:pack": "pnpm run build:cli-eject && pnpm run build:cli-runtime && pnpm run build:cli && node scripts/test-cli-package.mjs",
     "test:cli:pack:skip-build": "node scripts/test-cli-package.mjs",
+    "release:cli:prepare": "node scripts/prepare-cli-release.mjs",
+    "release:cli:verify": "node scripts/verify-cli-release.mjs",
     "tests:e2e": "pnpm run test:e2e",
     "test:e2e:ui": "playwright test --ui",
     "prepare": "husky"

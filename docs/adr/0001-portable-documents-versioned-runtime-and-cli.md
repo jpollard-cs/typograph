@@ -519,9 +519,11 @@ duplicating catalogs across many diagrams.
 These follow-ups are intentionally tracked without expanding the current CLI
 implementation pass:
 
-- Complete trusted npm publishing, release provenance, checksums, SBOM and build
-  attestations, CodeQL, secret scanning and push protection, and public-repository
-  branch rules as part of release readiness.
+- Complete the external trusted-publisher and protected-environment setup in
+  `docs/RELEASING.md`, plus CodeQL, secret scanning and push protection, and
+  public-repository branch rules as part of release readiness. The repository
+  now contains the OIDC staging workflow, checksums, SPDX SBOM generation, and
+  GitHub attestation steps.
 - Refine third-party notices from the reviewed production dependency closure to
   an exact build-module inventory while retaining fail-closed license review.
 - Continue standardizing expected-failure handling across application and CLI use
