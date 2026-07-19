@@ -6,10 +6,6 @@ import mobileEditorActionsImage from '../assets/mobile-editor-actions.jpg'
 import nodeEditorPreviewImage from '../assets/node-editor-preview.jpg'
 import { DocsPage } from '../DocsPage'
 
-function expectSeparatedCopy(label: string, copy: string): void {
-  expect(screen.getByText(label).parentElement).toHaveTextContent(`${label} ${copy}`)
-}
-
 describe('DocsPage', () => {
   it('publishes the current CLI contract and release status', () => {
     render(<DocsPage />)
@@ -31,24 +27,13 @@ describe('DocsPage', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Image rendering' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'How document merging works' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Plugin mutation protocol' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Rich node content' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Data charts' })).toBeInTheDocument()
     expect(screen.getByText('```typograph-chart', { exact: false })).toBeInTheDocument()
-    expect(
-      screen.getByRole('heading', { name: 'Golden path: data-chart visualization' })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText('not functionality available in version 0.1', { exact: false })
-    ).toBeInTheDocument()
-    expectSeparatedCopy('Plugin', 'immutable projection')
-    expectSeparatedCopy('Typed command', 'intent + capability + revision')
-    expectSeparatedCopy('Host use case', 'authorize + validate invariants')
-    expectSeparatedCopy('Commit', 'persist + domain events')
-    expectSeparatedCopy('Host-owned state changes', 'Plugins submit commands from immutable')
-    expectSeparatedCopy('Expected rejection is data', 'accepted | rejected exposes authorization')
-    expectSeparatedCopy('Declarative extension merging', 'Closed data strategies')
-    expectSeparatedCopy('Bounded hooks', 'Capabilities, time, memory')
+    expect(screen.getByRole('link', { name: 'plugin protocol walkthrough' })).toHaveAttribute(
+      'href',
+      '../plugins/#protocol'
+    )
     expect(
       screen.getByText('same Mermaid and ELK layout support', { exact: false })
     ).toBeInTheDocument()
@@ -94,18 +79,6 @@ describe('DocsPage', () => {
     expect(screen.getByRole('link', { name: /semantic merge 1.0/ })).toHaveAttribute(
       'href',
       'https://github.com/jpollard-cs/typograph/blob/main/docs/spec/typograph-merge-1.0.md'
-    )
-    expect(
-      screen.getByRole('link', { name: /plugin mutation protocol 1.0 draft/ })
-    ).toHaveAttribute(
-      'href',
-      'https://github.com/jpollard-cs/typograph/blob/main/docs/spec/plugin-mutation-1.0-draft.md'
-    )
-    expect(
-      screen.getByRole('link', { name: /Markdown visualization protocol 1.0 draft/ })
-    ).toHaveAttribute(
-      'href',
-      'https://github.com/jpollard-cs/typograph/blob/main/docs/spec/markdown-visualization-1.0-draft.md'
     )
   })
 

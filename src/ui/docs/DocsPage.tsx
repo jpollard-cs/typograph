@@ -9,7 +9,6 @@ import richNodeDocumentationImage from './assets/rich-node-documentation.jpg'
 import typeIconManagementImage from './assets/type-icon-management.jpg'
 import { DocumentationFooter, DocumentationHeader } from './DocumentationChrome'
 import { MergeWalkthrough } from './MergeWalkthrough'
-import { PluginProtocolDraft } from './PluginProtocolDraft'
 
 const sections = [
   { id: 'get-started', label: 'Get started' },
@@ -19,7 +18,6 @@ const sections = [
   { id: 'commands', label: 'CLI commands' },
   { id: 'document-merge', label: 'Document merge' },
   { id: 'type-systems', label: 'Type systems' },
-  { id: 'plugin-protocol', label: 'Plugin protocol' },
   { id: 'portability', label: 'Portability' },
   { id: 'compatibility', label: 'Compatibility' },
   { id: 'security', label: 'Security' },
@@ -419,6 +417,11 @@ npx typograph format architecture.typograph.json --check`}</code>
               screenshot, the complete portability boundary, and the distinction between
               Typograph&apos;s document protocol and its Chart.js rendering adapter.
             </p>
+            <p>
+              Plugin authors can continue with the{' '}
+              <a href="../plugins/#protocol">plugin protocol walkthrough</a>, including the
+              host-owned command boundary and proposed lifecycle hooks.
+            </p>
           </section>
 
           <section id="commands">
@@ -527,49 +530,6 @@ npx typograph types resolve . --frozen-lockfile`}</code>
               Installation copies exact validated bytes into user scope without invoking a package
               manager or plugin. Lock creation writes a new file;{' '}
               <code>typograph types lock refresh .</code> records intentional artifact changes.
-            </p>
-          </section>
-
-          <section id="plugin-protocol" className="docs-architecture-guide">
-            <div className="docs-architecture-intro">
-              <p className="docs-kicker">Extension architecture</p>
-              <h2>Plugin mutation protocol</h2>
-              <p className="docs-tour-lede">
-                The proposed SDK keeps stateful plugins behind typed host commands. Plugins can
-                express intent and react to committed domain events without receiving mutable access
-                to the graph aggregate or weakening its invariants.
-              </p>
-            </div>
-            <PluginProtocolDraft />
-            <h3>Golden path: data-chart visualization</h3>
-            <p>
-              The built-in data chart is the first read-only visualization contribution. It pairs a
-              strict decoder with a lazy renderer behind a host-owned fenced-language registry.
-              Plugin IDs and language claims are unique; a collision returns a typed registration
-              conflict instead of silently choosing by load order.
-            </p>
-            <p>
-              Documents contain only the chart data and language name. They cannot name a package,
-              fetch renderer code, invoke lifecycle hooks, or gain graph mutation capabilities by
-              being previewed.
-            </p>
-            <p>
-              See the <a href="../plugins/">plugin catalog and trust model</a> for the live example,
-              provider attribution, strict portability contract, and proposed third-party identity
-              verification.
-            </p>
-            <p className="docs-spec-links">
-              Proposed contracts:{' '}
-              <a href="https://github.com/jpollard-cs/typograph/blob/main/docs/spec/plugin-mutation-1.0-draft.md">
-                plugin mutation protocol 1.0 draft
-                <ExternalLink aria-hidden="true" size={14} />
-              </a>{' '}
-              and{' '}
-              <a href="https://github.com/jpollard-cs/typograph/blob/main/docs/spec/markdown-visualization-1.0-draft.md">
-                Markdown visualization protocol 1.0 draft
-                <ExternalLink aria-hidden="true" size={14} />
-              </a>
-              .
             </p>
           </section>
 

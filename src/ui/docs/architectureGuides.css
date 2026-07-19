@@ -1,18 +1,3 @@
-.docs-content .docs-architecture-guide {
-  max-width: none;
-}
-
-.docs-architecture-intro {
-  max-width: 780px;
-}
-
-.docs-spec-links {
-  max-width: 780px;
-  margin-top: 20px !important;
-  color: #655f6d;
-  font-size: 14px !important;
-}
-
 /* Interactive document and merge model */
 
 .merge-walkthrough {
@@ -122,8 +107,7 @@
   line-height: 1.55;
 }
 
-.merge-walkthrough code,
-.plugin-protocol-draft code {
+.merge-walkthrough code {
   overflow-wrap: anywhere;
 }
 
@@ -596,171 +580,6 @@
   color: #6257b2;
 }
 
-/* Proposed plugin mutation boundary */
-
-.plugin-protocol-draft {
-  margin-top: 30px;
-}
-
-.plugin-protocol-draft > .docs-note {
-  margin-top: 0;
-}
-
-.plugin-live-lane,
-.plugin-nonlive-lane {
-  overflow: hidden;
-  border: 1px solid #d7d1e2;
-  border-radius: 5px;
-}
-
-.plugin-live-lane {
-  background: #f5f2ff;
-  border-top: 4px solid #8175dc;
-}
-
-.plugin-nonlive-lane {
-  margin-top: 18px;
-  background: #eef7fc;
-  border-top: 4px solid #6ea6cd;
-}
-
-.plugin-lane-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 15px;
-  border-bottom: 1px solid #d7d1e2;
-}
-
-.plugin-lane-heading strong {
-  color: #38333e;
-  font-size: 14px;
-}
-
-.plugin-lane-heading span {
-  color: #716a78;
-  font-size: 11px;
-}
-
-.plugin-command-flow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr) 18px minmax(0, 1.15fr) 18px minmax(
-      0,
-      1fr
-    );
-  gap: 7px;
-  align-items: center;
-  padding: 18px;
-}
-
-.plugin-command-flow > span {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-  min-height: 84px;
-  padding: 11px;
-  background: #fdfcff;
-  border: 1px solid #d8d2e0;
-  border-radius: 4px;
-  color: #716a78;
-  font-size: 11px;
-  line-height: 1.4;
-}
-
-.plugin-command-flow > span strong {
-  color: #4d4653;
-  font-size: 12px;
-}
-
-.plugin-command-flow > svg {
-  color: #91889b;
-}
-
-.plugin-hook-phases {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 9px;
-  margin: 12px 0 0;
-}
-
-.plugin-hook-phases > span {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 6px;
-  align-content: start;
-  min-width: 0;
-  padding: 11px;
-  color: #6f6875;
-  background: #edf8f3;
-  border-left: 3px solid #64a98d;
-  font-size: 11px;
-  line-height: 1.4;
-}
-
-.plugin-hook-phases svg {
-  align-self: center;
-  color: #4c9277;
-}
-
-.plugin-hook-copy {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.plugin-hook-copy > span {
-  color: #6f6875;
-  font-size: 11px;
-  line-height: 1.4;
-}
-
-.plugin-no-hook-flow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  padding: 17px;
-}
-
-.plugin-no-hook-flow > strong {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-  color: #8f3d5a;
-  font-size: 12px;
-}
-
-.plugin-boundary-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
-  margin-top: 18px;
-  overflow: hidden;
-  background: #ded9e9;
-  border: 1px solid #ded9e9;
-  border-radius: 4px;
-}
-
-.plugin-boundary-grid > span {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-  padding: 13px 14px;
-  color: #6a6370;
-  background: #f8f7fb;
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.plugin-boundary-grid strong {
-  color: #4c4652;
-}
-
 /* Chapter transitions and responsive composition */
 
 .merge-enter-1,
@@ -818,31 +637,6 @@
   .merge-security-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
-  .plugin-command-flow {
-    grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr);
-  }
-
-  .plugin-command-flow > svg:nth-of-type(2) {
-    display: none;
-  }
-
-  .plugin-command-flow > span:nth-of-type(3),
-  .plugin-command-flow > span:nth-of-type(4) {
-    margin-top: 8px;
-  }
-
-  .plugin-command-flow > span:nth-of-type(3) {
-    grid-column: 1;
-  }
-
-  .plugin-command-flow > svg:nth-of-type(3) {
-    grid-column: 2;
-  }
-
-  .plugin-command-flow > span:nth-of-type(4) {
-    grid-column: 3;
-  }
 }
 
 @media (max-width: 600px) {
@@ -874,10 +668,7 @@
   .merge-three-way,
   .merge-outcome-grid,
   .merge-cli-grid,
-  .merge-report-grid,
-  .plugin-command-flow,
-  .plugin-hook-phases,
-  .plugin-boundary-grid {
+  .merge-report-grid {
     grid-template-columns: 1fr;
   }
 
@@ -898,8 +689,7 @@
   }
 
   .merge-identity-rule svg,
-  .merge-flow-arrow,
-  .plugin-command-flow > svg {
+  .merge-flow-arrow {
     transform: rotate(90deg);
   }
 
@@ -934,31 +724,6 @@
   }
 
   .merge-report-heading > span {
-    width: 100%;
-    margin-left: 0;
-  }
-
-  .plugin-lane-heading {
-    flex-direction: column;
-    gap: 3px;
-  }
-
-  .plugin-command-flow > svg:nth-of-type(2) {
-    display: block;
-  }
-
-  .plugin-command-flow > span:nth-of-type(3),
-  .plugin-command-flow > span:nth-of-type(4),
-  .plugin-command-flow > svg:nth-of-type(3) {
-    grid-column: auto;
-    margin-top: 0;
-  }
-
-  .plugin-command-flow > span {
-    min-height: 0;
-  }
-
-  .plugin-no-hook-flow > strong {
     width: 100%;
     margin-left: 0;
   }

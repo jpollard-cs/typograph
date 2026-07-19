@@ -1,12 +1,14 @@
 import { ExternalLink } from 'lucide-react'
 
 import dataChartScreenshot from './assets/data-chart-plugin.jpg'
+import { PluginProtocolDraft } from './PluginProtocolDraft'
 import { DocumentationFooter, DocumentationHeader } from '../docs/DocumentationChrome'
 
 const sections = [
   { id: 'catalog', label: 'Plugin catalog' },
   { id: 'data-chart', label: 'Data charts' },
   { id: 'syntax', label: 'Document syntax' },
+  { id: 'protocol', label: 'Protocol' },
   { id: 'portability', label: 'Portability' },
   { id: 'identity', label: 'Plugin identity' },
   { id: 'golden-path', label: 'Developer path' },
@@ -147,6 +149,40 @@ export function PluginsPage() {
             </div>
           </section>
 
+          <section id="protocol" className="docs-architecture-guide">
+            <div className="docs-architecture-intro">
+              <p className="docs-kicker">Extension architecture</p>
+              <h2>Plugin protocol</h2>
+              <p className="docs-tour-lede">
+                Version 0.1 uses the read-only visualization boundary internally for built-in
+                contributions such as data charts. Independently distributed packages, stateful
+                commands, and lifecycle hooks are proposed SDK capabilities rather than shipped
+                document behavior.
+              </p>
+            </div>
+            <PluginProtocolDraft />
+            <h3>Host-owned extension points</h3>
+            <p>
+              The proposed stateful boundary lets a trusted plugin express intent through typed
+              commands and observe committed domain events. Typograph remains responsible for
+              authorization, aggregate invariants, persistence, merge behavior, resource limits, and
+              actionable rejection data.
+            </p>
+            <p className="docs-spec-links">
+              Proposed contracts:{' '}
+              <a href="https://github.com/jpollard-cs/typograph/blob/main/docs/spec/plugin-mutation-1.0-draft.md">
+                plugin mutation protocol 1.0 draft
+                <ExternalLink aria-hidden="true" size={14} />
+              </a>{' '}
+              and{' '}
+              <a href="https://github.com/jpollard-cs/typograph/blob/main/docs/spec/markdown-visualization-1.0-draft.md">
+                Markdown visualization protocol 1.0 draft
+                <ExternalLink aria-hidden="true" size={14} />
+              </a>
+              .
+            </p>
+          </section>
+
           <section id="portability">
             <h2>Portability</h2>
             <p>
@@ -220,23 +256,18 @@ export function PluginsPage() {
               overrides.
             </p>
             <p>
-              Stateful plugins will use a separate asynchronous command port, immutable read
-              projections, explicit capabilities, aggregate use cases, committed domain events, and
-              data-only merge descriptors. Preview, merge, diff, and validation do not invoke
-              lifecycle hooks.
+              The protocol walkthrough separates this shipped read-only path from the proposed
+              asynchronous command port. Preview, merge, diff, and validation remain deterministic
+              and do not invoke lifecycle hooks.
             </p>
-            <p className="docs-spec-links">
-              Read the{' '}
-              <a href="https://github.com/jpollard-cs/typograph/blob/main/docs/spec/markdown-visualization-1.0-draft.md">
-                visualization protocol
-                <ExternalLink aria-hidden="true" size={14} />
-              </a>{' '}
-              and{' '}
-              <a href="https://github.com/jpollard-cs/typograph/blob/main/docs/spec/plugin-mutation-1.0-draft.md">
-                mutation protocol
-                <ExternalLink aria-hidden="true" size={14} />
-              </a>
-              .
+            <h3>Future CLI rendering</h3>
+            <p>
+              A planned host-owned render port will let installed visualization plugins declare
+              bounded CLI output targets. This can cover static artifacts such as PNG and, where a
+              contribution supports it, a self-contained visualization-only HTML file for embedded
+              contexts. The host will own output paths, capability checks, resource limits,
+              diagnostics, and offline packaging; a document will not select or install executable
+              renderer code.
             </p>
           </section>
         </main>

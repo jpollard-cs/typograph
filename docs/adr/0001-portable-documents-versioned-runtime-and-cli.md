@@ -580,6 +580,12 @@ implementation pass:
   and source-controlled automation.
 - Add syntax-highlighted code-to-PNG rendering for document systems that require
   source examples to be embedded as images.
+- Define a host-owned CLI render port for installed visualization plugins. A
+  contribution may declare bounded static targets such as PNG and, later,
+  self-contained visualization-only HTML for embedded contexts. Keep output
+  paths, capability checks, resource limits, diagnostics, and offline packaging
+  under host control; documents must not select or install executable renderer
+  code.
 
 ### AI-native interoperability and provenance
 
