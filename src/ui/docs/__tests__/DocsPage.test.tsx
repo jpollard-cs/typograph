@@ -27,7 +27,7 @@ describe('DocsPage', () => {
     expect(screen.getAllByText('typograph merge', { exact: false })).toHaveLength(2)
     expect(screen.getByRole('heading', { name: 'Review and merge' })).toBeInTheDocument()
     expect(
-      screen.getByText('A conflicted merge never writes a document', { exact: false })
+      screen.getByText('A conflicted merge produces no document output', { exact: false })
     ).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Image rendering' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'How document merging works' })).toBeInTheDocument()
@@ -39,7 +39,7 @@ describe('DocsPage', () => {
     expectSeparatedCopy('Typed command', 'intent + capability + revision')
     expectSeparatedCopy('Host use case', 'authorize + validate invariants')
     expectSeparatedCopy('Commit', 'persist + domain events')
-    expectSeparatedCopy('No direct mutation', 'Plugins never receive mutable stores')
+    expectSeparatedCopy('Host-owned state changes', 'Plugins submit commands from immutable')
     expectSeparatedCopy('Expected rejection is data', 'accepted | rejected exposes authorization')
     expectSeparatedCopy('Declarative extension merging', 'Closed data strategies')
     expectSeparatedCopy('Bounded hooks', 'Capabilities, time, memory')

@@ -46,7 +46,7 @@ const mergeChapters = [
     id: 'outcomes',
     label: 'Outcomes',
     title: 'Typed outcomes and review',
-    detail: 'Every caller must handle merged, needs-review, or rejected explicitly.',
+    detail: 'Results are typed as merged, needs-review, or rejected.',
   },
   {
     id: 'cli',
@@ -91,7 +91,7 @@ function EnvelopeScene() {
       </div>
       <div className="merge-rule-strip merge-enter-5">
         <span>
-          <strong>No document ID</strong>
+          <strong>Source-control ancestry</strong>
           Ancestry is supplied out of band, normally through source control.
         </span>
         <span>
@@ -143,8 +143,8 @@ function IdentityScene() {
         </div>
         <div className="merge-identity-rule merge-enter-2">
           <Shuffle aria-hidden="true" size={22} />
-          <strong>pair by ID</strong>
-          <span>never array index</span>
+          <strong>Pair by ID</strong>
+          <span>Stable through reordering</span>
         </div>
         <div className="merge-enter-3">
           <EntityList
@@ -222,12 +222,12 @@ function IdentityScene() {
       </div>
       <div className="merge-rule-strip merge-enter-5">
         <span>
-          <strong>Entities remain distinct</strong> Equal values and topology do not make two nodes
-          identical.
+          <strong>Identity survives edits</strong> Renaming, moving, or reordering keeps the same
+          node paired by ID.
         </span>
         <span>
-          <strong>No fuzzy pairing</strong> Labels, proximity, neighbors, and array positions never
-          establish identity.
+          <strong>Similar nodes stay separate</strong> Each distinct ID remains distinct even when
+          values and connections match.
         </span>
       </div>
     </div>
@@ -268,13 +268,13 @@ function MergeScene() {
         <ArrowRight className="merge-flow-arrow merge-enter-2" aria-hidden="true" />
         <div className="merge-branch-pair">
           <div className="merge-enter-2">
-            <MergeDocumentNode label="ours">
+            <MergeDocumentNode label="ours" className="merge-tone-sky">
               <code>api.label = &quot;Public API&quot;</code>
               <span>theme unchanged</span>
             </MergeDocumentNode>
           </div>
           <div className="merge-enter-3">
-            <MergeDocumentNode label="theirs">
+            <MergeDocumentNode label="theirs" className="merge-tone-rose">
               <code>theme = &quot;pastel&quot;</code>
               <span>label unchanged</span>
             </MergeDocumentNode>
@@ -374,14 +374,14 @@ function OutcomesScene() {
           >
             <span>schema-valid preview</span>
             <span>typed conflicts + notices</span>
-            <strong>never write a document</strong>
+            <strong>review report only</strong>
           </Outcome>
         </div>
         <div className="merge-enter-5">
           <Outcome status="rejected" tone="rose" icon={<CircleX aria-hidden="true" size={19} />}>
             <span>boundary or aggregate errors</span>
             <span>actionable paths</span>
-            <strong>not an ordinary conflict</strong>
+            <strong>requires correction</strong>
           </Outcome>
         </div>
       </div>
@@ -446,7 +446,7 @@ function CliScene() {
             <code>--check</code>
             <code>--output new.json</code>
           </div>
-          <small>Existing outputs are never replaced.</small>
+          <small>Existing output stays untouched.</small>
         </div>
       </div>
 
@@ -492,7 +492,7 @@ function CliScene() {
         </span>
         <span>
           <PlugZap aria-hidden="true" size={17} />
-          no plugin execution
+          plugin-free execution
         </span>
       </div>
     </div>
