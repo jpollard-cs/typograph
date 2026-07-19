@@ -558,6 +558,7 @@ npx typograph migrate legacy.json --write`}</code>
 
           <section id="security">
             <h2>Security</h2>
+            <h3>Runtime boundaries</h3>
             <ul>
               <li>
                 <code>open</code> and <code>view</code> bind to the loopback interface and use a
@@ -579,8 +580,42 @@ npx typograph migrate legacy.json --write`}</code>
                 offline HTML export.
               </li>
             </ul>
+            <h3>Software supply chain</h3>
+            <ul>
+              <li>
+                Dependency installs use a frozen lockfile and digest-pinned package manager. Newly
+                published versions wait seven days, registry trust cannot silently downgrade, exotic
+                transitive sources are blocked, and dependency lifecycle scripts require explicit
+                review.
+              </li>
+              <li>
+                CI pins GitHub Actions to immutable commit SHAs, disables persisted checkout
+                credentials, runs advisory checks and Socket supply-chain analysis, and requires
+                Socket for tagged releases.
+              </li>
+              <li>
+                CLI packaging derives third-party notices from the bundled dependency inventory and
+                fails when a license expression has not been reviewed.
+              </li>
+              <li>
+                Release candidates are built and browser-tested without publishing credentials. The
+                exact SHA-256-bound tarball receives an SPDX 2.3 SBOM and GitHub attestations in a
+                separate no-checkout OIDC job, then waits in npm staging for maintainer approval
+                with 2FA.
+              </li>
+            </ul>
             <p>
-              Report vulnerabilities privately through the repository's{' '}
+              Read the repository's{' '}
+              <a href="https://github.com/jpollard-cs/typograph/blob/main/SECURITY.md">
+                security policy
+                <ExternalLink aria-hidden="true" size={14} />
+              </a>{' '}
+              and{' '}
+              <a href="https://github.com/jpollard-cs/typograph/blob/main/docs/RELEASING.md">
+                release process
+                <ExternalLink aria-hidden="true" size={14} />
+              </a>
+              . Report vulnerabilities privately through the repository's{' '}
               <a href="https://github.com/jpollard-cs/typograph/security/advisories/new">
                 security advisory form
                 <ExternalLink aria-hidden="true" size={14} />
