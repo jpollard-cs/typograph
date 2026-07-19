@@ -222,11 +222,11 @@ function IdentityScene() {
       </div>
       <div className="merge-rule-strip merge-enter-5">
         <span>
-          <strong>Entities remain distinct</strong>Equal values and topology do not make two nodes
+          <strong>Entities remain distinct</strong> Equal values and topology do not make two nodes
           identical.
         </span>
         <span>
-          <strong>No fuzzy pairing</strong>Labels, proximity, neighbors, and array positions never
+          <strong>No fuzzy pairing</strong> Labels, proximity, neighbors, and array positions never
           establish identity.
         </span>
       </div>
@@ -310,10 +310,10 @@ function MergeScene() {
 
       <div className="merge-collaboration-lanes merge-enter-6">
         <span>
-          <strong>Online collaboration</strong>CRDT convergence inside an active shared repository.
+          <strong>Online collaboration</strong> CRDT convergence inside an active shared repository.
         </span>
         <span>
-          <strong>Offline/source control</strong>Three-way merge over materialized snapshots and
+          <strong>Offline/source control</strong> Three-way merge over materialized snapshots and
           stable IDs.
         </span>
       </div>
@@ -407,10 +407,11 @@ function OutcomesScene() {
       </div>
       <div className="merge-rule-strip merge-enter-6">
         <span>
-          <strong>Deterministic preview</strong>Unresolved conflicts show ours without accepting it.
+          <strong>Deterministic preview</strong> Unresolved conflicts show ours without accepting
+          it.
         </span>
         <span>
-          <strong>Explicit resolution</strong>Choose a branch, custom value, recomputed layout, or
+          <strong>Explicit resolution</strong> Choose a branch, custom value, recomputed layout, or
           manual correction where supported.
         </span>
       </div>

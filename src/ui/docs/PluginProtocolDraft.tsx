@@ -15,19 +15,19 @@ export function PluginProtocolDraft() {
         </div>
         <div className="plugin-command-flow">
           <span>
-            <strong>Plugin</strong>immutable projection
+            <strong>Plugin</strong> immutable projection
           </span>
           <ArrowRight aria-hidden="true" size={18} />
           <span>
-            <strong>Typed command</strong>intent + capability + revision
+            <strong>Typed command</strong> intent + capability + revision
           </span>
           <ArrowRight aria-hidden="true" size={18} />
           <span>
-            <strong>Host use case</strong>authorize + validate invariants
+            <strong>Host use case</strong> authorize + validate invariants
           </span>
           <ArrowRight aria-hidden="true" size={18} />
           <span>
-            <strong>Commit</strong>persist + domain events
+            <strong>Commit</strong> persist + domain events
           </span>
         </div>
       </div>
@@ -80,20 +80,19 @@ export function PluginProtocolDraft() {
 
       <div className="plugin-boundary-grid">
         <span>
-          <strong>No direct mutation</strong>Plugins never receive mutable stores, entities, CRDT
+          <strong>No direct mutation</strong> Plugins never receive mutable stores, entities, CRDT
           collections, or repositories.
         </span>
         <span>
-          <strong>Expected rejection is data</strong>
-          <code>accepted | rejected</code> exposes authorization, validation, conflict, and
-          invariant failures.
+          <strong>Expected rejection is data</strong> <code>accepted | rejected</code> exposes
+          authorization, validation, conflict, and invariant failures.
         </span>
         <span>
-          <strong>Declarative extension merging</strong>Closed data strategies describe atomic,
+          <strong>Declarative extension merging</strong> Closed data strategies describe atomic,
           recursive, keyed, ordered, or set semantics.
         </span>
         <span>
-          <strong>Bounded hooks</strong>Capabilities, time, memory, concurrency, cancellation,
+          <strong>Bounded hooks</strong> Capabilities, time, memory, concurrency, cancellation,
           causal depth, and idempotency are host-controlled.
         </span>
       </div>

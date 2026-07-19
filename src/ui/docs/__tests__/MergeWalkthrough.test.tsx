@@ -3,6 +3,10 @@ import { describe, expect, it } from 'vitest'
 
 import { MergeWalkthrough } from '../MergeWalkthrough'
 
+function expectSeparatedCopy(label: string, copy: string): void {
+  expect(screen.getByText(label).parentElement).toHaveTextContent(`${label} ${copy}`)
+}
+
 describe('MergeWalkthrough', () => {
   it('starts with the portable document envelope', () => {
     render(<MergeWalkthrough />)
@@ -19,11 +23,19 @@ describe('MergeWalkthrough', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Identity/ }))
     expect(screen.getByText('Public API')).toBeVisible()
     expect(screen.getByText('never array index')).toBeVisible()
+    expectSeparatedCopy('Entities remain distinct', 'Equal values and topology')
+    expectSeparatedCopy('No fuzzy pairing', 'Labels, proximity, neighbors')
+
+    fireEvent.click(screen.getByRole('tab', { name: /Merge/ }))
+    expectSeparatedCopy('Online collaboration', 'CRDT convergence')
+    expectSeparatedCopy('Offline/source control', 'Three-way merge')
 
     fireEvent.click(screen.getByRole('tab', { name: /Outcomes/ }))
     const panel = screen.getByRole('tabpanel')
     expect(within(panel).getByText('needs-review')).toBeVisible()
     expect(within(panel).getByText('never write a document')).toBeVisible()
+    expectSeparatedCopy('Deterministic preview', 'Unresolved conflicts')
+    expectSeparatedCopy('Explicit resolution', 'Choose a branch')
 
     fireEvent.click(screen.getByRole('tab', { name: /CLI/ }))
     expect(screen.getByText('typograph.merge-report')).toBeVisible()

@@ -6,6 +6,10 @@ import mobileEditorActionsImage from '../assets/mobile-editor-actions.jpg'
 import nodeEditorPreviewImage from '../assets/node-editor-preview.jpg'
 import { DocsPage } from '../DocsPage'
 
+function expectSeparatedCopy(label: string, copy: string): void {
+  expect(screen.getByText(label).parentElement).toHaveTextContent(`${label} ${copy}`)
+}
+
 describe('DocsPage', () => {
   it('publishes the current CLI contract and release status', () => {
     render(<DocsPage />)
@@ -31,6 +35,14 @@ describe('DocsPage', () => {
     expect(
       screen.getByText('not functionality available in version 0.1', { exact: false })
     ).toBeInTheDocument()
+    expectSeparatedCopy('Plugin', 'immutable projection')
+    expectSeparatedCopy('Typed command', 'intent + capability + revision')
+    expectSeparatedCopy('Host use case', 'authorize + validate invariants')
+    expectSeparatedCopy('Commit', 'persist + domain events')
+    expectSeparatedCopy('No direct mutation', 'Plugins never receive mutable stores')
+    expectSeparatedCopy('Expected rejection is data', 'accepted | rejected exposes authorization')
+    expectSeparatedCopy('Declarative extension merging', 'Closed data strategies')
+    expectSeparatedCopy('Bounded hooks', 'Capabilities, time, memory')
     expect(
       screen.getByText('same Mermaid and ELK layout support', { exact: false })
     ).toBeInTheDocument()
