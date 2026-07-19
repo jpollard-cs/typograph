@@ -104,8 +104,8 @@ package. Do **not** publish the real CLI package manually for this step.
 - [ ] Sign in interactively and confirm the expected account:
 
 ```bash
-npm login --auth-type=web
-npm whoami
+npm login --auth-type=web --registry=https://registry.npmjs.org/
+npm whoami --registry=https://registry.npmjs.org/
 ```
 
 From the public repository root, create an isolated bootstrap directory:
@@ -128,7 +128,7 @@ npm pkg delete scripts dependencies devDependencies optionalDependencies peerDep
 printf '%s\n' '# Typograph CLI' '' 'This inert package reserves the name for verified Typograph CLI releases.' > README.md
 cp "$REPO_ROOT/LICENSE" LICENSE
 npm pack --dry-run --ignore-scripts
-npm publish --access=public --ignore-scripts
+npm publish --access=public --ignore-scripts --registry=https://registry.npmjs.org/
 ```
 
 Inspect the dry-run inventory before approving the interactive publish. It must
@@ -137,7 +137,9 @@ lifecycle script, dependency, or runtime. Then verify the registry
 independently:
 
 ```bash
-npm view @typograph/cli@0.0.0 name version license repository --json
+npm view @typograph/cli@0.0.0 name version license repository \
+  --json \
+  --registry=https://registry.npmjs.org/
 ```
 
 The bootstrap version is intentionally not the release candidate and will not
@@ -165,8 +167,9 @@ npm trust github @typograph/cli \
   --repo jpollard-cs/typograph \
   --file release-cli.yml \
   --env npm-release \
-  --allow-stage-publish
-npm trust list @typograph/cli --json
+  --allow-stage-publish \
+  --registry=https://registry.npmjs.org/
+npm trust list @typograph/cli --json --registry=https://registry.npmjs.org/
 ```
 
 Then, in **Settings > Publishing access**:
@@ -289,9 +292,9 @@ as a shortcut.
 Use Node 22.14 or newer and npm 11.15 or newer:
 
 ```bash
-npm stage list @typograph/cli
-npm stage view <stage-id>
-npm stage download <stage-id>
+npm stage list @typograph/cli --registry=https://registry.npmjs.org/
+npm stage view <stage-id> --registry=https://registry.npmjs.org/
+npm stage download <stage-id> --registry=https://registry.npmjs.org/
 shasum -a 256 typograph-cli-0.1.0.tgz
 tar -tzf typograph-cli-0.1.0.tgz
 gh attestation verify typograph-cli-0.1.0.tgz \
@@ -309,27 +312,31 @@ gh attestation verify typograph-cli-0.1.0.tgz \
 If every check passes, publish with proof of presence:
 
 ```bash
-npm stage approve <stage-id>
+npm stage approve <stage-id> --registry=https://registry.npmjs.org/
 ```
 
-npm prompts for 2FA. If anything differs, run `npm stage reject <stage-id>`, fix
-the source, increment the version, and create a new candidate. Do not move or
-reuse a release tag or package version.
+npm prompts for 2FA. If anything differs, run
+`npm stage reject <stage-id> --registry=https://registry.npmjs.org/`, fix the
+source, increment the version, and create a new candidate. Do not move or reuse
+a release tag or package version.
 
 ## 10. Verify the public release
 
 Use a new temporary directory and download from the public registry:
 
 ```bash
-npm view @typograph/cli@0.1.0 dist.integrity dist.tarball repository --json
-npm pack @typograph/cli@0.1.0
+npm view @typograph/cli@0.1.0 dist.integrity dist.tarball repository \
+  --json \
+  --registry=https://registry.npmjs.org/
+npm pack @typograph/cli@0.1.0 --registry=https://registry.npmjs.org/
 gh attestation verify typograph-cli-0.1.0.tgz \
   --repo jpollard-cs/typograph
 mkdir verify-install && cd verify-install
 npm init --yes
-npm install --ignore-scripts --save-exact @typograph/cli@0.1.0
+npm install --ignore-scripts --save-exact @typograph/cli@0.1.0 \
+  --registry=https://registry.npmjs.org/
 ./node_modules/.bin/typograph --version
-npm audit signatures
+npm audit signatures --registry=https://registry.npmjs.org/
 ```
 
 - [ ] The registry tarball matches the approved SHA-256.
