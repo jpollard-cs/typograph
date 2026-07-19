@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, ExternalLink, Github, Home } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react'
 import { useState, type KeyboardEvent } from 'react'
 
 import editorOverviewImage from './assets/editor-overview.jpg'
@@ -7,6 +7,7 @@ import mobileEditorActionsImage from './assets/mobile-editor-actions.jpg'
 import nodeEditorPreviewImage from './assets/node-editor-preview.jpg'
 import richNodeDocumentationImage from './assets/rich-node-documentation.jpg'
 import typeIconManagementImage from './assets/type-icon-management.jpg'
+import { DocumentationFooter, DocumentationHeader } from './DocumentationChrome'
 import { MergeWalkthrough } from './MergeWalkthrough'
 import { PluginProtocolDraft } from './PluginProtocolDraft'
 
@@ -319,31 +320,7 @@ function CommandTable({
 export function DocsPage() {
   return (
     <div className="docs-page">
-      <header className="docs-header">
-        <div className="docs-header-inner">
-          <a className="docs-brand" href="../?landing=true" aria-label="Typograph home">
-            <img className="docs-brand-mark" src="../favicon.svg" alt="" aria-hidden="true" />
-            <span>Typograph</span>
-            <strong>Docs</strong>
-          </a>
-          <div className="docs-header-actions">
-            <a href="../?landing=true">
-              <Home aria-hidden="true" size={17} />
-              Editor
-            </a>
-            <a
-              className="docs-icon-link"
-              href="https://github.com/jpollard-cs/typograph"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Typograph source on GitHub"
-              title="GitHub"
-            >
-              <Github aria-hidden="true" size={19} />
-            </a>
-          </div>
-        </div>
-      </header>
+      <DocumentationHeader area="Docs" />
 
       <div className="docs-mobile-nav">
         <details>
@@ -437,6 +414,11 @@ npx typograph format architecture.typograph.json --check`}</code>
               or 768 line values. These bounds keep previews responsive on phone-sized layouts;
               larger datasets can be split into focused charts.
             </p>
+            <p>
+              Browse the dedicated <a href="../plugins/#data-chart">plugin catalog</a> for a product
+              screenshot, the complete portability boundary, and the distinction between
+              Typograph&apos;s document protocol and its Chart.js rendering adapter.
+            </p>
           </section>
 
           <section id="commands">
@@ -454,8 +436,10 @@ npx typograph format architecture.typograph.json --check`}</code>
             <h3>Semantic review and merge</h3>
             <p>
               Compare graph entities by stable ID and combine independent changes from two branches.
-              A conflicted merge produces no document output; it can write a data-only review report
-              with actionable paths and the exact input digests instead.
+              Separate edits to Markdown paragraphs and fenced blocks merge line by line. A
+              conflicted merge produces no document output; it can write a data-only review report
+              with actionable paths, overlapping Markdown hunks, and the exact input digests
+              instead.
             </p>
             <pre>
               <code>{`npx typograph diff before.typograph.json after.typograph.json --check
@@ -569,6 +553,11 @@ npx typograph types resolve . --frozen-lockfile`}</code>
               fetch renderer code, invoke lifecycle hooks, or gain graph mutation capabilities by
               being previewed.
             </p>
+            <p>
+              See the <a href="../plugins/">plugin catalog and trust model</a> for the live example,
+              provider attribution, strict portability contract, and proposed third-party identity
+              verification.
+            </p>
             <p className="docs-spec-links">
               Proposed contracts:{' '}
               <a href="https://github.com/jpollard-cs/typograph/blob/main/docs/spec/plugin-mutation-1.0-draft.md">
@@ -605,6 +594,13 @@ npx typograph types resolve . --frozen-lockfile`}</code>
               <code>{`npx typograph eject architecture.typograph.json \\
   --frozen-lockfile --strict-portable`}</code>
             </pre>
+            <p>
+              <code>--strict-portable</code> additionally scans the bundled document and refuses to
+              write output when any string contains a URL-like external reference. This is a
+              conservative offline dependency-closure check, so prose containing a URL can also be
+              rejected. It does not attest a publisher, judge whether content is trustworthy, or
+              sandbox executable code.
+            </p>
           </section>
 
           <section id="compatibility">
@@ -641,8 +637,8 @@ npx typograph migrate legacy.json --write`}</code>
                 digests.
               </li>
               <li>
-                <code>--strict-portable</code> flags URL-like document strings and stops before
-                creating an offline HTML export.
+                <code>--strict-portable</code> rejects URL-like bundled-document strings before
+                output; it is an offline closure check rather than provenance or sandboxing.
               </li>
             </ul>
             <h3>Software supply chain</h3>
@@ -712,11 +708,7 @@ npx typograph migrate legacy.json --write`}</code>
         </main>
       </div>
 
-      <footer className="docs-footer">
-        <span>Typograph documentation</span>
-        <a href="https://github.com/jpollard-cs/typograph/blob/main/LICENSING.md">Licensing</a>
-        <a href="https://github.com/jpollard-cs/typograph/blob/main/TRADEMARKS.md">Trademarks</a>
-      </footer>
+      <DocumentationFooter />
     </div>
   )
 }

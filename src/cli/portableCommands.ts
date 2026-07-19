@@ -101,7 +101,7 @@ export function registerPortableCommands(
     .argument('<file>', 'Typograph JSON document')
     .option('-o, --output <file>', 'Write to a specific HTML file')
     .option('--frozen-lockfile', 'Require project artifacts to match typograph.lock.json')
-    .option('--strict-portable', 'Fail when the document contains an external resource reference')
+    .option('--strict-portable', 'Require no URL-like external references in the bundled document')
     .action(async (filename: string, options: EjectOptions) => {
       try {
         const { cwd, document, loaded } = await loadBundledDocument(filename, options, dependencies)
@@ -109,7 +109,7 @@ export function registerPortableCommands(
           const references = findExternalDocumentReferences(document)
           if (references.length > 0) {
             throw new Error(
-              `Strict portable mode found external references at ${references.slice(0, 8).join(', ')}`
+              `Strict portable mode rejected URL-like external references at ${references.slice(0, 8).join(', ')}; embed or remove them, or eject without --strict-portable`
             )
           }
         }

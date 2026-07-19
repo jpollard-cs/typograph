@@ -25,6 +25,7 @@ export default defineConfig(({ command: _command }) => ({
       input: {
         app: resolve(__dirname, 'index.html'),
         docs: resolve(__dirname, 'docs/index.html'),
+        plugins: resolve(__dirname, 'plugins/index.html'),
       },
     },
   },

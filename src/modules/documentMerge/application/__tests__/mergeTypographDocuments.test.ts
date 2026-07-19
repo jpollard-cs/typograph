@@ -64,6 +64,45 @@ describe('mergeTypographDocuments automatic policies', () => {
     expect(node.data.description).toBe('Public interface')
   })
 
+  it('combines non-overlapping Markdown edits on the same node', () => {
+    const base = editedDocument(fixtureDocument(), (document) => {
+      document.snapshot.nodes[0].data.description =
+        '# API\n\nHandles incoming requests.\n\nStatus: draft\n'
+    })
+    const ours = editedDocument(base, (document) => {
+      document.snapshot.nodes[0].data.description =
+        '# Public API\n\nHandles incoming requests.\n\nStatus: draft\n'
+    })
+    const theirs = editedDocument(base, (document) => {
+      document.snapshot.nodes[0].data.description =
+        '# API\n\nHandles incoming requests.\n\nStatus: approved\n'
+    })
+
+    expect(mergedDocument(merge(base, ours, theirs)).snapshot.nodes[0].data.description).toBe(
+      '# Public API\n\nHandles incoming requests.\n\nStatus: approved\n'
+    )
+  })
+
+  it('applies Markdown merge policy inside template graph states', () => {
+    const base = editedDocument(fixtureDocument(), (document) => {
+      const node = fixtureNode('step')
+      node.data.doc = { markdown: '# Release\n\nOwner: team\n\nStatus: draft\n' }
+      document.templates = { release: { edges: [], nodes: [node] } }
+    })
+    const ours = editedDocument(base, (document) => {
+      document.templates!.release.nodes[0].data.doc!.markdown =
+        '# Production release\n\nOwner: team\n\nStatus: draft\n'
+    })
+    const theirs = editedDocument(base, (document) => {
+      document.templates!.release.nodes[0].data.doc!.markdown =
+        '# Release\n\nOwner: team\n\nStatus: ready\n'
+    })
+
+    expect(
+      mergedDocument(merge(base, ours, theirs)).templates?.release.nodes[0].data.doc?.markdown
+    ).toBe('# Production release\n\nOwner: team\n\nStatus: ready\n')
+  })
+
   it('combines different unknown extension paths', () => {
     const base = editedDocument(fixtureDocument(), (document) => {
       document.extensions['@acme/review'] = { status: 'draft', votes: { yes: 0 } }
@@ -216,6 +255,33 @@ describe('mergeTypographDocuments conflicts', () => {
         kind: 'value',
         path: '/snapshot/nodes/a/label',
         reason: 'divergent-change',
+      },
+    ])
+  })
+
+  it('returns overlapping Markdown edits as line-aware conflict data', () => {
+    const base = editedDocument(fixtureDocument(), (document) => {
+      document.snapshot.nodes[0].data.description = '# API\n\nStatus: draft\n'
+    })
+    const ours = editedDocument(base, (document) => {
+      document.snapshot.nodes[0].data.description = '# API\n\nStatus: approved\n'
+    })
+    const theirs = editedDocument(base, (document) => {
+      document.snapshot.nodes[0].data.description = '# API\n\nStatus: rejected\n'
+    })
+
+    const result = merge(base, ours, theirs)
+    expect(result.status).toBe('needs-review')
+    if (result.status !== 'needs-review') return
+    expect(result.candidate.snapshot.nodes[0].data.description).toBe('# API\n\nStatus: approved\n')
+    expect(result.conflicts).toMatchObject([
+      {
+        base: { lineCount: 1, startLine: 3, text: 'Status: draft\n' },
+        kind: 'markdown',
+        ours: { lineCount: 1, startLine: 3, text: 'Status: approved\n' },
+        path: '/snapshot/nodes/a/data/description',
+        reason: 'overlapping-edit',
+        theirs: { lineCount: 1, startLine: 3, text: 'Status: rejected\n' },
       },
     ])
   })

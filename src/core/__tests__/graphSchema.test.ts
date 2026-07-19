@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 
+import { parseDataChart } from '../../modules/dataChart/application/parseDataChart'
 import { GraphDoc, GraphNode, DEFAULT_DOC, DEMO_REFERENCE_DOC } from '../graphSchema'
 
 describe('graphSchema', () => {
@@ -149,9 +150,22 @@ describe('graphSchema', () => {
     expect(DEFAULT_DOC.snapshot.edges).toHaveLength(0)
   })
 
-  it('should expose the architecture demo reference doc separately from baseline defaults', () => {
-    expect(DEMO_REFERENCE_DOC.title).toBe('Typograph Architecture')
-    expect(DEMO_REFERENCE_DOC.configuration?.layout?.algorithm).toBe('mrtree')
-    expect(DEMO_REFERENCE_DOC.configuration?.layout?.nodeSpacing).toBe(200)
+  it('should expose a compact product showcase separately from baseline defaults', () => {
+    const descriptions = DEMO_REFERENCE_DOC.snapshot.nodes
+      .map((node) => node.data.description ?? '')
+      .join('\n')
+    const chartSources = [...descriptions.matchAll(/```typograph-chart\n([\s\S]*?)\n```/g)].map(
+      (match) => match[1] ?? ''
+    )
+
+    expect(DEMO_REFERENCE_DOC.title).toBe('Explore Typograph')
+    expect(GraphDoc.safeParse(DEMO_REFERENCE_DOC).success).toBe(true)
+    expect(DEMO_REFERENCE_DOC.snapshot.nodes).toHaveLength(8)
+    expect(DEMO_REFERENCE_DOC.snapshot.edges).toHaveLength(7)
+    expect(DEMO_REFERENCE_DOC.configuration?.layout?.algorithm).toBe('radial')
+    expect(chartSources).toHaveLength(2)
+    chartSources.forEach((source) => expect(parseDataChart({ source }).ok).toBe(true))
+    expect(descriptions).toContain('```mermaid')
+    expect(descriptions).toContain('```typescript')
   })
 })

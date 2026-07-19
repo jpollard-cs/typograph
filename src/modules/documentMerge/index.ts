@@ -26,6 +26,8 @@ export type {
   EntityMergeConflict,
   InvariantMergeConflict,
   LayoutMergeConflict,
+  MarkdownMergeConflict,
+  MarkdownMergeHunk,
   MergeConflict,
   MergeDocumentResult,
   MergeEntityKind,

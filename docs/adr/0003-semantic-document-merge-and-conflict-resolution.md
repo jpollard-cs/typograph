@@ -189,6 +189,7 @@ aliases when a user confirms a match.
 | Different existing entity IDs changed                       | Keep both changes      |
 | Different fields on one entity changed                      | Merge the fields       |
 | Different nested JSON paths changed                         | Merge the paths        |
+| Separate Markdown lines or blocks changed                   | Merge the text         |
 | One side added a unique node or edge ID                     | Add the entity         |
 | One side deleted an otherwise unchanged entity              | Apply the deletion     |
 | Unknown extension fields changed at different JSON pointers | Preserve both          |
@@ -201,6 +202,7 @@ schema constraints, type dependencies, and configured graph invariants.
 | Situation                                                     | Guided choices                                                            |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | Same scalar field changed differently                         | Ours, theirs, base, or custom                                             |
+| Both sides changed overlapping Markdown lines                 | Ours, theirs, base, or custom text                                        |
 | Entity deleted on one side and edited on the other            | Delete or restore edited entity                                           |
 | Both sides added the same ID differently                      | Ours, theirs, or keep both with a regenerated ID and rewritten references |
 | Both sides moved the same node differently                    | Ours, theirs, custom position, or re-layout affected region               |
@@ -215,6 +217,19 @@ schema constraints, type dependencies, and configured graph invariants.
 Delete-wins may be offered as a policy recommendation, but delete-versus-edit is
 still reported for review in source-control merges because data loss is otherwise
 easy to miss.
+
+### Markdown text
+
+Canonical node Markdown remains an ordinary string. Source-control merge uses a
+bounded, line-preserving diff3 policy for node descriptions and explicit node
+Markdown fields. Separate paragraphs or fenced blocks can therefore merge
+without introducing block IDs or coupling the portable format to one editor.
+
+Overlapping hunks remain typed conflicts with one-based line ranges and exact
+base, ours, and theirs text. The review candidate keeps ours only for the
+unresolved hunk and still includes compatible changes from both branches. It
+never writes textual conflict markers into the JSON document. Inputs beyond the
+text comparison budget use the ordinary scalar conflict policy.
 
 ### Notices rather than hard conflicts
 
@@ -301,8 +316,9 @@ entity-count, and conflict-count limits.
 ## Delivery sequence
 
 1. Add pure entity-aware `diff` and three-way `merge` domain services with table
-   tests for every policy row.
+   tests for every policy row. Completed, including bounded Markdown diff3.
 2. Add CLI `diff`, `merge --check`, typed JSON output, reports, and atomic output.
+   Completed for the non-interactive workflow.
 3. Add the optional Git merge-driver adapter.
 4. Add the browser conflict workspace using the same application service.
 5. Evolve layout projections based on merge evidence rather than speculation.
