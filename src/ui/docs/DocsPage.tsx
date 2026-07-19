@@ -7,13 +7,17 @@ import mobileEditorActionsImage from './assets/mobile-editor-actions.jpg'
 import nodeEditorPreviewImage from './assets/node-editor-preview.jpg'
 import richNodeDocumentationImage from './assets/rich-node-documentation.jpg'
 import typeIconManagementImage from './assets/type-icon-management.jpg'
+import { MergeWalkthrough } from './MergeWalkthrough'
+import { PluginProtocolDraft } from './PluginProtocolDraft'
 
 const sections = [
   { id: 'get-started', label: 'Get started' },
   { id: 'product-tour', label: 'Product tour' },
   { id: 'documents', label: 'Documents' },
   { id: 'commands', label: 'CLI commands' },
+  { id: 'document-merge', label: 'Document merge' },
   { id: 'type-systems', label: 'Type systems' },
+  { id: 'plugin-protocol', label: 'Plugin protocol' },
   { id: 'portability', label: 'Portability' },
   { id: 'compatibility', label: 'Compatibility' },
   { id: 'security', label: 'Security' },
@@ -420,6 +424,10 @@ npx typograph merge \\
               <code>--check</code> to classify without writing a document and <code>--json</code>{' '}
               for typed automation output.
             </p>
+            <p>
+              <a href="#document-merge">Walk through the document model and merge decisions</a>{' '}
+              before adding the commands to a source-control workflow.
+            </p>
             <h3>Mermaid to PNG</h3>
             <p>
               Render a standalone Mermaid source file with the same Mermaid and ELK layout support
@@ -434,6 +442,32 @@ npx typograph merge \\
               Use <code>--background transparent</code> for compositing, <code>--json</code> for
               automation, or <code>--browser &lt;path&gt;</code> when browser discovery needs help.
               Syntax failures include a machine-readable diagnostic and a source excerpt.
+            </p>
+          </section>
+
+          <section id="document-merge" className="docs-architecture-guide">
+            <div className="docs-architecture-intro">
+              <p className="docs-kicker">Semantic JSON</p>
+              <h2>How document merging works</h2>
+              <p className="docs-tour-lede">
+                Typograph compares graph entities by stable identity, combines independent changes
+                from a shared ancestor, and validates the complete graph before anything can be
+                written. Move through the model from portable data to CLI review evidence.
+              </p>
+            </div>
+            <MergeWalkthrough />
+            <p className="docs-spec-links">
+              Formal definitions:{' '}
+              <a href="https://github.com/jpollard-cs/typograph/blob/main/docs/spec/typograph-document-2.0.md">
+                portable document 2.0
+                <ExternalLink aria-hidden="true" size={14} />
+              </a>{' '}
+              and{' '}
+              <a href="https://github.com/jpollard-cs/typograph/blob/main/docs/spec/typograph-merge-1.0.md">
+                semantic merge 1.0
+                <ExternalLink aria-hidden="true" size={14} />
+              </a>
+              .
             </p>
           </section>
 
@@ -462,6 +496,27 @@ npx typograph types resolve . --frozen-lockfile`}</code>
               manager or plugin. Lock creation refuses an existing file. Run{' '}
               <code>typograph types lock refresh .</code> when intentionally recording changed
               artifacts.
+            </p>
+          </section>
+
+          <section id="plugin-protocol" className="docs-architecture-guide">
+            <div className="docs-architecture-intro">
+              <p className="docs-kicker">Extension architecture</p>
+              <h2>Plugin mutation protocol</h2>
+              <p className="docs-tour-lede">
+                The proposed SDK keeps stateful plugins behind typed host commands. Plugins can
+                express intent and react to committed domain events without receiving mutable access
+                to the graph aggregate or weakening its invariants.
+              </p>
+            </div>
+            <PluginProtocolDraft />
+            <p className="docs-spec-links">
+              Proposed contract:{' '}
+              <a href="https://github.com/jpollard-cs/typograph/blob/main/docs/spec/plugin-mutation-1.0-draft.md">
+                plugin mutation protocol 1.0 draft
+                <ExternalLink aria-hidden="true" size={14} />
+              </a>
+              .
             </p>
           </section>
 

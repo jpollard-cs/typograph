@@ -6,6 +6,10 @@ import mobileEditorActionsImage from '../assets/mobile-editor-actions.jpg'
 import nodeEditorPreviewImage from '../assets/node-editor-preview.jpg'
 import { DocsPage } from '../DocsPage'
 
+function expectSeparatedCopy(label: string, copy: string): void {
+  expect(screen.getByText(label).parentElement).toHaveTextContent(`${label} ${copy}`)
+}
+
 describe('DocsPage', () => {
   it('publishes the current CLI contract and release status', () => {
     render(<DocsPage />)
@@ -26,6 +30,19 @@ describe('DocsPage', () => {
       screen.getByText('A conflicted merge never writes a document', { exact: false })
     ).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Image rendering' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'How document merging works' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Plugin mutation protocol' })).toBeInTheDocument()
+    expect(
+      screen.getByText('not functionality available in version 0.1', { exact: false })
+    ).toBeInTheDocument()
+    expectSeparatedCopy('Plugin', 'immutable projection')
+    expectSeparatedCopy('Typed command', 'intent + capability + revision')
+    expectSeparatedCopy('Host use case', 'authorize + validate invariants')
+    expectSeparatedCopy('Commit', 'persist + domain events')
+    expectSeparatedCopy('No direct mutation', 'Plugins never receive mutable stores')
+    expectSeparatedCopy('Expected rejection is data', 'accepted | rejected exposes authorization')
+    expectSeparatedCopy('Declarative extension merging', 'Closed data strategies')
+    expectSeparatedCopy('Bounded hooks', 'Capabilities, time, memory')
     expect(
       screen.getByText('same Mermaid and ELK layout support', { exact: false })
     ).toBeInTheDocument()
@@ -43,6 +60,28 @@ describe('DocsPage', () => {
       })
     ).toHaveAttribute('src', editorOverviewImage)
     expect(screen.queryByText('Apache-2.0', { exact: false })).not.toBeInTheDocument()
+  })
+
+  it('links the CLI guide to the merge walkthrough and its formal specifications', () => {
+    render(<DocsPage />)
+
+    expect(
+      screen.getByRole('link', { name: 'Walk through the document model and merge decisions' })
+    ).toHaveAttribute('href', '#document-merge')
+    expect(screen.getByRole('link', { name: /portable document 2.0/ })).toHaveAttribute(
+      'href',
+      'https://github.com/jpollard-cs/typograph/blob/main/docs/spec/typograph-document-2.0.md'
+    )
+    expect(screen.getByRole('link', { name: /semantic merge 1.0/ })).toHaveAttribute(
+      'href',
+      'https://github.com/jpollard-cs/typograph/blob/main/docs/spec/typograph-merge-1.0.md'
+    )
+    expect(
+      screen.getByRole('link', { name: /plugin mutation protocol 1.0 draft/ })
+    ).toHaveAttribute(
+      'href',
+      'https://github.com/jpollard-cs/typograph/blob/main/docs/spec/plugin-mutation-1.0-draft.md'
+    )
   })
 
   it('moves through the product tour with direct and sequential controls', () => {
