@@ -53,6 +53,19 @@ describe('DocsPage', () => {
     expect(
       screen.getByText('Version 0.1 is a release candidate', { exact: false })
     ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Software supply chain' })).toBeInTheDocument()
+    expect(
+      screen.getByText('Newly published versions wait seven days', { exact: false })
+    ).toBeInTheDocument()
+    expect(screen.getByText('separate no-checkout OIDC job', { exact: false })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /security policy/ })).toHaveAttribute(
+      'href',
+      'https://github.com/jpollard-cs/typograph/blob/main/SECURITY.md'
+    )
+    expect(screen.getByRole('link', { name: /release process/ })).toHaveAttribute(
+      'href',
+      'https://github.com/jpollard-cs/typograph/blob/main/docs/RELEASING.md'
+    )
     expect(screen.getByRole('heading', { name: 'See the system and the reasoning.' })).toBeVisible()
     expect(
       screen.getByRole('img', {
