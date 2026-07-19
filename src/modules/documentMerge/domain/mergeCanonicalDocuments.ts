@@ -22,6 +22,7 @@ import {
   MAX_MERGE_JSON_VALUES,
   validateJsonComplexity,
 } from './jsonComplexity'
+import { mergeMarkdownText } from './markdownTextMerge'
 import {
   duplicateEquivalentEdgeNotices,
   groupedLayoutNodeIds,
@@ -221,7 +222,8 @@ class DocumentMergeSession {
       )
     }
 
-    if (this.request.policy.value(path) === 'atomic') {
+    const valuePolicy = this.request.policy.value(path)
+    if (valuePolicy === 'atomic') {
       if (jsonValuesEqual(ours, theirs)) return cloneSlot(ours)
       if (jsonValuesEqual(ours, base)) return cloneSlot(theirs)
       if (jsonValuesEqual(theirs, base)) return cloneSlot(ours)
@@ -245,6 +247,13 @@ class DocumentMergeSession {
     if (base === MISSING || ours === MISSING || theirs === MISSING) {
       this.addValueConflict(path, base, ours, theirs)
       return cloneSlot(ours)
+    }
+
+    if (valuePolicy === 'markdown-lines') {
+      if (typeof base !== 'string' || typeof ours !== 'string' || typeof theirs !== 'string') {
+        throw new Error(`Trusted Markdown path contained a non-string value`)
+      }
+      return this.mergeMarkdown(path, base, ours, theirs)
     }
 
     if (Array.isArray(base) && Array.isArray(ours) && Array.isArray(theirs)) {
@@ -409,6 +418,28 @@ class DocumentMergeSession {
       resolutions: VALUE_RESOLUTIONS,
       theirs: valueState(theirs),
     })
+  }
+
+  private mergeMarkdown(path: DocumentPath, base: string, ours: string, theirs: string): string {
+    const result = mergeMarkdownText({ base, ours, theirs })
+    if (result.status === 'limit-exceeded') {
+      this.addValueConflict(path, base, ours, theirs)
+      return ours
+    }
+
+    if (result.status === 'needs-review') {
+      result.conflicts.forEach((conflict) => {
+        this.addConflict({
+          ...conflict,
+          kind: 'markdown',
+          message: `Both branches changed overlapping Markdown near base line ${conflict.base.startLine} at ${formatDocumentPath(path)}`,
+          path: formatDocumentPath(path),
+          reason: 'overlapping-edit',
+          resolutions: VALUE_RESOLUTIONS,
+        })
+      })
+    }
+    return result.markdown
   }
 
   private addEntityConflict(

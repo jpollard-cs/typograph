@@ -46,6 +46,21 @@ export interface OrderedArrayMergeConflict extends MergeConflictBase {
   readonly theirs: MergeValueState
 }
 
+export interface MarkdownMergeHunk {
+  readonly lineCount: number
+  readonly startLine: number
+  readonly text: string
+}
+
+export interface MarkdownMergeConflict extends MergeConflictBase {
+  readonly base: MarkdownMergeHunk
+  readonly kind: 'markdown'
+  readonly ours: MarkdownMergeHunk
+  readonly reason: 'overlapping-edit'
+  readonly resolutions: readonly ValueResolution[]
+  readonly theirs: MarkdownMergeHunk
+}
+
 export type MergeEntityKind = 'edge' | 'node' | 'node-type' | 'type-dependency'
 
 export interface EntityMergeConflict extends MergeConflictBase {
@@ -91,6 +106,7 @@ export type MergeConflict =
   | EntityMergeConflict
   | InvariantMergeConflict
   | LayoutMergeConflict
+  | MarkdownMergeConflict
   | OrderedArrayMergeConflict
   | TopologyMergeConflict
   | ValueMergeConflict

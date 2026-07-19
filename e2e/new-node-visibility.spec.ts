@@ -29,11 +29,7 @@ test.describe('New Node Visibility', () => {
       await page.locator('.fab-toggle').click()
       await page.locator('.fab-action-item').filter({ hasText: 'New Node' }).click()
 
-      await page
-        .locator('.quick-actions-fab-container')
-        .getByRole('button', { name: /Component|Hook|Service|Module/ })
-        .first()
-        .click()
+      await page.locator('.fab-submenu-desktop .fab-type-btn').first().click()
 
       // React Flow can cull off-viewport nodes from the DOM; assert document state first.
       await expect

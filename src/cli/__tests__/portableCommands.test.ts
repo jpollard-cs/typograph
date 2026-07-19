@@ -79,6 +79,15 @@ afterEach(async () => {
 })
 
 describe('portable CLI commands', () => {
+  it('describes strict portable mode as a bundled-document reference check', () => {
+    const program = createCliProgram({ io: capturedIO(), runtimeVersion: '0.2.0' })
+    const ejectCommand = program.commands.find((command) => command.name() === 'eject')
+
+    const help = ejectCommand?.helpInformation()
+    expect(help).toContain('Require no URL-like external references')
+    expect(help).toContain('bundled')
+  })
+
   it('bundles and ejects to create-only default outputs', async () => {
     const directory = await temporaryDirectory()
     const templateDirectory = await temporaryDirectory()
@@ -130,7 +139,9 @@ describe('portable CLI commands', () => {
     ])
 
     expect(result.exitCodes).toEqual([1])
+    expect(result.errors[0]).toContain('rejected URL-like external references')
     expect(result.errors[0]).toContain('$.metadata.source')
+    expect(result.errors[0]).toContain('eject without --strict-portable')
     await expect(readFile(path.join(directory, 'remote.html'), 'utf8')).rejects.toMatchObject({
       code: 'ENOENT',
     })

@@ -681,6 +681,32 @@ summary:focus-visible {
   }
 }
 
+@media (max-width: 480px) {
+  .docs-header-inner {
+    gap: 12px;
+  }
+
+  .docs-brand span {
+    display: none;
+  }
+
+  .docs-header-actions {
+    gap: 8px;
+  }
+
+  .docs-header-actions a:not(.docs-icon-link) {
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    font-size: 0;
+  }
+
+  .docs-header-actions a:not(.docs-icon-link) svg {
+    width: 19px;
+    height: 19px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

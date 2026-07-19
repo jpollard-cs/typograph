@@ -451,7 +451,11 @@ The generated file must:
 Remote media referenced by document content is not fetched implicitly. With
 `--inline-assets`, the CLI may fetch and embed supported media using strict type,
 size, redirect, and address checks. `--strict-portable` fails if any external
-resource remains. Private and loopback network targets are denied by default.
+resource remains. The current implementation conservatively treats any URL-like
+document string as an external reference and can therefore reject harmless prose.
+This is an offline dependency-closure check, not provenance verification,
+content trust, or sandboxing. Private and loopback network targets are denied by
+default.
 
 Automated tests must eject a document containing hostile strings such as a closing
 script tag, open the result in a real browser, verify the exact graph, and assert

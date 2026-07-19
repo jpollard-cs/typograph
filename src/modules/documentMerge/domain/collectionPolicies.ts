@@ -9,7 +9,7 @@ export interface EntityCollectionPolicy {
 
 export interface DocumentMergePolicy {
   entityCollection(path: DocumentPath): EntityCollectionPolicy | undefined
-  value(path: DocumentPath): 'atomic' | 'recursive'
+  value(path: DocumentPath): 'atomic' | 'markdown-lines' | 'recursive'
 }
 
 function isGraphCollection(path: DocumentPath, collection: 'edges' | 'nodes'): boolean {
@@ -43,7 +43,29 @@ export function isNodePositionPath(path: DocumentPath): boolean {
   )
 }
 
+function nodeDataPath(path: DocumentPath): readonly string[] | undefined {
+  if (path[0] === 'snapshot' && path[1] === 'nodes') return path.slice(3)
+  if (path[0] === 'templates' && path[2] === 'nodes') return path.slice(4)
+  return undefined
+}
+
+export function isNodeMarkdownPath(path: DocumentPath): boolean {
+  const dataPath = nodeDataPath(path)
+  if (!dataPath) return false
+  return (
+    (dataPath.length === 2 && dataPath[0] === 'data' && dataPath[1] === 'description') ||
+    (dataPath.length === 3 &&
+      dataPath[0] === 'data' &&
+      dataPath[1] === 'doc' &&
+      dataPath[2] === 'markdown')
+  )
+}
+
 export const CORE_DOCUMENT_MERGE_POLICY: DocumentMergePolicy = Object.freeze({
   entityCollection: entityCollectionPolicy,
-  value: (path: DocumentPath) => (isNodePositionPath(path) ? 'atomic' : 'recursive'),
+  value: (path: DocumentPath) => {
+    if (isNodePositionPath(path)) return 'atomic'
+    if (isNodeMarkdownPath(path)) return 'markdown-lines'
+    return 'recursive'
+  },
 })

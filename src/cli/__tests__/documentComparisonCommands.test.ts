@@ -122,6 +122,42 @@ describe('document comparison commands', () => {
     expect(second.errors.join('\n')).toContain('already exists')
   })
 
+  it('combines separate Markdown edits through the merge command', async () => {
+    const base = editedDocument(fixtureDocument(), (document) => {
+      document.snapshot.nodes[0].data.description =
+        '# API\n\nHandles incoming requests.\n\nStatus: draft\n'
+    })
+    const ours = editedDocument(base, (document) => {
+      document.snapshot.nodes[0].data.description =
+        '# Public API\n\nHandles incoming requests.\n\nStatus: draft\n'
+    })
+    const theirs = editedDocument(base, (document) => {
+      document.snapshot.nodes[0].data.description =
+        '# API\n\nHandles incoming requests.\n\nStatus: approved\n'
+    })
+    await writeDocument(directory, 'base.json', base)
+    await writeDocument(directory, 'ours.json', ours)
+    await writeDocument(directory, 'theirs.json', theirs)
+
+    const result = await run(directory, [
+      'merge',
+      '--base',
+      'base.json',
+      '--ours',
+      'ours.json',
+      '--theirs',
+      'theirs.json',
+      '--output',
+      'merged.json',
+    ])
+
+    expect(result.exitCodes).toEqual([])
+    const merged = JSON.parse(await readFile(path.join(directory, 'merged.json'), 'utf8'))
+    expect(merged.snapshot.nodes[0].data.description).toBe(
+      '# Public API\n\nHandles incoming requests.\n\nStatus: approved\n'
+    )
+  })
+
   it('writes a digest-bound review report but never a conflicted document', async () => {
     const base = fixtureDocument()
     const ours = editedDocument(base, (document) => {

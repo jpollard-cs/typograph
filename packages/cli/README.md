@@ -43,10 +43,13 @@ identical, `1` for different, and `2` for invalid input or an operational failur
 
 `merge` performs a three-way merge from an explicit common ancestor. Independent
 changes are written to a new canonical document; the command never replaces an
-existing output. When review is required, exit code `1` is returned and no
-document is written. `--report` then creates a data-only conflict report with the
-candidate, typed conflicts, notices, absolute input paths, and SHA-256 digests of
-the exact input bytes. Invalid input and operational failures exit `2`.
+existing output. Separate edits to node Markdown paragraphs or fenced blocks are
+combined with a bounded line-aware merge. Overlapping Markdown hunks remain
+typed conflicts with base, ours, and theirs line ranges. When review is required,
+exit code `1` is returned and no document is written. `--report` then creates a
+data-only conflict report with the candidate, typed conflicts, notices, absolute
+input paths, and SHA-256 digests of the exact input bytes. Invalid input and
+operational failures exit `2`.
 
 `--check` classifies a merge without writing a document. A report is created only
 when conflicts exist. Merge and diff do not load or execute plugin hooks.
@@ -77,7 +80,11 @@ the embedded Typograph JSON. Selecting a node opens its rich Markdown details,
 including Mermaid and built-in data-chart blocks. Mermaid ELK diagrams fall back
 to the bundled Dagre layout, and `tron-music` renders as visual-only Tron without
 audio. `--strict-portable` conservatively rejects any URL-like string in the
-document.
+bundled document before writing output. That check makes external document
+references explicit; it can also reject harmless prose containing a URL. The
+HTML runtime is already embedded and its content security policy blocks network
+requests. Strict portable mode is an offline dependency-closure check, not
+publisher attestation, a malware verdict, or a substitute for sandboxing.
 
 Both commands create new outputs and refuse to overwrite existing files. The
 source document is never modified.

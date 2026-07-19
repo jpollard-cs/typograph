@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  Blocks,
   BookOpen,
   Boxes,
   FileCode2,
@@ -99,9 +100,13 @@ export function LandingPage({ onLaunch, easterEggsUnlocked }: Props) {
           <span>Typograph</span>
         </a>
         <nav className="landing-header-actions" aria-label="Primary navigation">
-          <a href="./docs/" className="landing-docs-link">
+          <a href="./docs/" className="landing-docs-link" title="Docs">
             <BookOpen aria-hidden="true" size={17} />
             <span>Docs</span>
+          </a>
+          <a href="./plugins/" className="landing-docs-link" title="Plugins">
+            <Blocks aria-hidden="true" size={17} />
+            <span>Plugins</span>
           </a>
           <a
             href="https://github.com/jpollard-cs/typograph"

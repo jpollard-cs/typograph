@@ -117,6 +117,12 @@ and debounces responsive resizing. It provides HTML series checkboxes, a
 keyboard-navigable canvas value cursor, an ARIA live value, theme-owned colors
 with non-color line patterns, and an on-demand semantic data table.
 
+`typograph-chart` JSON is Typograph's versioned document contract, not Chart.js
+configuration. The built-in host adapter currently renders the validated model
+with exact-pinned Chart.js 4.5.1 (MIT). Documents cannot supply Chart.js options
+or callbacks, and a future renderer may change without changing compatible
+document syntax.
+
 ## Portability and compatibility
 
 The fenced JSON remains part of the node's Markdown and therefore travels with
@@ -127,6 +133,16 @@ the block to an opaque binary asset.
 A future schema version uses a distinct version value and explicit decoder
 support. A runtime that does not understand that version reports a diagnostic
 and preserves the source. It does not guess at compatibility.
+
+For the current built-in contribution, strict portable ejection embeds the
+renderer with the runtime and conservatively rejects URL-like references in any
+bundled-document string. This is an offline dependency-closure check, not plugin
+publisher verification or code isolation.
+
+When independently distributed runtime plugins are supported, a contribution
+qualifies for strict portable ejection only when its exact runtime and assets are
+embedded, their locked digests verify, and it requires no network, credential,
+or remote-service capability. Otherwise export fails with a diagnostic.
 
 ## Golden-path compliance
 

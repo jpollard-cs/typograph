@@ -48,12 +48,36 @@ RFC 6901.
 | type dependency collection            | Match by ID; each complete lock entry is atomic       |
 | node position                         | Treat `{x, y}` as one atomic value                    |
 | edge endpoint tuple                   | Treat source, target, and handles as one atomic value |
+| node Markdown                         | Line-preserving three-way text merge                  |
 | ordered or otherwise undeclared array | Conflict when both branches changed it differently    |
 | unknown extension object              | Recursively merge members                             |
 | unknown extension array               | Ordered-array rule                                    |
 
 The merger MUST NOT average positions. It MUST NOT combine the version from one
 dependency lock entry with the integrity digest from another.
+
+## Node Markdown
+
+The core Markdown paths are `data.description` and `data.doc.markdown` on nodes
+in the main snapshot and in template graph states. After the baseline equality
+rules, a merger splits these strings into lines while retaining each line
+ending, then performs a three-way text merge against the common base.
+
+Changes separated by unchanged lines merge automatically. This includes edits
+to distinct paragraphs and distinct fenced code or visualization blocks. The
+result preserves compatible LF or CRLF input and does not add conflict markers.
+
+An overlapping text region produces one `markdown` conflict containing the
+base, ours, and theirs hunks. Each hunk records `startLine` as a one-based line
+number, `lineCount`, and exact `text`. A zero-length hunk describes an insertion
+point. The unresolved candidate uses our hunk while retaining every compatible
+change already accepted from either branch.
+
+Line merge is deliberately conservative. Adjacent edits with no unchanged line
+between them may require review even when a human could combine them. A merger
+MUST bound text size and comparison work. When those bounds are exceeded, the
+path falls back to an ordinary whole-value conflict rather than attempting an
+unbounded text comparison.
 
 ## Entity collections
 

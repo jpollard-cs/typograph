@@ -64,6 +64,28 @@ repository access merely because it can request document mutations. Runtime
 sandboxing and capability transport are host concerns in addition to this data
 contract.
 
+## Artifact identity and trust
+
+A declared plugin ID is a namespace claim, not verified identity. The future
+package host must bind a plugin to all of the following before execution:
+
+- an exact version and content digest recorded in a project or user lock;
+- signed publication provenance tied to an allowed publisher identity, source
+  repository, and release workflow;
+- a reviewed capability manifest; and
+- an explicit user or workspace trust policy.
+
+OIDC-backed Sigstore evidence is the preferred provenance mechanism where the
+distribution channel supports it. Verification policy, trusted publisher
+identities, key or workflow rotation, revocation, and explicit upgrades remain
+host configuration. A portable document MUST NOT carry or change that trust
+policy and MUST NOT trigger package installation.
+
+A valid signature establishes who published exact bytes; it does not establish
+that the bytes are safe. Runtime capability enforcement, process or realm
+isolation, resource limits, review, and supply-chain monitoring remain separate
+controls. Version 0.1 does not load independently distributed runtime plugins.
+
 ## Lifecycle hooks
 
 An installed plugin MAY declare lifecycle hooks in its signed or otherwise
