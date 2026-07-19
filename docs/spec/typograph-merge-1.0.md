@@ -129,6 +129,25 @@ extension data. A future conforming host MAY accept a separately trusted,
 versioned, data-only merge descriptor defined by the plugin protocol. Portable
 documents and merge reports MUST NOT carry executable resolver code.
 
+## CLI review report
+
+When a CLI merge needs review, a requested report has this data-only envelope:
+
+```ts
+interface MergeReviewReport {
+  kind: 'typograph.merge-report'
+  schemaVersion: '1.0.0'
+  createdWith: ExactSemanticVersion
+  inputs: Record<'base' | 'ours' | 'theirs', { filePath: string; sha256: string }>
+  result: Extract<MergeDocumentResult, { status: 'needs-review' }>
+}
+```
+
+Each digest is lowercase hexadecimal SHA-256 over the exact input file bytes.
+The report is evidence and resumable review data, not an accepted document. A
+consumer MUST revalidate the candidate and all chosen resolutions before writing
+a document. Opening the report MUST NOT fetch or execute plugins.
+
 ## Security limits
 
 Adapters MUST bound input bytes, JSON depth, JSON value count, entity count, and

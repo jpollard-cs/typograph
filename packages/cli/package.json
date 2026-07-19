@@ -1,7 +1,7 @@
 {
   "name": "@typograph/cli",
   "version": "0.1.0",
-  "description": "Version-pinned local tools for portable Typograph diagrams",
+  "description": "Local-first tools for portable Typograph diagrams",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "bin": {
