@@ -1,12 +1,12 @@
 # Typograph
 
 Typograph is a local-first diagram editor. Portable JSON documents contain data,
-not an application runtime, so they remain reviewable in source control and can
-be opened by a deliberately selected Typograph version.
+not an application runtime, so they can travel with the systems and material
+they explain and remain reviewable in source control.
 
 ## Features
 
-- **Open/Save JSON** (event-sourced doc format with full undo/redo)
+- **Portable JSON**: Open, edit, validate, diff, and merge data-only documents
 - **Multiple Auto-Layout Algorithms**: Choose from layered, force-directed, radial, tree, and more via ELK
 - **Theme Support**: Light, dark, neutral, blueprint, and pastel themes with device-aware defaults
 - **Background Options**: Dots, lines, cross-hatch, or plain backgrounds
@@ -16,16 +16,17 @@ be opened by a deliberately selected Typograph version.
 - **Custom Node Types**: Define and manage your own node types with colors and icons
 - **LocalStorage Autosave**: Automatic recovery of unsaved work
 
-## Version-pinned CLI
+## CLI
 
-Install an exact CLI version in a project so normal commands never depend on the
-website's current release:
+Use the CLI to work with documents locally, automate reviews, and create portable
+artifacts:
 
 ```bash
 npm install --save-dev --save-exact @typograph/cli@0.1.0
 npx typograph new architecture.typograph.json
 npx typograph open architecture.typograph.json
 npx typograph view architecture.typograph.json
+npx typograph diff architecture.before.json architecture.typograph.json --check
 npx typograph bundle architecture.typograph.json --frozen-lockfile
 npx typograph eject architecture.typograph.json --frozen-lockfile --strict-portable
 npx typograph render mermaid request-flow.mmd --output request-flow.png
@@ -40,6 +41,10 @@ read-only HTML viewer. None of these commands upload the document.
 ELK layout support as the editor. It runs in a locally installed Chromium-based
 browser, reports actionable syntax diagnostics, and never overwrites an existing
 image.
+
+`diff` and three-way `merge` understand stable graph identities and validate the
+complete result before writing a new file. Teams may install an exact CLI version
+with their developer dependencies when they want reproducible project tooling.
 
 See [`packages/cli/README.md`](packages/cli/README.md) for the complete command
 contract and security boundaries.

@@ -59,6 +59,19 @@ the candidate identity changes and affected scenarios must be repeated.
 - [ ] Migrate every committed compatibility fixture and inspect the resulting diff.
 - [ ] Confirm a document requiring a newer runtime is rejected with an actionable message.
 
+## Semantic diff and merge
+
+- [ ] Confirm identity-collection reordering alone produces an identical semantic diff.
+- [ ] Confirm `diff --check` exits `0` for identical documents, `1` for differences, and `2` for invalid input.
+- [ ] Merge independent node, edge, layout, type-definition, and extension changes from a common base.
+- [ ] Validate the automatically merged document and inspect its deterministic formatting.
+- [ ] Create scalar, delete-versus-edit, topology, layout, ordered-list, and dependency-lock conflicts.
+- [ ] Confirm every conflicted merge exits `1` and never creates the requested document output.
+- [ ] Write a conflict report and verify its input paths and SHA-256 digests match the exact source bytes.
+- [ ] Confirm malformed, aggregate-invalid, over-depth, over-value, and over-entity inputs exit `2` with actionable paths.
+- [ ] Confirm an existing document or report output is never replaced and retains its original bytes.
+- [ ] Run merge and diff with installed plugins enabled and confirm no lifecycle hook executes.
+
 ## Type packs and profiles
 
 - [ ] Validate representative type-pack and task-profile artifacts.
