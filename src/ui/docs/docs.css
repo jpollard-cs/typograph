@@ -183,6 +183,21 @@ summary:focus-visible {
   max-width: none;
 }
 
+.docs-content .docs-architecture-guide {
+  max-width: none;
+}
+
+.docs-architecture-intro {
+  max-width: 780px;
+}
+
+.docs-spec-links {
+  max-width: 780px;
+  margin-top: 20px !important;
+  color: #655f6d;
+  font-size: 14px !important;
+}
+
 .docs-content section:last-child {
   margin-bottom: 0;
 }
