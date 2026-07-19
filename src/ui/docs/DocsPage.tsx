@@ -14,6 +14,7 @@ const sections = [
   { id: 'get-started', label: 'Get started' },
   { id: 'product-tour', label: 'Product tour' },
   { id: 'documents', label: 'Documents' },
+  { id: 'rich-content', label: 'Rich node content' },
   { id: 'commands', label: 'CLI commands' },
   { id: 'document-merge', label: 'Document merge' },
   { id: 'type-systems', label: 'Type systems' },
@@ -251,6 +252,24 @@ const commandGroups = [
   },
 ] as const
 
+const dataChartExample = `\`\`\`typograph-chart
+{
+  "version": "1.0",
+  "type": "line",
+  "title": "Deployments",
+  "description": "Successful deployments by week.",
+  "axes": {
+    "x": { "label": "Week" },
+    "y": { "label": "Deployments" }
+  },
+  "labels": ["Week 1", "Week 2", "Week 3"],
+  "series": [
+    { "id": "production", "label": "Production", "values": [12, 18, 21] },
+    { "id": "staging", "label": "Staging", "values": [20, 24, 29] }
+  ]
+}
+\`\`\``
+
 function SectionNav() {
   return (
     <nav aria-label="Documentation sections">
@@ -391,6 +410,35 @@ npx typograph format architecture.typograph.json --check`}</code>
             </pre>
           </section>
 
+          <section id="rich-content">
+            <h2>Rich node content</h2>
+            <p>
+              Node descriptions combine Markdown, highlighted code, Mermaid diagrams, and validated
+              data charts. The editor and rendered preview stay side by side, while a focused
+              details view gives the finished document more room.
+            </p>
+            <h3>Data charts</h3>
+            <p>
+              Use a <code>typograph-chart</code> fence for interactive bar or line charts. The
+              source remains versioned JSON inside the document; the renderer loads only when a
+              valid chart block is present.
+            </p>
+            <pre>
+              <code>{dataChartExample}</code>
+            </pre>
+            <p>
+              Series controls are real checkboxes, arrow keys move through chart values, and an
+              expandable semantic table exposes the complete data. Validation errors identify the
+              field or invariant to fix. Version 1.0 accepts no remote data, expressions, arbitrary
+              HTML, or user-supplied scripts.
+            </p>
+            <p>
+              Charts support up to eight series and 96 labels, with total limits of 240 bar values
+              or 768 line values. These bounds keep previews responsive on phone-sized layouts;
+              larger datasets can be split into focused charts.
+            </p>
+          </section>
+
           <section id="commands">
             <h2>CLI commands</h2>
             <p>
@@ -509,10 +557,27 @@ npx typograph types resolve . --frozen-lockfile`}</code>
               </p>
             </div>
             <PluginProtocolDraft />
+            <h3>Golden path: data-chart visualization</h3>
+            <p>
+              The built-in data chart is the first read-only visualization contribution. It pairs a
+              strict decoder with a lazy renderer behind a host-owned fenced-language registry.
+              Plugin IDs and language claims are unique; a collision returns a typed registration
+              conflict instead of silently choosing by load order.
+            </p>
+            <p>
+              Documents contain only the chart data and language name. They cannot name a package,
+              fetch renderer code, invoke lifecycle hooks, or gain graph mutation capabilities by
+              being previewed.
+            </p>
             <p className="docs-spec-links">
-              Proposed contract:{' '}
+              Proposed contracts:{' '}
               <a href="https://github.com/jpollard-cs/typograph/blob/main/docs/spec/plugin-mutation-1.0-draft.md">
                 plugin mutation protocol 1.0 draft
+                <ExternalLink aria-hidden="true" size={14} />
+              </a>{' '}
+              and{' '}
+              <a href="https://github.com/jpollard-cs/typograph/blob/main/docs/spec/markdown-visualization-1.0-draft.md">
+                Markdown visualization protocol 1.0 draft
                 <ExternalLink aria-hidden="true" size={14} />
               </a>
               .
@@ -533,7 +598,8 @@ npx typograph types resolve . --frozen-lockfile`}</code>
             <p>
               <code>eject</code> writes a read-only HTML viewer with the document, JavaScript,
               styles, and fonts embedded. It opens from <code>file://</code> and its content
-              security policy blocks runtime network access.
+              security policy blocks runtime network access. Readers can select nodes to open their
+              Markdown, Mermaid diagrams, and built-in data charts.
             </p>
             <pre>
               <code>{`npx typograph eject architecture.typograph.json \\

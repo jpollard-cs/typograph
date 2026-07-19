@@ -112,6 +112,10 @@ export function applyThemeToDOM(theme: TTheme): void {
   root.style.setProperty('--domain', colors.domain)
   root.style.setProperty('--eventbus', colors.eventbus)
 
+  colors.chartSeries.forEach((color, index) => {
+    root.style.setProperty(`--chart-series-${index + 1}`, color)
+  })
+
   for (const kind of ADMONITION_KINDS) {
     const palette = colors.admonitions[kind]
     root.style.setProperty(`--admonition-${kind}-bg`, palette.bg)

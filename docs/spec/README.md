@@ -18,6 +18,9 @@ normative requirements when shown in uppercase.
   and report behavior.
 - `plugin-mutation-1.0-draft.md` defines the proposed command, lifecycle-hook,
   and declarative merge boundaries for stateful third-party plugins.
+- `markdown-visualization-1.0-draft.md` defines host-owned fenced-language
+  registration, validation, rendering, and portability boundaries for visual
+  Markdown extensions, including the built-in data chart.
 
 Machine-readable JSON Schemas remain authoritative for wire structure. These
 documents are authoritative for semantics that JSON Schema cannot express, such

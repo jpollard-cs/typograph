@@ -16,6 +16,7 @@ PACKAGE INVENTORY
 - @iconify/types@2.0.0 | license: MIT | https://github.com/iconify/iconify
 - @iconify/utils@3.1.4 | license: MIT | https://github.com/iconify/iconify
 - @js-temporal/polyfill@0.5.1 | license: ISC | https://github.com/js-temporal/temporal-polyfill
+- @kurkle/color@0.3.4 | license: MIT | https://github.com/kurkle/color
 - @mediapipe/tasks-vision@0.10.17 | license: Apache-2.0
 - @mermaid-js/layout-elk@0.2.2 | license: MIT | https://github.com/mermaid-js/mermaid
 - @mermaid-js/parser@1.2.0 | license: MIT | https://github.com/mermaid-js/mermaid
@@ -91,6 +92,7 @@ PACKAGE INVENTORY
 - character-entities-legacy@3.0.0 | license: MIT | wooorm/character-entities-legacy
 - character-entities@2.0.2 | license: MIT | wooorm/character-entities
 - character-reference-invalid@2.0.1 | license: MIT | wooorm/character-reference-invalid
+- chart.js@4.5.1 | license: MIT | https://github.com/chartjs/Chart.js
 - class-variance-authority@0.7.1 | license: Apache-2.0 | https://github.com/joe-bell/cva
 - classcat@5.0.5 | license: MIT | jorgebucaran/classcat
 - clsx@2.1.1 | license: MIT | lukeed/clsx
@@ -887,6 +889,21 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
 ================================================================================
+Packages: @kurkle/color@0.3.4
+Source file(s): LICENSE.md
+================================================================================
+
+The MIT License (MIT)
+
+Copyright (c) 2018-2024 Jukka Kurkela
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+================================================================================
 Packages: @mermaid-js/layout-elk@0.2.2, mermaid@11.16.0
 Source file(s): LICENSE
 ================================================================================
@@ -1346,6 +1363,21 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+================================================================================
+Packages: chart.js@4.5.1
+Source file(s): LICENSE.md
+================================================================================
+
+The MIT License (MIT)
+
+Copyright (c) 2014-2024 Chart.js Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 Packages: class-variance-authority@0.7.1

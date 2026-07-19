@@ -198,6 +198,17 @@ describe('themeUtils', () => {
       }
     })
 
+    it('should expose every strongly typed chart-series color as a CSS variable', () => {
+      for (const theme of Object.keys(THEME_COLORS) as TTheme[]) {
+        applyThemeToDOM(theme)
+        const root = document.documentElement
+
+        THEME_COLORS[theme].chartSeries.forEach((color, index) => {
+          expect(root.style.getPropertyValue(`--chart-series-${index + 1}`)).toBe(color)
+        })
+      }
+    })
+
     it('should ensure node text colors match node background for readability', () => {
       // Light-ish node themes use dark text.
       const lightNodeThemes: TTheme[] = ['light', 'neutral', 'pastel']

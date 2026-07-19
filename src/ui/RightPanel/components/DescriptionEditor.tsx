@@ -24,18 +24,15 @@ import {
 } from './descriptionEditor/shared'
 import { pluginRegistry } from '../../../core/plugins/registry'
 import { resolveMermaidAppearanceConfig } from '../../../core/themeUtils'
+import { createMarkdownComponents } from '../../markdown/createMarkdownComponents'
 import { MermaidDiagram } from '../../MermaidDiagram'
-import {
-  createMarkdownEnhancementComponents,
-  preprocessMarkdownExtensions,
-} from '../../utils/markdownEnhancements'
+import { preprocessMarkdownExtensions } from '../../utils/markdownEnhancements'
 import Prism from '../../utils/prism-setup'
 
 import type { MermaidBlock, PreviewSyncMode } from './descriptionEditor/shared'
 import type { TGraphDoc } from '../../../core/graphSchema'
 import type { MermaidErrorDiagnostic } from '../../utils/mermaidErrorDiagnostics'
 import type {
-  ComponentProps,
   CSSProperties,
   KeyboardEvent as ReactKeyboardEvent,
   MouseEvent as ReactMouseEvent,
@@ -565,125 +562,21 @@ export function DescriptionEditor({
   )
 
   const markdownComponents = useMemo(
-    () => ({
-      ...createMarkdownEnhancementComponents({
+    () =>
+      createMarkdownComponents({
         sourceMarkdown: localValue,
+        mermaid: {
+          className: 'mermaid-render-area',
+          theme: mermaidConfig.theme,
+          themeVariables: mermaidConfig.themeVariables,
+          darkMode: mermaidConfig.darkMode,
+        },
+        formatAction: {
+          pendingKey: formattingCodeBlockKey,
+          onFormat: ({ language, source, sourceStartLine, sourceEndLine }) =>
+            applyFormattedCodeBlock(language, sourceStartLine, sourceEndLine, source),
+        },
       }),
-      code({
-        inline,
-        className,
-        children,
-        ...props
-      }: ComponentProps<'code'> & { inline?: boolean }) {
-        const match = /language-(\w+)/.exec(className || '')
-        const lang = match ? match[1] : ''
-        const isMermaid = lang === 'mermaid'
-        const sourceStart =
-          typeof (props as Record<string, unknown>)['data-source-start'] === 'string'
-            ? ((props as Record<string, unknown>)['data-source-start'] as string)
-            : undefined
-        const sourceEnd =
-          typeof (props as Record<string, unknown>)['data-source-end'] === 'string'
-            ? ((props as Record<string, unknown>)['data-source-end'] as string)
-            : undefined
-        const sourceStartLine = parseSourceLineValue(sourceStart)
-        const sourceEndLine = parseSourceLineValue(sourceEnd)
-        const codeBlockKey =
-          sourceStartLine !== null && sourceEndLine !== null
-            ? `${sourceStartLine}:${sourceEndLine}:${lang}`
-            : null
-        const childrenText =
-          typeof children === 'string'
-            ? children
-            : Array.isArray(children)
-              ? children.filter((c): c is string => typeof c === 'string').join('')
-              : ''
-
-        if (!inline && isMermaid) {
-          return (
-            <div data-source-start={sourceStart} data-source-end={sourceEnd}>
-              <MermaidDiagram
-                code={childrenText.replace(/\n$/, '')}
-                className="mermaid-render-area"
-                theme={mermaidConfig.theme}
-                themeVariables={mermaidConfig.themeVariables}
-                darkMode={mermaidConfig.darkMode}
-              />
-            </div>
-          )
-        }
-
-        if (!inline && lang && Prism.languages[lang]) {
-          try {
-            const highlighted = Prism.highlight(childrenText, Prism.languages[lang], lang)
-            const codeElement = (
-              <code
-                className={className}
-                dangerouslySetInnerHTML={{ __html: highlighted }}
-                {...props}
-              />
-            )
-            const formatter = pluginRegistry.findCodeBlockFormatterPlugin(lang)
-            if (!formatter || sourceStartLine === null || sourceEndLine === null || !codeBlockKey) {
-              return codeElement
-            }
-
-            return (
-              <span className="markdown-code-block-shell has-format-action">
-                <button
-                  type="button"
-                  className="markdown-code-format-button"
-                  onClick={(event) => {
-                    event.preventDefault()
-                    event.stopPropagation()
-                    void applyFormattedCodeBlock(lang, sourceStartLine, sourceEndLine, childrenText)
-                  }}
-                  aria-label={`Format ${lang} code block`}
-                  title={`Format ${lang} code block`}
-                  disabled={formattingCodeBlockKey === codeBlockKey}
-                >
-                  {formattingCodeBlockKey === codeBlockKey ? 'Formatting…' : 'Format'}
-                </button>
-                {codeElement}
-              </span>
-            )
-          } catch {
-            // Fall through to plain rendering when highlighting fails.
-          }
-        }
-
-        const plainCodeElement = (
-          <code className={className} {...props}>
-            {children}
-          </code>
-        )
-
-        const formatter = !inline ? pluginRegistry.findCodeBlockFormatterPlugin(lang) : undefined
-        if (!formatter || sourceStartLine === null || sourceEndLine === null || !codeBlockKey) {
-          return plainCodeElement
-        }
-
-        return (
-          <span className="markdown-code-block-shell has-format-action">
-            <button
-              type="button"
-              className="markdown-code-format-button"
-              onClick={(event) => {
-                event.preventDefault()
-                event.stopPropagation()
-                void applyFormattedCodeBlock(lang, sourceStartLine, sourceEndLine, childrenText)
-              }}
-              aria-label={`Format ${lang} code block`}
-              title={`Format ${lang} code block`}
-              disabled={formattingCodeBlockKey === codeBlockKey}
-            >
-              {formattingCodeBlockKey === codeBlockKey ? 'Formatting…' : 'Format'}
-            </button>
-            {plainCodeElement}
-          </span>
-        )
-      },
-    }),
     [
       applyFormattedCodeBlock,
       formattingCodeBlockKey,

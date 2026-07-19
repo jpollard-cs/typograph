@@ -73,9 +73,11 @@ requires the project configuration and artifacts to match `typograph.lock.json`.
 `eject` produces one read-only HTML file containing the installed CLI version's
 minified viewer, styles, fonts, and bundled validated document. It opens directly
 from `file://`, makes no runtime network requests, and lets the reader download
-the embedded Typograph JSON. Mermaid ELK diagrams fall back to the bundled Dagre layout,
-and `tron-music` renders as visual-only Tron without audio. `--strict-portable`
-conservatively rejects any URL-like string in the document.
+the embedded Typograph JSON. Selecting a node opens its rich Markdown details,
+including Mermaid and built-in data-chart blocks. Mermaid ELK diagrams fall back
+to the bundled Dagre layout, and `tron-music` renders as visual-only Tron without
+audio. `--strict-portable` conservatively rejects any URL-like string in the
+document.
 
 Both commands create new outputs and refuse to overwrite existing files. The
 source document is never modified.
