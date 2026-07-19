@@ -59,11 +59,11 @@ export function PluginProtocolDraft() {
       <div
         className="plugin-nonlive-lane"
         role="group"
-        aria-label="Operations that never execute plugin hooks"
+        aria-label="Deterministic operations without plugin hooks"
       >
         <div className="plugin-lane-heading">
           <strong>Non-live deterministic mode</strong>
-          <span>portable inputs cannot activate code</span>
+          <span>portable inputs stay data-only</span>
         </div>
         <div className="plugin-no-hook-flow">
           <code>diff</code>
@@ -73,15 +73,15 @@ export function PluginProtocolDraft() {
           <code>preview</code>
           <strong>
             <Ban aria-hidden="true" size={18} />
-            no lifecycle hooks
+            hooks disabled
           </strong>
         </div>
       </div>
 
       <div className="plugin-boundary-grid">
         <span>
-          <strong>No direct mutation</strong> Plugins never receive mutable stores, entities, CRDT
-          collections, or repositories.
+          <strong>Host-owned state changes</strong> Plugins submit commands from immutable
+          projections; host use cases own stores, entities, CRDT collections, and repositories.
         </span>
         <span>
           <strong>Expected rejection is data</strong> <code>accepted | rejected</code> exposes

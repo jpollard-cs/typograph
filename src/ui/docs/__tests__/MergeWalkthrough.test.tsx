@@ -22,9 +22,9 @@ describe('MergeWalkthrough', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /Identity/ }))
     expect(screen.getByText('Public API')).toBeVisible()
-    expect(screen.getByText('never array index')).toBeVisible()
-    expectSeparatedCopy('Entities remain distinct', 'Equal values and topology')
-    expectSeparatedCopy('No fuzzy pairing', 'Labels, proximity, neighbors')
+    expect(screen.getByText('Stable through reordering')).toBeVisible()
+    expectSeparatedCopy('Identity survives edits', 'Renaming, moving, or reordering')
+    expectSeparatedCopy('Similar nodes stay separate', 'Each distinct ID remains distinct')
 
     fireEvent.click(screen.getByRole('tab', { name: /Merge/ }))
     expectSeparatedCopy('Online collaboration', 'CRDT convergence')
@@ -33,13 +33,13 @@ describe('MergeWalkthrough', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Outcomes/ }))
     const panel = screen.getByRole('tabpanel')
     expect(within(panel).getByText('needs-review')).toBeVisible()
-    expect(within(panel).getByText('never write a document')).toBeVisible()
+    expect(within(panel).getByText('review report only')).toBeVisible()
     expectSeparatedCopy('Deterministic preview', 'Unresolved conflicts')
     expectSeparatedCopy('Explicit resolution', 'Choose a branch')
 
     fireEvent.click(screen.getByRole('tab', { name: /CLI/ }))
     expect(screen.getByText('typograph.merge-report')).toBeVisible()
-    expect(screen.getByText('no plugin execution')).toBeVisible()
+    expect(screen.getByText('plugin-free execution')).toBeVisible()
   })
 
   it('supports the tablist keyboard navigation contract', () => {

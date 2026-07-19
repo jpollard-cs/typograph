@@ -16,6 +16,9 @@
 /* Interactive document and merge model */
 
 .merge-walkthrough {
+  --merge-nav-accent: #326b73;
+  --merge-nav-accent-line: #5d969b;
+  --merge-nav-accent-soft: #edf7f6;
   min-width: 0;
   margin-top: 30px;
   color: #37323d;
@@ -58,20 +61,20 @@
 }
 
 .merge-walkthrough-tabs button:hover {
-  color: #4f468c;
-  background: #f1eff8;
+  color: var(--merge-nav-accent);
+  background: #f2f8f7;
 }
 
 .merge-walkthrough-tabs button[aria-selected='true'] {
-  color: #4f468c;
-  background: #f8f6ff;
-  border-bottom-color: #8175dc;
+  color: var(--merge-nav-accent);
+  background: var(--merge-nav-accent-soft);
+  border-bottom-color: var(--merge-nav-accent-line);
 }
 
 .merge-walkthrough-tabs button:focus-visible {
   position: relative;
   z-index: 1;
-  outline: 3px solid #8175dc;
+  outline: 3px solid var(--merge-nav-accent-line);
   outline-offset: -3px;
 }
 
@@ -84,7 +87,7 @@
 .merge-walkthrough-progress > span {
   display: block;
   height: 100%;
-  background: #8175dc;
+  background: var(--merge-nav-accent-line);
   transition: width 260ms ease;
 }
 
@@ -308,7 +311,7 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  color: #6257b2;
+  color: #3e7480;
   text-align: center;
 }
 
@@ -345,7 +348,24 @@
   gap: 8px;
   min-height: 118px;
   padding: 14px;
-  background: #f8f7fb;
+  background: #f5f4f6;
+  border-top-color: #8f8994;
+}
+
+.merge-document-node.merge-tone-sky {
+  background: #edf7fc;
+  border-top-color: #619bbb;
+}
+
+.merge-document-node.merge-tone-rose {
+  background: #fff2ed;
+  border-top-color: #cf805e;
+}
+
+.merge-walkthrough .merge-document-node > code {
+  color: #48434d;
+  background: rgba(255, 255, 255, 0.76);
+  border-color: rgba(72, 66, 80, 0.16);
 }
 
 .merge-candidate {

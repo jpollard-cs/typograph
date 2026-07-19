@@ -406,7 +406,7 @@ npx typograph format architecture.typograph.json --check`}</code>
             <h3>Semantic review and merge</h3>
             <p>
               Compare graph entities by stable ID and combine independent changes from two branches.
-              A conflicted merge never writes a document; it can write a data-only review report
+              A conflicted merge produces no document output; it can write a data-only review report
               with actionable paths and the exact input digests instead.
             </p>
             <pre>
@@ -432,7 +432,7 @@ npx typograph merge \\
             <p>
               Render a standalone Mermaid source file with the same Mermaid and ELK layout support
               used by the editor. The command runs in an installed Chromium-based browser, keeps
-              source data on the machine, and refuses to overwrite an existing image.
+              source data on the machine, and leaves an existing image untouched.
             </p>
             <pre>
               <code>{`npx typograph render mermaid request-flow.mmd \\
@@ -451,8 +451,8 @@ npx typograph merge \\
               <h2>How document merging works</h2>
               <p className="docs-tour-lede">
                 Typograph compares graph entities by stable identity, combines independent changes
-                from a shared ancestor, and validates the complete graph before anything can be
-                written. Move through the model from portable data to CLI review evidence.
+                from a shared ancestor, and validates the complete graph before producing document
+                output. Move through the model from portable data to CLI review evidence.
               </p>
             </div>
             <MergeWalkthrough />
@@ -489,13 +489,12 @@ npx typograph types resolve . --frozen-lockfile`}</code>
               Project sources live in <code>typograph.config.json</code>. Exact versions, source
               locations, and integrity digests are recorded in <code>typograph.lock.json</code>.
               Project artifacts take precedence over user-installed artifacts; frozen resolution
-              rejects missing, ambiguous, or tampered inputs.
+              reports missing, ambiguous, or tampered inputs.
             </p>
             <p>
               Installation copies exact validated bytes into user scope without invoking a package
-              manager or plugin. Lock creation refuses an existing file. Run{' '}
-              <code>typograph types lock refresh .</code> when intentionally recording changed
-              artifacts.
+              manager or plugin. Lock creation writes a new file;{' '}
+              <code>typograph types lock refresh .</code> records intentional artifact changes.
             </p>
           </section>
 
@@ -545,10 +544,10 @@ npx typograph types resolve . --frozen-lockfile`}</code>
           <section id="compatibility">
             <h2>Compatibility</h2>
             <p>
-              Documents declare a schema version and minimum runtime version. The CLI rejects a
-              document that requires a newer runtime instead of guessing how to interpret it. Teams
-              that need reproducible project tooling can record an exact CLI dependency in source
-              control.
+              Documents declare a schema version and minimum runtime version. The CLI reports a
+              compatibility error when a document requires a newer runtime instead of guessing how
+              to interpret it. Teams that need reproducible project tooling can record an exact CLI
+              dependency in source control.
             </p>
             <pre>
               <code>{`npx typograph validate architecture.typograph.json --json
@@ -576,8 +575,8 @@ npx typograph migrate legacy.json --write`}</code>
                 digests.
               </li>
               <li>
-                <code>--strict-portable</code> rejects URL-like document strings before creating an
-                offline HTML export.
+                <code>--strict-portable</code> flags URL-like document strings and stops before
+                creating an offline HTML export.
               </li>
             </ul>
             <h3>Software supply chain</h3>
@@ -628,9 +627,8 @@ npx typograph migrate legacy.json --write`}</code>
             <h2>Release status</h2>
             <p>
               Version 0.1 is a release candidate, not a completed public release. Automated tests
-              cover the packed CLI in Chromium, Firefox, and WebKit. The exact tarball must still
-              pass maintainer UAT, and the portable runtime must be separated before npm
-              publication.
+              cover the packed CLI in Chromium, Firefox, and WebKit. Maintainer UAT and portable
+              runtime separation remain release gates before npm publication.
             </p>
             <p>
               Package licenses, third-party notices, and extension boundaries are maintained with
