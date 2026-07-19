@@ -325,6 +325,8 @@ async function testEjectedViewer(
     assert((await page.locator('audio').count()) === 0, 'Ejected viewer created audio controls')
 
     await page.locator('.react-flow__node').first().click()
+    const detailsDialog = page.getByRole('dialog', { name: hostileTitle })
+    await detailsDialog.waitFor({ state: 'visible' })
     await page.keyboard.press('Delete')
     assert(
       (await canvas.getAttribute('data-node-count')) === '2',
@@ -342,6 +344,7 @@ async function testEjectedViewer(
       (await page.locator('.react-flow__controls-interactive').count()) === 0,
       'Ejected viewer exposed the interactivity toggle'
     )
+    await detailsDialog.getByRole('button', { name: 'Close' }).click()
 
     const downloadPromise = page.waitForEvent('download')
     await page.getByRole('button', { name: 'Download Typograph JSON' }).click()

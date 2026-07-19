@@ -7,10 +7,11 @@ import {
   type OnNodeDrag,
 } from '@xyflow/react'
 import { Download } from 'lucide-react'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { toViewerElements } from './toViewerElements'
-import { applyThemeToDOM } from '../../core/themeUtils'
+import { applyThemeToDOM, resolveMermaidAppearanceConfig } from '../../core/themeUtils'
+import { NodeDetailsModal } from '../NodeDetailsModal'
 import { GraphCanvas } from '../shell/GraphCanvas'
 
 import type { TTypographDocument } from '../../core/document'
@@ -40,7 +41,24 @@ function ViewerCanvas({ document: canonical, runtimeVersion, sourceJson }: Porta
   const [edges, , onEdgesChange] = useEdgesState(initial.edges)
   const { fitView } = useReactFlow()
   const nodesInitialized = useNodesInitialized()
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
   const theme = canonical.theme === 'tron-music' ? 'tron' : (canonical.theme ?? 'neutral')
+  const selectedNode = useMemo(
+    () => canonical.snapshot.nodes.find((node) => node.id === selectedNodeId),
+    [canonical.snapshot.nodes, selectedNodeId]
+  )
+  const mermaid = useMemo(
+    () =>
+      resolveMermaidAppearanceConfig(theme, {
+        mermaidTheme: canonical.configuration.appearance?.mermaidTheme,
+        mermaidThemeVariables: canonical.configuration.appearance?.mermaidThemeVariables,
+      }),
+    [
+      canonical.configuration.appearance?.mermaidTheme,
+      canonical.configuration.appearance?.mermaidThemeVariables,
+      theme,
+    ]
+  )
 
   useEffect(() => {
     applyThemeToDOM(theme)
@@ -91,13 +109,23 @@ function ViewerCanvas({ document: canonical, runtimeVersion, sourceJson }: Porta
           onNodeDragStart={ignoreNodeDrag}
           onNodeDrag={ignoreNodeDrag}
           onNodeDragStop={ignoreNodeDrag}
-          onNodeClick={() => undefined}
+          onNodeClick={(_event, node) => setSelectedNodeId(node.id)}
           showMinimap={nodes.length > 1}
           background={canonical.configuration.appearance?.background ?? 'dots'}
           preventBrowserZoom={true}
           readOnly={true}
         />
       </div>
+      {selectedNode?.data.description && (
+        <NodeDetailsModal
+          content={selectedNode.data.description}
+          title={selectedNode.label}
+          mermaidTheme={mermaid.theme}
+          mermaidThemeVariables={mermaid.themeVariables}
+          mermaidDarkMode={mermaid.darkMode}
+          onClose={() => setSelectedNodeId(null)}
+        />
+      )}
     </main>
   )
 }

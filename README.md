@@ -11,6 +11,7 @@ they explain and remain reviewable in source control.
 - **Theme Support**: Light, dark, neutral, blueprint, and pastel themes with device-aware defaults
 - **Background Options**: Dots, lines, cross-hatch, or plain backgrounds
 - **Mermaid Diagrams**: Embedded Mermaid diagrams with theme support in node descriptions
+- **Data Charts**: Validated interactive bar and line charts embedded as portable JSON in Markdown
 - **Flexible Edge Routing**: Orthogonal, polyline, or splines edge routing
 - **Layout Direction**: Control flow direction (left-to-right, top-to-bottom, etc.)
 - **Custom Node Types**: Define and manage your own node types with colors and icons
@@ -129,6 +130,18 @@ Embedded Mermaid diagrams support their own themes via **View → Mermaid Theme*
 - Default, Dark, Forest, Neutral, or Base
 - Automatically renders in node descriptions when using \`\`\`mermaid code blocks
 
+### Data Charts
+
+Use a `typograph-chart` fenced block in a node description to render a bar or
+line chart from strict, versioned JSON. The built-in contribution lazy-loads its
+renderer, returns actionable validation failures in the preview, and includes
+series checkboxes, arrow-key value navigation, and an on-demand semantic table.
+The website, CLI-served runtime, and ejected viewer share the same implementation.
+
+See the
+[Markdown visualization protocol draft](docs/spec/markdown-visualization-1.0-draft.md)
+for the data contract, resource limits, and extension boundaries.
+
 ## Auto-Layout Options
 
 ### Layout Algorithms
@@ -225,6 +238,7 @@ plugin boundary decision.
 - JSON export/import with full event history
 - HTML export for standalone viewing
 - Snapshot export (current state without events)
+- Data-chart Markdown visualization (strict JSON bar and line charts)
 
 **Example Plugins:**
 Example plugins are available in `src/core/plugins/examples/` for reference:

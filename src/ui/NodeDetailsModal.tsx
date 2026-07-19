@@ -1,18 +1,12 @@
-import { useState, useEffect, useMemo, memo } from 'react'
+import { useState, useEffect, useId, useMemo, memo } from 'react'
 import { createPortal } from 'react-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
-import { MermaidDiagram } from './MermaidDiagram'
-import {
-  createMarkdownEnhancementComponents,
-  preprocessMarkdownExtensions,
-} from './utils/markdownEnhancements'
-import Prism from './utils/prism-setup'
+import { createMarkdownComponents } from './markdown/createMarkdownComponents'
+import { preprocessMarkdownExtensions } from './utils/markdownEnhancements'
 
 import type { TMermaidTheme } from '../core/graphSchema'
-import type { ReactNode } from 'react'
-import type { Components } from 'react-markdown'
 
 type Props = {
   content: string
@@ -23,62 +17,6 @@ type Props = {
   mermaidDarkMode?: boolean
 }
 
-const createMarkdownComponents = (
-  mermaidTheme: TMermaidTheme = 'default',
-  mermaidThemeVariables?: Record<string, string>,
-  mermaidDarkMode?: boolean,
-  sourceMarkdown?: string
-) => ({
-  ...createMarkdownEnhancementComponents({
-    sourceMarkdown,
-  }),
-  code({
-    node: _node,
-    inline,
-    className,
-    children,
-    ...props
-  }: { node?: unknown; inline?: boolean; className?: string; children?: ReactNode } & Record<
-    string,
-    unknown
-  >) {
-    const match = /language-(\w+)/.exec(className || '')
-    const lang = match ? match[1] : ''
-    const isMermaid = lang === 'mermaid'
-
-    if (!inline && isMermaid) {
-      return (
-        <MermaidDiagram
-          // eslint-disable-next-line @typescript-eslint/no-base-to-string
-          code={String(children).replace(/\n$/, '')}
-          theme={mermaidTheme}
-          themeVariables={mermaidThemeVariables}
-          darkMode={mermaidDarkMode}
-          className="mermaid-modal-preview"
-        />
-      )
-    }
-
-    // Syntax Highlighting for other languages
-    if (!inline && match && Prism.languages[lang]) {
-      try {
-        // eslint-disable-next-line @typescript-eslint/no-base-to-string
-        const codeString = String(children).replace(/\n$/, '')
-        const html = Prism.highlight(codeString, Prism.languages[lang], lang)
-        return <code className={className} dangerouslySetInnerHTML={{ __html: html }} {...props} />
-      } catch (e) {
-        console.warn('Highlight error:', e)
-      }
-    }
-
-    return (
-      <code className={className} {...props}>
-        {children}
-      </code>
-    )
-  },
-})
-
 export const NodeDetailsModal = memo(function NodeDetailsModal({
   content,
   title,
@@ -88,6 +26,7 @@ export const NodeDetailsModal = memo(function NodeDetailsModal({
   mermaidDarkMode,
 }: Props) {
   const [isMaximized, setIsMaximized] = useState(false)
+  const titleId = useId()
 
   // Close on Escape key
   useEffect(() => {
@@ -102,7 +41,16 @@ export const NodeDetailsModal = memo(function NodeDetailsModal({
 
   // Memoize markdown components to prevent re-mounting on every render
   const markdownComponents = useMemo(
-    () => createMarkdownComponents(mermaidTheme, mermaidThemeVariables, mermaidDarkMode, content),
+    () =>
+      createMarkdownComponents({
+        sourceMarkdown: content,
+        mermaid: {
+          className: 'mermaid-modal-preview',
+          theme: mermaidTheme,
+          themeVariables: mermaidThemeVariables,
+          darkMode: mermaidDarkMode,
+        },
+      }),
     [content, mermaidTheme, mermaidThemeVariables, mermaidDarkMode]
   )
   const renderedContent = useMemo(() => preprocessMarkdownExtensions(content), [content])
@@ -112,10 +60,13 @@ export const NodeDetailsModal = memo(function NodeDetailsModal({
     <div className="modal-overlay" onClick={onClose}>
       <div
         className={`modal-content ${isMaximized ? 'maximized' : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
-          <h2>{title}</h2>
+          <h2 id={titleId}>{title}</h2>
           <div className="modal-actions">
             <button
               className="icon-btn"
@@ -131,10 +82,7 @@ export const NodeDetailsModal = memo(function NodeDetailsModal({
           </div>
         </div>
         <div className="modal-body markdown-body">
-          <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
-            components={markdownComponents as unknown as Components}
-          >
+          <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
             {renderedContent}
           </ReactMarkdown>
         </div>

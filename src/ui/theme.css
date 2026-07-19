@@ -1,5 +1,6 @@
 @import './styles/description-editor.css';
 @import './styles/markdown-enhancements.css';
+@import './styles/data-chart.css';
 
 /* UI colors (can vary by theme - light or dark) */
 :root {

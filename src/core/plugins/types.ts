@@ -109,6 +109,17 @@ export interface IAdmonitionStyleTokens {
 
 export type IThemeAdmonitionTokens = Record<TAdmonitionKind, IAdmonitionStyleTokens>
 
+export type IThemeChartSeriesTokens = readonly [
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+]
+
 export interface IThemeColorTokens {
   /** Background color for the canvas */
   bg: string
@@ -148,6 +159,8 @@ export interface IThemeColorTokens {
   /** Button colors */
   buttonBg: string
   buttonInk: string
+  /** Ordered palette for data-series visualizations */
+  chartSeries: IThemeChartSeriesTokens
   /** Markdown admonition palettes */
   admonitions: IThemeAdmonitionTokens
 }

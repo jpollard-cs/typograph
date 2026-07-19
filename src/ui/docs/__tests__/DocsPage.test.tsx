@@ -32,6 +32,12 @@ describe('DocsPage', () => {
     expect(screen.getByRole('heading', { name: 'Image rendering' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'How document merging works' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Plugin mutation protocol' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Rich node content' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Data charts' })).toBeInTheDocument()
+    expect(screen.getByText('```typograph-chart', { exact: false })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Golden path: data-chart visualization' })
+    ).toBeInTheDocument()
     expect(
       screen.getByText('not functionality available in version 0.1', { exact: false })
     ).toBeInTheDocument()
@@ -94,6 +100,12 @@ describe('DocsPage', () => {
     ).toHaveAttribute(
       'href',
       'https://github.com/jpollard-cs/typograph/blob/main/docs/spec/plugin-mutation-1.0-draft.md'
+    )
+    expect(
+      screen.getByRole('link', { name: /Markdown visualization protocol 1.0 draft/ })
+    ).toHaveAttribute(
+      'href',
+      'https://github.com/jpollard-cs/typograph/blob/main/docs/spec/markdown-visualization-1.0-draft.md'
     )
   })
 

@@ -22,6 +22,28 @@ const NODE_TEXT_COLORS = {
   muted: '#5f6368',
 }
 
+const LIGHT_CHART_SERIES = [
+  '#0072b2',
+  '#d55e00',
+  '#009e73',
+  '#7c3aed',
+  '#a16207',
+  '#be185d',
+  '#0369a1',
+  '#374151',
+] as const
+
+const DARK_CHART_SERIES = [
+  '#56b4e9',
+  '#f59e0b',
+  '#34d399',
+  '#c4b5fd',
+  '#f0e442',
+  '#f9a8d4',
+  '#67e8f9',
+  '#f8fafc',
+] as const
+
 const LIGHT_ADMONITIONS: IThemeAdmonitionTokens = {
   note: { bg: '#f3f4f6', border: '#e5e7eb', text: '#374151', title: '#111827' },
   tip: { bg: '#ecfdf3', border: '#22c55e', text: '#14532d', title: '#166534' },
@@ -102,6 +124,7 @@ export const BUILTIN_THEME_COLORS: Record<TTheme, IThemeColorTokens> = {
     ...LIGHT_NODE_COLORS,
     buttonBg: '#ffffff',
     buttonInk: '#202124',
+    chartSeries: LIGHT_CHART_SERIES,
     admonitions: LIGHT_ADMONITIONS,
   },
   dark: {
@@ -129,6 +152,7 @@ export const BUILTIN_THEME_COLORS: Record<TTheme, IThemeColorTokens> = {
     ...LIGHT_NODE_COLORS,
     buttonBg: '#e4e4e7',
     buttonInk: '#18181b',
+    chartSeries: DARK_CHART_SERIES,
     admonitions: DARK_ADMONITIONS,
   },
   neutral: {
@@ -163,6 +187,7 @@ export const BUILTIN_THEME_COLORS: Record<TTheme, IThemeColorTokens> = {
     eventbus: '#f0f6f8',
     buttonBg: '#ffffff',
     buttonInk: '#333333',
+    chartSeries: LIGHT_CHART_SERIES,
     admonitions: NEUTRAL_ADMONITIONS,
   },
   blueprint: {
@@ -197,6 +222,7 @@ export const BUILTIN_THEME_COLORS: Record<TTheme, IThemeColorTokens> = {
     eventbus: '#ecfeff',
     buttonBg: '#334155',
     buttonInk: '#f8fafc',
+    chartSeries: DARK_CHART_SERIES,
     admonitions: BLUEPRINT_ADMONITIONS,
   },
   pastel: {
@@ -231,6 +257,7 @@ export const BUILTIN_THEME_COLORS: Record<TTheme, IThemeColorTokens> = {
     eventbus: '#bae6fd',
     buttonBg: '#ffffff',
     buttonInk: '#44403c',
+    chartSeries: LIGHT_CHART_SERIES,
     admonitions: PASTEL_ADMONITIONS,
   },
   tron: {
@@ -258,6 +285,7 @@ export const BUILTIN_THEME_COLORS: Record<TTheme, IThemeColorTokens> = {
     ...LIGHT_NODE_COLORS,
     buttonBg: 'rgba(0, 136, 255, 0.2)',
     buttonInk: '#e2e8f0',
+    chartSeries: DARK_CHART_SERIES,
     admonitions: TRON_ADMONITIONS,
   },
   'tron-music': {
@@ -285,6 +313,7 @@ export const BUILTIN_THEME_COLORS: Record<TTheme, IThemeColorTokens> = {
     ...LIGHT_NODE_COLORS,
     buttonBg: 'rgba(0, 136, 255, 0.2)',
     buttonInk: '#e2e8f0',
+    chartSeries: DARK_CHART_SERIES,
     admonitions: TRON_ADMONITIONS,
   },
 }
