@@ -194,9 +194,10 @@ export default function DataChartVisualization({
           aria-describedby={`${descriptionId} ${keyboardHelpId} ${activeValueId}`}
           onFocus={() => {
             const firstVisible = visibleSeriesIndices({ model, hiddenSeries })[0]
-            if (firstVisible !== undefined && !activePoint) {
-              focusPoint({ seriesIndex: firstVisible, dataIndex: 0 })
-            }
+            const point =
+              activePoint ??
+              (firstVisible === undefined ? null : { seriesIndex: firstVisible, dataIndex: 0 })
+            if (point) focusPoint(point)
           }}
           onBlur={() => chartRef.current?.clearFocus()}
           onKeyDown={handleCanvasKeyDown}

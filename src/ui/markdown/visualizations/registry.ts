@@ -12,6 +12,11 @@ export type MarkdownVisualizationRegistrationFailure =
       readonly message: string
     }
   | {
+      readonly code: 'missing-language'
+      readonly pluginId: string
+      readonly message: string
+    }
+  | {
       readonly code: 'invalid-language'
       readonly pluginId: string
       readonly language: string
@@ -54,6 +59,14 @@ export class MarkdownVisualizationRegistry {
         code: 'duplicate-plugin-id',
         pluginId: plugin.id,
         message: `Visualization plugin ID "${plugin.id}" is already registered.`,
+      })
+    }
+
+    if (plugin.languages.length === 0) {
+      return failure({
+        code: 'missing-language',
+        pluginId: plugin.id,
+        message: `Visualization plugin "${plugin.id}" must claim at least one fenced-code language.`,
       })
     }
 

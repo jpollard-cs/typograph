@@ -35,6 +35,16 @@ describe('MarkdownVisualizationRegistry', () => {
     })
   })
 
+  it('rejects plugins without a fenced-block language', () => {
+    const registry = new MarkdownVisualizationRegistry()
+
+    expect(registry.register(plugin({ id: 'acme.chart', languages: [] }))).toMatchObject({
+      ok: false,
+      error: { code: 'missing-language', pluginId: 'acme.chart' },
+    })
+    expect(registry.getAll()).toEqual([])
+  })
+
   it('keeps registration atomic when one language is already owned', () => {
     const registry = new MarkdownVisualizationRegistry()
     registry.register(plugin({ id: 'acme.chart', languages: ['shared-chart'] }))

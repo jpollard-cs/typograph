@@ -46,6 +46,11 @@ describe('DataChartVisualization', () => {
     fireEvent.keyDown(canvas, { key: 'ArrowDown' })
     expect(chartHandle.focusPoint).toHaveBeenLastCalledWith({ seriesIndex: 1, dataIndex: 1 })
     expect(screen.getByText('Week 2, Staging: 24')).toHaveAttribute('aria-live', 'polite')
+
+    fireEvent.blur(canvas)
+    expect(chartHandle.clearFocus).toHaveBeenCalled()
+    fireEvent.focus(canvas)
+    expect(chartHandle.focusPoint).toHaveBeenLastCalledWith({ seriesIndex: 1, dataIndex: 1 })
   })
 
   it('uses checkboxes to update series visibility', async () => {
