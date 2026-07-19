@@ -1,5 +1,10 @@
 # Releasing the Typograph CLI
 
+For the first public package publication, follow the ordered
+[first-release runbook](FIRST_CLI_RELEASE_RUNBOOK.md). This document is the
+repeatable procedure after the npm package, GitHub environment, and trusted
+publisher exist.
+
 Typograph releases one exact, tested `@typograph/cli` tarball. The release
 workflow builds that candidate without publishing credentials, records its
 SHA-256, generates an SPDX 2.3 SBOM, and transfers the candidate to a separate
@@ -92,8 +97,11 @@ approval is what makes the package public.
    release changes to `main`.
 2. Run **Release CLI** manually on that exact commit. A manual dispatch never
    receives OIDC permissions and cannot publish.
-3. Download the `typograph-cli-release-candidate` workflow artifact. Record the
-   commit, tarball filename, size, and SHA-256 in [UAT.md](UAT.md).
+3. Download the `typograph-cli-release-candidate` workflow artifact. Copy
+   [UAT.md](UAT.md) into a release-tracking issue or another immutable release
+   record, then record the commit, tarball filename, size, and SHA-256 there. Do
+   not commit the completed checklist after producing the candidate because that
+   would create a different source commit.
 4. Complete UAT against that tarball. Any change to the commit or tarball creates
    a new candidate and requires affected checks to be repeated.
 

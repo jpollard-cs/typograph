@@ -53,6 +53,7 @@ separately approve the staged package with npm 2FA; no long-lived npm token is
 stored in GitHub.
 
 Implementation details and verification commands live in
-[the release process](docs/RELEASING.md). These controls reduce risk but do not
-make dependencies or releases intrinsically trustworthy; reports about gaps or
-bypass paths remain welcome.
+[the first-release runbook](docs/FIRST_CLI_RELEASE_RUNBOOK.md) and
+[repeatable release process](docs/RELEASING.md). These controls reduce risk but
+do not make dependencies or releases intrinsically trustworthy; reports about
+gaps or bypass paths remain welcome.
