@@ -525,6 +525,39 @@ describe('CollaborativeDiagramService', () => {
       }
     })
 
+    it('persists edge handles and rendered path type with a layout', () => {
+      const addTargetResult = service.addNode({
+        id: 'n-layout-target',
+        type: 'tool',
+        label: 'Layout Target',
+        position: { x: 280, y: 160 },
+      })
+      expect(addTargetResult.isSuccess()).toBe(true)
+      expect(service.addEdge('n1', 'n-layout-target', 'e-layout').isSuccess()).toBe(true)
+
+      const result = service.applyLayout(
+        [
+          { nodeId: 'n1', x: 10, y: 20 },
+          { nodeId: 'n-layout-target', x: 300, y: 20 },
+        ],
+        {
+          'e-layout': {
+            pathType: 'bezier',
+            sourceHandle: 'source-right',
+            targetHandle: 'target-left',
+          },
+        }
+      )
+
+      expect(result.isSuccess()).toBe(true)
+      expect(repo.getEdge('e-layout')).toMatchObject({
+        sourceHandle: 'source-right',
+        style: { type: 'bezier' },
+        targetHandle: 'target-left',
+      })
+      expect(service.getEdges().find(({ id }) => id === 'e-layout')?.style?.type).toBe('bezier')
+    })
+
     it('rejects stale baseVersion commands deterministically', () => {
       const currentVersion = service.getVersion()
       expect(currentVersion).toBeGreaterThan(0)
