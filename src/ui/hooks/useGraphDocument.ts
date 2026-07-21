@@ -996,7 +996,14 @@ export function useGraphDocument() {
   const applyLayout = useCallback(
     (
       positions: { nodeId: string; x: number; y: number }[],
-      edgeUpdates?: Record<string, { sourceHandle: string; targetHandle: string }>
+      edgeUpdates: Record<
+        string,
+        {
+          sourceHandle: string
+          targetHandle: string
+          pathType: 'default' | 'straight' | 'step' | 'smoothstep' | 'bezier'
+        }
+      >
     ): boolean => {
       if (!service) return false
 

@@ -1162,9 +1162,21 @@ export class CollaborativeDiagramService {
 
   applyLayout(
     positions: { nodeId: string; x: number; y: number }[],
-    edgeUpdates?: Record<string, { sourceHandle: string; targetHandle: string }>
+    edgeUpdates: Record<
+      string,
+      {
+        sourceHandle: string
+        targetHandle: string
+        pathType: 'default' | 'straight' | 'step' | 'smoothstep' | 'bezier'
+      }
+    >
   ): Result<void, DomainError> {
     if (this.repository) {
+      const restyledEdges: Array<{
+        edgeId: string
+        pathType: 'default' | 'straight' | 'step' | 'smoothstep' | 'bezier'
+      }> = []
+
       this.repository.batch(() => {
         for (const pos of positions) {
           const existingDTO = this.repository!.getNode(pos.nodeId)
@@ -1176,25 +1188,34 @@ export class CollaborativeDiagramService {
           }
         }
 
-        if (edgeUpdates) {
-          Object.entries(edgeUpdates).forEach(([edgeId, handles]) => {
-            const existingDTO = this.repository!.getEdge(edgeId)
-            if (existingDTO) {
-              this.repository!.saveEdge({
-                ...existingDTO,
-                sourceHandle: handles.sourceHandle,
-                targetHandle: handles.targetHandle,
-              })
-            }
+        Object.entries(edgeUpdates).forEach(([edgeId, update]) => {
+          const existingDTO = this.repository!.getEdge(edgeId)
+          if (!existingDTO) return
+
+          if (existingDTO.style?.type !== update.pathType) {
+            restyledEdges.push({ edgeId, pathType: update.pathType })
+          }
+
+          this.repository!.saveEdge({
+            ...existingDTO,
+            sourceHandle: update.sourceHandle,
+            style: { ...existingDTO.style, type: update.pathType },
+            targetHandle: update.targetHandle,
           })
-        }
+        })
       })
 
+      this.syncFromRepository()
       this.notify()
 
       // Record events for log visibility
       for (const pos of positions) {
         const event = EventFactory.nodeMoved(pos.nodeId, Position.create(pos.x, pos.y).getValue())
+        this.document.recordEvent(event)
+        this.repository.saveEvent(event)
+      }
+      for (const { edgeId, pathType } of restyledEdges) {
+        const event = EventFactory.edgeStyleUpdated(edgeId, { type: pathType })
         this.document.recordEvent(event)
         this.repository.saveEvent(event)
       }
@@ -1205,6 +1226,10 @@ export class CollaborativeDiagramService {
     // Legacy mode
     const result = this.document.applyLayout(positions)
     if (result.isSuccess()) {
+      for (const [edgeId, update] of Object.entries(edgeUpdates)) {
+        const styleResult = this.document.updateEdge(edgeId, { style: { type: update.pathType } })
+        if (styleResult.isFailure()) return styleResult
+      }
       this.notify()
     }
     return result

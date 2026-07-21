@@ -1,0 +1,564 @@
+{
+  "kind": "typograph.document",
+  "schemaVersion": "2.0.0",
+  "createdWith": "0.1.0",
+  "minimumRuntimeVersion": "0.1.0",
+  "title": "Northstar Commerce Fulfillment Platform - reliability pass",
+  "theme": "pastel",
+  "snapshot": {
+    "nodes": [
+      {
+        "id": "customer",
+        "type": "actor",
+        "label": "Customer",
+        "position": { "x": 0, "y": 0 },
+        "data": {
+          "description": "# Customer\n\nBrowses products, places orders, tracks shipments, and requests returns.\n\n- Uses web and mobile clients\n- Receives transactional notifications\n",
+          "tags": ["persona", "external"]
+        }
+      },
+      {
+        "id": "support-agent",
+        "type": "actor",
+        "label": "Support agent",
+        "position": { "x": 0, "y": 220 },
+        "data": {
+          "description": "# Support agent\n\nInvestigates customer and fulfillment issues through the web application.\n",
+          "tags": ["persona", "internal"]
+        }
+      },
+      {
+        "id": "web-app",
+        "type": "client",
+        "label": "Web storefront",
+        "position": { "x": 260, "y": 0 },
+        "data": {
+          "description": "# Web storefront\n\nBrowser client for shopping and support workflows.\n\n```typescript\ntype CheckoutState = 'basket' | 'payment' | 'confirmed'\n```\n",
+          "tags": ["browser"]
+        }
+      },
+      {
+        "id": "mobile-app",
+        "type": "client",
+        "label": "Mobile app",
+        "position": { "x": 260, "y": 220 },
+        "data": {
+          "description": "# Mobile app\n\nNative client optimized for repeat purchases and shipment tracking.\n",
+          "tags": ["ios", "android"]
+        }
+      },
+      {
+        "id": "api-gateway",
+        "type": "gateway",
+        "label": "Edge API gateway",
+        "position": { "x": 520, "y": 110 },
+        "data": {
+          "description": "# API gateway\n\nTerminates client sessions, applies request policy, and routes bounded APIs.\n\n```yaml\nrateLimit: 1200/minute\nrequestTimeout: 8s\n```\n",
+          "tags": ["edge", "security"]
+        }
+      },
+      {
+        "id": "identity-service",
+        "type": "service",
+        "label": "Identity service",
+        "position": { "x": 790, "y": -180 },
+        "data": {
+          "description": "# Identity service\n\nAuthenticates customers and support agents and issues scoped sessions.\n",
+          "tags": ["authentication"]
+        }
+      },
+      {
+        "id": "catalog-service",
+        "type": "service",
+        "label": "Catalog service",
+        "position": { "x": 820, "y": -45 },
+        "data": {
+          "description": "# Catalog service\n\nServes product, price, and availability projections for browsing.\n",
+          "tags": ["products"]
+        }
+      },
+      {
+        "id": "order-service",
+        "type": "service",
+        "label": "Order service",
+        "position": { "x": 790, "y": 150 },
+        "data": {
+          "description": "# Order orchestration service\n\nOwns checkout orchestration and the order aggregate from submission through fulfillment.\n\n## Operational contract\n\n- Persists an order before publishing domain events\n- Uses idempotency keys for checkout retries\n- Rejects inventory or payment races as typed outcomes\n\n## Delivery status\n\nStatus: pilot\nOwner: Orders team\nRunbook: draft\n",
+          "tags": ["checkout", "aggregate"]
+        }
+      },
+      {
+        "id": "payment-service",
+        "type": "service",
+        "label": "Payment service",
+        "position": { "x": 790, "y": 320 },
+        "data": {
+          "description": "# Payment service\n\nAuthorizes and captures payment while keeping card data outside the order boundary.\n",
+          "tags": ["payments", "pci"]
+        }
+      },
+      {
+        "id": "inventory-service",
+        "type": "service",
+        "label": "Inventory service",
+        "position": { "x": 790, "y": 490 },
+        "data": {
+          "description": "# Inventory service\n\nReserves stock and releases expired reservations.\n",
+          "tags": ["stock"]
+        }
+      },
+      {
+        "id": "shipping-service",
+        "type": "service",
+        "label": "Shipping service",
+        "position": { "x": 790, "y": 660 },
+        "data": {
+          "description": "# Shipping service\n\nSelects carriers, creates labels, and records tracking milestones.\n",
+          "tags": ["fulfillment"]
+        }
+      },
+      {
+        "id": "notification-service",
+        "type": "service",
+        "label": "Notification service",
+        "position": { "x": 1060, "y": 650 },
+        "data": {
+          "description": "# Notification service\n\nTurns committed fulfillment events into customer messages.\n",
+          "tags": ["email", "push"]
+        }
+      },
+      {
+        "id": "event-bus",
+        "type": "queue",
+        "label": "Commerce event bus",
+        "position": { "x": 1060, "y": 240 },
+        "data": {
+          "description": "# Commerce event bus\n\nCarries immutable events between transaction boundaries.\n\n```mermaid\nflowchart LR\n  Order[Order committed] --> Bus[Event bus]\n  Bus --> Notify[Notify customer]\n  Bus --> Analyze[Update analytics]\n  Bus --> Audit[Record audit trail]\n```\n",
+          "tags": ["events"]
+        }
+      },
+      {
+        "id": "order-worker",
+        "type": "worker",
+        "label": "Fulfillment worker",
+        "position": { "x": 1060, "y": 400 },
+        "data": {
+          "description": "# Fulfillment worker\n\nAdvances long-running order steps from durable events.\n",
+          "tags": ["async"]
+        }
+      },
+      {
+        "id": "catalog-db",
+        "type": "database",
+        "label": "Catalog database",
+        "position": { "x": 1330, "y": -20 },
+        "data": {
+          "description": "# Catalog database\n\nStores products and price history.\n",
+          "tags": ["postgres"]
+        }
+      },
+      {
+        "id": "orders-db",
+        "type": "database",
+        "label": "Orders database",
+        "position": { "x": 1330, "y": 150 },
+        "data": {
+          "description": "# Orders database\n\nStores order aggregates and outbox rows.\n",
+          "tags": ["postgres"]
+        }
+      },
+      {
+        "id": "payments-vault",
+        "type": "database",
+        "label": "Payment token vault",
+        "position": { "x": 1330, "y": 320 },
+        "data": {
+          "description": "# Payment token vault\n\nStores provider tokens and audit evidence.\n",
+          "tags": ["encrypted"]
+        }
+      },
+      {
+        "id": "analytics-service",
+        "type": "service",
+        "label": "Analytics service",
+        "position": { "x": 1365, "y": 505 },
+        "data": {
+          "description": "# Analytics service\n\nBuilds bounded operational projections from committed events.\n\n```typograph-chart\n{\n  \"version\": \"1.0\",\n  \"type\": \"line\",\n  \"title\": \"Orders processed\",\n  \"description\": \"Completed orders during merge-lab week.\",\n  \"axes\": {\n    \"x\": { \"label\": \"Day\" },\n    \"y\": { \"label\": \"Orders\" }\n  },\n  \"labels\": [\"Mon\", \"Tue\", \"Wed\", \"Thu\", \"Fri\"],\n  \"series\": [\n    { \"id\": \"completed\", \"label\": \"Completed\", \"values\": [42, 55, 61, 73, 88] },\n    { \"id\": \"delayed\", \"label\": \"Delayed\", \"values\": [5, 4, 7, 3, 2] }\n  ]\n}\n```\n",
+          "tags": ["reporting"]
+        }
+      },
+      {
+        "id": "audit-service",
+        "type": "service",
+        "label": "Audit service",
+        "position": { "x": 1330, "y": 650 },
+        "data": {
+          "description": "# Audit service\n\nRecords security and business events in an append-only trail.\n",
+          "tags": ["compliance"]
+        }
+      },
+      {
+        "id": "fraud-screening",
+        "type": "service",
+        "label": "Fraud screening",
+        "position": { "x": 1060, "y": 70 },
+        "data": {
+          "description": "# Fraud screening\n\nScores checkout intent through a bounded synchronous policy.\n",
+          "tags": ["risk"]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "customer-web",
+        "source": "customer",
+        "target": "web-app",
+        "label": "shops",
+        "style": { "arrowDirection": "to-target", "type": "smoothstep" }
+      },
+      {
+        "id": "customer-mobile",
+        "source": "customer",
+        "target": "mobile-app",
+        "label": "shops",
+        "style": { "arrowDirection": "to-target", "type": "smoothstep" }
+      },
+      {
+        "id": "web-gateway",
+        "source": "web-app",
+        "target": "api-gateway",
+        "label": "HTTPS",
+        "style": { "arrowDirection": "to-target", "type": "smoothstep" }
+      },
+      {
+        "id": "mobile-gateway",
+        "source": "mobile-app",
+        "target": "api-gateway",
+        "label": "HTTPS",
+        "style": { "arrowDirection": "to-target", "type": "smoothstep" }
+      },
+      {
+        "id": "gateway-identity",
+        "source": "api-gateway",
+        "target": "identity-service",
+        "label": "authenticates",
+        "style": { "arrowDirection": "to-target", "type": "smoothstep" }
+      },
+      {
+        "id": "gateway-catalog",
+        "source": "api-gateway",
+        "target": "catalog-service",
+        "label": "browses",
+        "style": { "arrowDirection": "to-target", "type": "smoothstep" }
+      },
+      {
+        "id": "gateway-orders",
+        "source": "api-gateway",
+        "target": "order-service",
+        "label": "checks out",
+        "style": { "arrowDirection": "to-target", "type": "smoothstep" }
+      },
+      {
+        "id": "orders-payments",
+        "source": "order-service",
+        "target": "payment-service",
+        "label": "authorizes",
+        "style": { "arrowDirection": "to-target", "type": "smoothstep" }
+      },
+      {
+        "id": "orders-inventory",
+        "source": "order-service",
+        "target": "inventory-service",
+        "label": "reserves",
+        "style": { "arrowDirection": "to-target", "type": "smoothstep" }
+      },
+      {
+        "id": "orders-shipping",
+        "source": "order-service",
+        "target": "shipping-service",
+        "label": "fulfills",
+        "style": { "arrowDirection": "to-target", "type": "smoothstep" }
+      },
+      {
+        "id": "orders-events",
+        "source": "order-service",
+        "target": "event-bus",
+        "label": "publishes",
+        "style": {
+          "arrowDirection": "to-target",
+          "type": "smoothstep",
+          "dashed": true
+        }
+      },
+      {
+        "id": "catalog-storage",
+        "source": "catalog-service",
+        "target": "catalog-db",
+        "label": "reads",
+        "style": { "arrowDirection": "to-target", "type": "smoothstep" }
+      },
+      {
+        "id": "orders-storage",
+        "source": "order-service",
+        "target": "orders-db",
+        "label": "persists",
+        "style": { "arrowDirection": "to-target", "type": "smoothstep" }
+      },
+      {
+        "id": "payments-storage",
+        "source": "payment-service",
+        "target": "payments-vault",
+        "label": "tokenizes",
+        "style": { "arrowDirection": "to-target", "type": "smoothstep" }
+      },
+      {
+        "id": "events-worker",
+        "source": "event-bus",
+        "target": "order-worker",
+        "label": "dispatches",
+        "style": { "arrowDirection": "to-target", "type": "smoothstep" }
+      },
+      {
+        "id": "events-notifications",
+        "source": "event-bus",
+        "target": "notification-service",
+        "label": "notifies",
+        "style": { "arrowDirection": "to-target", "type": "smoothstep" }
+      },
+      {
+        "id": "events-analytics",
+        "source": "event-bus",
+        "target": "analytics-service",
+        "label": "projects",
+        "style": { "arrowDirection": "to-target", "type": "smoothstep" }
+      },
+      {
+        "id": "events-audit",
+        "source": "event-bus",
+        "target": "audit-service",
+        "label": "records",
+        "style": { "arrowDirection": "to-target", "type": "smoothstep" }
+      },
+      {
+        "id": "worker-inventory",
+        "source": "order-worker",
+        "target": "inventory-service",
+        "label": "reconciles",
+        "style": { "arrowDirection": "to-target", "type": "smoothstep" }
+      },
+      {
+        "id": "shipping-notifications",
+        "source": "shipping-service",
+        "target": "notification-service",
+        "label": "updates",
+        "style": { "arrowDirection": "to-target", "type": "smoothstep" }
+      },
+      {
+        "id": "orders-fraud",
+        "source": "order-service",
+        "target": "fraud-screening",
+        "label": "screens",
+        "style": { "arrowDirection": "to-target", "type": "smoothstep" }
+      },
+      {
+        "id": "fraud-payments",
+        "source": "fraud-screening",
+        "target": "payment-service",
+        "label": "approves",
+        "style": { "arrowDirection": "to-target", "type": "smoothstep" }
+      },
+      {
+        "id": "orders-analytics-ada",
+        "source": "order-service",
+        "target": "analytics-service",
+        "label": "order metrics",
+        "style": {
+          "arrowDirection": "to-target",
+          "type": "smoothstep",
+          "dashed": true
+        }
+      }
+    ]
+  },
+  "configuration": {
+    "quickActionTypes": ["actor", "client", "service", "database"],
+    "nodeTypes": [
+      {
+        "type": "actor",
+        "label": "Person",
+        "icon": "fa-solid fa-user",
+        "style": {
+          "bgColor": "#fce7f3",
+          "textColor": "#9d174d",
+          "shape": "pill"
+        }
+      },
+      {
+        "type": "client",
+        "label": "Client",
+        "icon": "fa-solid fa-mobile-screen",
+        "style": {
+          "bgColor": "#dbeafe",
+          "textColor": "#1e40af",
+          "shape": "rounded"
+        }
+      },
+      {
+        "type": "gateway",
+        "label": "Gateway",
+        "icon": "fa-solid fa-shield-halved",
+        "style": {
+          "bgColor": "#fef3c7",
+          "textColor": "#92400e",
+          "shape": "sharp"
+        }
+      },
+      {
+        "type": "service",
+        "label": "Application service",
+        "style": {
+          "bgColor": "#dcfce7",
+          "textColor": "#166534",
+          "shape": "rounded"
+        }
+      },
+      {
+        "type": "queue",
+        "label": "Event stream",
+        "icon": "fa-solid fa-wave-square",
+        "style": {
+          "bgColor": "#ede9fe",
+          "textColor": "#6d28d9",
+          "shape": "pill"
+        }
+      },
+      {
+        "type": "worker",
+        "label": "Worker",
+        "icon": "fa-solid fa-gears",
+        "style": {
+          "bgColor": "#cffafe",
+          "textColor": "#155e75",
+          "shape": "card"
+        }
+      },
+      {
+        "type": "database",
+        "label": "Data store",
+        "icon": "fa-solid fa-database",
+        "style": {
+          "bgColor": "#e0e7ff",
+          "textColor": "#3730a3",
+          "shape": "sharp"
+        }
+      },
+      {
+        "type": "external",
+        "label": "External system",
+        "icon": "fa-solid fa-arrow-up-right-from-square",
+        "style": {
+          "bgColor": "#f3f4f6",
+          "textColor": "#374151",
+          "shape": "minimal"
+        }
+      }
+    ],
+    "appearance": {
+      "background": "dots",
+      "defaultNodeShape": "rounded",
+      "defaultEdgeType": "smoothstep",
+      "mermaidTheme": "neutral"
+    },
+    "layout": {
+      "algorithm": "layered",
+      "direction": "RIGHT",
+      "edgeRouting": "ORTHOGONAL",
+      "nodeSpacing": 90,
+      "layerSpacing": 150,
+      "autoLayoutOnGroup": true
+    },
+    "constraints": { "allowCycles": false, "maxNestingDepth": 5 }
+  },
+  "typeDependencies": [
+    {
+      "id": "@acme/platform-types",
+      "version": "1.0.0",
+      "integrity": "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    },
+    {
+      "id": "@acme/observability-types",
+      "version": "1.0.0",
+      "integrity": "sha256-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB="
+    }
+  ],
+  "templates": {
+    "incident-response": {
+      "nodes": [
+        {
+          "id": "detect",
+          "type": "service",
+          "label": "Detect",
+          "position": { "x": 0, "y": 0 },
+          "data": {
+            "description": "# Detect\n\nConfirm the alert and establish impact.\n",
+            "tags": []
+          }
+        },
+        {
+          "id": "contain",
+          "type": "service",
+          "label": "Contain impact",
+          "position": { "x": 240, "y": 0 },
+          "data": {
+            "description": "# Contain\n\nLimit customer impact and preserve evidence.\n",
+            "tags": []
+          }
+        },
+        {
+          "id": "recover",
+          "type": "service",
+          "label": "Recover",
+          "position": { "x": 480, "y": 0 },
+          "data": {
+            "description": "# Recover\n\nRestore service and verify durable health.\n",
+            "tags": []
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "detect-contain",
+          "source": "detect",
+          "target": "contain",
+          "label": "triage",
+          "style": { "arrowDirection": "to-target", "type": "smoothstep" }
+        },
+        {
+          "id": "contain-recover",
+          "source": "contain",
+          "target": "recover",
+          "label": "restore",
+          "style": { "arrowDirection": "to-target", "type": "smoothstep" }
+        }
+      ]
+    }
+  },
+  "metadata": {
+    "owner": "Commerce Platform",
+    "lifecycle": "active",
+    "mergeLab": {
+      "purpose": "CLI UAT",
+      "revision": 1,
+      "adaReview": "reliability"
+    }
+  },
+  "extensions": {
+    "io.typograph.merge-lab": {
+      "review": {
+        "status": "ready",
+        "reviewers": ["ada"],
+        "votes": { "approved": 0, "changesRequested": 0 }
+      }
+    }
+  }
+}

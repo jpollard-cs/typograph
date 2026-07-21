@@ -79,11 +79,11 @@ export default typescript.config(
     },
   },
   {
-    files: ['**/*.js'],
+    files: ['**/*.{js,mjs,cjs}'],
     ...typescript.configs.disableTypeChecked,
   },
   {
-    files: ['scripts/**/*.js'],
+    files: ['scripts/**/*.js', 'examples/**/*.mjs'],
     ...typescript.configs.disableTypeChecked,
     languageOptions: {
       globals: {
@@ -91,6 +91,7 @@ export default typescript.config(
         console: 'readonly',
         __dirname: 'readonly',
         __filename: 'readonly',
+        structuredClone: 'readonly',
       },
     },
   },

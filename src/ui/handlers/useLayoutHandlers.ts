@@ -1,15 +1,33 @@
 import { useReactFlow } from '@xyflow/react'
 import { useCallback } from 'react'
 
-import { elkLayout, LayoutOptions } from '../../core/elkLayout'
+import { elkLayout } from '../../core/elkLayout'
 
+import type { TEdgeRouting, TEdgeType } from '../../core/graphSchema'
 import type { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
+
+type LayoutEdgeUpdate = {
+  sourceHandle: string
+  targetHandle: string
+  pathType: TEdgeType
+}
+
+function pathTypeForRouting(edgeRouting: TEdgeRouting): TEdgeType {
+  switch (edgeRouting) {
+    case 'POLYLINE':
+      return 'straight'
+    case 'SPLINES':
+      return 'bezier'
+    case 'ORTHOGONAL':
+      return 'smoothstep'
+  }
+}
 
 export interface UseLayoutHandlersOptions {
   doc: GraphDocument | null
   applyLayout: (
     updates: { nodeId: string; x: number; y: number }[],
-    edgeUpdates?: Record<string, { sourceHandle: string; targetHandle: string }>
+    edgeUpdates: Record<string, LayoutEdgeUpdate>
   ) => void
   visibleNodeIds?: Set<string>
   setNodeData: (id: string, data: Record<string, unknown>) => void
@@ -64,10 +82,7 @@ export function useLayoutHandlers({
       }))
 
     try {
-      const { positions, edgeHandles } = await elkLayout(
-        { nodes, edges },
-        layoutOptions as LayoutOptions
-      )
+      const { positions, edgeHandles } = await elkLayout({ nodes, edges }, layoutOptions)
 
       const updates = Object.entries(positions).map(([id, pos]) => ({
         nodeId: id,
@@ -75,7 +90,12 @@ export function useLayoutHandlers({
         y: pos.y,
       }))
 
-      applyLayout(updates, edgeHandles)
+      const pathType = pathTypeForRouting(layoutOptions.edgeRouting ?? 'ORTHOGONAL')
+      const edgeUpdates = Object.fromEntries(
+        Object.entries(edgeHandles).map(([edgeId, handles]) => [edgeId, { ...handles, pathType }])
+      )
+
+      applyLayout(updates, edgeUpdates)
 
       // Apply width/height updates for groups
       // ELK calculates the bounding box for groups, so we must update the domain model

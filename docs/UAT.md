@@ -61,6 +61,9 @@ the candidate identity changes and affected scenarios must be repeated.
 
 ## Semantic diff and merge
 
+Use the committed [three-way merge UAT lab](../examples/merge-uat/README.md) for
+the representative automatic and needs-review runs below.
+
 - [ ] Confirm identity-collection reordering alone produces an identical semantic diff.
 - [ ] Confirm `diff --check` exits `0` for identical documents, `1` for differences, and `2` for invalid input.
 - [ ] Merge independent node, edge, layout, type-definition, and extension changes from a common base.

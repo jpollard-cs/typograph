@@ -79,6 +79,19 @@ Development uses Node 22.22.1 or newer within the range declared in
 `package.json`, plus the exact pnpm release pinned there. Then open
 http://localhost:5173.
 
+Build and run the unpublished CLI directly from this checkout:
+
+```bash
+pnpm run build:cli:local
+pnpm cli:local --help
+pnpm cli:local validate path/to/document.typograph.json
+```
+
+This executes the built package artifact without publishing or globally linking
+it. The [three-way merge UAT lab](examples/merge-uat/README.md) includes a
+20-node ancestor, compatible offline edits, deliberate conflict variants, and a
+complete command walkthrough.
+
 ## Testing
 
 ```bash

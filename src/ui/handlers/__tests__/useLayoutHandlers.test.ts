@@ -13,7 +13,9 @@ vi.mock('../../../core/elkLayout', () => ({
       '1': { x: 0, y: 0 },
       '2': { x: 200, y: 0 },
     },
-    edgeHandles: {},
+    edgeHandles: {
+      e1: { sourceHandle: 'source-right', targetHandle: 'target-left' },
+    },
   }),
 }))
 
@@ -53,8 +55,14 @@ describe('useLayoutHandlers', () => {
           toDTO: () => ({ id: '2', type: 'box', label: 'Node 2', position: { x: 0, y: 0 } }),
         } as any,
       ],
-      edges: [],
-    } as Partial<GraphDocument>
+      edges: [
+        {
+          id: { toString: () => 'e1' },
+          source: '1',
+          target: '2',
+        } as any,
+      ],
+    }
   })
 
   it('should apply layout and fit view', async () => {
@@ -77,8 +85,35 @@ describe('useLayoutHandlers', () => {
         expect.objectContaining({ nodeId: '1' }),
         expect.objectContaining({ nodeId: '2' }),
       ]),
-      expect.any(Object) // edgeHandles parameter
+      {
+        e1: {
+          pathType: 'smoothstep',
+          sourceHandle: 'source-right',
+          targetHandle: 'target-left',
+        },
+      }
     )
+  })
+
+  it('renders spline-routed layouts with bezier edge paths', async () => {
+    mockDoc.configuration!.layout!.edgeRouting = 'SPLINES'
+    const { result } = renderHook(
+      () =>
+        useLayoutHandlers({
+          doc: mockDoc as GraphDocument,
+          applyLayout: mockApplyLayout,
+          setNodeData: vi.fn(),
+        }),
+      { wrapper: ReactFlowProvider }
+    )
+
+    await act(async () => {
+      await result.current.handleLayout()
+    })
+
+    expect(mockApplyLayout).toHaveBeenCalledWith(expect.any(Array), {
+      e1: expect.objectContaining({ pathType: 'bezier' }),
+    })
   })
 
   it('should call fitView', () => {
