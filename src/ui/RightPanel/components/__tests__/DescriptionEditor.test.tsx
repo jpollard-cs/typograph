@@ -1,7 +1,8 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { beforeEach, describe, it, expect, vi } from 'vitest'
 
 import { pluginRegistry } from '../../../../core/plugins/registry'
+import * as markdownEnhancements from '../../../utils/markdownEnhancements'
 import { DescriptionEditor, DEBOUNCE_DELAY, DEFAULT_DESCRIPTION_HEIGHT } from '../DescriptionEditor'
 
 import type { TGraphDoc } from '../../../../core/graphSchema'
@@ -33,18 +34,25 @@ vi.mock('react-simple-code-editor', () => ({
     onBlur,
     onKeyUp,
     onClick,
+    highlight,
+    className,
     textareaClassName,
   }: any) => (
-    <textarea
-      data-testid="code-editor"
-      className={textareaClassName}
-      value={value}
-      onChange={(e) => onValueChange(e.target.value)}
-      onFocus={onFocus}
-      onBlur={onBlur}
-      onKeyUp={onKeyUp}
-      onClick={onClick}
-    />
+    <div data-testid="code-editor-root" className={className}>
+      <textarea
+        data-testid="code-editor"
+        className={textareaClassName}
+        value={value}
+        onChange={(e) => onValueChange(e.target.value)}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onKeyUp={onKeyUp}
+        onClick={onClick}
+      />
+      <div data-testid="code-editor-highlight">
+        {typeof highlight === 'function' ? highlight(value) : ''}
+      </div>
+    </div>
   ),
 }))
 
@@ -79,6 +87,102 @@ describe('DescriptionEditor', () => {
     expect(container.querySelector('.description-preview-pane')).toBeNull()
     expect(container.querySelector('.description-preview-textarea')).toBeNull()
     expect(screen.getByTestId('code-editor')).toBeInTheDocument()
+  })
+
+  it('adds password-manager ignore hints to the description textarea', async () => {
+    render(<DescriptionEditor value="Line 1" onChange={() => {}} doc={mockDoc} />)
+
+    const textarea = screen.getByTestId('code-editor')
+    await waitFor(() => {
+      expect(textarea).toHaveAttribute('data-form-type', 'other')
+      expect(textarea).toHaveAttribute('data-1p-ignore', 'true')
+      expect(textarea).toHaveAttribute('data-op-ignore', 'true')
+      expect(textarea).toHaveAttribute('data-lpignore', 'true')
+      expect(textarea).toHaveAttribute('data-bwignore', 'true')
+      expect(textarea).toHaveAttribute('aria-autocomplete', 'none')
+    })
+  })
+
+  it('skips markdown preprocessing and enhancement work while preview mode is off', () => {
+    const preprocessSpy = vi.spyOn(markdownEnhancements, 'preprocessMarkdownExtensions')
+    const componentSpy = vi.spyOn(markdownEnhancements, 'createMarkdownEnhancementComponents')
+
+    render(
+      <DescriptionEditor value="# Heading" onChange={() => {}} doc={mockDoc} previewMode={false} />
+    )
+
+    expect(preprocessSpy).not.toHaveBeenCalled()
+    expect(componentSpy).not.toHaveBeenCalled()
+  })
+
+  it('switches to plain-text mode for very large documents', () => {
+    const largeValue = `# Heading\n${'line\n'.repeat(1800)}`
+    const { container } = render(
+      <DescriptionEditor value={largeValue} onChange={() => {}} doc={mockDoc} />
+    )
+
+    const editorRoot = container.querySelector('.code-editor')
+    expect(editorRoot).not.toBeNull()
+    expect(editorRoot?.className).toContain('code-editor-plain-text')
+
+    const highlight = container.querySelector('[data-testid="code-editor-highlight"]')
+    if (highlight) {
+      expect(highlight.textContent).toBe('')
+    }
+  })
+
+  it('keeps the same focused editor surface for TOC-heavy preview docs while typing', async () => {
+    const tocHeavyValue = [
+      '# Heading',
+      '',
+      '[TOC]',
+      '',
+      ...Array.from({ length: 220 }, (_, idx) => `## Section ${idx + 1}`),
+    ].join('\n')
+
+    const { container } = render(
+      <DescriptionEditor value={tocHeavyValue} onChange={() => {}} doc={mockDoc} previewMode />
+    )
+
+    const editorRoot = screen.getByTestId('code-editor-root')
+    const textarea = screen.getByTestId('code-editor')
+
+    expect(editorRoot.className).not.toContain('code-editor-plain-text')
+
+    act(() => textarea.focus())
+    expect(document.activeElement).toBe(textarea)
+    fireEvent.change(textarea, { target: { value: `${tocHeavyValue}\n` } })
+
+    await waitFor(() => {
+      const nextEditorRoot = container.querySelector('.code-editor')
+      expect(nextEditorRoot).toBe(editorRoot)
+      expect(nextEditorRoot?.className ?? '').not.toContain('code-editor-plain-text')
+      expect(document.activeElement).toBe(textarea)
+    })
+  })
+
+  it('debounces preview updates while typing in focused editor', async () => {
+    const { container } = render(
+      <DescriptionEditor
+        value="initial preview text"
+        onChange={() => {}}
+        doc={mockDoc}
+        previewMode
+      />
+    )
+    const textarea = screen.getByTestId('code-editor')
+    const preview = container.querySelector('.description-markdown-preview')
+
+    expect(preview?.textContent).toContain('initial preview text')
+
+    fireEvent.focus(textarea)
+    fireEvent.change(textarea, { target: { value: 'updated preview text' } })
+
+    expect(preview?.textContent).toContain('initial preview text')
+
+    await waitFor(() => {
+      expect(preview?.textContent).toContain('updated preview text')
+    })
   })
 
   it('updates mermaid preview when cursor moves between blocks', () => {

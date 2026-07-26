@@ -93,7 +93,7 @@ test.describe('Description Resize', () => {
     await expect.poll(async () => codeEditor.evaluate((el) => el.scrollTop)).toBeLessThan(5)
   })
 
-  test('default description editor keeps textarea hit-target active after deep scrolling', async ({
+  test('[@smoke] default description editor keeps textarea hit-target active after deep scrolling', async ({
     page,
   }) => {
     await page.locator('.react-flow__node').first().click()
@@ -382,6 +382,75 @@ test.describe('Description Resize', () => {
     expect(hitAfter).toEqual([])
   })
 
+  test('focused typing does not jump the editor when preview content reflows', async ({ page }) => {
+    await page.locator('.react-flow__node').first().click()
+    await page.locator('.desktop-panel-controls .preview-btn').click()
+
+    const textarea = page.locator('.description-preview-textarea').first()
+    const previewPane = page.locator('.description-preview-pane').first()
+    await expect(textarea).toBeVisible()
+    await expect(previewPane).toBeVisible()
+
+    const markdown = [
+      '# Focused Typing Scroll Stability',
+      '',
+      '[TOC]',
+      '',
+      ...Array.from({ length: 55 }, (_, sectionIndex) => {
+        const section = sectionIndex + 1
+        return [
+          `## Section ${section}`,
+          '',
+          '| Key | Value |',
+          '| --- | --- |',
+          `| section | ${section} |`,
+          ...Array.from(
+            { length: 12 },
+            (_, lineIndex) => `Section ${section} paragraph line ${lineIndex + 1}.`
+          ),
+          '',
+        ].join('\n')
+      }),
+    ].join('\n')
+    await textarea.fill(markdown)
+
+    await expect
+      .poll(async () => textarea.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBeGreaterThan(300)
+    await expect
+      .poll(async () => previewPane.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBeGreaterThan(300)
+
+    const initialState = await textarea.evaluate((el) => {
+      const offset = Math.floor(el.value.length * 0.72)
+      el.focus()
+      el.setSelectionRange(offset, offset)
+      const maxScrollTop = Math.max(0, el.scrollHeight - el.clientHeight)
+      el.scrollTop = maxScrollTop * 0.72
+      el.dispatchEvent(new Event('scroll', { bubbles: true }))
+      return {
+        offset,
+        scrollTop: el.scrollTop,
+        clientHeight: el.clientHeight,
+      }
+    })
+
+    await textarea.type('x')
+    await page.waitForTimeout(750)
+
+    const finalState = await textarea.evaluate((el) => ({
+      isFocused: document.activeElement === el,
+      selectionStart: el.selectionStart,
+      scrollTop: el.scrollTop,
+    }))
+
+    expect(finalState.isFocused).toBe(true)
+    expect(finalState.selectionStart).toBe(initialState.offset + 1)
+    expect(Math.abs(finalState.scrollTop - initialState.scrollTop)).toBeLessThan(
+      Math.max(80, initialState.clientHeight * 0.25)
+    )
+  })
+
   test('preview mode TOC links scroll the live preview pane', async ({ page }) => {
     await page.locator('.react-flow__node').first().click()
     await page.locator('button.preview-btn').click()
@@ -461,6 +530,65 @@ test.describe('Description Resize', () => {
     expect(Math.abs(deepPosition.top - initialTargetTop)).toBeGreaterThan(5)
   })
 
+  test('preview pane scroll keeps editor textarea in sync', async ({ page }) => {
+    await page.locator('.react-flow__node').first().click()
+    await page.locator('button.preview-btn').click()
+
+    const textarea = page.locator('.description-preview-textarea').first()
+    const previewPane = page.locator('.description-preview-pane').first()
+    await expect(textarea).toBeVisible()
+    await expect(previewPane).toBeVisible()
+
+    const markdown = [
+      '# Sync Probe',
+      '',
+      '[TOC]',
+      '',
+      ...Array.from({ length: 40 }, (_, sectionIndex) => {
+        const section = sectionIndex + 1
+        const lines = Array.from(
+          { length: 18 },
+          (_, lineIndex) => `- Section ${section} line ${lineIndex + 1}`
+        )
+        return [`## Section ${section}`, ...lines, ''].join('\n')
+      }),
+    ].join('\n')
+    await textarea.fill(markdown)
+
+    await expect
+      .poll(async () => textarea.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBeGreaterThan(120)
+    await expect
+      .poll(async () => previewPane.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBeGreaterThan(120)
+
+    await textarea.evaluate((el) => {
+      el.scrollTop = 0
+      el.dispatchEvent(new Event('scroll', { bubbles: true }))
+    })
+    await textarea.evaluate((el) => el.blur())
+    await page.waitForTimeout(750)
+
+    await previewPane.evaluate((el) => {
+      el.scrollTop = Math.max(0, (el.scrollHeight - el.clientHeight) * 0.6)
+      el.dispatchEvent(new Event('scroll', { bubbles: true }))
+    })
+
+    await expect
+      .poll(async () => textarea.evaluate((el) => el.scrollTop), { timeout: 5000 })
+      .toBeGreaterThan(40)
+    const afterMidScroll = await textarea.evaluate((el) => el.scrollTop)
+
+    await previewPane.evaluate((el) => {
+      el.scrollTop = Math.max(0, el.scrollHeight - el.clientHeight - 8)
+      el.dispatchEvent(new Event('scroll', { bubbles: true }))
+    })
+
+    await expect
+      .poll(async () => textarea.evaluate((el) => el.scrollTop), { timeout: 5000 })
+      .toBeGreaterThan(afterMidScroll)
+  })
+
   test('mermaid fullscreen popout opens from focus mode', async ({ page }) => {
     await page.locator('.react-flow__node').first().click()
 
@@ -484,6 +612,8 @@ test.describe('Description Resize', () => {
 
     await dialog.getByRole('button', { name: 'Close' }).click()
     await expect(dialog).toBeHidden()
+    await expect(page.locator('.description-preview-split')).toBeVisible()
+    await expect(textarea).toBeVisible()
   })
 
   test('mermaid zoom lock resets pan and zoom state in preview mode', async ({ page }) => {

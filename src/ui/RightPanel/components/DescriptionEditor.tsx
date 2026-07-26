@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
+import { useState, useRef, useEffect, useCallback, useMemo, useDeferredValue } from 'react'
 import ReactMarkdown from 'react-markdown'
 import Editor from 'react-simple-code-editor'
 import remarkGfm from 'remark-gfm'
@@ -59,6 +59,44 @@ export interface DescriptionEditorProps {
 export const DEBOUNCE_DELAY = INPUT_DEBOUNCE_DELAY
 export { DEFAULT_DESCRIPTION_HEIGHT, MIN_DESCRIPTION_HEIGHT }
 
+const LARGE_DOC_HIGHLIGHT_CHAR_THRESHOLD = 20_000
+const LARGE_DOC_HIGHLIGHT_LINE_THRESHOLD = 500
+const LARGE_DOC_PLAIN_TEXT_CHAR_THRESHOLD = 50_000
+const LARGE_DOC_PLAIN_TEXT_LINE_THRESHOLD = 1_500
+const PREVIEW_RENDER_DEBOUNCE_MS = 120
+const PREVIEW_RENDER_HEAVY_DOC_DEBOUNCE_MS = 280
+const PREVIEW_LIVE_FAST_PATH_CHAR_THRESHOLD = 12_000
+const PREVIEW_LIVE_FAST_PATH_LINE_THRESHOLD = 350
+const PREVIEW_LIVE_FAST_PATH_TOC_LINE_THRESHOLD = 180
+const PREVIEW_TYPING_IDLE_MS = 650
+
+function escapeHtml(input: string): string {
+  return input
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+}
+
+function exceedsLineThreshold(content: string, maxLines: number): boolean {
+  let lines = 1
+  for (let index = 0; index < content.length; index += 1) {
+    if (content.charCodeAt(index) !== 10) continue
+    lines += 1
+    if (lines > maxLines) return true
+  }
+  return false
+}
+
+function countLines(content: string): number {
+  let lines = 1
+  for (let index = 0; index < content.length; index += 1) {
+    if (content.charCodeAt(index) === 10) lines += 1
+  }
+  return lines
+}
+
 /**
  * Markdown editor with live Mermaid diagram preview
  */
@@ -77,12 +115,14 @@ export function DescriptionEditor({
   const [localValue, setLocalValue] = useState(value)
   const [isEditing, setIsEditing] = useState(false)
   const [isEditorFocused, setIsEditorFocused] = useState(false)
+  const [isTypingInEditor, setIsTypingInEditor] = useState(false)
   const [cursorOffset, setCursorOffset] = useState(0)
   const [panelHeight, setPanelHeight] = useState(() =>
     clampDescriptionPanelHeight(height ?? DEFAULT_DESCRIPTION_HEIGHT)
   )
   const [isResizing, setIsResizing] = useState(false)
   const timeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const typingIdleTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const editorWrapperRef = useRef<HTMLDivElement | null>(null)
   const livePreviewRef = useRef<HTMLDivElement | null>(null)
   const splitPaneRef = useRef<HTMLDivElement | null>(null)
@@ -93,6 +133,10 @@ export function DescriptionEditor({
   const lastSyncIntentAtRef = useRef(0)
   const syncAnimationFrameRef = useRef<number | null>(null)
   const editorOverlaySyncFrameRef = useRef<number | null>(null)
+  const previewProgrammaticScrollFrameRef = useRef<number | null>(null)
+  const editorProgrammaticScrollFrameRef = useRef<number | null>(null)
+  const isSyncingPreviewFromEditorRef = useRef(false)
+  const isSyncingEditorFromPreviewRef = useRef(false)
   const syncPreviewScrollRef = useRef<() => void>(() => {})
   const focusLockFrameRef = useRef<number | null>(null)
   const [activeMermaidError, setActiveMermaidError] = useState<{
@@ -101,6 +145,59 @@ export function DescriptionEditor({
     message: string
   } | null>(null)
   const [formattingCodeBlockKey, setFormattingCodeBlockKey] = useState<string | null>(null)
+  const [previewRenderValue, setPreviewRenderValue] = useState(value)
+  const deferredPreviewValue = useDeferredValue(localValue)
+  const previewValue = previewMode ? previewRenderValue : ''
+  const hasMermaidFence = useMemo(() => localValue.includes('```mermaid'), [localValue])
+  const localValueLineCount = useMemo(
+    () => (previewMode ? countLines(localValue) : 1),
+    [localValue, previewMode]
+  )
+  const hasTocMarker = useMemo(() => {
+    if (!previewMode) return false
+    const normalized = localValue.toLowerCase()
+    return (
+      normalized.includes('[toc]') ||
+      normalized.includes('[[toc]]') ||
+      normalized.includes('<!-- toc -->')
+    )
+  }, [localValue, previewMode])
+  const shouldTrackCursorContext = previewMode || hasMermaidFence
+  const shouldUsePlainTextEditorMode = useMemo(() => {
+    if (localValue.length > LARGE_DOC_PLAIN_TEXT_CHAR_THRESHOLD) return true
+    return exceedsLineThreshold(localValue, LARGE_DOC_PLAIN_TEXT_LINE_THRESHOLD)
+  }, [localValue])
+  const shouldUseLightweightPreviewPipeline = useMemo(() => {
+    if (!previewMode || !isEditorFocused || !isTypingInEditor) return false
+    if (localValue.length > PREVIEW_LIVE_FAST_PATH_CHAR_THRESHOLD) return true
+    if (localValueLineCount > PREVIEW_LIVE_FAST_PATH_LINE_THRESHOLD) return true
+    return hasTocMarker && localValueLineCount > PREVIEW_LIVE_FAST_PATH_TOC_LINE_THRESHOLD
+  }, [
+    hasTocMarker,
+    isEditorFocused,
+    isTypingInEditor,
+    localValue.length,
+    localValueLineCount,
+    previewMode,
+  ])
+  const usePlainTextEditorMode = shouldUsePlainTextEditorMode
+  const shouldUseLightweightEditorHighlight = useMemo(() => {
+    if (shouldUsePlainTextEditorMode) return true
+    if (shouldUseLightweightPreviewPipeline) return true
+    if (localValue.length > LARGE_DOC_HIGHLIGHT_CHAR_THRESHOLD) return true
+    return exceedsLineThreshold(localValue, LARGE_DOC_HIGHLIGHT_LINE_THRESHOLD)
+  }, [localValue, shouldUseLightweightPreviewPipeline, shouldUsePlainTextEditorMode])
+  const shouldUseLineAnchorPreviewSync = useMemo(() => {
+    if (!previewMode || shouldUseLightweightPreviewPipeline) return false
+    if (localValue.length > PREVIEW_LIVE_FAST_PATH_CHAR_THRESHOLD) return false
+    return localValueLineCount <= PREVIEW_LIVE_FAST_PATH_LINE_THRESHOLD
+  }, [localValue.length, localValueLineCount, previewMode, shouldUseLightweightPreviewPipeline])
+  const previewRenderDebounceMs = useMemo(() => {
+    if (!previewMode || !isEditorFocused) return 0
+    return shouldUseLightweightPreviewPipeline
+      ? PREVIEW_RENDER_HEAVY_DOC_DEBOUNCE_MS
+      : PREVIEW_RENDER_DEBOUNCE_MS
+  }, [isEditorFocused, previewMode, shouldUseLightweightPreviewPipeline])
 
   const setSyncIntent = useCallback((mode: PreviewSyncMode) => {
     syncModeRef.current = mode
@@ -121,6 +218,22 @@ export function DescriptionEditor({
       setLocalValue(value)
     }
   }, [value, isEditing])
+
+  useEffect(() => {
+    if (!previewMode) return
+    if (!isEditorFocused) {
+      setPreviewRenderValue(deferredPreviewValue)
+      return
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      setPreviewRenderValue(deferredPreviewValue)
+    }, previewRenderDebounceMs)
+
+    return () => {
+      window.clearTimeout(timeoutId)
+    }
+  }, [deferredPreviewValue, isEditorFocused, previewMode, previewRenderDebounceMs])
 
   useEffect(() => {
     if (previewMode && previewFocusMode) return
@@ -221,6 +334,15 @@ export function DescriptionEditor({
     (newValue: string) => {
       setLocalValue(newValue)
       setIsEditing(true)
+      setIsTypingInEditor(true)
+
+      if (typingIdleTimeoutRef.current) {
+        clearTimeout(typingIdleTimeoutRef.current)
+      }
+      typingIdleTimeoutRef.current = setTimeout(() => {
+        typingIdleTimeoutRef.current = null
+        setIsTypingInEditor(false)
+      }, PREVIEW_TYPING_IDLE_MS)
 
       // Clear existing timeout
       if (timeoutRef.current) {
@@ -252,6 +374,11 @@ export function DescriptionEditor({
     onChange(localValue)
     setIsEditing(false)
     setIsEditorFocused(false)
+    setIsTypingInEditor(false)
+    if (typingIdleTimeoutRef.current) {
+      clearTimeout(typingIdleTimeoutRef.current)
+      typingIdleTimeoutRef.current = null
+    }
     setScrollSyncIntent()
   }, [localValue, onChange, setScrollSyncIntent])
 
@@ -308,6 +435,9 @@ export function DescriptionEditor({
     return () => {
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current)
+      }
+      if (typingIdleTimeoutRef.current) {
+        clearTimeout(typingIdleTimeoutRef.current)
       }
     }
   }, [])
@@ -519,6 +649,7 @@ export function DescriptionEditor({
 
   const findActiveMermaidBlock = useCallback(
     (text: string, cursor: number): MermaidBlock | null => {
+      if (!text.includes('```mermaid')) return null
       const regex = /```mermaid[^\n]*\n([\s\S]*?)```/gi
       let match: RegExpExecArray | null = regex.exec(text)
       let fallback: MermaidBlock | null = null
@@ -547,8 +678,9 @@ export function DescriptionEditor({
   )
 
   const activeMermaidBlock = useMemo(
-    () => findActiveMermaidBlock(localValue, cursorOffset),
-    [findActiveMermaidBlock, localValue, cursorOffset]
+    () =>
+      previewMode || !hasMermaidFence ? null : findActiveMermaidBlock(localValue, cursorOffset),
+    [cursorOffset, findActiveMermaidBlock, hasMermaidFence, localValue, previewMode]
   )
   const activeMermaidCode = activeMermaidBlock?.code ?? ''
   const mermaidConfig = useMemo(
@@ -564,10 +696,11 @@ export function DescriptionEditor({
     ]
   )
 
-  const markdownComponents = useMemo(
-    () => ({
+  const markdownComponents = useMemo(() => {
+    if (!previewMode) return null
+    return {
       ...createMarkdownEnhancementComponents({
-        sourceMarkdown: localValue,
+        sourceMarkdown: shouldUseLightweightPreviewPipeline ? undefined : previewValue,
       }),
       code({
         inline,
@@ -683,22 +816,28 @@ export function DescriptionEditor({
           </span>
         )
       },
-    }),
-    [
-      applyFormattedCodeBlock,
-      formattingCodeBlockKey,
-      localValue,
-      mermaidConfig.darkMode,
-      mermaidConfig.theme,
-      mermaidConfig.themeVariables,
-    ]
+    }
+  }, [
+    applyFormattedCodeBlock,
+    formattingCodeBlockKey,
+    mermaidConfig.darkMode,
+    mermaidConfig.theme,
+    mermaidConfig.themeVariables,
+    previewMode,
+    previewValue,
+    shouldUseLightweightPreviewPipeline,
+  ])
+
+  const renderedMarkdown = useMemo(() => {
+    if (!previewMode) return ''
+    if (shouldUseLightweightPreviewPipeline) return previewValue
+    return preprocessMarkdownExtensions(previewValue)
+  }, [previewMode, previewValue, shouldUseLightweightPreviewPipeline])
+
+  const isRawMermaidDocument = useMemo(
+    () => (previewMode ? isRawMermaidMarkdown(previewValue) : false),
+    [previewMode, previewValue]
   )
-
-  const renderedMarkdown = useMemo(() => preprocessMarkdownExtensions(localValue), [localValue])
-
-  const isRawMermaidDocument = useMemo(() => {
-    return isRawMermaidMarkdown(localValue)
-  }, [localValue])
 
   const getEditorTextInputElement = useCallback((): HTMLTextAreaElement | null => {
     const wrapper = editorWrapperRef.current
@@ -715,7 +854,41 @@ export function DescriptionEditor({
     return null
   }, [])
 
+  const applyPasswordManagerIgnoreHints = useCallback(
+    (textInput: HTMLTextAreaElement, editorSurface: HTMLElement | null) => {
+      const inputHints: Array<[string, string]> = [
+        // Dashlane (official): mark non-autofill content fields.
+        ['data-form-type', 'other'],
+        // 1Password (official): ignore save/fill offers.
+        ['data-1p-ignore', 'true'],
+        ['data-op-ignore', 'true'],
+        // Widely used manager-specific ignore hints.
+        ['data-lpignore', 'true'],
+        ['data-bwignore', 'true'],
+        ['autocomplete', 'off'],
+        ['autocorrect', 'off'],
+        ['autocapitalize', 'off'],
+        ['aria-autocomplete', 'none'],
+      ]
+
+      for (const [key, value] of inputHints) {
+        if (textInput.getAttribute(key) !== value) {
+          textInput.setAttribute(key, value)
+        }
+      }
+      textInput.spellcheck = false
+
+      if (!editorSurface) return
+      if (editorSurface.getAttribute('data-form-type') !== 'other') {
+        editorSurface.setAttribute('data-form-type', 'other')
+      }
+    },
+    []
+  )
+
   const syncEditorOverlayScroll = useCallback(() => {
+    if (usePlainTextEditorMode) return
+
     const wrapper = editorWrapperRef.current
     if (!wrapper) return
 
@@ -733,7 +906,7 @@ export function DescriptionEditor({
     if (preLayer.style.transform !== nextTransform) {
       preLayer.style.transform = nextTransform
     }
-  }, [])
+  }, [usePlainTextEditorMode])
 
   const scheduleEditorOverlayScrollSync = useCallback(() => {
     if (editorOverlaySyncFrameRef.current !== null) return
@@ -756,11 +929,19 @@ export function DescriptionEditor({
     const wrapper = editorWrapperRef.current
     if (!wrapper) return
 
-    const editorSurface = wrapper.querySelector<HTMLElement>('.code-editor')
     const textInput = wrapper.querySelector<HTMLTextAreaElement>('.code-editor-textarea')
-    if (!editorSurface || !textInput) return
+    if (!textInput) return
+
+    const editorSurface = wrapper.querySelector<HTMLElement>('.code-editor')
+    applyPasswordManagerIgnoreHints(textInput, editorSurface)
+    if (usePlainTextEditorMode) return
+    if (!editorSurface) return
 
     const handleInputScroll = () => {
+      if (isSyncingEditorFromPreviewRef.current) {
+        scheduleEditorOverlayScrollSync()
+        return
+      }
       setScrollSyncIntent()
       scheduleEditorOverlayScrollSync()
     }
@@ -781,11 +962,58 @@ export function DescriptionEditor({
       textInput.removeEventListener('scroll', handleInputScroll)
       editorSurface.removeEventListener('scroll', handleEditorSurfaceScroll)
     }
-  }, [scheduleEditorOverlayScrollSync, setScrollSyncIntent, previewMode])
+  }, [
+    applyPasswordManagerIgnoreHints,
+    scheduleEditorOverlayScrollSync,
+    setScrollSyncIntent,
+    previewMode,
+    usePlainTextEditorMode,
+  ])
 
   useEffect(() => {
+    if (usePlainTextEditorMode) return
     scheduleEditorOverlayScrollSync()
-  }, [localValue, panelHeight, previewMode, scheduleEditorOverlayScrollSync])
+  }, [
+    localValue,
+    panelHeight,
+    previewMode,
+    scheduleEditorOverlayScrollSync,
+    usePlainTextEditorMode,
+  ])
+
+  const highlightMarkdownForEditor = useCallback(
+    (code: string) => {
+      if (usePlainTextEditorMode) {
+        return ''
+      }
+
+      if (shouldUseLightweightEditorHighlight) {
+        return escapeHtml(code)
+      }
+
+      try {
+        return Prism.highlight(code, Prism.languages.markdown, 'markdown')
+      } catch {
+        return escapeHtml(code)
+      }
+    },
+    [shouldUseLightweightEditorHighlight, usePlainTextEditorMode]
+  )
+
+  const updateCursorOffsetFromTarget = useCallback(
+    (target: EventTarget | null) => {
+      if (!(target instanceof HTMLTextAreaElement)) return
+      if (!shouldTrackCursorContext) return
+      const nextOffset = target.selectionStart
+      setCursorOffset((previousOffset) =>
+        previousOffset === nextOffset ? previousOffset : nextOffset
+      )
+      if (previewMode) {
+        setCursorSyncIntent()
+      }
+    },
+    [previewMode, setCursorSyncIntent, shouldTrackCursorContext]
+  )
 
   const focusEditorLine = useCallback(
     (line: number) => {
@@ -960,6 +1188,28 @@ export function DescriptionEditor({
     [getElementOffsetInPreview]
   )
 
+  const markPreviewScrollFromEditor = useCallback(() => {
+    isSyncingPreviewFromEditorRef.current = true
+    if (previewProgrammaticScrollFrameRef.current !== null) {
+      window.cancelAnimationFrame(previewProgrammaticScrollFrameRef.current)
+    }
+    previewProgrammaticScrollFrameRef.current = window.requestAnimationFrame(() => {
+      previewProgrammaticScrollFrameRef.current = null
+      isSyncingPreviewFromEditorRef.current = false
+    })
+  }, [])
+
+  const markEditorScrollFromPreview = useCallback(() => {
+    isSyncingEditorFromPreviewRef.current = true
+    if (editorProgrammaticScrollFrameRef.current !== null) {
+      window.cancelAnimationFrame(editorProgrammaticScrollFrameRef.current)
+    }
+    editorProgrammaticScrollFrameRef.current = window.requestAnimationFrame(() => {
+      editorProgrammaticScrollFrameRef.current = null
+      isSyncingEditorFromPreviewRef.current = false
+    })
+  }, [])
+
   const syncPreviewScroll = useCallback(() => {
     if (!previewMode) return
 
@@ -978,25 +1228,39 @@ export function DescriptionEditor({
     const applyCursorSync = (): boolean => {
       const cursorLine = getCursorLineNumber(localValue, cursorOffset)
       const cursorViewportRatio = getEditorCursorViewportRatio(editorScrollElement, cursorLine)
-      const totalLines = Math.max(1, localValue.split('\n').length)
+      const totalLines = Math.max(1, localValueLineCount)
       const lineRatio =
         totalLines <= 1 ? 0 : Math.max(0, Math.min(1, (cursorLine - 1) / (totalLines - 1)))
 
-      const lineAnchorY = getLineAlignedAnchorY(previewEl, cursorLine)
+      const lineAnchorY = shouldUseLineAnchorPreviewSync
+        ? getLineAlignedAnchorY(previewEl, cursorLine)
+        : null
       if (lineAnchorY !== null && previewHasLayout) {
         const target = lineAnchorY - cursorViewportRatio * previewEl.clientHeight
-        previewEl.scrollTop = Math.max(0, Math.min(previewScrollable, target))
+        const nextScrollTop = Math.max(0, Math.min(previewScrollable, target))
+        if (Math.abs(previewEl.scrollTop - nextScrollTop) > 1) {
+          markPreviewScrollFromEditor()
+          previewEl.scrollTop = nextScrollTop
+        }
         return true
       }
 
-      previewEl.scrollTop = lineRatio * previewScrollable
+      const nextScrollTop = lineRatio * previewScrollable
+      if (Math.abs(previewEl.scrollTop - nextScrollTop) > 1) {
+        markPreviewScrollFromEditor()
+        previewEl.scrollTop = nextScrollTop
+      }
       return true
     }
 
     const applyScrollSync = (): boolean => {
       if (editorScrollable <= 0) return false
       const scrollRatio = editorScrollElement.scrollTop / editorScrollable
-      previewEl.scrollTop = scrollRatio * previewScrollable
+      const nextScrollTop = scrollRatio * previewScrollable
+      if (Math.abs(previewEl.scrollTop - nextScrollTop) > 1) {
+        markPreviewScrollFromEditor()
+        previewEl.scrollTop = nextScrollTop
+      }
       return true
     }
 
@@ -1030,8 +1294,11 @@ export function DescriptionEditor({
     getEditorScrollElement,
     getLineAlignedAnchorY,
     isEditorFocused,
+    markPreviewScrollFromEditor,
+    localValueLineCount,
     localValue,
     previewMode,
+    shouldUseLineAnchorPreviewSync,
   ])
 
   useEffect(() => {
@@ -1052,6 +1319,16 @@ export function DescriptionEditor({
         window.cancelAnimationFrame(syncAnimationFrameRef.current)
         syncAnimationFrameRef.current = null
       }
+      if (previewProgrammaticScrollFrameRef.current !== null) {
+        window.cancelAnimationFrame(previewProgrammaticScrollFrameRef.current)
+        previewProgrammaticScrollFrameRef.current = null
+      }
+      if (editorProgrammaticScrollFrameRef.current !== null) {
+        window.cancelAnimationFrame(editorProgrammaticScrollFrameRef.current)
+        editorProgrammaticScrollFrameRef.current = null
+      }
+      isSyncingPreviewFromEditorRef.current = false
+      isSyncingEditorFromPreviewRef.current = false
     }
   }, [])
 
@@ -1062,6 +1339,7 @@ export function DescriptionEditor({
     if (!editorScrollElement) return
 
     const handleScroll = () => {
+      if (isSyncingEditorFromPreviewRef.current) return
       setScrollSyncIntent()
       scheduleSyncPreviewScroll()
     }
@@ -1081,8 +1359,59 @@ export function DescriptionEditor({
 
   useEffect(() => {
     if (!previewMode) return
+
+    const previewEl = livePreviewRef.current
+    const editorScrollElement = getEditorScrollElement()
+    if (!previewEl || !editorScrollElement) return
+
+    const handlePreviewScroll = () => {
+      if (isSyncingPreviewFromEditorRef.current) return
+
+      const activeElement = document.activeElement
+      const editorHasDomFocus =
+        activeElement instanceof HTMLElement && editorScrollElement.contains(activeElement)
+      if (editorHasDomFocus) return
+
+      const previewScrollable = previewEl.scrollHeight - previewEl.clientHeight
+      const editorScrollable = editorScrollElement.scrollHeight - editorScrollElement.clientHeight
+      if (previewScrollable <= 0 || editorScrollable <= 0) return
+
+      const nextScrollTop = (previewEl.scrollTop / previewScrollable) * editorScrollable
+      if (Math.abs(editorScrollElement.scrollTop - nextScrollTop) <= 1) return
+
+      markEditorScrollFromPreview()
+      editorScrollElement.scrollTop = nextScrollTop
+      if (!usePlainTextEditorMode) {
+        scheduleEditorOverlayScrollSync()
+      }
+    }
+
+    previewEl.addEventListener('scroll', handlePreviewScroll, { passive: true })
+    return () => {
+      previewEl.removeEventListener('scroll', handlePreviewScroll)
+    }
+  }, [
+    getEditorScrollElement,
+    markEditorScrollFromPreview,
+    previewMode,
+    previewEditorSide,
+    scheduleEditorOverlayScrollSync,
+    usePlainTextEditorMode,
+  ])
+
+  useEffect(() => {
+    if (!previewMode) return
+    if (isTypingInEditor && shouldUseLightweightPreviewPipeline) return
     scheduleSyncPreviewScroll()
-  }, [previewMode, localValue, cursorOffset, isEditorFocused, scheduleSyncPreviewScroll])
+  }, [
+    cursorOffset,
+    isEditorFocused,
+    isTypingInEditor,
+    previewMode,
+    previewValue,
+    scheduleSyncPreviewScroll,
+    shouldUseLightweightPreviewPipeline,
+  ])
 
   const editorWrapperStyle = useMemo<CSSProperties | undefined>(
     () => (previewMode ? undefined : { height: `${panelHeight}px` }),
@@ -1094,54 +1423,90 @@ export function DescriptionEditor({
     [panelHeight]
   )
   const panelMaxHeight = getDescriptionPanelMaxHeight()
+  const editorClassName = `${previewMode ? 'code-editor description-preview-code-editor' : 'code-editor'}${usePlainTextEditorMode ? ' code-editor-plain-text' : ''}`
+  const textareaClassName = previewMode
+    ? 'code-editor-textarea description-preview-textarea'
+    : 'code-editor-textarea'
 
   const editorPane = (
     <div className="description-pane description-pane-editor">
       <div className="editor-wrapper" ref={editorWrapperRef} style={editorWrapperStyle}>
-        <Editor
-          value={localValue}
-          onValueChange={(nextValue) => {
-            setCursorSyncIntent()
-            handleChange(nextValue)
-          }}
-          highlight={(code) => Prism.highlight(code, Prism.languages.markdown, 'markdown')}
-          preClassName="language-markdown"
-          padding={10}
-          className={previewMode ? 'code-editor description-preview-code-editor' : 'code-editor'}
-          textareaClassName={
-            previewMode
-              ? 'code-editor-textarea description-preview-textarea'
-              : 'code-editor-textarea'
-          }
-          onFocus={handleFocus}
-          onBlur={handleBlur}
-          onKeyUp={(e) => {
-            // Update cursor position state
-            const target = e.target as HTMLTextAreaElement
-            setCursorOffset(target.selectionStart)
-            setCursorSyncIntent()
-          }}
-          onClick={(e) => {
-            // Update cursor position state on click
-            const target = e.target as HTMLTextAreaElement
-            setCursorOffset(target.selectionStart)
-            setCursorSyncIntent()
-          }}
-          onSelect={(e) => {
-            const target = e.target as HTMLTextAreaElement
-            setCursorOffset(target.selectionStart)
-            setCursorSyncIntent()
-          }}
-          style={{
-            fontFamily: '"Fira Code", "Fira Mono", monospace',
-            fontSize: 12,
-            backgroundColor: 'var(--bg, #f8f9fa)',
-            color: 'var(--ink, #202124)',
-            borderRadius: previewMode ? 0 : 4,
-            border: previewMode ? 'none' : '1px solid var(--border, #ddd)',
-            minHeight: previewMode ? '100%' : '100px',
-          }}
-        />
+        {usePlainTextEditorMode ? (
+          <div className={editorClassName}>
+            <textarea
+              value={localValue}
+              onChange={(event) => {
+                if (shouldTrackCursorContext) {
+                  setCursorSyncIntent()
+                }
+                handleChange(event.target.value)
+              }}
+              className={textareaClassName}
+              onFocus={handleFocus}
+              onBlur={handleBlur}
+              onKeyUp={(event) => {
+                updateCursorOffsetFromTarget(event.target)
+              }}
+              onClick={(event) => {
+                updateCursorOffsetFromTarget(event.target)
+              }}
+              onSelect={(event) => {
+                updateCursorOffsetFromTarget(event.target)
+              }}
+              spellCheck={false}
+              style={{
+                width: '100%',
+                height: '100%',
+                padding: 10,
+                boxSizing: 'border-box',
+                border: 'none',
+                borderRadius: 0,
+                outline: 'none',
+                resize: 'none',
+                fontFamily: '"Fira Code", "Fira Mono", monospace',
+                fontSize: 12,
+                lineHeight: 1.5,
+                backgroundColor: 'var(--bg, #f8f9fa)',
+                color: 'var(--ink, #202124)',
+              }}
+            />
+          </div>
+        ) : (
+          <Editor
+            value={localValue}
+            onValueChange={(nextValue) => {
+              if (shouldTrackCursorContext) {
+                setCursorSyncIntent()
+              }
+              handleChange(nextValue)
+            }}
+            highlight={highlightMarkdownForEditor}
+            preClassName="language-markdown"
+            padding={10}
+            className={editorClassName}
+            textareaClassName={textareaClassName}
+            onFocus={handleFocus}
+            onBlur={handleBlur}
+            onKeyUp={(event) => {
+              updateCursorOffsetFromTarget(event.target)
+            }}
+            onClick={(event) => {
+              updateCursorOffsetFromTarget(event.target)
+            }}
+            onSelect={(event) => {
+              updateCursorOffsetFromTarget(event.target)
+            }}
+            style={{
+              fontFamily: '"Fira Code", "Fira Mono", monospace',
+              fontSize: 12,
+              backgroundColor: 'var(--bg, #f8f9fa)',
+              color: 'var(--ink, #202124)',
+              borderRadius: previewMode ? 0 : 4,
+              border: previewMode ? 'none' : '1px solid var(--border, #ddd)',
+              minHeight: previewMode ? '100%' : '100px',
+            }}
+          />
+        )}
       </div>
     </div>
   )
@@ -1150,7 +1515,7 @@ export function DescriptionEditor({
     <div className="description-pane description-preview-pane" ref={livePreviewRef}>
       {isRawMermaidDocument ? (
         <MermaidDiagram
-          code={localValue.trim()}
+          code={previewValue.trim()}
           className="mermaid-render-area"
           theme={mermaidConfig.theme}
           themeVariables={mermaidConfig.themeVariables}
@@ -1160,8 +1525,12 @@ export function DescriptionEditor({
       ) : (
         <div className="markdown-body description-markdown-preview">
           <ReactMarkdown
-            remarkPlugins={[remarkGfm, annotateMarkdownSourceLines]}
-            components={markdownComponents}
+            remarkPlugins={
+              shouldUseLightweightPreviewPipeline
+                ? [remarkGfm]
+                : [remarkGfm, annotateMarkdownSourceLines]
+            }
+            components={markdownComponents ?? undefined}
           >
             {renderedMarkdown || '*No description yet.*'}
           </ReactMarkdown>
