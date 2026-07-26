@@ -1,35 +1,32 @@
 #!/bin/sh
 
-# Socket.dev security scan (optional locally, required in CI)
+# Socket supply-chain scan is optional locally because it requires credentials.
 if [ -n "$SOCKET_SECURITY_API_KEY" ]; then
-  echo "🔒 Running Socket.dev security scan..."
-  npm run security || {
-    echo "❌ Security vulnerabilities detected!"
-    echo "   Run 'npm run security:report' for details"
+  echo "Running Socket supply-chain scan..."
+  pnpm run security:socket || {
+    echo "Socket reported a policy violation."
     exit 1
   }
 else
-  echo "ℹ️  Socket.dev scan skipped (no API key)"
-  echo "   To enable: export SOCKET_SECURITY_API_KEY=your-key"
-  echo "   Get free key at https://socket.dev"
+  echo "Socket scan skipped (SOCKET_SECURITY_API_KEY is not configured)."
 fi
 
-echo "📝 Formatting and linting staged files..."
-npx lint-staged || {
-  echo "❌ Linting/formatting failed. Please fix the issues above."
+echo "Formatting and linting staged files..."
+pnpm exec lint-staged || {
+  echo "Linting or formatting failed."
   exit 1
 }
 
-echo "🔎 Type checking..."
-npm run typecheck || {
-  echo "❌ Type check failed. Please fix type errors."
+echo "Type checking..."
+pnpm run typecheck || {
+  echo "Type checking failed."
   exit 1
 }
 
-echo "🧪 Running tests..."
-npm run test:unit || {
-  echo "❌ Tests failed. Please fix failing tests."
+echo "Running unit tests..."
+pnpm run test:unit || {
+  echo "Unit tests failed."
   exit 1
 }
 
-echo "✅ All pre-commit checks passed!"
+echo "All pre-commit checks passed."
