@@ -41,6 +41,7 @@
     "test:theme-contrast": "vitest run src/core/__tests__/themeContrast.test.ts --reporter=verbose",
     "test:e2e": "playwright test",
     "test:e2e:smoke": "playwright test --grep @smoke --workers=1",
+    "test:e2e:perf": "playwright test e2e/description-performance.spec.ts --project=chromium --workers=1",
     "test:e2e:stress": "playwright test e2e/stress-performance.spec.ts --project=chromium --workers=1",
     "test:cli:pack": "pnpm run build:cli-eject && pnpm run build:cli-runtime && pnpm run build:cli && node scripts/test-cli-package.mjs",
     "test:cli:pack:skip-build": "node scripts/test-cli-package.mjs",
