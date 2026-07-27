@@ -160,6 +160,12 @@ export function createMarkdownComponents({
           <button
             type="button"
             className="markdown-code-format-button"
+            // Taking focus here blurs the editor, and the resulting re-render replaces this button
+            // between mousedown and mouseup so the click never lands. Keeping focus where it is
+            // also stops the panes resynchronising underneath the block being formatted.
+            onMouseDown={(event) => {
+              event.preventDefault()
+            }}
             onClick={(event) => {
               event.preventDefault()
               event.stopPropagation()

@@ -15,6 +15,7 @@ import remarkGfm from 'remark-gfm'
 import { INPUT_DEBOUNCE_DELAY } from './constants'
 import {
   detectHistoryNavigation,
+  mapCaretThroughEdit,
   resolveEditorPlatform,
   resolveHistoryCaretOffset,
 } from './descriptionEditor/editorHistory'
@@ -268,6 +269,7 @@ export function DescriptionEditor({
   const focusLockFrameRef = useRef<number | null>(null)
   const historyNavigationRevisionRef = useRef<HistoryRevision | null>(null)
   const pendingHistoryCaretRef = useRef<number | null>(null)
+  const pendingFormatViewRef = useRef<{ editorScrollTop: number; caret: number } | null>(null)
   const [activeMermaidError, setActiveMermaidError] = useState<{
     line: number
     title: string
@@ -540,17 +542,32 @@ export function DescriptionEditor({
           timeoutRef.current = null
         }
 
+        // Replacing the whole document leaves the caret at the end of the rewritten span, and the
+        // preview then follows it away from the block being formatted. Record where the caret and
+        // the editor actually belong so they can be restored once React commits the new value.
+        const textInput = editorWrapperRef.current?.querySelector<HTMLTextAreaElement>(
+          '.description-preview-textarea, .code-editor-textarea'
+        )
+        pendingFormatViewRef.current = textInput
+          ? {
+              editorScrollTop: textInput.scrollTop,
+              caret: mapCaretThroughEdit(localValue, updatedMarkdown, textInput.selectionStart),
+            }
+          : null
+
         setLocalValue(updatedMarkdown)
         onChange(updatedMarkdown)
         setIsEditing(isEditorFocused)
-        setCursorSyncIntent()
+        // The request came from the preview rather than the caret, so the panes stay anchored by
+        // scroll position instead of jumping to wherever the caret happens to sit.
+        setScrollSyncIntent()
       } catch (error) {
         console.error(`Failed to format ${language} code block`, error)
       } finally {
         setFormattingCodeBlockKey((current) => (current === blockKey ? null : current))
       }
     },
-    [isEditorFocused, localValue, onChange, setCursorSyncIntent]
+    [isEditorFocused, localValue, onChange, setScrollSyncIntent]
   )
 
   // Cleanup timeout on unmount
@@ -1008,6 +1025,25 @@ export function DescriptionEditor({
       }
     }
   }, [])
+
+  // Put the caret and the editor back where they were before a preview-driven rewrite replaced the
+  // whole document, so neither pane follows the caret away from the block that was formatted.
+  useLayoutEffect(() => {
+    const pending = pendingFormatViewRef.current
+    if (!pending) return
+    pendingFormatViewRef.current = null
+
+    const textInput = getEditorTextInputElement()
+    if (!textInput) return
+
+    const caret = Math.max(0, Math.min(pending.caret, textInput.value.length))
+    if (textInput.selectionStart !== caret || textInput.selectionEnd !== caret) {
+      textInput.setSelectionRange(caret, caret)
+    }
+    setCursorOffset((previousOffset) => (previousOffset === caret ? previousOffset : caret))
+    textInput.scrollTop = pending.editorScrollTop
+    scheduleEditorOverlayScrollSync()
+  }, [localValue, getEditorTextInputElement, scheduleEditorOverlayScrollSync])
 
   useEffect(() => {
     const wrapper = editorWrapperRef.current

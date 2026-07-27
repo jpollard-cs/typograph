@@ -115,3 +115,32 @@ export function resolveHistoryCaretOffset(
   const carried = previous.caret + (nextValue.length - previousValue.length)
   return Math.max(earliestCaret, Math.min(latestCaret, carried))
 }
+
+/**
+ * Caret offset that keeps pointing at the same text after a programmatic edit.
+ *
+ * This is the opposite intent to `resolveHistoryCaretOffset`: undo and redo should reveal what they
+ * changed, whereas an edit the user triggered from the preview (formatting a fenced code block)
+ * should leave the caret on whatever it was already on. A caret after the edited span is shifted by
+ * the length change so it tracks the same characters, a caret before it is untouched, and a caret
+ * inside the rewritten span is clamped to the end of that span because its old offset no longer
+ * refers to anything meaningful.
+ */
+export function mapCaretThroughEdit(
+  previousValue: string,
+  nextValue: string,
+  caret: number
+): number {
+  if (previousValue === nextValue) return caret
+
+  const shortest = Math.min(previousValue.length, nextValue.length)
+  const prefix = commonPrefixLength(previousValue, nextValue, shortest)
+  const suffix = commonSuffixLength(previousValue, nextValue, shortest - prefix)
+
+  const previousChangeEnd = previousValue.length - suffix
+  const nextChangeEnd = nextValue.length - suffix
+
+  if (caret <= prefix) return caret
+  if (caret >= previousChangeEnd) return caret + (nextValue.length - previousValue.length)
+  return Math.min(caret, nextChangeEnd)
+}

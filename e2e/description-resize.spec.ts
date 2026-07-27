@@ -964,6 +964,89 @@ test.describe('Description Resize', () => {
     expect(await textarea.evaluate((el) => Math.round(el.scrollTop))).toBe(editorScrollBefore)
   })
 
+  test('formatting a code block takes one click and moves neither pane', async ({ page }) => {
+    await page.locator('.react-flow__node').first().click()
+    await page.locator('button.preview-btn').click()
+
+    const textarea = page.locator('.description-preview-textarea').first()
+    const previewPane = page.locator('.description-preview-pane').first()
+
+    const sections = (from: number, to: number) =>
+      Array.from({ length: to - from + 1 }, (_, index) => {
+        const section = from + index
+        return `## Section ${section}\n\nParagraph body for section ${section} with enough text to give the rendered block height.\n`
+      }).join('\n')
+    const uglyJson = [
+      '```json',
+      '{"name":"typograph","version":"1.0.0","nested":{"a":1,"b":[1,2,3],"c":{"d":true}}}',
+      '```',
+    ].join('\n')
+
+    await textarea.fill([sections(1, 20), uglyJson, '', sections(21, 40)].join('\n'))
+    await expect(previewPane.getByRole('heading', { name: 'Section 1', exact: true })).toBeVisible({
+      timeout: 10_000,
+    })
+    await page.waitForTimeout(800)
+
+    // The user is mid-edit with the caret parked well above the block they are about to format.
+    await textarea.evaluate((el) => {
+      const marker = '## Section 18'
+      const offset = el.value.indexOf(marker) + marker.length
+      el.focus()
+      el.setSelectionRange(offset, offset)
+    })
+    await textarea.press('ArrowRight')
+    await page.waitForTimeout(700)
+
+    // Bring the block into view the way scrolling the preview would.
+    await previewPane.evaluate((el) => {
+      const shell = el.querySelector('.markdown-code-block-shell')
+      if (!(shell instanceof HTMLElement)) throw new Error('Code block not rendered')
+      const delta =
+        shell.getBoundingClientRect().top - el.getBoundingClientRect().top - el.clientHeight * 0.3
+      el.scrollTop = Math.max(0, el.scrollTop + delta)
+      el.dispatchEvent(new Event('scroll', { bubbles: true }))
+    })
+    await page.waitForTimeout(900)
+
+    const viewState = () =>
+      page.evaluate(() => {
+        const input = document.querySelector(
+          '.description-preview-textarea'
+        ) as HTMLTextAreaElement | null
+        const pane = document.querySelector('.description-preview-pane') as HTMLElement | null
+        const shell = pane?.querySelector('.markdown-code-block-shell')
+        if (!input || !pane) throw new Error('Split panes not found')
+        return {
+          editorScroll: Math.round(input.scrollTop),
+          previewScroll: Math.round(pane.scrollTop),
+          caret: input.selectionStart,
+          blockTop:
+            shell instanceof HTMLElement
+              ? Math.round(shell.getBoundingClientRect().top - pane.getBoundingClientRect().top)
+              : -1,
+        }
+      })
+
+    const before = await viewState()
+    expect(before.blockTop).toBeGreaterThan(0)
+
+    // A single click must format: taking focus used to rebuild the button between mousedown and
+    // mouseup, which swallowed the first click entirely.
+    await previewPane.locator('.markdown-code-format-button').first().click()
+    await expect
+      .poll(async () => textarea.inputValue(), { timeout: 10_000 })
+      .toContain('"name": "typograph"')
+    await page.waitForTimeout(900)
+
+    // Nothing the user was looking at may move.
+    const after = await viewState()
+    expect(after.caret).toBe(before.caret)
+    expect(after.editorScroll).toBe(before.editorScroll)
+    expect(Math.abs(after.previewScroll - before.previewScroll)).toBeLessThan(24)
+    expect(Math.abs(after.blockTop - before.blockTop)).toBeLessThan(24)
+  })
+
   test('mermaid fullscreen popout opens from focus mode', async ({ page }) => {
     await page.locator('.react-flow__node').first().click()
 
