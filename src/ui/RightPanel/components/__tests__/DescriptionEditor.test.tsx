@@ -2,6 +2,7 @@ import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { beforeEach, describe, it, expect, vi } from 'vitest'
 
 import { pluginRegistry } from '../../../../core/plugins/registry'
+import { MAX_MARKDOWN_PREVIEW_CHARACTERS } from '../../../markdown/previewPolicy'
 import * as markdownEnhancements from '../../../utils/markdownEnhancements'
 import { DescriptionEditor, DEBOUNCE_DELAY, DEFAULT_DESCRIPTION_HEIGHT } from '../DescriptionEditor'
 
@@ -113,6 +114,22 @@ describe('DescriptionEditor', () => {
 
     expect(preprocessSpy).not.toHaveBeenCalled()
     expect(componentSpy).not.toHaveBeenCalled()
+  })
+
+  it('keeps oversized documents editable without invoking markdown preprocessing', () => {
+    const preprocessSpy = vi.spyOn(markdownEnhancements, 'preprocessMarkdownExtensions')
+    preprocessSpy.mockClear()
+    const oversizedValue = 'x'.repeat(MAX_MARKDOWN_PREVIEW_CHARACTERS + 1)
+
+    const { container } = render(
+      <DescriptionEditor value={oversizedValue} onChange={() => {}} doc={mockDoc} previewMode />
+    )
+
+    expect(container.querySelector('.description-preview-textarea')).toHaveValue(oversizedValue)
+    expect(screen.getByRole('status')).toHaveTextContent('Preview unavailable for this document')
+    expect(screen.getByRole('status')).toHaveTextContent('100,001 characters')
+    expect(preprocessSpy).not.toHaveBeenCalled()
+    preprocessSpy.mockRestore()
   })
 
   it('switches to plain-text mode for very large documents', () => {

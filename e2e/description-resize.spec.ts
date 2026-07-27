@@ -21,6 +21,44 @@ async function ensureMermaidZoomUnlocked(previewDiagram: Locator) {
   await expect(lockButton).toBeVisible()
 }
 
+async function editorSourceViewportTop(textarea: Locator, source: string): Promise<number> {
+  return textarea.evaluate((el, sourceText) => {
+    const preLayer = el.closest('.editor-wrapper')?.querySelector<HTMLElement>('.code-editor pre')
+    const content = preLayer?.textContent ?? ''
+    const targetOffset = content.indexOf(sourceText)
+    if (!preLayer || targetOffset < 0) {
+      throw new Error(`Source checkpoint not found: ${sourceText}`)
+    }
+
+    const walker = document.createTreeWalker(preLayer, NodeFilter.SHOW_TEXT)
+    let consumed = 0
+    let node = walker.nextNode()
+    while (node) {
+      const textNode = node as Text
+      const end = consumed + textNode.data.length
+      if (targetOffset >= consumed && targetOffset < end) {
+        const range = document.createRange()
+        const localOffset = targetOffset - consumed
+        range.setStart(textNode, localOffset)
+        range.setEnd(textNode, localOffset + 1)
+        return range.getBoundingClientRect().top - el.getBoundingClientRect().top
+      }
+      consumed = end
+      node = walker.nextNode()
+    }
+
+    throw new Error(`Rendered source checkpoint not found: ${sourceText}`)
+  }, source)
+}
+
+async function previewElementViewportTop(element: Locator): Promise<number> {
+  return element.evaluate((el) => {
+    const pane = el.closest('.description-preview-pane')
+    if (!(pane instanceof HTMLElement)) throw new Error('Preview pane not found')
+    return el.getBoundingClientRect().top - pane.getBoundingClientRect().top
+  })
+}
+
 test.describe('Description Resize', () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -745,6 +783,63 @@ test.describe('Description Resize', () => {
     await expect
       .poll(async () => textarea.evaluate((el) => el.scrollTop), { timeout: 5000 })
       .toBeGreaterThan(afterMidScroll)
+  })
+
+  test('plugin architecture editor scrolling stays source-aligned at increasing depths', async ({
+    page,
+  }) => {
+    await page.locator('.react-flow__node').first().click()
+    await page.locator('button.preview-btn').click()
+
+    const textarea = page.locator('.description-preview-textarea').first()
+    const previewPane = page.locator('.description-preview-pane').first()
+    await textarea.fill(await loadPluginArchitectureFixture())
+    await expect(
+      previewPane.getByRole('heading', { name: 'Plugin Architecture Guide' })
+    ).toBeVisible()
+    await page.waitForTimeout(800)
+
+    const checkpoints = [
+      { source: '### Import Plugins', heading: 'Import Plugins' },
+      { source: '## Plugin Registry API', heading: 'Plugin Registry API' },
+      { source: '## CLI Integration', heading: 'CLI Integration' },
+    ]
+
+    for (const checkpoint of checkpoints) {
+      const heading = previewPane.getByRole('heading', {
+        name: checkpoint.heading,
+        exact: true,
+      })
+      const sourceTop = await editorSourceViewportTop(textarea, checkpoint.source)
+      await textarea.evaluate((el, viewportTop) => {
+        const maxScrollTop = Math.max(0, el.scrollHeight - el.clientHeight)
+        el.scrollTop = Math.max(0, Math.min(maxScrollTop, el.scrollTop + viewportTop - 10))
+        el.dispatchEvent(new Event('scroll', { bubbles: true }))
+      }, sourceTop)
+
+      await expect
+        .poll(async () => Math.abs(await previewElementViewportTop(heading)), { timeout: 5000 })
+        .toBeLessThan(40)
+    }
+
+    for (const checkpoint of checkpoints) {
+      const heading = previewPane.getByRole('heading', {
+        name: checkpoint.heading,
+        exact: true,
+      })
+      const headingTop = await previewElementViewportTop(heading)
+      await previewPane.evaluate((pane, viewportTop) => {
+        const maxScrollTop = Math.max(0, pane.scrollHeight - pane.clientHeight)
+        pane.scrollTop = Math.max(0, Math.min(maxScrollTop, pane.scrollTop + viewportTop - 12))
+        pane.dispatchEvent(new Event('scroll', { bubbles: true }))
+      }, headingTop)
+
+      await expect
+        .poll(async () => Math.abs(await editorSourceViewportTop(textarea, checkpoint.source)), {
+          timeout: 5000,
+        })
+        .toBeLessThan(40)
+    }
   })
 
   test('mermaid fullscreen popout opens from focus mode', async ({ page }) => {

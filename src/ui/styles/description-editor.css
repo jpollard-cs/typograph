@@ -120,6 +120,35 @@
   margin-bottom: 0;
 }
 
+.markdown-preview-limit-notice {
+  align-self: flex-start;
+  width: min(100%, 560px);
+  box-sizing: border-box;
+  border: 1px solid var(--border, #e4e4e7);
+  border-left: 4px solid var(--muted, #71717a);
+  border-radius: 8px;
+  background: var(--bg-subtle, #f4f4f5);
+  color: var(--ink, #202124);
+  padding: 16px;
+}
+
+.markdown-preview-limit-notice strong {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+.markdown-preview-limit-notice p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.markdown-preview-limit-notice .markdown-preview-limit-measurement {
+  margin-top: 8px;
+  color: var(--muted, #667085);
+  font-size: 12px;
+}
+
 .description-mermaid-error-banner {
   display: flex;
   align-items: center;

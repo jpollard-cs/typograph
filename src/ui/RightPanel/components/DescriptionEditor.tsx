@@ -5,6 +5,11 @@ import remarkGfm from 'remark-gfm'
 
 import { INPUT_DEBOUNCE_DELAY } from './constants'
 import {
+  mapEditorScrollTopToPreview,
+  mapPreviewScrollTopToEditor,
+  measureMarkdownScrollAnchors,
+} from './descriptionEditor/scrollAnchors'
+import {
   annotateMarkdownSourceLines,
   clampDescriptionPanelHeight,
   DEFAULT_DESCRIPTION_HEIGHT,
@@ -25,10 +30,13 @@ import {
 import { pluginRegistry } from '../../../core/plugins/registry'
 import { resolveMermaidAppearanceConfig } from '../../../core/themeUtils'
 import { createMarkdownComponents } from '../../markdown/createMarkdownComponents'
+import { MarkdownPreviewLimitNotice } from '../../markdown/MarkdownPreviewLimitNotice'
+import { assessMarkdownPreview } from '../../markdown/previewPolicy'
 import { MermaidDiagram } from '../../MermaidDiagram'
 import { preprocessMarkdownExtensions } from '../../utils/markdownEnhancements'
 import Prism from '../../utils/prism-setup'
 
+import type { MarkdownScrollAnchor } from './descriptionEditor/scrollAnchors'
 import type { MermaidBlock, PreviewSyncMode } from './descriptionEditor/shared'
 import type { TGraphDoc } from '../../../core/graphSchema'
 import type { MermaidErrorDiagnostic } from '../../utils/mermaidErrorDiagnostics'
@@ -73,6 +81,19 @@ type SynchronizedScrollPane = 'editor' | 'preview'
 interface PendingSynchronizedScroll {
   readonly pane: SynchronizedScrollPane
   readonly scrollTop: number
+}
+
+interface MarkdownScrollAnchorCache {
+  readonly markdown: string
+  readonly renderedMarkdown: string
+  readonly highlightLayer: HTMLElement
+  readonly editorScrollHeight: number
+  readonly editorClientHeight: number
+  readonly editorClientWidth: number
+  readonly previewScrollHeight: number
+  readonly previewClientHeight: number
+  readonly previewClientWidth: number
+  readonly anchors: readonly MarkdownScrollAnchor[]
 }
 
 interface MarkdownPreviewContentProps {
@@ -226,6 +247,7 @@ export function DescriptionEditor({
   const syncAnimationFrameRef = useRef<number | null>(null)
   const editorOverlaySyncFrameRef = useRef<number | null>(null)
   const pendingSynchronizedScrollRef = useRef<PendingSynchronizedScroll | null>(null)
+  const scrollAnchorCacheRef = useRef<MarkdownScrollAnchorCache | null>(null)
   const syncPreviewScrollRef = useRef<() => void>(() => {})
   const focusLockFrameRef = useRef<number | null>(null)
   const [activeMermaidError, setActiveMermaidError] = useState<{
@@ -779,8 +801,13 @@ export function DescriptionEditor({
     ]
   )
 
+  const previewAssessment = useMemo(
+    () => (previewMode ? assessMarkdownPreview(previewValue) : null),
+    [previewMode, previewValue]
+  )
+
   const markdownComponents = useMemo(() => {
-    if (!previewMode) return null
+    if (!previewMode || !previewAssessment?.supported) return null
     return createMarkdownComponents({
       sourceMarkdown: previewValue,
       mermaid: {
@@ -802,17 +829,19 @@ export function DescriptionEditor({
     mermaidConfig.theme,
     mermaidConfig.themeVariables,
     previewMode,
+    previewAssessment,
     previewValue,
   ])
 
   const renderedMarkdown = useMemo(() => {
-    if (!previewMode) return ''
+    if (!previewMode || !previewAssessment?.supported) return ''
     return preprocessMarkdownExtensions(previewValue)
-  }, [previewMode, previewValue])
+  }, [previewAssessment, previewMode, previewValue])
 
   const isRawMermaidDocument = useMemo(
-    () => (previewMode ? isRawMermaidMarkdown(previewValue) : false),
-    [previewMode, previewValue]
+    () =>
+      previewMode && previewAssessment?.supported ? isRawMermaidMarkdown(previewValue) : false,
+    [previewAssessment, previewMode, previewValue]
   )
 
   const getEditorTextInputElement = useCallback((): HTMLTextAreaElement | null => {
@@ -1186,6 +1215,48 @@ export function DescriptionEditor({
     []
   )
 
+  const getMarkdownScrollAnchors = useCallback(
+    (editor: HTMLElement, preview: HTMLElement): readonly MarkdownScrollAnchor[] => {
+      if (localValue !== previewValue) return []
+
+      const highlightLayer =
+        editorWrapperRef.current?.querySelector<HTMLElement>('.code-editor pre')
+      if (!highlightLayer) return []
+
+      const cached = scrollAnchorCacheRef.current
+      if (
+        cached?.markdown === localValue &&
+        cached.renderedMarkdown === renderedMarkdown &&
+        cached.highlightLayer === highlightLayer &&
+        cached.editorScrollHeight === editor.scrollHeight &&
+        cached.editorClientHeight === editor.clientHeight &&
+        cached.editorClientWidth === editor.clientWidth &&
+        cached.previewScrollHeight === preview.scrollHeight &&
+        cached.previewClientHeight === preview.clientHeight &&
+        cached.previewClientWidth === preview.clientWidth
+      ) {
+        return cached.anchors
+      }
+
+      syncEditorOverlayScroll()
+      const anchors = measureMarkdownScrollAnchors(editor, highlightLayer, preview, localValue)
+      scrollAnchorCacheRef.current = {
+        markdown: localValue,
+        renderedMarkdown,
+        highlightLayer,
+        editorScrollHeight: editor.scrollHeight,
+        editorClientHeight: editor.clientHeight,
+        editorClientWidth: editor.clientWidth,
+        previewScrollHeight: preview.scrollHeight,
+        previewClientHeight: preview.clientHeight,
+        previewClientWidth: preview.clientWidth,
+        anchors,
+      }
+      return anchors
+    },
+    [localValue, previewValue, renderedMarkdown, syncEditorOverlayScroll]
+  )
+
   const syncPreviewScroll = useCallback(() => {
     if (!previewMode) return
 
@@ -1232,8 +1303,14 @@ export function DescriptionEditor({
 
     const applyScrollSync = (): boolean => {
       if (editorScrollable <= 0) return false
-      const scrollRatio = editorScrollElement.scrollTop / editorScrollable
-      const nextScrollTop = scrollRatio * previewScrollable
+      const anchors =
+        editorScrollElement instanceof HTMLElement
+          ? getMarkdownScrollAnchors(editorScrollElement, previewEl)
+          : []
+      const nextScrollTop =
+        anchors.length > 0
+          ? mapEditorScrollTopToPreview(anchors, editorScrollElement.scrollTop)
+          : (editorScrollElement.scrollTop / editorScrollable) * previewScrollable
       if (Math.abs(previewEl.scrollTop - nextScrollTop) > 1) {
         setSynchronizedScroll('preview', previewEl, nextScrollTop)
       }
@@ -1266,6 +1343,7 @@ export function DescriptionEditor({
     getEditorCursorViewportRatio,
     getEditorScrollElement,
     getLineAlignedAnchorY,
+    getMarkdownScrollAnchors,
     isEditorFocused,
     localValueLineCount,
     localValue,
@@ -1342,7 +1420,14 @@ export function DescriptionEditor({
       const editorScrollable = editorScrollElement.scrollHeight - editorScrollElement.clientHeight
       if (previewScrollable <= 0 || editorScrollable <= 0) return
 
-      const nextScrollTop = (previewEl.scrollTop / previewScrollable) * editorScrollable
+      const anchors =
+        editorScrollElement instanceof HTMLElement
+          ? getMarkdownScrollAnchors(editorScrollElement, previewEl)
+          : []
+      const nextScrollTop =
+        anchors.length > 0
+          ? mapPreviewScrollTopToEditor(anchors, previewEl.scrollTop)
+          : (previewEl.scrollTop / previewScrollable) * editorScrollable
       if (Math.abs(editorScrollElement.scrollTop - nextScrollTop) <= 1) return
 
       setSynchronizedScroll('editor', editorScrollElement, nextScrollTop)
@@ -1358,6 +1443,7 @@ export function DescriptionEditor({
   }, [
     consumeSynchronizedScroll,
     getEditorScrollElement,
+    getMarkdownScrollAnchors,
     previewMode,
     previewEditorSide,
     scheduleEditorOverlayScrollSync,
@@ -1471,7 +1557,9 @@ export function DescriptionEditor({
 
   const livePreviewPane = (
     <div className="description-pane description-preview-pane" ref={livePreviewRef}>
-      {isRawMermaidDocument ? (
+      {previewAssessment && !previewAssessment.supported ? (
+        <MarkdownPreviewLimitNotice assessment={previewAssessment} />
+      ) : isRawMermaidDocument ? (
         <MermaidDiagram
           code={previewValue.trim()}
           className="mermaid-render-area"
