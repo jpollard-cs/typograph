@@ -120,6 +120,27 @@ function countLines(content: string): number {
   return lines
 }
 
+function getTextOffsetClientRect(root: HTMLElement, offset: number): DOMRect | null {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  let remaining = Math.max(0, offset)
+  let textNode = walker.nextNode()
+
+  while (textNode) {
+    const length = textNode.textContent?.length ?? 0
+    if (remaining <= length) {
+      const range = document.createRange()
+      range.setStart(textNode, remaining)
+      range.collapse(true)
+      const rect = range.getClientRects().item(0) ?? range.getBoundingClientRect()
+      return rect.width > 0 || rect.height > 0 ? rect : null
+    }
+    remaining -= length
+    textNode = walker.nextNode()
+  }
+
+  return null
+}
+
 /**
  * Markdown editor with live Mermaid diagram preview
  */
@@ -206,11 +227,6 @@ export function DescriptionEditor({
     localValue,
     shouldUsePlainTextEditorMode,
   ])
-  const shouldUseLineAnchorPreviewSync = useMemo(() => {
-    if (!previewMode) return false
-    if (localValue.length > PREVIEW_LIVE_FAST_PATH_CHAR_THRESHOLD) return false
-    return localValueLineCount <= PREVIEW_LIVE_FAST_PATH_LINE_THRESHOLD
-  }, [localValue.length, localValueLineCount, previewMode])
   const previewRenderDebounceMs = useMemo(() => {
     if (!previewMode || !isEditorFocused) return 0
     return isHeavyPreviewDocument
@@ -1024,8 +1040,17 @@ export function DescriptionEditor({
   }, [])
 
   const getEditorCursorViewportRatio = useCallback(
-    (editorScrollElement: Element, cursorLine: number) => {
+    (editorScrollElement: Element, cursorLine: number, offset: number) => {
       if (!(editorScrollElement instanceof HTMLElement)) return 0
+
+      const preLayer = editorWrapperRef.current?.querySelector<HTMLElement>('.code-editor pre')
+      const caretRect = preLayer ? getTextOffsetClientRect(preLayer, offset) : null
+      if (caretRect) {
+        const editorRect = editorScrollElement.getBoundingClientRect()
+        const cursorY = caretRect.top - editorRect.top
+        const ratio = cursorY / Math.max(1, editorScrollElement.clientHeight)
+        return Math.max(0, Math.min(1, ratio))
+      }
 
       const lineHeight = getEditorLineHeight(editorScrollElement)
       const cursorY = Math.max(0, (cursorLine - 1) * lineHeight - editorScrollElement.scrollTop)
@@ -1130,14 +1155,17 @@ export function DescriptionEditor({
 
     const applyCursorSync = (): boolean => {
       const cursorLine = getCursorLineNumber(localValue, cursorOffset)
-      const cursorViewportRatio = getEditorCursorViewportRatio(editorScrollElement, cursorLine)
+      syncEditorOverlayScroll()
+      const cursorViewportRatio = getEditorCursorViewportRatio(
+        editorScrollElement,
+        cursorLine,
+        cursorOffset
+      )
       const totalLines = Math.max(1, localValueLineCount)
       const lineRatio =
         totalLines <= 1 ? 0 : Math.max(0, Math.min(1, (cursorLine - 1) / (totalLines - 1)))
 
-      const lineAnchorY = shouldUseLineAnchorPreviewSync
-        ? getLineAlignedAnchorY(previewEl, cursorLine)
-        : null
+      const lineAnchorY = getLineAlignedAnchorY(previewEl, cursorLine)
       if (lineAnchorY !== null && previewHasLayout) {
         const target = lineAnchorY - cursorViewportRatio * previewEl.clientHeight
         const nextScrollTop = Math.max(0, Math.min(previewScrollable, target))
@@ -1175,8 +1203,7 @@ export function DescriptionEditor({
       return
     }
 
-    const withinSyncWindow = Date.now() - lastSyncIntentAtRef.current <= SYNC_MODE_HYSTERESIS_MS
-    const activeMode: PreviewSyncMode = withinSyncWindow ? syncModeRef.current : 'scroll'
+    const activeMode: PreviewSyncMode = syncModeRef.current
 
     if (activeMode === 'cursor') {
       if (applyCursorSync()) return
@@ -1196,7 +1223,7 @@ export function DescriptionEditor({
     localValue,
     previewMode,
     setSynchronizedScroll,
-    shouldUseLineAnchorPreviewSync,
+    syncEditorOverlayScroll,
   ])
 
   useEffect(() => {
@@ -1229,7 +1256,12 @@ export function DescriptionEditor({
 
     const handleScroll = () => {
       if (consumeSynchronizedScroll('editor', editorScrollElement.scrollTop)) return
-      setScrollSyncIntent()
+      const cursorIntentIsActive =
+        syncModeRef.current === 'cursor' &&
+        Date.now() - lastSyncIntentAtRef.current <= SYNC_MODE_HYSTERESIS_MS
+      if (!cursorIntentIsActive) {
+        setScrollSyncIntent()
+      }
       scheduleSyncPreviewScroll()
     }
     editorScrollElement.addEventListener('scroll', handleScroll, { passive: true })
@@ -1256,6 +1288,7 @@ export function DescriptionEditor({
 
     const handlePreviewScroll = () => {
       if (consumeSynchronizedScroll('preview', previewEl.scrollTop)) return
+      setScrollSyncIntent()
 
       const previewScrollable = previewEl.scrollHeight - previewEl.clientHeight
       const editorScrollable = editorScrollElement.scrollHeight - editorScrollElement.clientHeight
@@ -1280,6 +1313,7 @@ export function DescriptionEditor({
     previewMode,
     previewEditorSide,
     scheduleEditorOverlayScrollSync,
+    setScrollSyncIntent,
     setSynchronizedScroll,
     usePlainTextEditorMode,
   ])

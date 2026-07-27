@@ -503,6 +503,91 @@ test.describe('Description Resize', () => {
     expect(renderedHeightDelta).toBeLessThan(0.005)
   })
 
+  test('deep plugin architecture cursor alignment remains stable while typing', async ({
+    page,
+  }) => {
+    const targetText = 'type TGraphDoc = {'
+    await page.locator('.react-flow__node').first().click()
+    await page.locator('.desktop-panel-controls .preview-btn').click()
+
+    const textarea = page.locator('.description-preview-textarea').first()
+    const previewPane = page.locator('.description-preview-pane').first()
+    await textarea.fill(await loadPluginArchitectureFixture())
+    await expect(
+      previewPane.getByRole('heading', { name: 'Plugin Architecture Guide', exact: true })
+    ).toBeVisible({ timeout: 10_000 })
+
+    await textarea.evaluate((el, sourceText) => {
+      const offset = el.value.indexOf(sourceText)
+      el.focus()
+      el.setSelectionRange(offset, offset)
+    }, targetText)
+    await textarea.press('ArrowRight')
+    await page.waitForTimeout(500)
+
+    const alignmentDelta = await textarea.evaluate((el, sourceText) => {
+      const pane = document.querySelector('.description-preview-pane') as HTMLElement
+      const editorPre = document.querySelector(
+        '.description-preview-code-editor pre'
+      ) as HTMLElement
+      const previewCode = Array.from(pane.querySelectorAll<HTMLElement>('code')).find((code) =>
+        code.textContent?.includes(sourceText)
+      )
+      if (!previewCode) return null
+
+      const paneRect = pane.getBoundingClientRect()
+      const editorRect = el.getBoundingClientRect()
+
+      const offsetY = (root: HTMLElement, offset: number, containerTop: number) => {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+        let remaining = offset
+        let textNode = walker.nextNode()
+        while (textNode) {
+          const length = textNode.textContent?.length ?? 0
+          if (remaining < length) {
+            const range = document.createRange()
+            range.setStart(textNode, remaining)
+            range.setEnd(textNode, remaining + 1)
+            return range.getBoundingClientRect().top - containerTop
+          }
+          remaining -= length
+          textNode = walker.nextNode()
+        }
+        return null
+      }
+
+      const editorY = offsetY(editorPre, el.selectionStart, editorRect.top)
+      const previewOffset = previewCode.textContent?.indexOf(sourceText) ?? -1
+      const previewY = offsetY(previewCode, previewOffset, paneRect.top)
+      return editorY === null || previewY === null ? null : Math.abs(editorY - previewY)
+    }, targetText)
+    expect(alignmentDelta).not.toBeNull()
+    expect(alignmentDelta ?? Number.POSITIVE_INFINITY).toBeLessThan(12)
+
+    await previewPane.evaluate((el) => {
+      const pane = el as HTMLElement & {
+        __scrollSamples?: number[]
+        __stopScrollSampling?: () => void
+      }
+      pane.__scrollSamples = [pane.scrollTop]
+      const recordScroll = () => pane.__scrollSamples?.push(pane.scrollTop)
+      pane.addEventListener('scroll', recordScroll)
+      pane.__stopScrollSampling = () => pane.removeEventListener('scroll', recordScroll)
+    })
+    await textarea.type('Graph', { delay: 45 })
+    await page.waitForTimeout(800)
+    const typingScrollDelta = await previewPane.evaluate((el) => {
+      const pane = el as HTMLElement & {
+        __scrollSamples?: number[]
+        __stopScrollSampling?: () => void
+      }
+      pane.__stopScrollSampling?.()
+      const samples = [...(pane.__scrollSamples ?? []), pane.scrollTop]
+      return Math.max(...samples) - Math.min(...samples)
+    })
+    expect(typingScrollDelta).toBeLessThan(2)
+  })
+
   test('preview mode TOC links scroll the live preview pane', async ({ page }) => {
     await page.locator('.react-flow__node').first().click()
     await page.locator('button.preview-btn').click()
