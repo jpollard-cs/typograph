@@ -146,6 +146,8 @@ interface IImportPlugin {
 
 - `INodeActionPlugin` - Custom node actions
 - `ICodeGeneratorPlugin` - Code generation from diagrams
+- `ICodeBlockFormatterPlugin` - Format fenced code blocks in the markdown preview
+  (already implemented; see Markdown Preview Edits below)
 
 ## Built-in Plugins
 
@@ -1479,6 +1481,43 @@ does not use occlusion culling or virtualized blocks. As an interim safety
 boundary, preview rendering stops above 100,000 characters or 4,000 lines while
 editing remains available.
 
+#### Preview-initiated document edits
+
+The description editor owns a single host path —
+`applyPreviewDocumentEdit(nextValue)` — for any rewrite of the markdown that did
+not come from the user typing. Preview affordances (the code-block Format button
+today, task-list toggles later) compute a next document value and hand it to that
+path. The host then:
+
+1. Maps the caret through the edit so it keeps pointing at the same characters.
+2. Re-anchors both panes to the source lines they were showing, rather than to a
+   raw `scrollTop`. Preserving a pixel offset is only correct when the rewrite is
+   below the viewport; rewriting a block above it changes the height of everything
+   under it, so the same offset then frames different content and the panes drift.
+3. Keeps the panes in scroll-sync mode rather than cursor-sync mode, because the
+   request came from the preview and not from the caret.
+
+Interactive controls rendered into the preview must go through
+`PreviewActionButton` (or otherwise call `preventDefault` on mousedown). Letting
+the control take focus blurs the editor, and the re-render that follows replaces
+the control between mousedown and mouseup, so the click never lands.
+
+Plugins that want to edit markdown from the preview should therefore:
+
+- Produce one next document value per user action (a single localized rewrite),
+  not a stream of intermediate values.
+- Prefer editing a bounded source span — a fenced block, a single task-list item —
+  over rewriting the whole document. The caret and line mappers assume a single
+  replaced span; wholesale replacements degrade to "the whole document changed",
+  which is the honest answer when the text no longer corresponds.
+- Hand that value to the host. Do not call the editor's `onChange` directly, and
+  do not attempt to restore the caret or the scroll yourself.
+
+The Format button on fenced code blocks is the reference implementation: an
+`ICodeBlockFormatterPlugin` returns the formatted block content, the host splices
+it in with `replaceCodeBlockBySourceLines`, and `applyPreviewDocumentEdit` takes
+care of the view.
+
 The following work is intentionally deferred:
 
 1. **Measured block virtualization** - Profile representative documents before
@@ -1491,5 +1530,6 @@ The following work is intentionally deferred:
    renderer to predict layout preemptively.
 3. **Editable preview checklists** - Support Markdown task-list toggles directly
    in document preview, preferably as a built-in plugin that maps each explicit
-   checkbox action to one source edit rather than exposing a broad document
-   update operation.
+   checkbox action to one source edit and routes it through
+   `applyPreviewDocumentEdit`, rather than exposing a broad document update
+   operation.

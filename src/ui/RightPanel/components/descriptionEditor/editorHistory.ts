@@ -1,3 +1,5 @@
+import { commonPrefixLength, commonSuffixLength } from './documentEdits'
+
 const KEYCODE_Y = 89
 const KEYCODE_Z = 90
 
@@ -60,25 +62,6 @@ export interface HistoryRevision {
   readonly caret: number
 }
 
-function commonPrefixLength(left: string, right: string, limit: number): number {
-  let length = 0
-  while (length < limit && left.charCodeAt(length) === right.charCodeAt(length)) {
-    length += 1
-  }
-  return length
-}
-
-function commonSuffixLength(left: string, right: string, limit: number): number {
-  let length = 0
-  while (
-    length < limit &&
-    left.charCodeAt(left.length - 1 - length) === right.charCodeAt(right.length - 1 - length)
-  ) {
-    length += 1
-  }
-  return length
-}
-
 /**
  * Caret offset for the span a history step just inserted or removed.
  *
@@ -114,33 +97,4 @@ export function resolveHistoryCaretOffset(
 
   const carried = previous.caret + (nextValue.length - previousValue.length)
   return Math.max(earliestCaret, Math.min(latestCaret, carried))
-}
-
-/**
- * Caret offset that keeps pointing at the same text after a programmatic edit.
- *
- * This is the opposite intent to `resolveHistoryCaretOffset`: undo and redo should reveal what they
- * changed, whereas an edit the user triggered from the preview (formatting a fenced code block)
- * should leave the caret on whatever it was already on. A caret after the edited span is shifted by
- * the length change so it tracks the same characters, a caret before it is untouched, and a caret
- * inside the rewritten span is clamped to the end of that span because its old offset no longer
- * refers to anything meaningful.
- */
-export function mapCaretThroughEdit(
-  previousValue: string,
-  nextValue: string,
-  caret: number
-): number {
-  if (previousValue === nextValue) return caret
-
-  const shortest = Math.min(previousValue.length, nextValue.length)
-  const prefix = commonPrefixLength(previousValue, nextValue, shortest)
-  const suffix = commonSuffixLength(previousValue, nextValue, shortest - prefix)
-
-  const previousChangeEnd = previousValue.length - suffix
-  const nextChangeEnd = nextValue.length - suffix
-
-  if (caret <= prefix) return caret
-  if (caret >= previousChangeEnd) return caret + (nextValue.length - previousValue.length)
-  return Math.min(caret, nextChangeEnd)
 }

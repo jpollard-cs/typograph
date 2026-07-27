@@ -1047,6 +1047,124 @@ test.describe('Description Resize', () => {
     expect(Math.abs(after.blockTop - before.blockTop)).toBeLessThan(24)
   })
 
+  test('formatting a code block above the viewport keeps both panes on the same content', async ({
+    page,
+  }) => {
+    // The case that raw scrollTop preservation gets wrong: rewriting a block above the fold
+    // changes the height of everything under it, so the same offset then frames different text,
+    // and the two panes drift because only one of them moved.
+    await page.locator('.react-flow__node').first().click()
+    await page.locator('button.preview-btn').click()
+
+    const textarea = page.locator('.description-preview-textarea').first()
+    const previewPane = page.locator('.description-preview-pane').first()
+
+    const sections = (from: number, to: number) =>
+      Array.from({ length: to - from + 1 }, (_, index) => {
+        const section = from + index
+        return `## Section ${section}\n\nParagraph body for section ${section} with enough text to give the rendered block height.\n`
+      }).join('\n')
+    const uglyJson = [
+      '```json',
+      '{"name":"typograph","version":"1.0.0","nested":{"a":1,"b":[1,2,3],"c":{"d":true}}}',
+      '```',
+    ].join('\n')
+
+    await textarea.fill([sections(1, 8), uglyJson, '', sections(9, 50)].join('\n'))
+    await expect(previewPane.getByRole('heading', { name: 'Section 1', exact: true })).toBeVisible({
+      timeout: 10_000,
+    })
+    await page.waitForTimeout(800)
+
+    // Park the caret and both viewports well below the block about to be formatted.
+    await textarea.evaluate((el) => {
+      const marker = '## Section 30'
+      const offset = el.value.indexOf(marker) + marker.length
+      el.focus()
+      el.setSelectionRange(offset, offset)
+    })
+    await textarea.press('ArrowRight')
+    await page.waitForTimeout(700)
+
+    await previewPane.evaluate((el) => {
+      const heading = Array.from(el.querySelectorAll('h2')).find((node) =>
+        (node.textContent ?? '').includes('Section 30')
+      )
+      if (!(heading instanceof HTMLElement)) throw new Error('Section 30 not rendered')
+      const delta =
+        heading.getBoundingClientRect().top -
+        el.getBoundingClientRect().top -
+        el.clientHeight * 0.25
+      el.scrollTop = Math.max(0, el.scrollTop + delta)
+      el.dispatchEvent(new Event('scroll', { bubbles: true }))
+    })
+    await page.waitForTimeout(900)
+
+    const viewState = () =>
+      page.evaluate(() => {
+        const input = document.querySelector(
+          '.description-preview-textarea'
+        ) as HTMLTextAreaElement | null
+        const pane = document.querySelector('.description-preview-pane') as HTMLElement | null
+        if (!input || !pane) throw new Error('Split panes not found')
+
+        const headingAt = (root: HTMLElement, ratio: number): string => {
+          const rootRect = root.getBoundingClientRect()
+          const probeY = rootRect.top + root.clientHeight * ratio
+          const probeX = rootRect.left + root.clientWidth * 0.5
+          const hit = document.elementFromPoint(probeX, probeY)
+          const heading = hit?.closest('h1, h2, h3, h4, h5, h6')
+          return heading?.textContent?.trim() ?? ''
+        }
+
+        return {
+          editorScroll: Math.round(input.scrollTop),
+          previewScroll: Math.round(pane.scrollTop),
+          caret: input.selectionStart,
+          previewHeading: headingAt(pane, 0.3),
+          editorVisible: input.value
+            .slice(Math.max(0, input.selectionStart - 40), input.selectionStart + 80)
+            .includes('Section 30'),
+        }
+      })
+
+    const before = await viewState()
+    expect(before.editorScroll).toBeGreaterThan(200)
+    expect(before.previewScroll).toBeGreaterThan(200)
+    expect(before.previewHeading).toContain('Section 30')
+    expect(before.editorVisible).toBe(true)
+
+    // Format without scrolling the block into view: click() would auto-scroll it, so the pointer
+    // is synthesised at the button's off-screen coordinates instead.
+    await previewPane
+      .locator('.markdown-code-format-button')
+      .first()
+      .evaluate((button) => {
+        if (!(button instanceof HTMLButtonElement)) throw new Error('Format button missing')
+        button.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+        button.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }))
+        button.click()
+      })
+    await expect
+      .poll(async () => textarea.inputValue(), { timeout: 10_000 })
+      .toContain('"name": "typograph"')
+    await page.waitForTimeout(1100)
+
+    const after = await viewState()
+    // The caret stays on the same characters (its raw offset grows with the rewrite above it), and
+    // both panes keep showing Section 30. Raw scroll offsets are allowed — and expected — to move,
+    // because the edit above them grew; what is visible must not.
+    const caretText = await textarea.evaluate((el) =>
+      el.value.slice(Math.max(0, el.selectionStart - 20), el.selectionStart + 40)
+    )
+    expect(caretText).toContain('Section 30')
+    expect(after.caret).toBeGreaterThan(before.caret)
+    expect(after.previewHeading).toContain('Section 30')
+    expect(after.editorVisible).toBe(true)
+    expect(Math.abs(after.editorScroll - before.editorScroll)).toBeGreaterThan(0)
+    expect(Math.abs(after.previewScroll - before.previewScroll)).toBeGreaterThan(0)
+  })
+
   test('mermaid fullscreen popout opens from focus mode', async ({ page }) => {
     await page.locator('.react-flow__node').first().click()
 

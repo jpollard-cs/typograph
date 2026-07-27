@@ -92,6 +92,19 @@ function measureEditorLineTops(
   return measured
 }
 
+/**
+ * Content-space top of each requested 1-based source line, measured from the rendered highlight
+ * layer so that soft-wrapped lines are accounted for. Lines that could not be measured are absent.
+ */
+export function measureEditorSourceLineTops(
+  editor: HTMLElement,
+  highlightLayer: HTMLElement,
+  markdown: string,
+  sourceLines: readonly number[]
+): ReadonlyMap<number, number> {
+  return measureEditorLineTops(editor, highlightLayer, markdown, sourceLines)
+}
+
 function appendAnchor(
   anchors: MarkdownScrollAnchor[],
   editorTop: number,

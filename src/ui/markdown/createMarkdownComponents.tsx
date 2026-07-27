@@ -2,6 +2,7 @@ import { isValidElement } from 'react'
 
 import { pluginRegistry } from '../../core/plugins/registry'
 import { MermaidDiagram } from '../MermaidDiagram'
+import { PreviewActionButton } from './PreviewActionButton'
 import { createMarkdownEnhancementComponents } from '../utils/markdownEnhancements'
 import Prism from '../utils/prism-setup'
 import { markdownVisualizationRegistry } from './visualizations/builtinRegistry'
@@ -154,21 +155,13 @@ export function createMarkdownComponents({
         return codeElement
       }
 
-      const isPending = formatAction.pendingKey === codeBlockKey
       return (
         <span className="markdown-code-block-shell has-format-action">
-          <button
-            type="button"
+          <PreviewActionButton
             className="markdown-code-format-button"
-            // Taking focus here blurs the editor, and the resulting re-render replaces this button
-            // between mousedown and mouseup so the click never lands. Keeping focus where it is
-            // also stops the panes resynchronising underneath the block being formatted.
-            onMouseDown={(event) => {
-              event.preventDefault()
-            }}
-            onClick={(event) => {
-              event.preventDefault()
-              event.stopPropagation()
+            label={`Format ${language} code block`}
+            isPending={formatAction.pendingKey === codeBlockKey}
+            onActivate={() => {
               void formatAction.onFormat({
                 language,
                 source: text,
@@ -176,12 +169,9 @@ export function createMarkdownComponents({
                 sourceEndLine,
               })
             }}
-            aria-label={`Format ${language} code block`}
-            title={`Format ${language} code block`}
-            disabled={isPending}
           >
-            {isPending ? 'Formatting…' : 'Format'}
-          </button>
+            {formatAction.pendingKey === codeBlockKey ? 'Formatting…' : 'Format'}
+          </PreviewActionButton>
           {codeElement}
         </span>
       )
