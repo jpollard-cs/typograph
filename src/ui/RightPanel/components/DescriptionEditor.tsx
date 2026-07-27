@@ -1,9 +1,23 @@
-import { memo, useState, useRef, useEffect, useCallback, useMemo, useDeferredValue } from 'react'
+import {
+  memo,
+  useState,
+  useRef,
+  useEffect,
+  useLayoutEffect,
+  useCallback,
+  useMemo,
+  useDeferredValue,
+} from 'react'
 import ReactMarkdown from 'react-markdown'
 import Editor from 'react-simple-code-editor'
 import remarkGfm from 'remark-gfm'
 
 import { INPUT_DEBOUNCE_DELAY } from './constants'
+import {
+  detectHistoryNavigation,
+  resolveEditorPlatform,
+  resolveHistoryCaretOffset,
+} from './descriptionEditor/editorHistory'
 import {
   mapEditorScrollTopToPreview,
   mapPreviewScrollTopToEditor,
@@ -36,6 +50,7 @@ import { MermaidDiagram } from '../../MermaidDiagram'
 import { preprocessMarkdownExtensions } from '../../utils/markdownEnhancements'
 import Prism from '../../utils/prism-setup'
 
+import type { HistoryRevision } from './descriptionEditor/editorHistory'
 import type { MarkdownScrollAnchor } from './descriptionEditor/scrollAnchors'
 import type { MermaidBlock, PreviewSyncMode } from './descriptionEditor/shared'
 import type { TGraphDoc } from '../../../core/graphSchema'
@@ -75,6 +90,7 @@ const PREVIEW_LIVE_FAST_PATH_CHAR_THRESHOLD = 12_000
 const PREVIEW_LIVE_FAST_PATH_LINE_THRESHOLD = 350
 const PREVIEW_LIVE_FAST_PATH_TOC_LINE_THRESHOLD = 180
 const PREVIEW_TYPING_IDLE_MS = 650
+const EDITOR_PLATFORM = resolveEditorPlatform()
 
 type SynchronizedScrollPane = 'editor' | 'preview'
 
@@ -250,6 +266,8 @@ export function DescriptionEditor({
   const scrollAnchorCacheRef = useRef<MarkdownScrollAnchorCache | null>(null)
   const syncPreviewScrollRef = useRef<() => void>(() => {})
   const focusLockFrameRef = useRef<number | null>(null)
+  const historyNavigationRevisionRef = useRef<HistoryRevision | null>(null)
+  const pendingHistoryCaretRef = useRef<number | null>(null)
   const [activeMermaidError, setActiveMermaidError] = useState<{
     line: number
     title: string
@@ -858,6 +876,67 @@ export function DescriptionEditor({
 
     return null
   }, [])
+
+  const handleEditorKeyDown = useCallback((event: ReactKeyboardEvent<HTMLElement>) => {
+    const navigation = detectHistoryNavigation(
+      {
+        keyCode: event.keyCode,
+        metaKey: event.metaKey,
+        ctrlKey: event.ctrlKey,
+        shiftKey: event.shiftKey,
+        altKey: event.altKey,
+      },
+      EDITOR_PLATFORM
+    )
+
+    const target = event.currentTarget
+    historyNavigationRevisionRef.current =
+      navigation && target instanceof HTMLTextAreaElement
+        ? { value: target.value, caret: target.selectionStart }
+        : null
+    if (!navigation) pendingHistoryCaretRef.current = null
+  }, [])
+
+  const applyHistoryCaret = useCallback(
+    (caret: number) => {
+      const input = getEditorTextInputElement()
+      if (!input) return
+
+      const clamped = Math.max(0, Math.min(caret, input.value.length))
+      if (input.selectionStart !== clamped || input.selectionEnd !== clamped) {
+        input.setSelectionRange(clamped, clamped)
+      }
+      setCursorOffset((previousOffset) => (previousOffset === clamped ? previousOffset : clamped))
+      setCursorSyncIntent()
+    },
+    [getEditorTextInputElement, setCursorSyncIntent]
+  )
+
+  const captureHistoryCaret = useCallback(
+    (nextValue: string) => {
+      const previousRevision = historyNavigationRevisionRef.current
+      historyNavigationRevisionRef.current = null
+      if (!previousRevision) return
+
+      const caret = resolveHistoryCaretOffset(previousRevision, nextValue)
+      if (caret === null) return
+
+      // Correct the caret the editor just restored before anything can observe it, then re-assert
+      // it after React commits the restored value.
+      pendingHistoryCaretRef.current = caret
+      applyHistoryCaret(caret)
+    },
+    [applyHistoryCaret]
+  )
+
+  // The editor restores the caret recorded with the target history entry, which can sit anywhere in
+  // the document. Re-anchor it to the span the history step actually changed.
+  useLayoutEffect(() => {
+    const caret = pendingHistoryCaretRef.current
+    if (caret === null) return
+    pendingHistoryCaretRef.current = null
+    applyHistoryCaret(caret)
+  }, [localValue, applyHistoryCaret])
 
   const applyPasswordManagerIgnoreHints = useCallback(
     (textInput: HTMLTextAreaElement, editorSurface: HTMLElement | null) => {
@@ -1519,6 +1598,7 @@ export function DescriptionEditor({
           <Editor
             value={localValue}
             onValueChange={(nextValue) => {
+              captureHistoryCaret(nextValue)
               if (shouldTrackCursorContext) {
                 setCursorSyncIntent()
               }
@@ -1531,6 +1611,7 @@ export function DescriptionEditor({
             textareaClassName={textareaClassName}
             onFocus={handleFocus}
             onBlur={handleBlur}
+            onKeyDown={handleEditorKeyDown}
             onKeyUp={(event) => {
               updateCursorOffsetFromTarget(event.target)
             }}

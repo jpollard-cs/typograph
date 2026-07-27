@@ -33,6 +33,7 @@ vi.mock('react-simple-code-editor', () => ({
     onValueChange,
     onFocus,
     onBlur,
+    onKeyDown,
     onKeyUp,
     onClick,
     highlight,
@@ -47,6 +48,7 @@ vi.mock('react-simple-code-editor', () => ({
         onChange={(e) => onValueChange(e.target.value)}
         onFocus={onFocus}
         onBlur={onBlur}
+        onKeyDown={onKeyDown}
         onKeyUp={onKeyUp}
         onClick={onClick}
       />
@@ -599,6 +601,46 @@ Text outside
     expect(queryByRole('separator', { name: /resize description panel/i })).toBeNull()
 
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: originalInnerHeight })
+  })
+
+  it('re-anchors the caret to the undone edit when the editor restores a stale selection', () => {
+    // react-simple-code-editor stores the caret recorded when a history entry was created, so
+    // undoing an edit made near the top of a document can restore a caret from an unrelated place.
+    const original = 'alpha\n\nbravo\n\ncharlie\n\ndelta'
+    const withBlankLine = 'alpha\n\n\nbravo\n\ncharlie\n\ndelta'
+    const staleCaret = original.length
+
+    render(
+      <DescriptionEditor value={withBlankLine} onChange={() => {}} doc={mockDoc} previewMode />
+    )
+
+    const textarea = screen.getByTestId<HTMLTextAreaElement>('code-editor')
+    fireEvent.focus(textarea)
+    textarea.setSelectionRange(7, 7)
+
+    // Both modifiers are supplied so the chord matches whichever platform the suite runs on.
+    fireEvent.keyDown(textarea, { keyCode: 90, ctrlKey: true, metaKey: true })
+
+    // The editor applies the restored revision together with its stale recorded caret.
+    fireEvent.change(textarea, {
+      target: { value: original, selectionStart: staleCaret, selectionEnd: staleCaret },
+    })
+
+    expect(textarea.selectionStart).toBe(6)
+    expect(textarea.selectionEnd).toBe(6)
+  })
+
+  it('leaves the caret untouched for edits that are not history navigation', () => {
+    render(<DescriptionEditor value="alpha" onChange={() => {}} doc={mockDoc} previewMode />)
+
+    const textarea = screen.getByTestId<HTMLTextAreaElement>('code-editor')
+    fireEvent.focus(textarea)
+    fireEvent.keyDown(textarea, { keyCode: 66, key: 'b' })
+    fireEvent.change(textarea, {
+      target: { value: 'alphab', selectionStart: 6, selectionEnd: 6 },
+    })
+
+    expect(textarea.selectionStart).toBe(6)
   })
 
   it('emits height changes when using keyboard resize controls', () => {
