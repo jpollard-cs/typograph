@@ -193,6 +193,18 @@
   will-change: transform;
 }
 
+.code-editor.code-editor-plain-text pre {
+  display: none !important;
+}
+
+.code-editor.code-editor-plain-text textarea,
+.code-editor.code-editor-plain-text .code-editor-textarea {
+  color: var(--ink, #202124) !important;
+  -webkit-text-fill-color: currentColor !important;
+  text-shadow: none !important;
+  caret-color: var(--ink, #202124);
+}
+
 .description-preview-code-editor {
   overflow: hidden !important;
 }

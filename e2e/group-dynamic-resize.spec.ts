@@ -35,6 +35,28 @@ async function enterGroupMode(page: Page) {
   await page.waitForSelector('.fab-group-mode-indicator, .group-mode-badge', { timeout: 5000 })
 }
 
+async function selectFirstGroupCandidates(page: Page, count: number) {
+  const candidates = page.locator('.react-flow__node:not(.react-flow__node-group)')
+  const nodeIds = await candidates.evaluateAll((elements, requestedCount) => {
+    return elements
+      .slice(0, requestedCount)
+      .map((element) => element.getAttribute('data-id'))
+      .filter((id): id is string => Boolean(id))
+  }, count)
+
+  if (nodeIds.length !== count) {
+    throw new Error(`Expected ${count} group candidates, found ${nodeIds.length}`)
+  }
+
+  for (const nodeId of nodeIds) {
+    const node = page.locator(
+      `.react-flow__node:not(.react-flow__node-group)[data-id=${JSON.stringify(nodeId)}]`
+    )
+    await node.click({ force: true })
+    await expect(node).toHaveClass(/selected/)
+  }
+}
+
 test.describe('Group Dynamic Resize', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/')
@@ -162,9 +184,7 @@ test.describe('Group Dynamic Resize', () => {
 
     // Create first group with 3 nodes
     await enterGroupMode(page)
-    await nodes.nth(0).click({ force: true })
-    await nodes.nth(1).click({ force: true })
-    await nodes.nth(2).click({ force: true })
+    await selectFirstGroupCandidates(page, 3)
 
     const createButton = page.locator('.group-mode-action-btn.confirm')
     await expect(createButton).toBeVisible({ timeout: 5000 })
@@ -174,25 +194,19 @@ test.describe('Group Dynamic Resize', () => {
     const bClose = page.locator('.post-group-close')
     if (await bClose.isVisible()) await bClose.click()
 
-    await page.waitForTimeout(500)
-
     const groups = page.locator('.react-flow__node-group')
-    expect(await groups.count()).toBe(1)
+    await expect(groups).toHaveCount(1)
 
     // Now create a nested group with 2 of those nodes
     await enterGroupMode(page)
 
-    // Select 2 nodes that are now inside the parent group
-    const innerNodes = page.locator('.react-flow__node:not(.react-flow__node-group)')
-    await innerNodes.nth(0).click({ force: true })
-    await innerNodes.nth(1).click({ force: true })
+    // Capture stable IDs before each selection mutates the live node collection.
+    await selectFirstGroupCandidates(page, 2)
 
     await expect(createButton).toBeVisible({ timeout: 5000 })
     await createButton.click()
 
-    await page.waitForTimeout(500)
-
     // Should now have 2 groups (parent + child)
-    expect(await groups.count()).toBe(2)
+    await expect(groups).toHaveCount(2)
   })
 })

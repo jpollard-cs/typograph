@@ -47,15 +47,15 @@ jobs:
         run: pnpm run security:ci
 
       - name: Run Socket supply chain scan
-        if: ${{ env.SOCKET_CONFIGURED == 'true' }}
+        if: ${{ always() && env.SOCKET_CONFIGURED == 'true' }}
         env:
           SOCKET_CLI_API_TOKEN: ${{ secrets.SOCKET_SECURITY_API_KEY }}
           SOCKET_CLI_GITHUB_TOKEN: ${{ github.token }}
         run: pnpm run security:socket
 
       - name: Skip Socket supply chain scan
-        if: ${{ env.SOCKET_CONFIGURED != 'true' }}
-        run: echo "Socket token unavailable; pnpm audit checks completed."
+        if: ${{ always() && env.SOCKET_CONFIGURED != 'true' }}
+        run: echo "Socket token unavailable; advisory status is reported by the preceding step."
 
   typecheck:
     name: Type Check
