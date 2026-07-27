@@ -120,25 +120,73 @@ function countLines(content: string): number {
   return lines
 }
 
-function getTextOffsetClientRect(root: HTMLElement, offset: number): DOMRect | null {
+function getTextOffsetClientTop(root: HTMLElement, content: string, offset: number): number | null {
+  const clampedOffset = Math.max(0, Math.min(offset, content.length))
+  let previousOffset = clampedOffset - 1
+  while (
+    previousOffset >= 0 &&
+    (content[previousOffset] === '\n' || content[previousOffset] === '\r')
+  ) {
+    previousOffset -= 1
+  }
+
+  let lineBreaks = 0
+  for (let index = previousOffset + 1; index < clampedOffset; index += 1) {
+    if (content[index] === '\n') lineBreaks += 1
+  }
+
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-  let remaining = Math.max(0, offset)
+  let consumed = 0
   let textNode = walker.nextNode()
+  let caretNode: Text | null = null
+  let caretOffset = 0
+  let previousNode: Text | null = null
+  let previousNodeOffset = 0
 
   while (textNode) {
-    const length = textNode.textContent?.length ?? 0
-    if (remaining <= length) {
-      const range = document.createRange()
-      range.setStart(textNode, remaining)
-      range.collapse(true)
-      const rect = range.getClientRects().item(0) ?? range.getBoundingClientRect()
-      return rect.width > 0 || rect.height > 0 ? rect : null
+    const node = textNode as Text
+    const length = node.data.length
+    const end = consumed + length
+
+    if (!previousNode && previousOffset >= consumed && previousOffset < end) {
+      previousNode = node
+      previousNodeOffset = previousOffset - consumed
     }
-    remaining -= length
+    if (!caretNode && clampedOffset >= consumed && clampedOffset <= end) {
+      caretNode = node
+      caretOffset = clampedOffset - consumed
+    }
+
+    if (caretNode && (previousOffset < 0 || previousNode)) break
+
+    consumed = end
     textNode = walker.nextNode()
   }
 
-  return null
+  const usePreviousCharacter = clampedOffset === content.length || lineBreaks > 0
+  if (caretNode && !usePreviousCharacter) {
+    const range = document.createRange()
+    range.setStart(caretNode, caretOffset)
+    range.collapse(true)
+    const rect = range.getClientRects().item(0) ?? range.getBoundingClientRect()
+    if (rect.width > 0 || rect.height > 0) return rect.top
+  }
+
+  if (!previousNode) return null
+
+  const previousRange = document.createRange()
+  previousRange.setStart(previousNode, previousNodeOffset)
+  previousRange.setEnd(previousNode, previousNodeOffset + 1)
+  const previousRect = previousRange.getBoundingClientRect()
+  if (previousRect.width <= 0 && previousRect.height <= 0) return null
+  if (lineBreaks === 0) return previousRect.top
+
+  const computedStyle = window.getComputedStyle(root)
+  const parsedLineHeight = Number.parseFloat(computedStyle.lineHeight)
+  const lineHeight = Number.isFinite(parsedLineHeight)
+    ? parsedLineHeight
+    : Math.max(1, previousRect.height)
+  return previousRect.top + lineBreaks * lineHeight
 }
 
 /**
@@ -1044,10 +1092,10 @@ export function DescriptionEditor({
       if (!(editorScrollElement instanceof HTMLElement)) return 0
 
       const preLayer = editorWrapperRef.current?.querySelector<HTMLElement>('.code-editor pre')
-      const caretRect = preLayer ? getTextOffsetClientRect(preLayer, offset) : null
-      if (caretRect) {
+      const caretTop = preLayer ? getTextOffsetClientTop(preLayer, localValue, offset) : null
+      if (caretTop !== null) {
         const editorRect = editorScrollElement.getBoundingClientRect()
-        const cursorY = caretRect.top - editorRect.top
+        const cursorY = caretTop - editorRect.top
         const ratio = cursorY / Math.max(1, editorScrollElement.clientHeight)
         return Math.max(0, Math.min(1, ratio))
       }
@@ -1057,7 +1105,7 @@ export function DescriptionEditor({
       const ratio = cursorY / Math.max(1, editorScrollElement.clientHeight)
       return Math.max(0, Math.min(1, ratio))
     },
-    [getEditorLineHeight]
+    [getEditorLineHeight, localValue]
   )
 
   const getLineAlignedAnchorY = useCallback(
