@@ -1710,17 +1710,11 @@ export function DescriptionEditor({
           className={`description-preview-split ${previewEditorSide === 'right' ? 'editor-right' : 'editor-left'} ${previewFocusMode ? 'focus-mode' : ''}`}
           style={splitPaneStyle}
         >
-          {previewEditorSide === 'right' ? (
-            <>
-              {livePreviewPane}
-              {editorPane}
-            </>
-          ) : (
-            <>
-              {editorPane}
-              {livePreviewPane}
-            </>
-          )}
+          {/* Pane order stays fixed and the sides are swapped with flex `order`. Reordering these
+              children instead rebuilds both subtrees, which discards the caret, focus, and the
+              scroll position of whichever pane lands in the other slot. */}
+          {editorPane}
+          {livePreviewPane}
         </div>
       ) : (
         editorPane

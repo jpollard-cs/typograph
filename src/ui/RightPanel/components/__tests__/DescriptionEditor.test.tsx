@@ -351,6 +351,44 @@ Text outside
     expect(screen.getByText('Hello')).toBeInTheDocument()
   })
 
+  it('swaps the preview side without rebuilding either pane', () => {
+    // The sides are swapped with flex `order` so that the panes keep their DOM identity. Reordering
+    // the children instead rebuilds both subtrees, discarding caret, focus and scroll position.
+    const { container, rerender } = render(
+      <DescriptionEditor
+        value="**Hello** preview"
+        onChange={() => {}}
+        doc={mockDoc}
+        previewMode
+        previewEditorSide="left"
+      />
+    )
+
+    const splitContainer = container.querySelector('.description-preview-split')
+    const editorPane = container.querySelector('.description-pane-editor')
+    const previewPane = container.querySelector('.description-preview-pane')
+    const textarea = screen.getByTestId('code-editor')
+
+    rerender(
+      <DescriptionEditor
+        value="**Hello** preview"
+        onChange={() => {}}
+        doc={mockDoc}
+        previewMode
+        previewEditorSide="right"
+      />
+    )
+
+    expect(splitContainer).toHaveClass('editor-right')
+    expect(container.querySelector('.description-pane-editor')).toBe(editorPane)
+    expect(container.querySelector('.description-preview-pane')).toBe(previewPane)
+    expect(screen.getByTestId('code-editor')).toBe(textarea)
+
+    // DOM order stays editor-first in both layouts; only the rendered order changes.
+    expect(splitContainer?.firstElementChild).toHaveClass('description-pane-editor')
+    expect(splitContainer?.lastElementChild).toHaveClass('description-preview-pane')
+  })
+
   it('shows a format action for supported fenced code blocks in preview mode', async () => {
     const formatter: ICodeBlockFormatterPlugin = {
       id: 'test-json-formatter',
@@ -459,8 +497,11 @@ Text outside
     const splitContainer = container.querySelector('.description-preview-split')
     expect(splitContainer).not.toBeNull()
     expect(splitContainer).toHaveClass('editor-right')
-    expect(splitContainer?.firstElementChild).toHaveClass('description-preview-pane')
-    expect(splitContainer?.lastElementChild).toHaveClass('description-pane-editor')
+
+    // The side is expressed with the class, which drives flex `order` in CSS. DOM order stays
+    // editor-first in both layouts so that swapping sides never rebuilds a pane.
+    expect(splitContainer?.firstElementChild).toHaveClass('description-pane-editor')
+    expect(splitContainer?.lastElementChild).toHaveClass('description-preview-pane')
   })
 
   it('synchronizes live preview scroll with editor scroll in preview mode', async () => {

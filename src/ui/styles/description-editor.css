@@ -21,6 +21,16 @@
   flex-direction: column;
 }
 
+/* The editor renders first in the DOM in both layouts so that swapping sides never remounts a
+   pane. Keyboard order therefore stays editor-then-preview regardless of which side is shown. */
+.description-preview-split.editor-right .description-preview-pane {
+  order: 1;
+}
+
+.description-preview-split.editor-right .description-pane-editor {
+  order: 2;
+}
+
 .description-group .editor-wrapper {
   display: flex;
   flex-direction: column;
