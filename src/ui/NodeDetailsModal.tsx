@@ -4,6 +4,8 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
 import { createMarkdownComponents } from './markdown/createMarkdownComponents'
+import { MarkdownPreviewLimitNotice } from './markdown/MarkdownPreviewLimitNotice'
+import { assessMarkdownPreview } from './markdown/previewPolicy'
 import { preprocessMarkdownExtensions } from './utils/markdownEnhancements'
 
 import type { TMermaidTheme } from '../core/graphSchema'
@@ -27,6 +29,7 @@ export const NodeDetailsModal = memo(function NodeDetailsModal({
 }: Props) {
   const [isMaximized, setIsMaximized] = useState(false)
   const titleId = useId()
+  const previewAssessment = useMemo(() => assessMarkdownPreview(content), [content])
 
   // Close on Escape key
   useEffect(() => {
@@ -40,20 +43,22 @@ export const NodeDetailsModal = memo(function NodeDetailsModal({
   }, [onClose])
 
   // Memoize markdown components to prevent re-mounting on every render
-  const markdownComponents = useMemo(
-    () =>
-      createMarkdownComponents({
-        sourceMarkdown: content,
-        mermaid: {
-          className: 'mermaid-modal-preview',
-          theme: mermaidTheme,
-          themeVariables: mermaidThemeVariables,
-          darkMode: mermaidDarkMode,
-        },
-      }),
-    [content, mermaidTheme, mermaidThemeVariables, mermaidDarkMode]
+  const markdownComponents = useMemo(() => {
+    if (!previewAssessment.supported) return null
+    return createMarkdownComponents({
+      sourceMarkdown: content,
+      mermaid: {
+        className: 'mermaid-modal-preview',
+        theme: mermaidTheme,
+        themeVariables: mermaidThemeVariables,
+        darkMode: mermaidDarkMode,
+      },
+    })
+  }, [content, mermaidTheme, mermaidThemeVariables, mermaidDarkMode, previewAssessment])
+  const renderedContent = useMemo(
+    () => (previewAssessment.supported ? preprocessMarkdownExtensions(content) : ''),
+    [content, previewAssessment]
   )
-  const renderedContent = useMemo(() => preprocessMarkdownExtensions(content), [content])
 
   // Use portal to render at document root for proper z-index
   return createPortal(
@@ -82,9 +87,13 @@ export const NodeDetailsModal = memo(function NodeDetailsModal({
           </div>
         </div>
         <div className="modal-body markdown-body">
-          <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-            {renderedContent}
-          </ReactMarkdown>
+          {previewAssessment.supported ? (
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents ?? undefined}>
+              {renderedContent}
+            </ReactMarkdown>
+          ) : (
+            <MarkdownPreviewLimitNotice assessment={previewAssessment} />
+          )}
         </div>
       </div>
       <style>{`

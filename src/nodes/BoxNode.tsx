@@ -9,6 +9,8 @@ import { useOverflow } from '../hooks/useOverflow'
 import { useToolbarState } from '../hooks/useToolbarState'
 import { documentRegistry } from '../modules/diagram/application/services/DocumentRegistryService'
 import { useNodeScanState } from '../ui/hooks/useNodeScanState'
+import { MarkdownPreviewLimitNotice } from '../ui/markdown/MarkdownPreviewLimitNotice'
+import { assessMarkdownPreview } from '../ui/markdown/previewPolicy'
 import { MermaidDiagram } from '../ui/MermaidDiagram'
 import { useGraphSelectionCount } from '../ui/shell/GraphCanvasContext'
 import {
@@ -254,8 +256,14 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
     setFilter('')
   }
 
-  const markdownComponents = React.useMemo(
-    () => ({
+  const description = data.description || ''
+  const previewAssessment = React.useMemo(
+    () => assessMarkdownPreview(expanded ? description : ''),
+    [description, expanded]
+  )
+  const markdownComponents = React.useMemo(() => {
+    if (!expanded || !previewAssessment.supported) return null
+    return {
       ...createMarkdownEnhancementComponents(),
       code({
         inline,
@@ -294,12 +302,19 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
           </code>
         )
       },
-    }),
-    [selected, expanded, data.mermaidTheme, data.mermaidThemeVariables, data.mermaidDarkMode]
-  )
+    }
+  }, [
+    selected,
+    expanded,
+    data.mermaidTheme,
+    data.mermaidThemeVariables,
+    data.mermaidDarkMode,
+    previewAssessment,
+  ])
   const renderedDescription = React.useMemo(
-    () => preprocessMarkdownExtensions(data.description || ''),
-    [data.description]
+    () =>
+      expanded && previewAssessment.supported ? preprocessMarkdownExtensions(description) : '',
+    [description, expanded, previewAssessment]
   )
 
   return (
@@ -496,39 +511,46 @@ export const BoxNode = memo(({ data, selected, id }: Props) => {
       {expanded && hasDescription && (
         <div className={nodeStyles['node-body']}>
           <div className={nodeStyles['desc-preview']} ref={descRef}>
-            {(() => {
-              // Auto-detect if the entire description is likely a mermaid diagram (even without backticks)
-              const trimmed = data.description?.trim() || ''
-              // Only auto-detect as raw mermaid if it DOES NOT contain any code blocks
-              // If it has backticks, let ReactMarkdown handle it
-              const hasBackticks = trimmed.includes('```')
-              const isMermaidLike =
-                !hasBackticks &&
-                (trimmed.match(
-                  /^(graph|flowchart|sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|gitGraph|journey|mindmap|mermaid)/
-                ) ||
-                  trimmed.includes('-->') ||
-                  trimmed.includes('---'))
+            {!previewAssessment.supported ? (
+              <MarkdownPreviewLimitNotice assessment={previewAssessment} />
+            ) : (
+              (() => {
+                // Auto-detect if the entire description is likely a mermaid diagram (even without backticks)
+                const trimmed = data.description?.trim() || ''
+                // Only auto-detect as raw mermaid if it DOES NOT contain any code blocks
+                // If it has backticks, let ReactMarkdown handle it
+                const hasBackticks = trimmed.includes('```')
+                const isMermaidLike =
+                  !hasBackticks &&
+                  (trimmed.match(
+                    /^(graph|flowchart|sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|gitGraph|journey|mindmap|mermaid)/
+                  ) ||
+                    trimmed.includes('-->') ||
+                    trimmed.includes('---'))
 
-              if ((selected || expanded) && isMermaidLike) {
+                if ((selected || expanded) && isMermaidLike) {
+                  return (
+                    <MermaidDiagram
+                      code={trimmed}
+                      className={nodeStyles['mermaid-node-preview']}
+                      onClick={(e) => e.stopPropagation()}
+                      theme={data.mermaidTheme}
+                      themeVariables={data.mermaidThemeVariables}
+                      darkMode={data.mermaidDarkMode}
+                    />
+                  )
+                }
+
                 return (
-                  <MermaidDiagram
-                    code={trimmed}
-                    className={nodeStyles['mermaid-node-preview']}
-                    onClick={(e) => e.stopPropagation()}
-                    theme={data.mermaidTheme}
-                    themeVariables={data.mermaidThemeVariables}
-                    darkMode={data.mermaidDarkMode}
-                  />
+                  <ReactMarkdown
+                    remarkPlugins={[remarkGfm]}
+                    components={markdownComponents ?? undefined}
+                  >
+                    {renderedDescription}
+                  </ReactMarkdown>
                 )
-              }
-
-              return (
-                <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-                  {renderedDescription}
-                </ReactMarkdown>
-              )
-            })()}
+              })()
+            )}
           </div>
           {isOverflowing && (
             <button

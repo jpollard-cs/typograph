@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NodeDetailsModal } from './NodeDetailsModal'
 import { useOverflow } from '../hooks/useOverflow'
 import { BoxNode } from '../nodes/BoxNode'
+import { MAX_MARKDOWN_PREVIEW_CHARACTERS } from './markdown/previewPolicy'
 
 // Mock mermaid
 vi.mock('mermaid', () => ({
@@ -76,6 +77,24 @@ describe('Node Details', () => {
       expect(screen.queryByText('This is a test description')).not.toBeInTheDocument()
     })
 
+    it('shows the preview limit without rendering oversized node descriptions', () => {
+      render(
+        <ReactFlowProvider>
+          <BoxNode
+            {...defaultProps}
+            data={{
+              ...defaultProps.data,
+              description: 'x'.repeat(MAX_MARKDOWN_PREVIEW_CHARACTERS + 1),
+            }}
+          />
+        </ReactFlowProvider>
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: '' }))
+
+      expect(screen.getByRole('status')).toHaveTextContent('Preview unavailable for this document')
+    })
+
     it('shows Open Details button when content overflows', () => {
       vi.mocked(useOverflow).mockReturnValue(true)
 
@@ -129,6 +148,18 @@ describe('Node Details', () => {
       render(<NodeDetailsModal {...defaultProps} />)
       expect(screen.getByText('Test Title')).toBeInTheDocument()
       expect(screen.getByTestId('markdown-content')).toHaveTextContent('# Hello Some content')
+    })
+
+    it('shows the preview limit instead of rendering oversized modal content', () => {
+      render(
+        <NodeDetailsModal
+          {...defaultProps}
+          content={'x'.repeat(MAX_MARKDOWN_PREVIEW_CHARACTERS + 1)}
+        />
+      )
+
+      expect(screen.getByRole('status')).toHaveTextContent('Preview unavailable for this document')
+      expect(screen.queryByTestId('markdown-content')).not.toBeInTheDocument()
     })
 
     it('calls onClose when close button is clicked', () => {
