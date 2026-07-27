@@ -106,6 +106,34 @@ describe('useGroupModeHandlers', () => {
     expect(result.current.groupModeNodes.size).toBe(1)
   })
 
+  it('preserves immediate selections made after entering group mode', () => {
+    mockGetRFNodes.mockReturnValue([
+      { id: 'node1', selected: true },
+      { id: 'node2', selected: false },
+    ])
+
+    const { result } = renderHook(() =>
+      useGroupModeHandlers({
+        addNode: mockAddNode,
+        reparentNode: mockReparentNode,
+        setNodeData: mockSetNodeData,
+        getRFNodes: mockGetRFNodes,
+      })
+    )
+
+    act(() => {
+      result.current.handleToggleGroupMode()
+    })
+
+    expect([...result.current.groupModeNodes]).toEqual(['node1'])
+
+    act(() => {
+      result.current.handleGroupModeTap('node2')
+    })
+
+    expect([...result.current.groupModeNodes]).toEqual(['node1', 'node2'])
+  })
+
   it('should not select nodes when group mode is off', () => {
     mockGetRFNodes.mockReturnValue([])
 

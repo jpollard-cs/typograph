@@ -279,25 +279,19 @@ export function useGroupModeHandlers({
   }, [])
 
   const handleToggleGroupMode = useCallback(() => {
-    setGroupMode((prev) => {
-      const nextMode = !prev
-      if (nextMode) {
-        // Entering group mode: Pre-select currently selected nodes
-        // We use a timeout to ensuring we catch the latest selection state if prompted from a UI action
-        // that might have transiently affected focus
-        setTimeout(() => {
-          const rfNodes = getRFNodesRef.current()
-          const selected = rfNodes.filter((n) => n.selected).map((n) => n.id)
-          if (selected.length > 0) {
-            setGroupModeNodes(new Set(selected))
-          }
-        }, 50)
-      } else {
-        setGroupModeNodes(new Set())
-      }
-      return nextMode
-    })
-  }, [])
+    if (groupMode) {
+      setGroupMode(false)
+      setGroupModeNodes(new Set())
+      return
+    }
+
+    const selected = getRFNodesRef
+      .current()
+      .filter((node) => node.selected)
+      .map((node) => node.id)
+    setGroupModeNodes(new Set(selected))
+    setGroupMode(true)
+  }, [groupMode])
 
   return {
     groupMode,
