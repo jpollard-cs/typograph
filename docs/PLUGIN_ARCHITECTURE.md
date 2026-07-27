@@ -1471,3 +1471,25 @@ Check the repository discussions for community-contributed plugins and share you
 8. **Streaming Exports** - Support for very large diagrams
 9. **Incremental Imports** - Import and merge with existing diagrams
 10. **Plugin Hooks** - Lifecycle hooks for advanced use cases
+
+### Markdown Preview Roadmap
+
+The current runtime renders supported Markdown previews as complete documents; it
+does not use occlusion culling or virtualized blocks. As an interim safety
+boundary, preview rendering stops above 100,000 characters or 4,000 lines while
+editing remains available.
+
+The following work is intentionally deferred:
+
+1. **Measured block virtualization** - Profile representative documents before
+   introducing block-level virtualization or occlusion culling. Any solution must
+   preserve source anchors, bidirectional scroll synchronization, selection,
+   find-in-page behavior, and variable-height Mermaid and visualization blocks.
+2. **Renderer measurement contract** - Keep measured DOM height authoritative.
+   Add a renderer height estimate or measurement interface only if virtualization
+   requires a pre-render estimate across the plugin boundary; do not require every
+   renderer to predict layout preemptively.
+3. **Editable preview checklists** - Support Markdown task-list toggles directly
+   in document preview, preferably as a built-in plugin that maps each explicit
+   checkbox action to one source edit rather than exposing a broad document
+   update operation.
