@@ -512,6 +512,28 @@ test.describe('Description Resize', () => {
 
     const textarea = page.locator('.description-preview-textarea').first()
     const previewPane = page.locator('.description-preview-pane').first()
+    const startPreviewScrollSampling = () =>
+      previewPane.evaluate((el) => {
+        const pane = el as HTMLElement & {
+          __scrollSamples?: number[]
+          __stopScrollSampling?: () => void
+        }
+        pane.__scrollSamples = [pane.scrollTop]
+        const recordScroll = () => pane.__scrollSamples?.push(pane.scrollTop)
+        pane.addEventListener('scroll', recordScroll)
+        pane.__stopScrollSampling = () => pane.removeEventListener('scroll', recordScroll)
+      })
+    const stopPreviewScrollSampling = () =>
+      previewPane.evaluate((el) => {
+        const pane = el as HTMLElement & {
+          __scrollSamples?: number[]
+          __stopScrollSampling?: () => void
+        }
+        pane.__stopScrollSampling?.()
+        const samples = [...(pane.__scrollSamples ?? []), pane.scrollTop]
+        return Math.max(...samples) - Math.min(...samples)
+      })
+
     await textarea.fill(await loadPluginArchitectureFixture())
     await expect(
       previewPane.getByRole('heading', { name: 'Plugin Architecture Guide', exact: true })
@@ -564,28 +586,33 @@ test.describe('Description Resize', () => {
     expect(alignmentDelta).not.toBeNull()
     expect(alignmentDelta ?? Number.POSITIVE_INFINITY).toBeLessThan(12)
 
-    await previewPane.evaluate((el) => {
-      const pane = el as HTMLElement & {
-        __scrollSamples?: number[]
-        __stopScrollSampling?: () => void
-      }
-      pane.__scrollSamples = [pane.scrollTop]
-      const recordScroll = () => pane.__scrollSamples?.push(pane.scrollTop)
-      pane.addEventListener('scroll', recordScroll)
-      pane.__stopScrollSampling = () => pane.removeEventListener('scroll', recordScroll)
-    })
+    await startPreviewScrollSampling()
     await textarea.type('Graph', { delay: 45 })
     await page.waitForTimeout(800)
-    const typingScrollDelta = await previewPane.evaluate((el) => {
-      const pane = el as HTMLElement & {
-        __scrollSamples?: number[]
-        __stopScrollSampling?: () => void
-      }
-      pane.__stopScrollSampling?.()
-      const samples = [...(pane.__scrollSamples ?? []), pane.scrollTop]
-      return Math.max(...samples) - Math.min(...samples)
-    })
+    const typingScrollDelta = await stopPreviewScrollSampling()
     expect(typingScrollDelta).toBeLessThan(2)
+
+    await textarea.evaluate((el) => {
+      const sourceText = '    layout?: LayoutConfig'
+      const offset = el.value.indexOf(sourceText) + sourceText.length
+      el.focus()
+      el.setSelectionRange(offset, offset)
+    })
+    await textarea.press('ArrowLeft')
+    await textarea.press('ArrowRight')
+    await page.waitForTimeout(500)
+
+    const beforeEnter = await previewPane.evaluate((el) => el.scrollTop)
+    await startPreviewScrollSampling()
+    await textarea.press('Enter')
+    await page.waitForTimeout(800)
+    const enterScrollDelta = await stopPreviewScrollSampling()
+    expect(enterScrollDelta).toBeLessThan(12)
+
+    await textarea.type('random')
+    await page.waitForTimeout(800)
+    const afterText = await previewPane.evaluate((el) => el.scrollTop)
+    expect(Math.abs(afterText - beforeEnter)).toBeLessThan(12)
   })
 
   test('preview mode TOC links scroll the live preview pane', async ({ page }) => {
