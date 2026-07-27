@@ -1,4 +1,24 @@
-import { test, expect, Page } from '@playwright/test'
+import { test, expect, Locator, Page } from '@playwright/test'
+
+async function findExposedPoint(locator: Locator): Promise<{ x: number; y: number }> {
+  return locator.evaluate((element) => {
+    const rect = element.getBoundingClientRect()
+    const ratios = [0.1, 0.3, 0.5, 0.7, 0.9]
+
+    for (const yRatio of [0.25, 0.5, 0.75]) {
+      for (const xRatio of ratios) {
+        const point = {
+          x: rect.left + rect.width * xRatio,
+          y: rect.top + rect.height * yRatio,
+        }
+        const hit = document.elementFromPoint(point.x, point.y)
+        if (hit && (hit === element || element.contains(hit))) return point
+      }
+    }
+
+    throw new Error('Group drag handle has no exposed pointer target')
+  })
+}
 
 test.describe('Nested Group Interaction', () => {
   test.beforeEach(async ({ page }) => {
@@ -95,9 +115,10 @@ test.describe('Nested Group Interaction', () => {
     const childBoxBefore = await childGroup.boundingBox()
     if (!childBoxBefore) throw new Error('Child group not found')
 
-    await childHeader.hover()
+    const dragStart = await findExposedPoint(childHeader)
+    await page.mouse.move(dragStart.x, dragStart.y)
     await page.mouse.down()
-    await page.mouse.move(childBoxBefore.x + 50, childBoxBefore.y + 30, { steps: 10 })
+    await page.mouse.move(dragStart.x + 50, dragStart.y + 30, { steps: 10 })
     await page.mouse.up()
 
     await page.waitForTimeout(500)

@@ -1,6 +1,5 @@
 import js from '@eslint/js'
-import importPlugin from 'eslint-plugin-import'
-import react from 'eslint-plugin-react'
+import { importX } from 'eslint-plugin-import-x'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import unusedImports from 'eslint-plugin-unused-imports'
@@ -11,21 +10,15 @@ export default typescript.config(
   ...typescript.configs.recommendedTypeChecked,
   {
     plugins: {
-      react,
       'react-hooks': reactHooks,
       'react-refresh': reactRefresh,
       'unused-imports': unusedImports,
-      import: importPlugin,
+      'import-x': importX,
     },
     languageOptions: {
       parserOptions: {
         project: ['./tsconfig.json', './tsconfig.node.json'],
         tsconfigRootDir: import.meta.dirname,
-      },
-    },
-    settings: {
-      react: {
-        version: 'detect',
       },
     },
     rules: {
@@ -44,7 +37,7 @@ export default typescript.config(
         },
       ],
 
-      'import/order': [
+      'import-x/order': [
         'error',
         {
           groups: [
@@ -73,6 +66,9 @@ export default typescript.config(
       '@typescript-eslint/no-misused-promises': 'warn',
       '@typescript-eslint/no-unused-expressions': 'warn',
       '@typescript-eslint/no-unnecessary-type-assertion': 'warn',
+      // Keep the ESLint 10 migration behavior-neutral; adopt new recommended rules separately.
+      'no-useless-assignment': 'off',
+      'preserve-caught-error': 'off',
       'prefer-spread': 'warn',
       'no-useless-escape': 'warn',
       'object-shorthand': ['error', 'always'],

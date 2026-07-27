@@ -143,6 +143,12 @@ test.describe('Audio Controls on Landing Page', () => {
     await page.waitForTimeout(100)
 
     const mutedText = await muteButton.textContent()
+    const mutedLabel = await muteButton.getAttribute('aria-label')
+    if (!mutedLabel) throw new Error('Mute button has no accessible label')
+
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('tron-audio-muted')))
+      .toBe(mutedLabel === 'Unmute' ? 'true' : 'false')
 
     // Reload the page (with landing=true parameter to ensure landing page shows)
     await page.goto('/?landing=true')
@@ -152,8 +158,9 @@ test.describe('Audio Controls on Landing Page', () => {
     await expect(audioControls).toBeVisible()
 
     // Check that mute state persisted
+    await expect(muteButton).toHaveAttribute('aria-label', mutedLabel)
+    await expect(muteButton).toHaveText(mutedText ?? '')
     const afterReloadText = await muteButton.textContent()
-    expect(afterReloadText).toBe(mutedText)
 
     // Clean up - set back to original state
     if (afterReloadText !== initialText) {

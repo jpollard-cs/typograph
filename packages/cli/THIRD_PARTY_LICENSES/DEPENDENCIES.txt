@@ -151,7 +151,7 @@ PACKAGE INVENTORY
 - dequal@2.0.3 | license: MIT | lukeed/dequal
 - detect-gpu@5.0.70 | license: MIT | https://github.com/pmndrs/detect-gpu
 - devlop@1.1.0 | license: MIT | wooorm/devlop
-- dompurify@3.4.11 | license: (MPL-2.0 OR Apache-2.0) | git://github.com/cure53/DOMPurify
+- dompurify@3.4.12 | license: (MPL-2.0 OR Apache-2.0) | git://github.com/cure53/DOMPurify
 - draco3d@1.5.7 | license: Apache-2.0 | https://github.com/google/draco
 - elkjs@0.10.2 | license: EPL-2.0 | https://github.com/kieler/elkjs
 - elkjs@0.9.3 | license: EPL-2.0 | https://github.com/kieler/elkjs
@@ -403,7 +403,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-Packages: @chevrotain/types@11.1.2, dompurify@3.4.11
+Packages: @chevrotain/types@11.1.2, dompurify@3.4.12
 Source file(s): LICENSE, LICENSE.txt
 ================================================================================
 
@@ -2503,7 +2503,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-Packages: dompurify@3.4.11
+Packages: dompurify@3.4.12
 Source file(s): LICENSE-MPL
 ================================================================================
 
