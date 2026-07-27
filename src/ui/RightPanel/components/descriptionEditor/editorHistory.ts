@@ -1,3 +1,5 @@
+import { commonPrefixLength, commonSuffixLength } from './documentEdits'
+
 const KEYCODE_Y = 89
 const KEYCODE_Z = 90
 
@@ -58,25 +60,6 @@ export function detectHistoryNavigation(
 export interface HistoryRevision {
   readonly value: string
   readonly caret: number
-}
-
-function commonPrefixLength(left: string, right: string, limit: number): number {
-  let length = 0
-  while (length < limit && left.charCodeAt(length) === right.charCodeAt(length)) {
-    length += 1
-  }
-  return length
-}
-
-function commonSuffixLength(left: string, right: string, limit: number): number {
-  let length = 0
-  while (
-    length < limit &&
-    left.charCodeAt(left.length - 1 - length) === right.charCodeAt(right.length - 1 - length)
-  ) {
-    length += 1
-  }
-  return length
 }
 
 /**

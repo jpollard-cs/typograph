@@ -14,10 +14,21 @@ import remarkGfm from 'remark-gfm'
 
 import { INPUT_DEBOUNCE_DELAY } from './constants'
 import {
+  mapCaretThroughEdit,
+  mapSourceLineThroughEdit,
+  measureDocumentEditLines,
+} from './descriptionEditor/documentEdits'
+import {
   detectHistoryNavigation,
   resolveEditorPlatform,
   resolveHistoryCaretOffset,
 } from './descriptionEditor/editorHistory'
+import {
+  capturePreviewViewAnchor,
+  measureEditorSpanGeometry,
+  resolveEditorScrollTopAfterEdit,
+  resolvePreviewScrollTopForAnchor,
+} from './descriptionEditor/editViewAnchors'
 import {
   mapEditorScrollTopToPreview,
   mapPreviewScrollTopToEditor,
@@ -50,7 +61,9 @@ import { MermaidDiagram } from '../../MermaidDiagram'
 import { preprocessMarkdownExtensions } from '../../utils/markdownEnhancements'
 import Prism from '../../utils/prism-setup'
 
+import type { DocumentEditLines } from './descriptionEditor/documentEdits'
 import type { HistoryRevision } from './descriptionEditor/editorHistory'
+import type { EditorSpanGeometry, PreviewViewAnchor } from './descriptionEditor/editViewAnchors'
 import type { MarkdownScrollAnchor } from './descriptionEditor/scrollAnchors'
 import type { MermaidBlock, PreviewSyncMode } from './descriptionEditor/shared'
 import type { TGraphDoc } from '../../../core/graphSchema'
@@ -97,6 +110,23 @@ type SynchronizedScrollPane = 'editor' | 'preview'
 interface PendingSynchronizedScroll {
   readonly pane: SynchronizedScrollPane
   readonly scrollTop: number
+}
+
+/**
+ * The view to put back after a preview-initiated rewrite of the document.
+ *
+ * Restoration happens in two stages because the preview render is debounced behind the editor: the
+ * caret and the editor scroll are restored as soon as React commits the new value, and the preview
+ * is re-anchored once its own render catches up.
+ */
+interface PendingPreviewEdit {
+  readonly nextValue: string
+  readonly caret: number
+  readonly editorScrollTop: number
+  readonly editLines: DocumentEditLines | null
+  readonly editorSpanBefore: EditorSpanGeometry | null
+  readonly previewAnchor: PreviewViewAnchor | null
+  editorRestored: boolean
 }
 
 interface MarkdownScrollAnchorCache {
@@ -268,12 +298,13 @@ export function DescriptionEditor({
   const focusLockFrameRef = useRef<number | null>(null)
   const historyNavigationRevisionRef = useRef<HistoryRevision | null>(null)
   const pendingHistoryCaretRef = useRef<number | null>(null)
+  const pendingPreviewEditRef = useRef<PendingPreviewEdit | null>(null)
   const [activeMermaidError, setActiveMermaidError] = useState<{
     line: number
     title: string
     message: string
   } | null>(null)
-  const [formattingCodeBlockKey, setFormattingCodeBlockKey] = useState<string | null>(null)
+  const [pendingPreviewActionKey, setPendingPreviewActionKey] = useState<string | null>(null)
   const [previewRenderValue, setPreviewRenderValue] = useState(value)
   const deferredPreviewValue = useDeferredValue(localValue)
   const previewValue = previewMode ? previewRenderValue : ''
@@ -505,6 +536,101 @@ export function DescriptionEditor({
     setScrollSyncIntent()
   }, [localValue, onChange, setScrollSyncIntent])
 
+  const getEditorTextInputElement = useCallback((): HTMLTextAreaElement | null => {
+    const wrapper = editorWrapperRef.current
+    if (!wrapper) return null
+
+    const previewTextarea = wrapper.querySelector<HTMLTextAreaElement>(
+      '.description-preview-textarea'
+    )
+    if (previewTextarea) return previewTextarea
+
+    const editorTextarea = wrapper.querySelector<HTMLTextAreaElement>('.code-editor-textarea')
+    if (editorTextarea) return editorTextarea
+
+    return null
+  }, [])
+
+  const getEditorHighlightLayer = useCallback(
+    () => editorWrapperRef.current?.querySelector<HTMLElement>('.code-editor pre') ?? null,
+    []
+  )
+
+  /**
+   * Replace the document on behalf of something the user activated in the preview.
+   *
+   * Preview affordances act on a block the user can see rather than on the caret, so the view has
+   * to survive the rewrite: the caret keeps its place in the text, each pane keeps showing the
+   * lines it was showing, and the panes stay aligned with each other. Both panes are re-anchored to
+   * source lines rather than to pixel offsets, because an edit above the viewport changes the
+   * height of everything under it.
+   *
+   * Any future preview-driven edit should go through here rather than calling `onChange` directly.
+   */
+  const applyPreviewDocumentEdit = useCallback(
+    (nextValue: string): boolean => {
+      if (nextValue === localValue) return false
+
+      const textInput = getEditorTextInputElement()
+      const highlightLayer = getEditorHighlightLayer()
+      const previewElement = livePreviewRef.current
+      const editLines = measureDocumentEditLines(localValue, nextValue)
+
+      const capturedAnchor = previewElement ? capturePreviewViewAnchor(previewElement) : null
+
+      pendingPreviewEditRef.current = {
+        nextValue,
+        caret: textInput ? mapCaretThroughEdit(localValue, nextValue, textInput.selectionStart) : 0,
+        editorScrollTop: textInput?.scrollTop ?? 0,
+        editLines,
+        editorSpanBefore:
+          textInput && highlightLayer && editLines
+            ? measureEditorSpanGeometry(
+                textInput,
+                highlightLayer,
+                localValue,
+                editLines.startLine,
+                editLines.previousEndLine
+              )
+            : null,
+        previewAnchor: capturedAnchor
+          ? {
+              sourceLine: mapSourceLineThroughEdit(
+                localValue,
+                nextValue,
+                capturedAnchor.sourceLine
+              ),
+              viewportOffset: capturedAnchor.viewportOffset,
+            }
+          : null,
+        editorRestored: false,
+      }
+
+      // The edit is already complete, so the pending keystroke debounce would only flush a stale
+      // value over the top of it.
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current)
+        timeoutRef.current = null
+      }
+
+      setLocalValue(nextValue)
+      onChange(nextValue)
+      setIsEditing(isEditorFocused)
+      // The request came from the preview rather than the caret, so the panes stay anchored by
+      // scroll position instead of jumping to wherever the caret happens to sit.
+      setScrollSyncIntent()
+      return true
+    },
+    [
+      getEditorHighlightLayer,
+      getEditorTextInputElement,
+      isEditorFocused,
+      localValue,
+      onChange,
+      setScrollSyncIntent,
+    ]
+  )
+
   const applyFormattedCodeBlock = useCallback(
     async (
       language: string,
@@ -519,38 +645,28 @@ export function DescriptionEditor({
 
       const normalizedCode = currentCode.replace(/\r\n/g, '\n').replace(/\n$/, '')
       const blockKey = `${sourceStartLine}:${sourceEndLine}:${language}`
-      setFormattingCodeBlockKey(blockKey)
+      setPendingPreviewActionKey(blockKey)
 
       try {
         const formattedCode = await formatter.format(normalizedCode, { language })
         const normalizedFormattedCode = formattedCode.replace(/\r\n/g, '\n').replace(/\n$/, '')
         if (normalizedFormattedCode === normalizedCode) return
 
-        const updatedMarkdown = replaceCodeBlockBySourceLines(
-          localValue,
-          sourceStartLine,
-          sourceEndLine,
-          normalizedFormattedCode
+        applyPreviewDocumentEdit(
+          replaceCodeBlockBySourceLines(
+            localValue,
+            sourceStartLine,
+            sourceEndLine,
+            normalizedFormattedCode
+          )
         )
-
-        if (updatedMarkdown === localValue) return
-
-        if (timeoutRef.current) {
-          clearTimeout(timeoutRef.current)
-          timeoutRef.current = null
-        }
-
-        setLocalValue(updatedMarkdown)
-        onChange(updatedMarkdown)
-        setIsEditing(isEditorFocused)
-        setCursorSyncIntent()
       } catch (error) {
         console.error(`Failed to format ${language} code block`, error)
       } finally {
-        setFormattingCodeBlockKey((current) => (current === blockKey ? null : current))
+        setPendingPreviewActionKey((current) => (current === blockKey ? null : current))
       }
     },
-    [isEditorFocused, localValue, onChange, setCursorSyncIntent]
+    [applyPreviewDocumentEdit, localValue]
   )
 
   // Cleanup timeout on unmount
@@ -835,14 +951,14 @@ export function DescriptionEditor({
         darkMode: mermaidConfig.darkMode,
       },
       formatAction: {
-        pendingKey: formattingCodeBlockKey,
+        pendingKey: pendingPreviewActionKey,
         onFormat: ({ language, source, sourceStartLine, sourceEndLine }) =>
           applyFormattedCodeBlock(language, sourceStartLine, sourceEndLine, source),
       },
     })
   }, [
     applyFormattedCodeBlock,
-    formattingCodeBlockKey,
+    pendingPreviewActionKey,
     mermaidConfig.darkMode,
     mermaidConfig.theme,
     mermaidConfig.themeVariables,
@@ -861,21 +977,6 @@ export function DescriptionEditor({
       previewMode && previewAssessment?.supported ? isRawMermaidMarkdown(previewValue) : false,
     [previewAssessment, previewMode, previewValue]
   )
-
-  const getEditorTextInputElement = useCallback((): HTMLTextAreaElement | null => {
-    const wrapper = editorWrapperRef.current
-    if (!wrapper) return null
-
-    const previewTextarea = wrapper.querySelector<HTMLTextAreaElement>(
-      '.description-preview-textarea'
-    )
-    if (previewTextarea) return previewTextarea
-
-    const editorTextarea = wrapper.querySelector<HTMLTextAreaElement>('.code-editor-textarea')
-    if (editorTextarea) return editorTextarea
-
-    return null
-  }, [])
 
   const handleEditorKeyDown = useCallback((event: ReactKeyboardEvent<HTMLElement>) => {
     const navigation = detectHistoryNavigation(
@@ -1008,6 +1109,47 @@ export function DescriptionEditor({
       }
     }
   }, [])
+
+  // Stage one of restoring the view after a preview-driven rewrite: the caret keeps its place in
+  // the text, and the editor keeps showing the lines it was showing.
+  useLayoutEffect(() => {
+    const pending = pendingPreviewEditRef.current
+    if (!pending || pending.editorRestored) return
+    if (localValue !== pending.nextValue) return
+    pending.editorRestored = true
+
+    const textInput = getEditorTextInputElement()
+    if (!textInput) return
+
+    const caret = Math.max(0, Math.min(pending.caret, textInput.value.length))
+    if (textInput.selectionStart !== caret || textInput.selectionEnd !== caret) {
+      textInput.setSelectionRange(caret, caret)
+    }
+    setCursorOffset((previousOffset) => (previousOffset === caret ? previousOffset : caret))
+
+    const highlightLayer = getEditorHighlightLayer()
+    const spanAfter =
+      highlightLayer && pending.editLines
+        ? measureEditorSpanGeometry(
+            textInput,
+            highlightLayer,
+            localValue,
+            pending.editLines.startLine,
+            pending.editLines.nextEndLine
+          )
+        : null
+    textInput.scrollTop = resolveEditorScrollTopAfterEdit(
+      pending.editorScrollTop,
+      pending.editorSpanBefore,
+      spanAfter
+    )
+    scheduleEditorOverlayScrollSync()
+  }, [
+    localValue,
+    getEditorHighlightLayer,
+    getEditorTextInputElement,
+    scheduleEditorOverlayScrollSync,
+  ])
 
   useEffect(() => {
     const wrapper = editorWrapperRef.current
@@ -1293,6 +1435,23 @@ export function DescriptionEditor({
     },
     []
   )
+
+  // Stage two: the preview renders behind the editor, so it is re-anchored to the block it was
+  // showing once its own render catches up with the edit.
+  useLayoutEffect(() => {
+    const pending = pendingPreviewEditRef.current
+    if (!pending || !pending.editorRestored) return
+    if (previewValue !== pending.nextValue) return
+    pendingPreviewEditRef.current = null
+
+    const previewElement = livePreviewRef.current
+    if (!previewElement || !pending.previewAnchor) return
+
+    const nextScrollTop = resolvePreviewScrollTopForAnchor(previewElement, pending.previewAnchor)
+    if (nextScrollTop === null) return
+    if (Math.abs(previewElement.scrollTop - nextScrollTop) <= 1) return
+    setSynchronizedScroll('preview', previewElement, nextScrollTop)
+  }, [previewValue, setSynchronizedScroll])
 
   const getMarkdownScrollAnchors = useCallback(
     (editor: HTMLElement, preview: HTMLElement): readonly MarkdownScrollAnchor[] => {
