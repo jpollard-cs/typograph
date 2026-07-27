@@ -33,6 +33,7 @@ vi.mock('react-simple-code-editor', () => ({
     onValueChange,
     onFocus,
     onBlur,
+    onKeyDown,
     onKeyUp,
     onClick,
     highlight,
@@ -47,6 +48,7 @@ vi.mock('react-simple-code-editor', () => ({
         onChange={(e) => onValueChange(e.target.value)}
         onFocus={onFocus}
         onBlur={onBlur}
+        onKeyDown={onKeyDown}
         onKeyUp={onKeyUp}
         onClick={onClick}
       />
@@ -349,6 +351,44 @@ Text outside
     expect(screen.getByText('Hello')).toBeInTheDocument()
   })
 
+  it('swaps the preview side without rebuilding either pane', () => {
+    // The sides are swapped with flex `order` so that the panes keep their DOM identity. Reordering
+    // the children instead rebuilds both subtrees, discarding caret, focus and scroll position.
+    const { container, rerender } = render(
+      <DescriptionEditor
+        value="**Hello** preview"
+        onChange={() => {}}
+        doc={mockDoc}
+        previewMode
+        previewEditorSide="left"
+      />
+    )
+
+    const splitContainer = container.querySelector('.description-preview-split')
+    const editorPane = container.querySelector('.description-pane-editor')
+    const previewPane = container.querySelector('.description-preview-pane')
+    const textarea = screen.getByTestId('code-editor')
+
+    rerender(
+      <DescriptionEditor
+        value="**Hello** preview"
+        onChange={() => {}}
+        doc={mockDoc}
+        previewMode
+        previewEditorSide="right"
+      />
+    )
+
+    expect(splitContainer).toHaveClass('editor-right')
+    expect(container.querySelector('.description-pane-editor')).toBe(editorPane)
+    expect(container.querySelector('.description-preview-pane')).toBe(previewPane)
+    expect(screen.getByTestId('code-editor')).toBe(textarea)
+
+    // DOM order stays editor-first in both layouts; only the rendered order changes.
+    expect(splitContainer?.firstElementChild).toHaveClass('description-pane-editor')
+    expect(splitContainer?.lastElementChild).toHaveClass('description-preview-pane')
+  })
+
   it('shows a format action for supported fenced code blocks in preview mode', async () => {
     const formatter: ICodeBlockFormatterPlugin = {
       id: 'test-json-formatter',
@@ -457,8 +497,11 @@ Text outside
     const splitContainer = container.querySelector('.description-preview-split')
     expect(splitContainer).not.toBeNull()
     expect(splitContainer).toHaveClass('editor-right')
-    expect(splitContainer?.firstElementChild).toHaveClass('description-preview-pane')
-    expect(splitContainer?.lastElementChild).toHaveClass('description-pane-editor')
+
+    // The side is expressed with the class, which drives flex `order` in CSS. DOM order stays
+    // editor-first in both layouts so that swapping sides never rebuilds a pane.
+    expect(splitContainer?.firstElementChild).toHaveClass('description-pane-editor')
+    expect(splitContainer?.lastElementChild).toHaveClass('description-preview-pane')
   })
 
   it('synchronizes live preview scroll with editor scroll in preview mode', async () => {
@@ -599,6 +642,46 @@ Text outside
     expect(queryByRole('separator', { name: /resize description panel/i })).toBeNull()
 
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: originalInnerHeight })
+  })
+
+  it('re-anchors the caret to the undone edit when the editor restores a stale selection', () => {
+    // react-simple-code-editor stores the caret recorded when a history entry was created, so
+    // undoing an edit made near the top of a document can restore a caret from an unrelated place.
+    const original = 'alpha\n\nbravo\n\ncharlie\n\ndelta'
+    const withBlankLine = 'alpha\n\n\nbravo\n\ncharlie\n\ndelta'
+    const staleCaret = original.length
+
+    render(
+      <DescriptionEditor value={withBlankLine} onChange={() => {}} doc={mockDoc} previewMode />
+    )
+
+    const textarea = screen.getByTestId<HTMLTextAreaElement>('code-editor')
+    fireEvent.focus(textarea)
+    textarea.setSelectionRange(7, 7)
+
+    // Both modifiers are supplied so the chord matches whichever platform the suite runs on.
+    fireEvent.keyDown(textarea, { keyCode: 90, ctrlKey: true, metaKey: true })
+
+    // The editor applies the restored revision together with its stale recorded caret.
+    fireEvent.change(textarea, {
+      target: { value: original, selectionStart: staleCaret, selectionEnd: staleCaret },
+    })
+
+    expect(textarea.selectionStart).toBe(6)
+    expect(textarea.selectionEnd).toBe(6)
+  })
+
+  it('leaves the caret untouched for edits that are not history navigation', () => {
+    render(<DescriptionEditor value="alpha" onChange={() => {}} doc={mockDoc} previewMode />)
+
+    const textarea = screen.getByTestId<HTMLTextAreaElement>('code-editor')
+    fireEvent.focus(textarea)
+    fireEvent.keyDown(textarea, { keyCode: 66, key: 'b' })
+    fireEvent.change(textarea, {
+      target: { value: 'alphab', selectionStart: 6, selectionEnd: 6 },
+    })
+
+    expect(textarea.selectionStart).toBe(6)
   })
 
   it('emits height changes when using keyboard resize controls', () => {

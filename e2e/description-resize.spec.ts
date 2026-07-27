@@ -842,6 +842,128 @@ test.describe('Description Resize', () => {
     }
   })
 
+  test('undo keeps the caret and preview on the edit it reverted', async ({ page }) => {
+    await page.locator('.react-flow__node').first().click()
+    await page.locator('button.preview-btn').click()
+
+    const textarea = page.locator('.description-preview-textarea').first()
+    const previewPane = page.locator('.description-preview-pane').first()
+
+    // A generated document keeps the deep and shallow edit sites stable regardless of doc content.
+    const sections = Array.from({ length: 200 }, (_, index) => {
+      const section = index + 1
+      return `## Section ${section}\n\nParagraph body for section ${section} with enough text to give the rendered block a realistic height.\n`
+    }).join('\n')
+    await textarea.fill(sections)
+    await expect(previewPane.getByRole('heading', { name: 'Section 1', exact: true })).toBeVisible({
+      timeout: 10_000,
+    })
+
+    const caretAt = async (marker: string) => {
+      await textarea.evaluate((el, source) => {
+        const offset = el.value.indexOf(source) + source.length
+        el.focus()
+        el.setSelectionRange(offset, offset)
+      }, marker)
+      await textarea.press('ArrowRight')
+      await page.waitForTimeout(700)
+    }
+    const caretOffset = () => textarea.evaluate((el) => el.selectionStart)
+    const previewScrollTop = () => previewPane.evaluate((el) => Math.round(el.scrollTop))
+
+    // Edit deep in the document so the editor records a history entry with a distant caret.
+    await caretAt('## Section 150')
+    await textarea.type('ZZ', { delay: 40 })
+    await page.waitForTimeout(700)
+    const deepCaret = await caretOffset()
+
+    // Move far away and add a blank line there.
+    await caretAt('## Section 20')
+    const caretBeforeEnter = await caretOffset()
+    const previewBeforeEnter = await previewScrollTop()
+
+    await textarea.press('Enter')
+    await page.waitForTimeout(700)
+    expect(await caretOffset()).toBe(caretBeforeEnter + 1)
+
+    await textarea.press('ControlOrMeta+z')
+    await page.waitForTimeout(900)
+
+    const caretAfterUndo = await caretOffset()
+    const previewAfterUndo = await previewScrollTop()
+
+    // The blank line is gone, and neither the caret nor the preview followed the earlier deep edit.
+    expect(await textarea.inputValue()).not.toContain('## Section 20\n\n\n')
+    expect(Math.abs(caretAfterUndo - caretBeforeEnter)).toBeLessThanOrEqual(2)
+    expect(Math.abs(caretAfterUndo - deepCaret)).toBeGreaterThan(1000)
+    expect(Math.abs(previewAfterUndo - previewBeforeEnter)).toBeLessThan(24)
+  })
+
+  test('swapping the preview side keeps the caret and both scroll positions', async ({ page }) => {
+    await page.locator('.react-flow__node').first().click()
+    await page.locator('button.preview-btn').click()
+
+    const textarea = page.locator('.description-preview-textarea').first()
+    const previewPane = page.locator('.description-preview-pane').first()
+
+    const sections = Array.from({ length: 80 }, (_, index) => {
+      const section = index + 1
+      return `## Section ${section}\n\nParagraph body for section ${section} with enough text to give the rendered block height.\n`
+    }).join('\n')
+    await textarea.fill(sections)
+    await expect(previewPane.getByRole('heading', { name: 'Section 1', exact: true })).toBeVisible({
+      timeout: 10_000,
+    })
+
+    // Park the caret deep in the document so there is a position worth losing.
+    await textarea.evaluate((el) => {
+      const marker = '## Section 30'
+      const offset = el.value.indexOf(marker) + marker.length
+      el.focus()
+      el.setSelectionRange(offset, offset)
+    })
+    await textarea.press('ArrowRight')
+    await page.waitForTimeout(800)
+
+    const paneOrder = () =>
+      page.evaluate(() => {
+        const editor = document.querySelector('.description-pane-editor')
+        const preview = document.querySelector('.description-preview-pane')
+        if (!(editor instanceof HTMLElement) || !(preview instanceof HTMLElement)) {
+          throw new Error('Split panes not found')
+        }
+        return editor.getBoundingClientRect().left < preview.getBoundingClientRect().left
+          ? 'editor-first'
+          : 'preview-first'
+      })
+
+    const caretBefore = await textarea.evaluate((el) => el.selectionStart)
+    const editorScrollBefore = await textarea.evaluate((el) => Math.round(el.scrollTop))
+    const previewScrollBefore = await previewPane.evaluate((el) => Math.round(el.scrollTop))
+    expect(editorScrollBefore).toBeGreaterThan(40)
+    expect(previewScrollBefore).toBeGreaterThan(40)
+    expect(await paneOrder()).toBe('editor-first')
+
+    await page.locator('.desktop-panel-controls .preview-swap-btn').click()
+    await page.waitForTimeout(900)
+
+    // The panes trade places visually, but the editing position survives: swapping the JSX
+    // children instead rebuilds both subtrees and resets caret and scroll to the top.
+    expect(await paneOrder()).toBe('preview-first')
+    expect(await textarea.evaluate((el) => el.selectionStart)).toBe(caretBefore)
+    expect(await textarea.evaluate((el) => Math.round(el.scrollTop))).toBe(editorScrollBefore)
+    expect(
+      Math.abs((await previewPane.evaluate((el) => Math.round(el.scrollTop))) - previewScrollBefore)
+    ).toBeLessThan(40)
+
+    // Swapping back restores the original layout without disturbing the position either.
+    await page.locator('.desktop-panel-controls .preview-swap-btn').click()
+    await page.waitForTimeout(900)
+    expect(await paneOrder()).toBe('editor-first')
+    expect(await textarea.evaluate((el) => el.selectionStart)).toBe(caretBefore)
+    expect(await textarea.evaluate((el) => Math.round(el.scrollTop))).toBe(editorScrollBefore)
+  })
+
   test('mermaid fullscreen popout opens from focus mode', async ({ page }) => {
     await page.locator('.react-flow__node').first().click()
 
