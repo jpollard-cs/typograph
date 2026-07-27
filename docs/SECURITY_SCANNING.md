@@ -16,6 +16,11 @@ supply-chain analysis as explicit operations.
 Socket requires a configured CLI session or `SOCKET_CLI_API_TOKEN`. Do not
 generate a `package-lock.json` or route the scan through an npm wrapper.
 
+The workspace normally quarantines newly published package versions for seven
+days. Exact versions may be listed under `minimumReleaseAgeExclude` only when
+an active advisory requires a newer security release; package-wide or ranged
+exceptions are not permitted.
+
 ## CI Behavior
 
 The security job installs from the frozen pnpm lockfile, reviews dependency
