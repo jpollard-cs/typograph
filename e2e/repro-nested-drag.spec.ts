@@ -66,12 +66,23 @@ test.describe('Nested Group Interaction', () => {
       return
     }
 
+    const nodeIds = await nodes.evaluateAll((elements) =>
+      elements.slice(0, 4).map((element) => {
+        const nodeId = element.getAttribute('data-id')
+        if (!nodeId) throw new Error('React Flow node is missing its data-id')
+        return nodeId
+      })
+    )
+    const nodeById = (nodeId: string) =>
+      page.locator(`.react-flow__node[data-id="${nodeId.replaceAll('"', '\\"')}"]`)
+    const groupModeStatus = page.locator('.fab-group-mode-indicator .group-mode-text')
+
     // 1. Create Parent Group with 4 nodes
     await enterGroupMode(page)
-    await nodes.nth(0).click({ force: true })
-    await nodes.nth(1).click({ force: true })
-    await nodes.nth(2).click({ force: true })
-    await nodes.nth(3).click({ force: true })
+    for (const nodeId of nodeIds) {
+      await nodeById(nodeId).click({ force: true })
+    }
+    await expect(groupModeStatus).toHaveText('4 nodes selected')
 
     const createButton = page.locator('.group-mode-action-btn.confirm')
     await expect(createButton).toBeVisible({ timeout: 5000 })
@@ -89,12 +100,14 @@ test.describe('Nested Group Interaction', () => {
     const parentGroup = groups.first()
 
     // 2. Create nested Child Group with 2 of the nodes
+    await page.locator('.react-flow__pane').click({ position: { x: 10, y: 10 } })
+    await expect(page.locator('.react-flow__node.selected')).toHaveCount(0)
     await enterGroupMode(page)
 
-    // Get nodes now inside the parent group
-    const innerNodes = page.locator('.react-flow__node:not(.react-flow__node-group)')
-    await innerNodes.nth(0).click({ force: true })
-    await innerNodes.nth(1).click({ force: true })
+    // React Flow can reorder nodes while reparenting them, so select by stable identity.
+    await nodeById(nodeIds[0]).click({ force: true })
+    await nodeById(nodeIds[1]).click({ force: true })
+    await expect(groupModeStatus).toHaveText('2 nodes selected')
 
     await expect(createButton).toBeVisible({ timeout: 5000 })
     await createButton.click()

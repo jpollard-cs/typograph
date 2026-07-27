@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback, useMemo, useDeferredValue } from 'react'
+import { memo, useState, useRef, useEffect, useCallback, useMemo, useDeferredValue } from 'react'
 import ReactMarkdown from 'react-markdown'
 import Editor from 'react-simple-code-editor'
 import remarkGfm from 'remark-gfm'
@@ -39,6 +39,7 @@ import type {
   PointerEvent as ReactPointerEvent,
   TouchEvent as ReactTouchEvent,
 } from 'react'
+import type { Components } from 'react-markdown'
 
 export interface DescriptionEditorProps {
   value: string
@@ -66,6 +67,31 @@ const PREVIEW_LIVE_FAST_PATH_CHAR_THRESHOLD = 12_000
 const PREVIEW_LIVE_FAST_PATH_LINE_THRESHOLD = 350
 const PREVIEW_LIVE_FAST_PATH_TOC_LINE_THRESHOLD = 180
 const PREVIEW_TYPING_IDLE_MS = 650
+
+type SynchronizedScrollPane = 'editor' | 'preview'
+
+interface PendingSynchronizedScroll {
+  readonly pane: SynchronizedScrollPane
+  readonly scrollTop: number
+}
+
+interface MarkdownPreviewContentProps {
+  readonly markdown: string
+  readonly components?: Components
+}
+
+const MARKDOWN_REMARK_PLUGINS = [remarkGfm, annotateMarkdownSourceLines]
+
+const MarkdownPreviewContent = memo(function MarkdownPreviewContent({
+  markdown,
+  components,
+}: MarkdownPreviewContentProps) {
+  return (
+    <ReactMarkdown remarkPlugins={MARKDOWN_REMARK_PLUGINS} components={components}>
+      {markdown || '*No description yet.*'}
+    </ReactMarkdown>
+  )
+})
 
 function escapeHtml(input: string): string {
   return input
@@ -130,10 +156,7 @@ export function DescriptionEditor({
   const lastSyncIntentAtRef = useRef(0)
   const syncAnimationFrameRef = useRef<number | null>(null)
   const editorOverlaySyncFrameRef = useRef<number | null>(null)
-  const previewProgrammaticScrollFrameRef = useRef<number | null>(null)
-  const editorProgrammaticScrollFrameRef = useRef<number | null>(null)
-  const isSyncingPreviewFromEditorRef = useRef(false)
-  const isSyncingEditorFromPreviewRef = useRef(false)
+  const pendingSynchronizedScrollRef = useRef<PendingSynchronizedScroll | null>(null)
   const syncPreviewScrollRef = useRef<() => void>(() => {})
   const focusLockFrameRef = useRef<number | null>(null)
   const [activeMermaidError, setActiveMermaidError] = useState<{
@@ -164,37 +187,36 @@ export function DescriptionEditor({
     if (localValue.length > LARGE_DOC_PLAIN_TEXT_CHAR_THRESHOLD) return true
     return exceedsLineThreshold(localValue, LARGE_DOC_PLAIN_TEXT_LINE_THRESHOLD)
   }, [localValue])
-  const shouldUseLightweightPreviewPipeline = useMemo(() => {
-    if (!previewMode || !isEditorFocused || !isTypingInEditor) return false
+  const isHeavyPreviewDocument = useMemo(() => {
+    if (!previewMode) return false
     if (localValue.length > PREVIEW_LIVE_FAST_PATH_CHAR_THRESHOLD) return true
     if (localValueLineCount > PREVIEW_LIVE_FAST_PATH_LINE_THRESHOLD) return true
     return hasTocMarker && localValueLineCount > PREVIEW_LIVE_FAST_PATH_TOC_LINE_THRESHOLD
-  }, [
-    hasTocMarker,
-    isEditorFocused,
-    isTypingInEditor,
-    localValue.length,
-    localValueLineCount,
-    previewMode,
-  ])
+  }, [hasTocMarker, localValue.length, localValueLineCount, previewMode])
   const usePlainTextEditorMode = shouldUsePlainTextEditorMode
   const shouldUseLightweightEditorHighlight = useMemo(() => {
     if (shouldUsePlainTextEditorMode) return true
-    if (shouldUseLightweightPreviewPipeline) return true
+    if (isEditorFocused && isTypingInEditor && isHeavyPreviewDocument) return true
     if (localValue.length > LARGE_DOC_HIGHLIGHT_CHAR_THRESHOLD) return true
     return exceedsLineThreshold(localValue, LARGE_DOC_HIGHLIGHT_LINE_THRESHOLD)
-  }, [localValue, shouldUseLightweightPreviewPipeline, shouldUsePlainTextEditorMode])
+  }, [
+    isEditorFocused,
+    isHeavyPreviewDocument,
+    isTypingInEditor,
+    localValue,
+    shouldUsePlainTextEditorMode,
+  ])
   const shouldUseLineAnchorPreviewSync = useMemo(() => {
-    if (!previewMode || shouldUseLightweightPreviewPipeline) return false
+    if (!previewMode) return false
     if (localValue.length > PREVIEW_LIVE_FAST_PATH_CHAR_THRESHOLD) return false
     return localValueLineCount <= PREVIEW_LIVE_FAST_PATH_LINE_THRESHOLD
-  }, [localValue.length, localValueLineCount, previewMode, shouldUseLightweightPreviewPipeline])
+  }, [localValue.length, localValueLineCount, previewMode])
   const previewRenderDebounceMs = useMemo(() => {
     if (!previewMode || !isEditorFocused) return 0
-    return shouldUseLightweightPreviewPipeline
+    return isHeavyPreviewDocument
       ? PREVIEW_RENDER_HEAVY_DOC_DEBOUNCE_MS
       : PREVIEW_RENDER_DEBOUNCE_MS
-  }, [isEditorFocused, previewMode, shouldUseLightweightPreviewPipeline])
+  }, [isEditorFocused, isHeavyPreviewDocument, previewMode])
 
   const setSyncIntent = useCallback((mode: PreviewSyncMode) => {
     syncModeRef.current = mode
@@ -696,7 +718,7 @@ export function DescriptionEditor({
   const markdownComponents = useMemo(() => {
     if (!previewMode) return null
     return createMarkdownComponents({
-      sourceMarkdown: shouldUseLightweightPreviewPipeline ? undefined : previewValue,
+      sourceMarkdown: previewValue,
       mermaid: {
         className: 'mermaid-render-area',
         theme: mermaidConfig.theme,
@@ -717,14 +739,12 @@ export function DescriptionEditor({
     mermaidConfig.themeVariables,
     previewMode,
     previewValue,
-    shouldUseLightweightPreviewPipeline,
   ])
 
   const renderedMarkdown = useMemo(() => {
     if (!previewMode) return ''
-    if (shouldUseLightweightPreviewPipeline) return previewValue
     return preprocessMarkdownExtensions(previewValue)
-  }, [previewMode, previewValue, shouldUseLightweightPreviewPipeline])
+  }, [previewMode, previewValue])
 
   const isRawMermaidDocument = useMemo(
     () => (previewMode ? isRawMermaidMarkdown(previewValue) : false),
@@ -830,11 +850,6 @@ export function DescriptionEditor({
     if (!editorSurface) return
 
     const handleInputScroll = () => {
-      if (isSyncingEditorFromPreviewRef.current) {
-        scheduleEditorOverlayScrollSync()
-        return
-      }
-      setScrollSyncIntent()
       scheduleEditorOverlayScrollSync()
     }
 
@@ -857,7 +872,6 @@ export function DescriptionEditor({
   }, [
     applyPasswordManagerIgnoreHints,
     scheduleEditorOverlayScrollSync,
-    setScrollSyncIntent,
     previewMode,
     usePlainTextEditorMode,
   ])
@@ -1080,27 +1094,24 @@ export function DescriptionEditor({
     [getElementOffsetInPreview]
   )
 
-  const markPreviewScrollFromEditor = useCallback(() => {
-    isSyncingPreviewFromEditorRef.current = true
-    if (previewProgrammaticScrollFrameRef.current !== null) {
-      window.cancelAnimationFrame(previewProgrammaticScrollFrameRef.current)
-    }
-    previewProgrammaticScrollFrameRef.current = window.requestAnimationFrame(() => {
-      previewProgrammaticScrollFrameRef.current = null
-      isSyncingPreviewFromEditorRef.current = false
-    })
-  }, [])
+  const setSynchronizedScroll = useCallback(
+    (pane: SynchronizedScrollPane, element: Element, scrollTop: number) => {
+      pendingSynchronizedScrollRef.current = { pane, scrollTop }
+      element.scrollTop = scrollTop
+    },
+    []
+  )
 
-  const markEditorScrollFromPreview = useCallback(() => {
-    isSyncingEditorFromPreviewRef.current = true
-    if (editorProgrammaticScrollFrameRef.current !== null) {
-      window.cancelAnimationFrame(editorProgrammaticScrollFrameRef.current)
-    }
-    editorProgrammaticScrollFrameRef.current = window.requestAnimationFrame(() => {
-      editorProgrammaticScrollFrameRef.current = null
-      isSyncingEditorFromPreviewRef.current = false
-    })
-  }, [])
+  const consumeSynchronizedScroll = useCallback(
+    (pane: SynchronizedScrollPane, scrollTop: number): boolean => {
+      const pending = pendingSynchronizedScrollRef.current
+      if (!pending || pending.pane !== pane) return false
+
+      pendingSynchronizedScrollRef.current = null
+      return Math.abs(pending.scrollTop - scrollTop) <= 1
+    },
+    []
+  )
 
   const syncPreviewScroll = useCallback(() => {
     if (!previewMode) return
@@ -1131,16 +1142,14 @@ export function DescriptionEditor({
         const target = lineAnchorY - cursorViewportRatio * previewEl.clientHeight
         const nextScrollTop = Math.max(0, Math.min(previewScrollable, target))
         if (Math.abs(previewEl.scrollTop - nextScrollTop) > 1) {
-          markPreviewScrollFromEditor()
-          previewEl.scrollTop = nextScrollTop
+          setSynchronizedScroll('preview', previewEl, nextScrollTop)
         }
         return true
       }
 
       const nextScrollTop = lineRatio * previewScrollable
       if (Math.abs(previewEl.scrollTop - nextScrollTop) > 1) {
-        markPreviewScrollFromEditor()
-        previewEl.scrollTop = nextScrollTop
+        setSynchronizedScroll('preview', previewEl, nextScrollTop)
       }
       return true
     }
@@ -1150,8 +1159,7 @@ export function DescriptionEditor({
       const scrollRatio = editorScrollElement.scrollTop / editorScrollable
       const nextScrollTop = scrollRatio * previewScrollable
       if (Math.abs(previewEl.scrollTop - nextScrollTop) > 1) {
-        markPreviewScrollFromEditor()
-        previewEl.scrollTop = nextScrollTop
+        setSynchronizedScroll('preview', previewEl, nextScrollTop)
       }
       return true
     }
@@ -1168,9 +1176,7 @@ export function DescriptionEditor({
     }
 
     const withinSyncWindow = Date.now() - lastSyncIntentAtRef.current <= SYNC_MODE_HYSTERESIS_MS
-    const activeMode: PreviewSyncMode = withinSyncWindow
-      ? syncModeRef.current
-      : ('scroll' as PreviewSyncMode)
+    const activeMode: PreviewSyncMode = withinSyncWindow ? syncModeRef.current : 'scroll'
 
     if (activeMode === 'cursor') {
       if (applyCursorSync()) return
@@ -1186,10 +1192,10 @@ export function DescriptionEditor({
     getEditorScrollElement,
     getLineAlignedAnchorY,
     isEditorFocused,
-    markPreviewScrollFromEditor,
     localValueLineCount,
     localValue,
     previewMode,
+    setSynchronizedScroll,
     shouldUseLineAnchorPreviewSync,
   ])
 
@@ -1211,16 +1217,7 @@ export function DescriptionEditor({
         window.cancelAnimationFrame(syncAnimationFrameRef.current)
         syncAnimationFrameRef.current = null
       }
-      if (previewProgrammaticScrollFrameRef.current !== null) {
-        window.cancelAnimationFrame(previewProgrammaticScrollFrameRef.current)
-        previewProgrammaticScrollFrameRef.current = null
-      }
-      if (editorProgrammaticScrollFrameRef.current !== null) {
-        window.cancelAnimationFrame(editorProgrammaticScrollFrameRef.current)
-        editorProgrammaticScrollFrameRef.current = null
-      }
-      isSyncingPreviewFromEditorRef.current = false
-      isSyncingEditorFromPreviewRef.current = false
+      pendingSynchronizedScrollRef.current = null
     }
   }, [])
 
@@ -1231,7 +1228,7 @@ export function DescriptionEditor({
     if (!editorScrollElement) return
 
     const handleScroll = () => {
-      if (isSyncingEditorFromPreviewRef.current) return
+      if (consumeSynchronizedScroll('editor', editorScrollElement.scrollTop)) return
       setScrollSyncIntent()
       scheduleSyncPreviewScroll()
     }
@@ -1244,6 +1241,7 @@ export function DescriptionEditor({
   }, [
     previewMode,
     previewEditorSide,
+    consumeSynchronizedScroll,
     getEditorScrollElement,
     scheduleSyncPreviewScroll,
     setScrollSyncIntent,
@@ -1257,12 +1255,7 @@ export function DescriptionEditor({
     if (!previewEl || !editorScrollElement) return
 
     const handlePreviewScroll = () => {
-      if (isSyncingPreviewFromEditorRef.current) return
-
-      const activeElement = document.activeElement
-      const editorHasDomFocus =
-        activeElement instanceof HTMLElement && editorScrollElement.contains(activeElement)
-      if (editorHasDomFocus) return
+      if (consumeSynchronizedScroll('preview', previewEl.scrollTop)) return
 
       const previewScrollable = previewEl.scrollHeight - previewEl.clientHeight
       const editorScrollable = editorScrollElement.scrollHeight - editorScrollElement.clientHeight
@@ -1271,8 +1264,7 @@ export function DescriptionEditor({
       const nextScrollTop = (previewEl.scrollTop / previewScrollable) * editorScrollable
       if (Math.abs(editorScrollElement.scrollTop - nextScrollTop) <= 1) return
 
-      markEditorScrollFromPreview()
-      editorScrollElement.scrollTop = nextScrollTop
+      setSynchronizedScroll('editor', editorScrollElement, nextScrollTop)
       if (!usePlainTextEditorMode) {
         scheduleEditorOverlayScrollSync()
       }
@@ -1283,27 +1275,19 @@ export function DescriptionEditor({
       previewEl.removeEventListener('scroll', handlePreviewScroll)
     }
   }, [
+    consumeSynchronizedScroll,
     getEditorScrollElement,
-    markEditorScrollFromPreview,
     previewMode,
     previewEditorSide,
     scheduleEditorOverlayScrollSync,
+    setSynchronizedScroll,
     usePlainTextEditorMode,
   ])
 
   useEffect(() => {
     if (!previewMode) return
-    if (isTypingInEditor && shouldUseLightweightPreviewPipeline) return
     scheduleSyncPreviewScroll()
-  }, [
-    cursorOffset,
-    isEditorFocused,
-    isTypingInEditor,
-    previewMode,
-    previewValue,
-    scheduleSyncPreviewScroll,
-    shouldUseLightweightPreviewPipeline,
-  ])
+  }, [cursorOffset, isEditorFocused, previewMode, previewValue, scheduleSyncPreviewScroll])
 
   const editorWrapperStyle = useMemo<CSSProperties | undefined>(
     () => (previewMode ? undefined : { height: `${panelHeight}px` }),
@@ -1416,16 +1400,10 @@ export function DescriptionEditor({
         />
       ) : (
         <div className="markdown-body description-markdown-preview">
-          <ReactMarkdown
-            remarkPlugins={
-              shouldUseLightweightPreviewPipeline
-                ? [remarkGfm]
-                : [remarkGfm, annotateMarkdownSourceLines]
-            }
+          <MarkdownPreviewContent
+            markdown={renderedMarkdown}
             components={markdownComponents ?? undefined}
-          >
-            {renderedMarkdown || '*No description yet.*'}
-          </ReactMarkdown>
+          />
         </div>
       )}
     </div>
