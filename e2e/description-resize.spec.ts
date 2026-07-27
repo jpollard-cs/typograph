@@ -1,4 +1,9 @@
 import { expect, test, type Locator } from '@playwright/test'
+import fs from 'node:fs/promises'
+
+async function loadPluginArchitectureFixture(): Promise<string> {
+  return fs.readFile('docs/PLUGIN_ARCHITECTURE.md', 'utf8')
+}
 
 async function ensureMermaidZoomUnlocked(previewDiagram: Locator) {
   const lockButton = previewDiagram.getByRole('button', { name: /^Lock mermaid zoom controls$/i })
@@ -451,6 +456,53 @@ test.describe('Description Resize', () => {
     )
   })
 
+  test('plugin architecture preview keeps stable render density while typing', async ({ page }) => {
+    await page.locator('.react-flow__node').first().click()
+    await page.locator('.desktop-panel-controls .preview-btn').click()
+
+    const textarea = page.locator('.description-preview-textarea').first()
+    const previewPane = page.locator('.description-preview-pane').first()
+    const previewBody = previewPane.locator('.description-markdown-preview')
+    await expect(textarea).toBeVisible()
+    await expect(previewPane).toBeVisible()
+
+    const markdown = await loadPluginArchitectureFixture()
+    await textarea.fill(markdown)
+    await expect(
+      previewPane.getByRole('heading', { name: 'Plugin Architecture Guide', exact: true })
+    ).toBeVisible({ timeout: 10_000 })
+
+    const measurePreview = () =>
+      previewBody.evaluate((el) => ({
+        height: el.getBoundingClientRect().height,
+        scrollHeight: el.scrollHeight,
+        childCount: el.childElementCount,
+      }))
+    const beforeTyping = await measurePreview()
+
+    await textarea.evaluate((el) => {
+      const titleEnd = el.value.indexOf('\n')
+      el.focus()
+      el.setSelectionRange(titleEnd, titleEnd)
+      el.scrollTop = 0
+    })
+    await textarea.type('x')
+
+    const whileTyping = await measurePreview()
+    const typingHeightDelta =
+      Math.abs(whileTyping.height - beforeTyping.height) / Math.max(1, beforeTyping.height)
+    expect(typingHeightDelta).toBeLessThan(0.005)
+    expect(whileTyping.childCount).toBe(beforeTyping.childCount)
+
+    await expect(
+      previewPane.getByRole('heading', { name: 'Plugin Architecture Guidex', exact: true })
+    ).toBeVisible({ timeout: 10_000 })
+    const afterRender = await measurePreview()
+    const renderedHeightDelta =
+      Math.abs(afterRender.height - beforeTyping.height) / Math.max(1, beforeTyping.height)
+    expect(renderedHeightDelta).toBeLessThan(0.005)
+  })
+
   test('preview mode TOC links scroll the live preview pane', async ({ page }) => {
     await page.locator('.react-flow__node').first().click()
     await page.locator('button.preview-btn').click()
@@ -530,7 +582,7 @@ test.describe('Description Resize', () => {
     expect(Math.abs(deepPosition.top - initialTargetTop)).toBeGreaterThan(5)
   })
 
-  test('preview pane scroll keeps editor textarea in sync', async ({ page }) => {
+  test('plugin architecture preview scroll keeps a focused editor in sync', async ({ page }) => {
     await page.locator('.react-flow__node').first().click()
     await page.locator('button.preview-btn').click()
 
@@ -539,20 +591,7 @@ test.describe('Description Resize', () => {
     await expect(textarea).toBeVisible()
     await expect(previewPane).toBeVisible()
 
-    const markdown = [
-      '# Sync Probe',
-      '',
-      '[TOC]',
-      '',
-      ...Array.from({ length: 40 }, (_, sectionIndex) => {
-        const section = sectionIndex + 1
-        const lines = Array.from(
-          { length: 18 },
-          (_, lineIndex) => `- Section ${section} line ${lineIndex + 1}`
-        )
-        return [`## Section ${section}`, ...lines, ''].join('\n')
-      }),
-    ].join('\n')
+    const markdown = await loadPluginArchitectureFixture()
     await textarea.fill(markdown)
 
     await expect
@@ -566,8 +605,10 @@ test.describe('Description Resize', () => {
       el.scrollTop = 0
       el.dispatchEvent(new Event('scroll', { bubbles: true }))
     })
-    await textarea.evaluate((el) => el.blur())
-    await page.waitForTimeout(750)
+    await textarea.click({ position: { x: 80, y: 60 } })
+    await expect
+      .poll(async () => textarea.evaluate((el) => document.activeElement === el))
+      .toBe(true)
 
     await previewPane.evaluate((el) => {
       el.scrollTop = Math.max(0, (el.scrollHeight - el.clientHeight) * 0.6)
@@ -578,6 +619,11 @@ test.describe('Description Resize', () => {
       .poll(async () => textarea.evaluate((el) => el.scrollTop), { timeout: 5000 })
       .toBeGreaterThan(40)
     const afterMidScroll = await textarea.evaluate((el) => el.scrollTop)
+
+    await textarea.click({ position: { x: 100, y: 140 } })
+    await expect
+      .poll(async () => textarea.evaluate((el) => document.activeElement === el))
+      .toBe(true)
 
     await previewPane.evaluate((el) => {
       el.scrollTop = Math.max(0, el.scrollHeight - el.clientHeight - 8)
