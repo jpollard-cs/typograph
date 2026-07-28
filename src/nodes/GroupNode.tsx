@@ -118,9 +118,12 @@ export const GroupNode = memo(({ id, data: rawData, selected }: NodeProps) => {
     }
   }, [childNodes])
 
+  const customContentFill = data.contentBgColor || data.customBgColor
+  const contentOpacity = Math.round((data.bgOpacity ?? 0.45) * 100)
+
   return (
     <div
-      className={`${styles['group-node']} ${nestingDepth > 0 ? styles['group-nested'] : ''} ${isDragTarget ? styles['drag-target'] : ''} ${isDragLeaving ? styles['drag-leaving'] : ''}`}
+      className={`${styles['group-node']} ${selected ? styles.selected : ''} ${nestingDepth > 0 ? styles['group-nested'] : ''} ${isDragTarget ? styles['drag-target'] : ''} ${isDragLeaving ? styles['drag-leaving'] : ''}`}
       style={{
         borderColor: data.borderColor || data.customBgColor || undefined,
         // Use CSS minWidth/minHeight for IMMEDIATE visual resize
@@ -169,12 +172,17 @@ export const GroupNode = memo(({ id, data: rawData, selected }: NodeProps) => {
         )}
       </div>
 
-      {/* Content: Non-draggable container for children */}
+      {/* Content: Non-draggable container for children.
+          Default fill comes from CSS theme tokens (--bg-subtle); only override when customized. */}
       <div
         className={styles.content}
-        style={{
-          backgroundColor: `color-mix(in srgb, ${data.contentBgColor || 'var(--node-bg, rgba(255, 255, 255, 0.5))'}, transparent ${100 - Math.round((data.bgOpacity ?? 0.5) * 100)}%)`,
-        }}
+        style={
+          customContentFill
+            ? {
+                backgroundColor: `color-mix(in srgb, ${customContentFill}, transparent ${100 - contentOpacity}%)`,
+              }
+            : undefined
+        }
       >
         {/* Child nodes render here via React Flow absolute positioning */}
       </div>
