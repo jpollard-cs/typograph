@@ -55,6 +55,15 @@ import { useStressTest } from '../hooks/useStressTest'
 import { MobileControlBar } from '../MobileControlBar'
 import { NodeDetailsModal } from '../NodeDetailsModal'
 import { applyTypePackFilesToGraphDoc, reportTypePackDiagnostics } from '../open/openTypographFiles'
+import {
+  collectPackOwnedTypeIds,
+  exportOverlayJson,
+  readTypeSystemExtension,
+  removeEmbeddedPack,
+  setTypeAppearanceOverride,
+  setTypeDisabled,
+  type TNodeTypeOverride,
+} from '../../core/typeSystem'
 import { QuickActionsFab } from '../QuickActionsFab'
 import { DesktopPanelMode, RightPanel } from '../RightPanel'
 import { TopMenu } from '../TopMenu'
@@ -874,6 +883,22 @@ export function Shell({
   // Preferences are now handled by useUserPreferences hook
 
   // Handle adding/editing node types
+  const applyTypeSystemDoc = useCallback(
+    (next: TGraphDoc) => {
+      if (!doc) return
+      updateConfiguration({ nodeTypes: next.configuration?.nodeTypes })
+      if (next.typeDependencies) {
+        doc.updateTypeDependencies(next.typeDependencies)
+      } else {
+        doc.updateTypeDependencies([])
+      }
+      if (next.extensions) {
+        doc.updateExtensions(next.extensions)
+      }
+    },
+    [doc, updateConfiguration]
+  )
+
   const handleAddNodeType = useCallback(
     (t: {
       type: string
@@ -882,7 +907,22 @@ export function Shell({
       icon?: string
       remoteIcon?: string
     }) => {
-      const currentTypes = doc?.configuration?.nodeTypes || []
+      if (!doc) return
+      const dto = GraphDocumentMapper.toDTO(doc)
+      const extension = readTypeSystemExtension(dto.extensions)
+      const packOwned = extension ? collectPackOwnedTypeIds(extension.packs) : new Set<string>()
+
+      if (packOwned.has(t.type)) {
+        const override: TNodeTypeOverride = {
+          label: t.label,
+          icon: t.icon,
+          style: t.style,
+        }
+        applyTypeSystemDoc(setTypeAppearanceOverride(dto, t.type, override))
+        return
+      }
+
+      const currentTypes = doc.configuration?.nodeTypes || []
       const exists = currentTypes.find((ct) => ct.type === t.type)
 
       const newTypes = exists
@@ -891,7 +931,7 @@ export function Shell({
 
       updateConfiguration({ nodeTypes: newTypes })
     },
-    [doc?.configuration?.nodeTypes, updateConfiguration]
+    [applyTypeSystemDoc, doc, updateConfiguration]
   )
 
   const handleSetQuickActionTypes = useCallback(
@@ -904,6 +944,16 @@ export function Shell({
   // Handle deleting node types
   const handleDeleteNodeType = useCallback(
     (typeId: string) => {
+      if (!doc) return
+      const dto = GraphDocumentMapper.toDTO(doc)
+      const extension = readTypeSystemExtension(dto.extensions)
+      const packOwned = extension ? collectPackOwnedTypeIds(extension.packs) : new Set<string>()
+
+      if (packOwned.has(typeId)) {
+        applyTypeSystemDoc(setTypeDisabled(dto, typeId, true))
+        return
+      }
+
       const currentTypes = doc?.configuration?.nodeTypes || []
       const currentQuickActionTypes = doc?.configuration?.quickActionTypes
       const nextConfig: {
@@ -919,7 +969,7 @@ export function Shell({
 
       updateConfiguration(nextConfig)
     },
-    [doc?.configuration?.nodeTypes, doc?.configuration?.quickActionTypes, updateConfiguration]
+    [applyTypeSystemDoc, doc, updateConfiguration]
   )
 
   const handleImportTypePack = useCallback(
@@ -929,16 +979,51 @@ export function Shell({
         const dto = GraphDocumentMapper.toDTO(doc)
         const result = await applyTypePackFilesToGraphDoc(dto, [file])
         reportTypePackDiagnostics(result.diagnosticsMessage)
-        updateConfiguration({ nodeTypes: result.doc.configuration?.nodeTypes })
-        if (result.doc.typeDependencies) {
-          doc.updateTypeDependencies(result.doc.typeDependencies)
-        }
+        applyTypeSystemDoc(result.doc)
       } catch (error) {
         console.error('Type pack import failed:', error)
         window.alert(error instanceof Error ? error.message : String(error))
       }
     },
-    [doc, updateConfiguration]
+    [applyTypeSystemDoc, doc]
+  )
+
+  const handleRemoveTypePack = useCallback(
+    (packId: string) => {
+      if (!doc) return
+      if (!confirm(`Remove type pack "${packId}" from this document?`)) return
+      const dto = GraphDocumentMapper.toDTO(doc)
+      applyTypeSystemDoc(removeEmbeddedPack(dto, packId))
+    },
+    [applyTypeSystemDoc, doc]
+  )
+
+  const handleTogglePackType = useCallback(
+    (typeId: string, disabled: boolean) => {
+      if (!doc) return
+      const dto = GraphDocumentMapper.toDTO(doc)
+      applyTypeSystemDoc(setTypeDisabled(dto, typeId, disabled))
+    },
+    [applyTypeSystemDoc, doc]
+  )
+
+  const handleExportPackOverlay = useCallback(
+    (packId?: string) => {
+      if (!doc) return
+      const dto = GraphDocumentMapper.toDTO(doc)
+      const payload = exportOverlayJson(dto, packId)
+      const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], {
+        type: 'application/json',
+      })
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      const suffix = packId ? packId.replace(/[^a-z0-9._-]+/gi, '_') : 'all'
+      anchor.href = url
+      anchor.download = `type-system-overlay.${suffix}.json`
+      anchor.click()
+      URL.revokeObjectURL(url)
+    },
+    [doc]
   )
 
   // Apply theme
@@ -1501,6 +1586,9 @@ export function Shell({
           onAddType={handleAddNodeType}
           onDeleteType={handleDeleteNodeType}
           onImportTypePack={(file) => void handleImportTypePack(file)}
+          onRemoveTypePack={handleRemoveTypePack}
+          onTogglePackType={handleTogglePackType}
+          onExportPackOverlay={handleExportPackOverlay}
           onSetQuickActionTypes={handleSetQuickActionTypes}
           lineageMode={lineageMode}
           onShowLineage={setLineageMode}

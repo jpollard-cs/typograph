@@ -72,7 +72,8 @@ export class GraphDocument {
     public readonly userId?: UserId,
     public theme: TTheme = 'light',
     public configuration?: GraphConfiguration,
-    public typeDependencies?: TGraphDoc['typeDependencies']
+    public typeDependencies?: TGraphDoc['typeDependencies'],
+    public extensions?: TGraphDoc['extensions']
   ) {
     this.registry = new EventHandlerRegistry()
 
@@ -90,6 +91,7 @@ export class GraphDocument {
     id?: string
     configuration?: GraphConfiguration
     typeDependencies?: TGraphDoc['typeDependencies']
+    extensions?: TGraphDoc['extensions']
   }): Result<GraphDocument, DomainError> {
     if (props.title.trim().length === 0) {
       return Result.fail(DomainErrors.emptyField('title'))
@@ -109,7 +111,8 @@ export class GraphDocument {
         userId,
         'light',
         props.configuration,
-        props.typeDependencies
+        props.typeDependencies,
+        props.extensions
       )
     )
   }
@@ -125,6 +128,7 @@ export class GraphDocument {
     theme?: string
     configuration?: GraphConfiguration
     typeDependencies?: TGraphDoc['typeDependencies']
+    extensions?: TGraphDoc['extensions']
   }): Result<GraphDocument, DomainError> {
     const nodeMap = new Map<string, Node>()
     props.nodes.forEach((n) => nodeMap.set(n.id.toString(), n))
@@ -148,7 +152,8 @@ export class GraphDocument {
         userId,
         props.theme as TTheme,
         props.configuration,
-        props.typeDependencies
+        props.typeDependencies,
+        props.extensions
       )
     )
   }
@@ -233,6 +238,7 @@ export class GraphDocument {
         theme: this.theme,
         configuration: this.configuration as Record<string, unknown>,
         typeDependencies: this.typeDependencies,
+        extensions: this.extensions,
       })
     })
 
@@ -286,6 +292,7 @@ export class GraphDocument {
       this.configuration = metadata.configuration
     }
     this.typeDependencies = metadata.typeDependencies
+    this.extensions = metadata.extensions
 
     // Invalidate caches
     this.invalidateCycleCache()
@@ -810,6 +817,16 @@ export class GraphDocument {
 
     if (this.hasRepository) {
       this._repository!.updateMetadata({ typeDependencies: dependencies })
+    }
+
+    return Result.ok()
+  }
+
+  updateExtensions(extensions: NonNullable<TGraphDoc['extensions']>): Result<void, DomainError> {
+    this.extensions = extensions
+
+    if (this.hasRepository) {
+      this._repository!.updateMetadata({ extensions })
     }
 
     return Result.ok()

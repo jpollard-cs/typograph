@@ -63,6 +63,7 @@ export interface MigrationResult {
 const LEGACY_KNOWN_FIELDS = new Set([
   'configuration',
   'events',
+  'extensions',
   'kind',
   'metadata',
   'snapshot',
@@ -208,6 +209,7 @@ export function toRuntimeGraphDocument(document: TTypographDocument): TGraphDoc 
     typeDependencies: parsed.typeDependencies,
     templates: parsed.templates,
     metadata: parsed.metadata,
+    extensions: parsed.extensions,
   })
 }
 
@@ -238,6 +240,7 @@ export function mergeRuntimeGraphDocument(
     snapshot: { ...canonical.snapshot, nodes, edges },
     configuration: mergeRecordFields(canonical.configuration, graph.configuration),
     typeDependencies: graph.typeDependencies ?? canonical.typeDependencies,
+    extensions: mergeRecordFields(canonical.extensions, graph.extensions ?? {}) as TTypographDocument['extensions'],
   })
 }
 
@@ -264,6 +267,11 @@ function migrateLegacy(legacy: TGraphDoc, options: MigrateDocumentOptions): TTyp
   }
   if (Object.keys(unknownFields).length > 0) legacyExtension.unknownFields = unknownFields
 
+  const runtimeExtensions =
+    legacy.extensions && typeof legacy.extensions === 'object' && !Array.isArray(legacy.extensions)
+      ? (legacy.extensions as Record<string, JsonValue>)
+      : {}
+
   return TypographDocumentSchema.parse({
     kind: TYPOGRAPH_DOCUMENT_KIND,
     schemaVersion: CURRENT_DOCUMENT_SCHEMA_VERSION,
@@ -275,7 +283,10 @@ function migrateLegacy(legacy: TGraphDoc, options: MigrateDocumentOptions): TTyp
     typeDependencies: legacy.typeDependencies,
     templates: legacy.templates,
     metadata: legacy.metadata,
-    extensions: { '@typograph/legacy': legacyExtension },
+    extensions: {
+      ...runtimeExtensions,
+      '@typograph/legacy': legacyExtension,
+    },
   })
 }
 

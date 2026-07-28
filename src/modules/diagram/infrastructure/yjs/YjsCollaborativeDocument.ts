@@ -155,6 +155,9 @@ export class YjsCollaborativeDocument implements ICollaborativeDocument {
         if (state.meta.typeDependencies !== undefined) {
           doc.yMeta.set('typeDependencies', state.meta.typeDependencies)
         }
+        if (state.meta.extensions !== undefined) {
+          doc.yMeta.set('extensions', state.meta.extensions)
+        }
       }, 'migration')
 
       // Clear undo stack after migration (don't let users undo the import)
@@ -242,6 +245,7 @@ export class YjsCollaborativeDocument implements ICollaborativeDocument {
         theme: (this.yMeta.get('theme') as 'light' | 'dark') || 'light',
         configuration: this.yMeta.get('configuration') as Record<string, unknown> | undefined,
         typeDependencies: this.yMeta.get('typeDependencies') as GraphMetadata['typeDependencies'],
+        extensions: this.yMeta.get('extensions') as GraphMetadata['extensions'],
       },
     }
   }
@@ -318,6 +322,9 @@ export class YjsCollaborativeDocument implements ICollaborativeDocument {
       if (patch.configuration !== undefined) this.yMeta.set('configuration', patch.configuration)
       if (patch.typeDependencies !== undefined) {
         this.yMeta.set('typeDependencies', patch.typeDependencies)
+      }
+      if (patch.extensions !== undefined) {
+        this.yMeta.set('extensions', patch.extensions)
       }
     }, this.userId)
   }

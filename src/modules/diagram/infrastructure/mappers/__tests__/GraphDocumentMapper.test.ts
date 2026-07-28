@@ -61,6 +61,28 @@ describe('GraphDocumentMapper', () => {
     expect(restored.typeDependencies).toEqual(dependencies)
   })
 
+  it('preserves extensions across domain round trips', () => {
+    const extensions = {
+      '@typograph/type-system': {
+        schemaVersion: '1.1.0',
+        packs: [],
+        overlay: { disabledTypeIds: ['@acme/platform/service'], typeOverrides: {} },
+      },
+    }
+    const dto = GraphDoc.parse({
+      kind: 'orchestrator.graph',
+      version: '1.1.0',
+      title: 'Extensions',
+      theme: 'neutral',
+      snapshot: { nodes: [], edges: [] },
+      events: [],
+      extensions,
+    })
+
+    const restored = GraphDocumentMapper.toDTO(GraphDocumentMapper.toDomain(dto))
+    expect(restored.extensions).toEqual(extensions)
+  })
+
   describe('Event ID Stability', () => {
     it('should preserve event IDs when converting to DTO and back to domain', () => {
       // Create a document and add a node to generate an event
