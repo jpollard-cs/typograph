@@ -31,3 +31,4 @@ export {
   type ShareQueryParams,
   type ShareThemeParam,
 } from './shareLink'
+export { areFlowNodesSyncedWithDocument, hasRemoteShareDocumentUrl } from './shareBoot'

@@ -4,6 +4,7 @@ import { shareFocusRequestFromQuery, type ShareFocusRequest } from './shareFocus
 import {
   buildShareLink,
   fetchRemoteDocument,
+  hasRemoteShareDocumentUrl,
   readShareQueryParams,
   RemoteDocumentError,
   type ShareCvdParam,
@@ -33,6 +34,11 @@ export interface UseRemoteDocumentHandlersReturn {
   remoteSessionActive: boolean
   dismissRemoteBanner: () => void
   showRemoteBanner: boolean
+  /**
+   * True after boot-time `?url=` finishes (success or failure), or immediately
+   * when there is no share URL. Share focus should wait for this.
+   */
+  shareBootSettled: boolean
   /** Boot-time share focus / embed prefs from the query string (if present). */
   pendingShareFocus: ShareFocusRequest | null
   clearPendingShareFocus: () => void
@@ -78,11 +84,16 @@ export function useRemoteDocumentHandlers({
   const [remoteSourceUrl, setRemoteSourceUrl] = useState<string | null>(null)
   const [remoteSessionActive, setRemoteSessionActive] = useState(false)
   const [showRemoteBanner, setShowRemoteBanner] = useState(false)
+  const [shareBootSettled, setShareBootSettled] = useState(() => {
+    if (typeof window === 'undefined') return true
+    return !hasRemoteShareDocumentUrl(window.location.search)
+  })
   const [pendingShareFocus, setPendingShareFocus] = useState<ShareFocusRequest | null>(null)
   const [shareModalMode, setShareModalMode] = useState<ShareUrlModalMode | null>(null)
   const [pendingVisualizationShare, setPendingVisualizationShare] =
     useState<VisualizationShareFocus | null>(null)
   const bootLoadStartedRef = useRef(false)
+  const bootGenerationRef = useRef(0)
   const shareLinkDefaultsRef = useRef(shareLinkDefaults)
   shareLinkDefaultsRef.current = shareLinkDefaults
 
@@ -120,13 +131,21 @@ export function useRemoteDocumentHandlers({
       setPendingShareFocus(focusRequest)
     }
 
-    if (!params.url) return
+    if (!params.url) {
+      setShareBootSettled(true)
+      return
+    }
 
     bootLoadStartedRef.current = true
+    setShareBootSettled(false)
+    const generation = ++bootGenerationRef.current
+    let cancelled = false
+
     void (async () => {
       try {
         await commitRemoteDocument(params.url!, params.integrity)
       } catch (error) {
+        if (cancelled || generation !== bootGenerationRef.current) return
         console.error('Remote URL load failed:', error)
         // Keep theme/cvd/embed; drop node/block focus that cannot be applied.
         setPendingShareFocus((prev) =>
@@ -141,8 +160,19 @@ export function useRemoteDocumentHandlers({
             : null
         )
         window.alert(formatRemoteError(error))
+      } finally {
+        if (!cancelled && generation === bootGenerationRef.current) {
+          setShareBootSettled(true)
+        }
       }
     })()
+
+    return () => {
+      cancelled = true
+      // Allow a remount (Strict Mode) to start a fresh boot fetch against the
+      // live service / repository instead of completing into a disposed tree.
+      bootLoadStartedRef.current = false
+    }
   }, [ready, commitRemoteDocument])
 
   const handleOpenFromUrl = useCallback(() => {
@@ -168,6 +198,7 @@ export function useRemoteDocumentHandlers({
   const submitOpenFromUrl = useCallback(
     async ({ url, integrity }: { url: string; integrity?: string }) => {
       await commitRemoteDocument(url, integrity)
+      setShareBootSettled(true)
     },
     [commitRemoteDocument]
   )
@@ -210,6 +241,7 @@ export function useRemoteDocumentHandlers({
     remoteSessionActive,
     dismissRemoteBanner,
     showRemoteBanner,
+    shareBootSettled,
     pendingShareFocus,
     clearPendingShareFocus,
     shareModalMode,

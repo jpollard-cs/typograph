@@ -23,6 +23,7 @@ import { STRESS_TEST_ENABLED } from '../../core/config'
 import { TGraphDoc, type TTheme } from '../../core/graphSchema'
 import { cryptoRandomId } from '../../core/history'
 import { pluginRegistry } from '../../core/plugins/registry'
+import { areFlowNodesSyncedWithDocument } from '../../core/share'
 import {
   applyThemeToDOM,
   getEffectiveTheme,
@@ -304,6 +305,7 @@ export function Shell({
     remoteSessionActive,
     dismissRemoteBanner,
     showRemoteBanner,
+    shareBootSettled,
     pendingShareFocus,
     clearPendingShareFocus,
     shareModalMode,
@@ -626,9 +628,29 @@ export function Shell({
       return
     }
 
-    if (isLoading || !doc || !remoteSessionActive) return
+    // Wait for remote boot to finish so we never focus against a stale local doc,
+    // and wait for React Flow to sync the *current* document node ids.
+    if (isLoading || !doc || !shareBootSettled) return
     if (shareFocusAppliedRef.current) return
-    if (pendingShareFocus.nodeId && rfNodes.length === 0 && doc.nodes.length > 0) return
+    if (pendingShareFocus.nodeId && !remoteSessionActive) {
+      // Boot settled without a remote session (fetch failed) — focus was cleared
+      // in the loader; nothing left to apply.
+      shareFocusAppliedRef.current = true
+      clearPendingShareFocus()
+      return
+    }
+
+    const documentNodeIds = doc.nodes.map((node) => node.id.toString())
+    const flowNodeIds = rfNodes.map((node) => node.id)
+    if (
+      !areFlowNodesSyncedWithDocument({
+        documentNodeIds,
+        flowNodeIds,
+        requiredNodeId: pendingShareFocus.nodeId,
+      })
+    ) {
+      return
+    }
 
     const targetNode = pendingShareFocus.nodeId
       ? doc.nodes.find((node) => node.id.toString() === pendingShareFocus.nodeId)
@@ -693,9 +715,10 @@ export function Shell({
     mobilePanelMode,
     pendingShareFocus,
     remoteSessionActive,
-    rfNodes.length,
+    rfNodes,
     setRFEdges,
     setRFNodes,
+    shareBootSettled,
     updatePrefs,
   ])
 

@@ -5,7 +5,11 @@ interface RemoteUrlBannerProps {
 
 export function RemoteUrlBanner({ sourceUrl, onDismiss }: RemoteUrlBannerProps) {
   return (
-    <div className="post-group-banner remote-url-banner" role="status">
+    <div
+      className="post-group-banner remote-url-banner"
+      role="status"
+      data-testid="remote-url-banner"
+    >
       <div className="post-group-content">
         <span className="post-group-icon" aria-hidden>
           🔗
