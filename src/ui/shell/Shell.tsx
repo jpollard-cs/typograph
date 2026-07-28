@@ -1141,11 +1141,11 @@ export function Shell({
 
       if (packOwned.has(t.type)) {
         const current = (doc.configuration?.nodeTypes || []).find((ct) => ct.type === t.type)
+        // Only compare fields pack overrides can persist (TNodeTypeOverride has no remoteIcon).
         const unchanged =
           current &&
           current.label === t.label &&
           (current.icon ?? undefined) === (t.icon ?? undefined) &&
-          (current.remoteIcon ?? undefined) === (t.remoteIcon ?? undefined) &&
           current.style?.bgColor === t.style.bgColor &&
           current.style?.textColor === t.style.textColor
         if (unchanged) return

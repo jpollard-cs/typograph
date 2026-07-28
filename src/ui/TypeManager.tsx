@@ -49,10 +49,11 @@ export function TypeManager({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!label) return
+    const trimmedLabel = label.trim()
+    if (!trimmedLabel) return
 
     // If editing, keep the original type ID, otherwise generate new one
-    const typeId = editingType || label.toLowerCase().replace(/[^a-z0-9]/g, '_')
+    const typeId = editingType || trimmedLabel.toLowerCase().replace(/[^a-z0-9]/g, '_')
 
     // Check for duplicates if creating new
     if (!editingType && doc.configuration?.nodeTypes?.some((t) => t.type === typeId)) {
@@ -62,7 +63,7 @@ export function TypeManager({
 
     onAddType({
       type: typeId,
-      label,
+      label: trimmedLabel,
       style: { bgColor, textColor },
       icon,
       remoteIcon: remoteIcon.trim() || undefined,
@@ -490,7 +491,11 @@ export function TypeManager({
                             </button>
                           )}
                           <span className="type-icon">
-                            {icon?.startsWith('fa') ? <i className={icon} /> : icon || '🔹'}
+                            {icon?.startsWith('fa') ? (
+                              <i className={icon} aria-hidden="true" />
+                            ) : (
+                              icon || '🔹'
+                            )}
                           </span>
                           <span className="type-label">{label}</span>
                           {disabled && <span style={{ fontSize: 10, opacity: 0.8 }}>Disabled</span>}
@@ -546,7 +551,11 @@ export function TypeManager({
                       ×
                     </button>
                     <span className="type-icon">
-                      {t.icon?.startsWith('fa') ? <i className={t.icon} /> : t.icon || '🔹'}
+                      {t.icon?.startsWith('fa') ? (
+                        <i className={t.icon} aria-hidden="true" />
+                      ) : (
+                        t.icon || '🔹'
+                      )}
                     </span>
                     <span className="type-label">{t.label}</span>
                     {fromPack && <span style={{ fontSize: 10, opacity: 0.75 }}>Pack</span>}
@@ -588,7 +597,11 @@ export function TypeManager({
                       }
                     >
                       <span className="quick-action-icon">
-                        {t.icon?.startsWith('fa') ? <i className={t.icon} /> : t.icon || '🔹'}
+                        {t.icon?.startsWith('fa') ? (
+                          <i className={t.icon} aria-hidden="true" />
+                        ) : (
+                          t.icon || '🔹'
+                        )}
                       </span>
                       <span className="quick-action-label">{t.label}</span>
                     </button>
@@ -632,7 +645,11 @@ export function TypeManager({
               aria-live="polite"
             >
               <span className="type-live-preview-icon">
-                {previewIcon.startsWith('fa') ? <i className={previewIcon} /> : previewIcon}
+                {previewIcon.startsWith('fa') ? (
+                  <i className={previewIcon} aria-hidden="true" />
+                ) : (
+                  previewIcon
+                )}
               </span>
               <div className="type-live-preview-copy">
                 <strong>{previewLabel}</strong>
@@ -686,7 +703,11 @@ export function TypeManager({
                   placeholder="Selected icon class (e.g. fa-solid fa-database)"
                 />
                 <div className="icon-preview">
-                  {icon?.startsWith('fa') ? <i className={icon} /> : icon || '🔹'}
+                  {icon?.startsWith('fa') ? (
+                    <i className={icon} aria-hidden="true" />
+                  ) : (
+                    icon || '🔹'
+                  )}
                 </div>
               </div>
 
@@ -694,7 +715,7 @@ export function TypeManager({
                 <div className="icon-search-row">
                   <label className="sub-label">Common Icons</label>
                   <div className="search-input-wrapper">
-                    <i className="fa-solid fa-magnifying-glass search-icon" />
+                    <i className="fa-solid fa-magnifying-glass search-icon" aria-hidden="true" />
                     <input
                       className="icon-search-input"
                       placeholder="Search icons..."
@@ -712,7 +733,7 @@ export function TypeManager({
                       onClick={() => setIcon(ic)}
                       title={ic}
                     >
-                      <i className={ic} />
+                      <i className={ic} aria-hidden="true" />
                     </button>
                   ))}
                   {filteredIcons.length === 0 && <div className="no-icons">No icons found</div>}
@@ -730,7 +751,11 @@ export function TypeManager({
                   placeholder="Optional icon for remote references of this type"
                 />
                 <div className="icon-preview">
-                  {remoteIcon?.startsWith('fa') ? <i className={remoteIcon} /> : remoteIcon || '↗'}
+                  {remoteIcon?.startsWith('fa') ? (
+                    <i className={remoteIcon} aria-hidden="true" />
+                  ) : (
+                    remoteIcon || '↗'
+                  )}
                 </div>
               </div>
             </div>
@@ -739,7 +764,7 @@ export function TypeManager({
               <button type="button" onClick={onClose} className="btn">
                 Close
               </button>
-              <button type="submit" className="btn primary" disabled={!label}>
+              <button type="submit" className="btn primary" disabled={!label.trim()}>
                 {editingType
                   ? packOwnedTypeIds.has(editingType)
                     ? 'Apply Override'
