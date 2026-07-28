@@ -216,10 +216,9 @@ A document includes:
 The in-session `events` log (undo/redo) lives on the runtime graph only and is **not** part of
 exported `.typograph.json`. **Purge Event Log** snapshots the current state and clears events.
 
-Two File-menu export modes:
+File-menu export:
 
 - **Export Typograph Document** → canonical `typograph.document` (`.typograph.json`)
-- **Export Snapshot** → clean HTML snapshot for standalone viewing
 
 Open documents via **Open Typograph Document...** (accepts `.typograph.json` and legacy `.json`).
 

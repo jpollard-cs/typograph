@@ -15,7 +15,6 @@ export interface UseExportHandlersOptions {
 
 export interface UseExportHandlersReturn {
   handleExportJSON: () => void
-  handleExportSnapshot: () => Promise<void>
   handlePluginExport: (format: string) => Promise<void>
 }
 
@@ -23,7 +22,8 @@ const EXPORT_CREATED_WITH = '0.1.0'
 
 function download(name: string, text: string) {
   const a = document.createElement('a')
-  const blob = new Blob([text], { type: 'application/json' })
+  const type = name.endsWith('.html') ? 'text/html' : 'application/json'
+  const blob = new Blob([text], { type })
   const url = URL.createObjectURL(blob)
   a.href = url
   a.download = name
@@ -32,7 +32,7 @@ function download(name: string, text: string) {
 }
 
 /**
- * Custom hook for export handlers (Typograph document, HTML, plugins)
+ * Custom hook for export handlers (Typograph document, plugins)
  */
 export function useExportHandlers({ doc }: UseExportHandlersOptions): UseExportHandlersReturn {
   const handlePluginExport = useCallback(
@@ -67,14 +67,8 @@ export function useExportHandlers({ doc }: UseExportHandlersOptions): UseExportH
     }
   }, [doc])
 
-  const handleExportSnapshot = useCallback(async () => {
-    if (!doc) return
-    await handlePluginExport('html')
-  }, [doc, handlePluginExport])
-
   return {
     handleExportJSON,
-    handleExportSnapshot,
     handlePluginExport,
   }
 }
