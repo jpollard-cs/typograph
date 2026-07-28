@@ -58,6 +58,7 @@ import { NodeDetailsModal } from '../NodeDetailsModal'
 import { applyTypePackFilesToGraphDoc, reportTypePackDiagnostics } from '../open/openTypographFiles'
 import { QuickActionsFab } from '../QuickActionsFab'
 import { DesktopPanelMode, RightPanel } from '../RightPanel'
+import { ShareUrlModal } from '../ShareUrlModal'
 import { TopMenu } from '../TopMenu'
 import { TronAudioControls } from '../TronAudioControls'
 import { TronBackground } from '../TronBackground'
@@ -295,8 +296,12 @@ export function Shell({
     remoteSessionActive,
     dismissRemoteBanner,
     showRemoteBanner,
+    shareModalMode,
+    closeShareModal,
     handleOpenFromUrl,
     handleCopyShareLink,
+    submitOpenFromUrl,
+    submitCopyShareLink,
   } = useRemoteDocumentHandlers({
     replaceDocument,
     ready: !isLoading,
@@ -1328,8 +1333,8 @@ export function Shell({
           onOpenTypographDocument={() => void handleOpenTypographDocument()}
           onOpenTypographFolder={() => void handleOpenTypographFolder()}
           supportsFolderOpen={supportsFolderOpen}
-          onOpenFromUrl={() => void handleOpenFromUrl()}
-          onCopyShareLink={() => void handleCopyShareLink()}
+          onOpenFromUrl={handleOpenFromUrl}
+          onCopyShareLink={handleCopyShareLink}
           onExportPreferences={handleExportPreferences}
           onImportPreferences={(file) => void handleImportPreferences(file)}
           theme={displayedTheme || doc.theme}
@@ -1559,6 +1564,15 @@ export function Shell({
           paths={diagramChooser.paths}
           onChoose={(path) => diagramChooser.resolve(path)}
           onCancel={() => diagramChooser.resolve(null)}
+        />
+      )}
+
+      {shareModalMode && (
+        <ShareUrlModal
+          mode={shareModalMode}
+          initialUrl={shareModalMode === 'copy' ? (remoteSourceUrl ?? '') : ''}
+          onClose={closeShareModal}
+          onSubmit={shareModalMode === 'open' ? submitOpenFromUrl : submitCopyShareLink}
         />
       )}
     </div>

@@ -9,6 +9,7 @@ import {
 import { GraphDocumentMapper } from '../../modules/diagram/infrastructure/mappers/GraphDocumentMapper'
 
 import type { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
+import type { ShareUrlModalMode } from '../ShareUrlModal'
 
 export interface UseRemoteDocumentHandlersOptions {
   replaceDocument: (doc: GraphDocument) => Promise<boolean>
@@ -22,8 +23,12 @@ export interface UseRemoteDocumentHandlersReturn {
   remoteSessionActive: boolean
   dismissRemoteBanner: () => void
   showRemoteBanner: boolean
-  handleOpenFromUrl: () => Promise<void>
-  handleCopyShareLink: () => Promise<void>
+  shareModalMode: ShareUrlModalMode | null
+  closeShareModal: () => void
+  handleOpenFromUrl: () => void
+  handleCopyShareLink: () => void
+  submitOpenFromUrl: (values: { url: string; integrity?: string }) => Promise<void>
+  submitCopyShareLink: (values: { url: string; integrity?: string }) => Promise<void>
 }
 
 function formatRemoteError(error: unknown): string {
@@ -55,6 +60,7 @@ export function useRemoteDocumentHandlers({
   const [remoteSourceUrl, setRemoteSourceUrl] = useState<string | null>(null)
   const [remoteSessionActive, setRemoteSessionActive] = useState(false)
   const [showRemoteBanner, setShowRemoteBanner] = useState(false)
+  const [shareModalMode, setShareModalMode] = useState<ShareUrlModalMode | null>(null)
   const bootLoadStartedRef = useRef(false)
 
   const commitRemoteDocument = useCallback(
@@ -91,49 +97,36 @@ export function useRemoteDocumentHandlers({
     })()
   }, [ready, commitRemoteDocument])
 
-  const handleOpenFromUrl = useCallback(async () => {
-    const raw = window.prompt(
-      'Open from URL\n\nPaste a raw HTTPS URL from raw.githubusercontent.com or gist.githubusercontent.com:'
-    )
-    if (raw == null) return
-    const trimmed = raw.trim()
-    if (!trimmed) return
+  const handleOpenFromUrl = useCallback(() => {
+    setShareModalMode('open')
+  }, [])
 
-    try {
-      await commitRemoteDocument(trimmed)
-    } catch (error) {
-      console.error('Open from URL failed:', error)
-      window.alert(formatRemoteError(error))
-    }
-  }, [commitRemoteDocument])
+  const handleCopyShareLink = useCallback(() => {
+    setShareModalMode('copy')
+  }, [])
 
-  const handleCopyShareLink = useCallback(async () => {
-    let documentUrl = remoteSourceUrl
-    if (!documentUrl) {
-      const raw = window.prompt(
-        'Copy share link\n\nPaste the public raw HTTPS URL for this document (GitHub raw or Gist raw). Host the file yourself first — Typograph only builds a link to it:'
-      )
-      if (raw == null) return
-      documentUrl = raw.trim()
-      if (!documentUrl) return
-    }
+  const closeShareModal = useCallback(() => {
+    setShareModalMode(null)
+  }, [])
 
-    const integrityRaw = window.prompt('Optional integrity (sha256-…)\n\nLeave blank to skip:', '')
-    if (integrityRaw == null) return
+  const submitOpenFromUrl = useCallback(
+    async ({ url, integrity }: { url: string; integrity?: string }) => {
+      await commitRemoteDocument(url, integrity)
+    },
+    [commitRemoteDocument]
+  )
 
-    try {
+  const submitCopyShareLink = useCallback(
+    async ({ url, integrity }: { url: string; integrity?: string }) => {
       const link = buildShareLink({
         siteOrigin: window.location.origin,
-        documentUrl,
-        integrity: integrityRaw.trim() || undefined,
+        documentUrl: url,
+        integrity,
       })
       await copyText(link)
-      window.alert('Share link copied to clipboard.')
-    } catch (error) {
-      console.error('Copy share link failed:', error)
-      window.alert(formatRemoteError(error))
-    }
-  }, [remoteSourceUrl])
+    },
+    []
+  )
 
   const dismissRemoteBanner = useCallback(() => {
     setShowRemoteBanner(false)
@@ -144,7 +137,11 @@ export function useRemoteDocumentHandlers({
     remoteSessionActive,
     dismissRemoteBanner,
     showRemoteBanner,
+    shareModalMode,
+    closeShareModal,
     handleOpenFromUrl,
     handleCopyShareLink,
+    submitOpenFromUrl,
+    submitCopyShareLink,
   }
 }
