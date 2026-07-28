@@ -3,14 +3,22 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 import { useImportHandlers } from '../useImportHandlers'
 
-const { getImportPluginMock, registerMock, loadGraphDocFromJsonMock } = vi.hoisted(() => ({
+const {
+  getImportPluginMock,
+  registerMock,
+  openTypographFilesMock,
+  openTypographDocumentWithPackPayloadsMock,
+} = vi.hoisted(() => ({
   getImportPluginMock: vi.fn(),
   registerMock: vi.fn(),
-  loadGraphDocFromJsonMock: vi.fn((dto) => dto),
+  openTypographFilesMock: vi.fn(),
+  openTypographDocumentWithPackPayloadsMock: vi.fn(),
 }))
 
-vi.mock('../../../core/document', () => ({
-  loadGraphDocFromJson: loadGraphDocFromJsonMock,
+vi.mock('../../open/openTypographFiles', () => ({
+  openTypographFiles: openTypographFilesMock,
+  openTypographDocumentWithPackPayloads: openTypographDocumentWithPackPayloadsMock,
+  reportTypePackDiagnostics: vi.fn(),
 }))
 
 vi.mock('../../../core/graphSchema', () => ({
@@ -37,13 +45,27 @@ vi.mock('../../../modules/diagram/application/services/DocumentRegistryService',
   },
 }))
 
+vi.mock('../../../core/typeSystem', async () => {
+  const actual = await vi.importActual<typeof import('../../../core/typeSystem')>(
+    '../../../core/typeSystem'
+  )
+  return {
+    ...actual,
+    supportsDirectoryPicker: () => false,
+  }
+})
+
 describe('useImportHandlers', () => {
   let mockReplaceDocument: (doc: any) => Promise<boolean>
 
   beforeEach(() => {
     vi.clearAllMocks()
-    loadGraphDocFromJsonMock.mockImplementation((dto) => dto)
     mockReplaceDocument = vi.fn().mockResolvedValue(true) as any
+    openTypographFilesMock.mockResolvedValue({
+      doc: { title: 'Test', snapshot: { nodes: [], edges: [] } },
+      resolution: { ok: true, packs: [], types: [], typesById: {}, diagnostics: [] },
+      diagnosticsMessage: '',
+    })
   })
 
   it('imports valid JSON and calls success callback', async () => {
@@ -63,10 +85,9 @@ describe('useImportHandlers', () => {
 
     await act(async () => {
       await result.current.handleImportJSON(mockFile)
-      await new Promise((resolve) => setTimeout(resolve, 100))
     })
 
-    expect(loadGraphDocFromJsonMock).toHaveBeenCalledTimes(1)
+    expect(openTypographFilesMock).toHaveBeenCalledTimes(1)
     expect(mockReplaceDocument).toHaveBeenCalledTimes(1)
     expect(onImportSuccess).toHaveBeenCalledTimes(1)
   })
@@ -98,10 +119,27 @@ describe('useImportHandlers', () => {
     expect(registerMock).not.toHaveBeenCalled()
   })
 
-  it('exposes both import handlers', () => {
+  it('routes json plugin imports through multi-file open', async () => {
+    const { result } = renderHook(() => useImportHandlers({ replaceDocument: mockReplaceDocument }))
+    const files = [
+      new File(['{}'], 'doc.typograph.json'),
+      new File(['{}'], 'pack.typograph-types.json'),
+    ]
+
+    await act(async () => {
+      result.current.handlePluginImport('json', files)
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+
+    expect(openTypographFilesMock).toHaveBeenCalledWith(files)
+  })
+
+  it('exposes folder open handler', () => {
     const { result } = renderHook(() => useImportHandlers({ replaceDocument: mockReplaceDocument }))
 
     expect(result.current.handleImportJSON).toBeDefined()
     expect(result.current.handlePluginImport).toBeDefined()
+    expect(result.current.handleOpenTypographFolder).toBeDefined()
+    expect(result.current.supportsFolderOpen).toBe(false)
   })
 })

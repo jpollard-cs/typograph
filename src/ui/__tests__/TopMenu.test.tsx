@@ -99,7 +99,7 @@ describe('TopMenu', () => {
             format: 'json',
             menuLabel: 'Open Typograph Document...',
             description: 'JSON format',
-            extensions: ['.typograph.json', '.json'],
+            extensions: ['.typograph.json', '.json', '.typograph-types.json'],
             import: vi.fn(),
           },
         ]}
@@ -182,7 +182,7 @@ describe('TopMenu', () => {
 
   describe('File Menu - Plugin System', () => {
     it('should render fallback export/import buttons when no plugins provided', () => {
-      render(<TopMenu {...defaultProps} />)
+      render(<TopMenu {...defaultProps} onOpenTypographFolder={vi.fn()} supportsFolderOpen />)
 
       // Open File menu
       fireEvent.mouseEnter(screen.getByText('File'))
@@ -191,10 +191,19 @@ describe('TopMenu', () => {
       expect(screen.getByText('Export Typograph Document')).toBeInTheDocument()
       expect(screen.getByText('Export Snapshot (HTML)')).toBeInTheDocument()
       expect(screen.getByText('Open Typograph Document...')).toBeInTheDocument()
+      expect(screen.getByText('Open Typograph Folder...')).toBeInTheDocument()
     })
 
     it('should render fallback export/import buttons when plugins are empty arrays', () => {
-      render(<TopMenu {...defaultProps} exportPlugins={[]} importPlugins={[]} />)
+      render(
+        <TopMenu
+          {...defaultProps}
+          exportPlugins={[]}
+          importPlugins={[]}
+          onOpenTypographFolder={vi.fn()}
+          supportsFolderOpen
+        />
+      )
 
       // Open File menu
       fireEvent.mouseEnter(screen.getByText('File'))
@@ -203,6 +212,7 @@ describe('TopMenu', () => {
       expect(screen.getByText('Export Typograph Document')).toBeInTheDocument()
       expect(screen.getByText('Export Snapshot (HTML)')).toBeInTheDocument()
       expect(screen.getByText('Open Typograph Document...')).toBeInTheDocument()
+      expect(screen.getByText('Open Typograph Folder...')).toBeInTheDocument()
     })
 
     it('should render dynamic export plugins when provided', () => {
@@ -240,7 +250,7 @@ describe('TopMenu', () => {
           format: 'json',
           menuLabel: 'Open Typograph Document...',
           description: 'JSON format',
-          extensions: ['.typograph.json', '.json'],
+          extensions: ['.typograph.json', '.json', '.typograph-types.json'],
           import: vi.fn(),
         },
       ]
