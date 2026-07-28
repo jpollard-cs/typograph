@@ -310,11 +310,12 @@ function MergeScene() {
 
       <div className="merge-collaboration-lanes merge-enter-6">
         <span>
-          <strong>Online collaboration</strong> CRDT convergence inside an active shared repository.
+          <strong>Online collaboration</strong> CRDT/Yjs convergence already in the local format and
+          runtime; hosted multi-user sessions are not productized yet.
         </span>
         <span>
-          <strong>Offline/source control</strong> Three-way merge over materialized snapshots and
-          stable IDs.
+          <strong>Offline/source control</strong> Three-way semantic merge over materialized
+          snapshots and stable IDs, with Git as the file carrier.
         </span>
       </div>
       <p className="merge-footnote merge-enter-6">

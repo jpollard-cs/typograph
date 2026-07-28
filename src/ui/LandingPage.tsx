@@ -4,9 +4,10 @@ import {
   BookOpen,
   Boxes,
   FileCode2,
-  GitBranch,
+  FileJson2,
   Github,
   HardDrive,
+  Network,
   PackageOpen,
   SquareTerminal,
 } from 'lucide-react'
@@ -29,9 +30,10 @@ const capabilities = [
     accent: 'mint',
   },
   {
-    title: 'Source control friendly',
-    description: 'Keep and review deterministic JSON beside the work it explains.',
-    icon: GitBranch,
+    title: 'Open and mergeable',
+    description:
+      'A portable JSON format that is already collaboration-native—keep files you control and merge them by meaning.',
+    icon: Network,
     accent: 'sky',
   },
   {
@@ -129,16 +131,17 @@ export function LandingPage({ onLaunch, easterEggsUnlocked }: Props) {
         <section className="hero" aria-labelledby="landing-title">
           <div className="hero-copy">
             <p className="landing-eyebrow">
-              <GitBranch aria-hidden="true" size={16} />
-              Diagram docs that live with the work
+              <FileJson2 aria-hidden="true" size={16} />
+              Open documents, collaborative by design
             </p>
             <h1 id="landing-title">Typograph</h1>
             <p className="hero-statement">
-              Visual documentation that evolves with the system it explains.
+              An open, mergeable document format for complex systems—diagrams and docs in one file
+              you control.
             </p>
             <p className="hero-summary">
-              Map systems, explain decisions, and keep the result as portable JSON. No account or
-              hosted project required. Work in the browser and keep the files wherever they belong.
+              Diagrams and deep docs in one portable JSON file—local-first, no account, no paywalled
+              project.
             </p>
             <div className="cta-group">
               <button className="btn-primary" onClick={onLaunch}>
@@ -174,7 +177,7 @@ export function LandingPage({ onLaunch, easterEggsUnlocked }: Props) {
               <h2 id="capabilities-title">Keep the diagram close to what it explains.</h2>
               <p>
                 Typograph joins visual structure and deep documentation without turning either one
-                into service-owned data.
+                into <em>your</em> data behind a paywall.
               </p>
             </div>
             <div className="capability-grid">
@@ -197,7 +200,7 @@ export function LandingPage({ onLaunch, easterEggsUnlocked }: Props) {
           <div className="document-story-inner">
             <div className="document-story-copy">
               <p className="section-kicker">Detail without clutter</p>
-              <h2 id="document-story-title">See the whole. Open the reasoning.</h2>
+              <h2 id="document-story-title">Map the system. Document the decisions.</h2>
               <p>
                 Keep the canvas easy to scan, then open any node as a focused document with
                 Markdown, code, decisions, links, and rendered Mermaid diagrams.
