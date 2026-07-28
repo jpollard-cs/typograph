@@ -6,6 +6,7 @@ import {
   copyTextToClipboard,
   downloadBlob,
   rasterizeCanvasToPngBlob,
+  rasterizeElementToPng,
   rasterizeSvgMarkupToPng,
   resolveExportScale,
   supportsPngClipboardWrite,
@@ -192,5 +193,71 @@ describe('exportMedia helpers', () => {
     expect(fakeCanvas.width).toBe(300)
     expect(fakeCanvas.height).toBe(150)
     expect(drawImage).toHaveBeenCalledWith(source, 0, 0, 300, 150)
+  })
+
+  it('rasterizes a DOM element and replaces canvases with bitmap snapshots', async () => {
+    const root = document.createElement('div')
+    root.style.width = '120px'
+    Object.defineProperty(root, 'scrollWidth', { configurable: true, value: 120 })
+    Object.defineProperty(root, 'scrollHeight', { configurable: true, value: 80 })
+    Object.defineProperty(root, 'clientWidth', { configurable: true, value: 120 })
+    Object.defineProperty(root, 'clientHeight', { configurable: true, value: 80 })
+
+    const canvas = document.createElement('canvas')
+    canvas.width = 40
+    canvas.height = 20
+    Object.defineProperty(canvas, 'clientWidth', { configurable: true, value: 40 })
+    Object.defineProperty(canvas, 'clientHeight', { configurable: true, value: 20 })
+    const toDataURL = vi.fn(() => 'data:image/png;base64,AAAA')
+    canvas.toDataURL = toDataURL
+    root.appendChild(canvas)
+
+    const ignored = document.createElement('button')
+    ignored.setAttribute('data-export-ignore', '')
+    ignored.textContent = 'Download PNG'
+    root.appendChild(ignored)
+
+    const drawImage = vi.fn()
+    const fakeCanvas = {
+      width: 0,
+      height: 0,
+      getContext: () => ({
+        fillStyle: '',
+        fillRect: vi.fn(),
+        imageSmoothingEnabled: false,
+        imageSmoothingQuality: 'low',
+        scale: vi.fn(),
+        drawImage,
+      }),
+      toBlob: (callback: (blob: Blob | null) => void) => {
+        callback(new Blob(['png'], { type: 'image/png' }))
+      },
+    }
+    const createElement = vi.spyOn(document, 'createElement')
+    createElement.mockImplementation((tag) => {
+      if (tag === 'canvas') return fakeCanvas as unknown as HTMLCanvasElement
+      return document.createElementNS('http://www.w3.org/1999/xhtml', tag)
+    })
+
+    class FakeImage {
+      decoding = 'async'
+      src = ''
+      addEventListener(type: string, listener: () => void) {
+        if (type === 'load') listener()
+      }
+    }
+    vi.stubGlobal('Image', FakeImage)
+
+    const blob = await rasterizeElementToPng(root, {
+      scale: 2,
+      background: '#ffffff',
+      filter: (node) => !(node instanceof Element && node.hasAttribute('data-export-ignore')),
+    })
+
+    expect(blob.type).toBe('image/png')
+    expect(toDataURL).toHaveBeenCalled()
+    expect(fakeCanvas.width).toBe(240)
+    expect(fakeCanvas.height).toBe(160)
+    expect(drawImage).toHaveBeenCalled()
   })
 })

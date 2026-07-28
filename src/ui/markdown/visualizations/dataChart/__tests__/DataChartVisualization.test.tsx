@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { shouldIncludeVisualizationExportNode } from '../../exportImage'
+import { DATA_CHART_EXPORT_HELP_TEXT, resolveDataChartCaptureRoot } from '../dataChartExportImage'
 import DataChartVisualization from '../DataChartVisualization'
 
 const chartHandle = vi.hoisted(() => ({
@@ -10,6 +12,7 @@ const chartHandle = vi.hoisted(() => ({
   focusPoint: vi.fn(),
   refreshTheme: vi.fn(),
   setSeriesVisible: vi.fn(),
+  withExportResolution: vi.fn(async (_scale: number, run: () => Promise<unknown>) => run()),
 }))
 
 vi.mock('../chartJsAdapter', () => ({
@@ -34,10 +37,48 @@ describe('DataChartVisualization', () => {
     Object.values(chartHandle).forEach((mock) => mock.mockClear())
   })
 
-  it('exposes download and copy PNG actions', () => {
+  it('exposes download and copy PNG actions with legend/table help text', () => {
     render(<DataChartVisualization model={model} />)
-    expect(screen.getByRole('button', { name: 'Download chart as PNG' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Copy chart PNG to clipboard' })).toBeInTheDocument()
+    const download = screen.getByRole('button', { name: DATA_CHART_EXPORT_HELP_TEXT.downloadPng })
+    const copy = screen.getByRole('button', { name: DATA_CHART_EXPORT_HELP_TEXT.copyPng })
+    expect(download).toBeInTheDocument()
+    expect(copy).toBeInTheDocument()
+    expect(download).toHaveAttribute('title', DATA_CHART_EXPORT_HELP_TEXT.downloadPng)
+    expect(copy).toHaveAttribute('title', DATA_CHART_EXPORT_HELP_TEXT.copyPng)
+  })
+
+  it('selects a capture root that includes the legend and omits collapsed tables', () => {
+    const { container } = render(<DataChartVisualization model={model} />)
+    const host = container.querySelector('[data-viz-export-root]')
+    if (!(host instanceof HTMLElement)) throw new Error('Expected export root')
+
+    const captureRoot = resolveDataChartCaptureRoot(host)
+    expect(captureRoot).toBe(host)
+    expect(captureRoot?.querySelector('.data-chart-series')).not.toBeNull()
+    expect(captureRoot?.querySelector('.data-chart-canvas-frame')).not.toBeNull()
+
+    const details = captureRoot?.querySelector('details')
+    if (!(details instanceof HTMLDetailsElement)) throw new Error('Expected details')
+    expect(details.open).toBe(false)
+    expect(shouldIncludeVisualizationExportNode(details)).toBe(false)
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('includes the expanded data table in the capture root selection', () => {
+    const { container } = render(<DataChartVisualization model={model} />)
+    const host = container.querySelector('[data-viz-export-root]')
+    if (!(host instanceof HTMLElement)) throw new Error('Expected export root')
+    const details = host.querySelector('details')
+    if (!(details instanceof HTMLDetailsElement)) throw new Error('Expected details')
+
+    act(() => {
+      details.open = true
+      fireEvent(details, new Event('toggle'))
+    })
+
+    expect(shouldIncludeVisualizationExportNode(details)).toBe(true)
+    expect(resolveDataChartCaptureRoot(host)?.querySelector('table')).not.toBeNull()
+    expect(screen.getByRole('table')).toBeInTheDocument()
   })
 
   it('offers keyboard navigation across points and visible series', () => {

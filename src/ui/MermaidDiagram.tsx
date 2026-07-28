@@ -1297,8 +1297,8 @@ export const MermaidDiagram = memo(function MermaidDiagram({
             void handleDownloadPng()
           }}
           disabled={!svg || exportPending !== null}
-          aria-label="Download mermaid diagram as PNG"
-          title="Download PNG"
+          aria-label="Download diagram as PNG"
+          title="Download diagram as PNG"
         >
           <i className="fa-solid fa-download" />
         </button>
@@ -1315,8 +1315,8 @@ export const MermaidDiagram = memo(function MermaidDiagram({
             void handleCopyPng()
           }}
           disabled={!svg || exportPending !== null}
-          aria-label="Copy mermaid diagram PNG to clipboard"
-          title="Copy PNG"
+          aria-label="Copy diagram PNG to clipboard"
+          title="Copy diagram PNG to clipboard"
         >
           <i className={`fa-solid ${exportFeedback === 'Copied PNG' ? 'fa-check' : 'fa-copy'}`} />
         </button>

@@ -249,11 +249,9 @@ A --> C`}
   it('exposes download and copy PNG actions once rendered', async () => {
     await renderDiagram()
 
+    expect(screen.getByRole('button', { name: 'Download diagram as PNG' })).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Download mermaid diagram as PNG' })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Copy mermaid diagram PNG to clipboard' })
+      screen.getByRole('button', { name: 'Copy diagram PNG to clipboard' })
     ).toBeInTheDocument()
   })
 

@@ -73,4 +73,23 @@ describe('PreviewActionButton', () => {
 
     expect(screen.getByRole('button', { name: 'Format json code block' })).toBeInTheDocument()
   })
+
+  it('can override hover title independently of the accessible name', () => {
+    render(
+      <PreviewActionButton
+        className="x"
+        label="Download chart as PNG"
+        title="Downloads PNG including legend, and the data table if expanded"
+        onActivate={() => {}}
+      >
+        Download PNG
+      </PreviewActionButton>
+    )
+
+    const button = screen.getByRole('button', { name: 'Download chart as PNG' })
+    expect(button).toHaveAttribute(
+      'title',
+      'Downloads PNG including legend, and the data table if expanded'
+    )
+  })
 })

@@ -33,6 +33,7 @@ const chartHandle = vi.hoisted(() => ({
   focusPoint: vi.fn(),
   refreshTheme: vi.fn(),
   setSeriesVisible: vi.fn(),
+  withExportResolution: vi.fn(async (_scale: number, run: () => Promise<unknown>) => run()),
 }))
 
 vi.mock('../../markdown/visualizations/dataChart/chartJsAdapter', () => ({

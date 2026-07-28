@@ -271,3 +271,173 @@ export async function rasterizeCanvasToPngBlob(
   context.drawImage(source, 0, 0, targetWidth, targetHeight)
   return canvasToPngBlob(canvas)
 }
+
+const STYLE_PROPERTIES_TO_COPY = [
+  'align-items',
+  'background',
+  'background-color',
+  'border',
+  'border-collapse',
+  'border-color',
+  'border-radius',
+  'border-style',
+  'border-top-color',
+  'border-top-style',
+  'border-top-width',
+  'border-width',
+  'box-sizing',
+  'color',
+  'column-gap',
+  'display',
+  'flex',
+  'flex-direction',
+  'flex-shrink',
+  'flex-wrap',
+  'font',
+  'font-size',
+  'font-variant-numeric',
+  'font-weight',
+  'gap',
+  'grid-template-columns',
+  'height',
+  'justify-content',
+  'justify-items',
+  'justify-self',
+  'letter-spacing',
+  'line-height',
+  'margin',
+  'max-height',
+  'max-width',
+  'min-height',
+  'min-width',
+  'opacity',
+  'overflow',
+  'overflow-x',
+  'overflow-y',
+  'padding',
+  'position',
+  'row-gap',
+  'text-align',
+  'text-decoration',
+  'vertical-align',
+  'visibility',
+  'white-space',
+  'width',
+] as const
+
+function copyComputedStyles(source: Element, target: HTMLElement | SVGElement): void {
+  const computed = getComputedStyle(source)
+  for (const property of STYLE_PROPERTIES_TO_COPY) {
+    const value = computed.getPropertyValue(property)
+    if (value) target.style.setProperty(property, value)
+  }
+  // Preserve series color custom properties used by chart legends.
+  for (let index = 0; index < computed.length; index += 1) {
+    const property = computed.item(index)
+    if (property.startsWith('--')) {
+      target.style.setProperty(property, computed.getPropertyValue(property))
+    }
+  }
+}
+
+function cloneElementForExport(source: Element, filter?: (node: Node) => boolean): Element | null {
+  if (filter && !filter(source)) return null
+
+  if (source instanceof HTMLCanvasElement) {
+    const image = document.createElement('img')
+    image.alt = ''
+    image.src = source.toDataURL('image/png')
+    const cssWidth = source.clientWidth > 0 ? source.clientWidth : source.width
+    const cssHeight = source.clientHeight > 0 ? source.clientHeight : source.height
+    image.width = cssWidth
+    image.height = cssHeight
+    image.style.display = 'block'
+    image.style.width = `${cssWidth}px`
+    image.style.height = `${cssHeight}px`
+    copyComputedStyles(source, image)
+    image.style.display = 'block'
+    return image
+  }
+
+  const clone = source.cloneNode(false) as Element
+  if (clone instanceof HTMLElement || clone instanceof SVGElement) {
+    copyComputedStyles(source, clone)
+  }
+
+  for (const child of Array.from(source.childNodes)) {
+    if (child.nodeType === Node.TEXT_NODE || child.nodeType === Node.CDATA_SECTION_NODE) {
+      clone.appendChild(child.cloneNode(true))
+      continue
+    }
+    if (child.nodeType !== Node.ELEMENT_NODE) continue
+    const clonedChild = cloneElementForExport(child as Element, filter)
+    if (clonedChild) clone.appendChild(clonedChild)
+  }
+
+  return clone
+}
+
+/**
+ * Rasterize a live DOM subtree to PNG (SVG foreignObject + canvas draw).
+ * Canvas nodes are replaced with bitmap snapshots so Chart.js plots survive.
+ */
+export async function rasterizeElementToPng(
+  element: HTMLElement,
+  {
+    scale = resolveExportScale(),
+    background,
+    filter,
+    padding = 0,
+  }: {
+    readonly scale?: number
+    readonly background?: string
+    readonly filter?: (node: Node) => boolean
+    readonly padding?: number
+  } = {}
+): Promise<Blob> {
+  const width = Math.max(1, Math.ceil(element.scrollWidth || element.clientWidth))
+  const height = Math.max(1, Math.ceil(element.scrollHeight || element.clientHeight))
+  const clone = cloneElementForExport(element, filter)
+  if (!(clone instanceof HTMLElement)) {
+    throw new Error('Export root could not be cloned.')
+  }
+
+  clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml')
+  clone.style.boxSizing = 'border-box'
+  clone.style.width = `${width}px`
+  clone.style.height = `${height}px`
+  clone.style.margin = '0'
+
+  const serialized = new XMLSerializer().serializeToString(clone)
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+  <foreignObject width="100%" height="100%">${serialized}</foreignObject>
+</svg>`
+
+  const image = new Image()
+  image.decoding = 'async'
+  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+  await new Promise<void>((resolve, reject) => {
+    image.addEventListener('load', () => resolve(), { once: true })
+    image.addEventListener(
+      'error',
+      () => reject(new Error('Browser could not decode the exported visualization.')),
+      { once: true }
+    )
+  })
+
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.ceil((width + padding * 2) * scale))
+  canvas.height = Math.max(1, Math.ceil((height + padding * 2) * scale))
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('Browser did not provide a 2D canvas context.')
+
+  if (background) {
+    context.fillStyle = background
+    context.fillRect(0, 0, canvas.width, canvas.height)
+  }
+  context.imageSmoothingEnabled = true
+  context.imageSmoothingQuality = 'high'
+  context.scale(scale, scale)
+  context.drawImage(image, padding, padding, width, height)
+  return canvasToPngBlob(canvas)
+}

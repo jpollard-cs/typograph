@@ -1,13 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
 import { createDataChart } from './chartJsAdapter'
+import { dataChartExportImage } from './dataChartExportImage'
 import {
   buildTimestampedFilename,
   copyPngBlobToClipboard,
   downloadBlob,
   resolveExportScale,
 } from '../../../utils/exportMedia'
-import { PreviewActionButton } from '../../PreviewActionButton'
+import { buildVisualizationPngBlob, resolveVisualizationExportHelpText } from '../exportImage'
+import { VisualizationExportActions } from '../VisualizationExportActions'
 
 import type { DataChartHandle } from './chartJsAdapter'
 import type { DataChart } from '../../../../modules/dataChart/domain/dataChart'
@@ -48,7 +50,9 @@ function activePointText({
 
 export default function DataChartVisualization({
   model,
+  exportImage = dataChartExportImage,
 }: MarkdownVisualizationRendererProps<DataChart>) {
+  const hostRef = useRef<HTMLElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const chartRef = useRef<DataChartHandle | null>(null)
   const [hiddenSeries, setHiddenSeries] = useState<ReadonlySet<string>>(() => new Set())
@@ -60,6 +64,7 @@ export default function DataChartVisualization({
   const descriptionId = useId()
   const keyboardHelpId = useId()
   const activeValueId = useId()
+  const helpText = resolveVisualizationExportHelpText(exportImage)
 
   useEffect(() => {
     return () => {
@@ -81,9 +86,17 @@ export default function DataChartVisualization({
   }
 
   const buildChartPngBlob = async () => {
+    const host = hostRef.current
+    if (!host) throw new Error('Chart is not ready.')
+    const scale = resolveExportScale()
     const chart = chartRef.current
-    if (!chart) throw new Error('Chart is not ready.')
-    return chart.exportPngBlob({ scale: resolveExportScale() })
+    const run = () =>
+      buildVisualizationPngBlob({
+        host,
+        exportImage,
+        scale,
+      })
+    return chart ? chart.withExportResolution(scale, run) : run()
   }
 
   const handleDownloadPng = () => {
@@ -222,39 +235,34 @@ export default function DataChartVisualization({
   }
 
   return (
-    <figure className="markdown-data-chart" data-chart-type={model.type}>
+    <figure
+      ref={hostRef}
+      className="markdown-data-chart"
+      data-chart-type={model.type}
+      data-viz-export-root
+    >
       <figcaption className="data-chart-header">
         <div className="data-chart-caption-copy">
           <strong>{model.title}</strong>
           <span id={descriptionId}>{model.description}</span>
         </div>
-        <div className="data-chart-export-actions">
-          <PreviewActionButton
-            className="data-chart-export-button"
-            label="Download chart as PNG"
-            isPending={exportPending === 'download'}
-            pendingLabel="Downloading…"
-            onActivate={handleDownloadPng}
-          >
-            {exportPending === 'download' ? 'Downloading…' : 'Download PNG'}
-          </PreviewActionButton>
-          <PreviewActionButton
-            className="data-chart-export-button"
-            label="Copy chart PNG to clipboard"
-            isPending={exportPending === 'copy'}
-            pendingLabel="Copying…"
-            onActivate={handleCopyPng}
-          >
-            {exportFeedback === 'Copied PNG'
-              ? 'Copied'
-              : exportPending === 'copy'
-                ? 'Copying…'
-                : 'Copy PNG'}
-          </PreviewActionButton>
-        </div>
+        <VisualizationExportActions
+          className="data-chart-export-actions"
+          buttonClassName="data-chart-export-button"
+          helpText={helpText}
+          exportPending={exportPending}
+          exportFeedback={exportFeedback}
+          onDownload={handleDownloadPng}
+          onCopy={handleCopyPng}
+        />
       </figcaption>
       {exportFeedback && (
-        <div className="data-chart-export-feedback" role="status" aria-live="polite">
+        <div
+          className="data-chart-export-feedback"
+          role="status"
+          aria-live="polite"
+          data-export-ignore
+        >
           {exportFeedback}
         </div>
       )}
@@ -307,11 +315,16 @@ export default function DataChartVisualization({
         </canvas>
       </div>
 
-      <span id={keyboardHelpId} className="data-chart-visually-hidden">
+      <span id={keyboardHelpId} className="data-chart-visually-hidden" data-export-ignore>
         Use left and right arrow keys to move between labels. Use up and down arrow keys to move
         between visible series.
       </span>
-      <span id={activeValueId} className="data-chart-visually-hidden" aria-live="polite">
+      <span
+        id={activeValueId}
+        className="data-chart-visually-hidden"
+        aria-live="polite"
+        data-export-ignore
+      >
         {activePointText({ model, point: activePoint })}
       </span>
 
