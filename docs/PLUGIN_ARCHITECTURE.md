@@ -1008,11 +1008,7 @@ program
   .command('export <filename>')
   .description('Export a diagram to various formats')
   .option('-o, --output <output>', 'Output filename')
-  .option(
-    '-f, --format <format>',
-    'Export format (json, html, mermaid, plantuml)',
-    'html'
-  )
+  .option('-f, --format <format>', 'Export format (json, html, mermaid, plantuml)', 'html')
   .action(async (filename, options) => {
     // ... existing code
   })

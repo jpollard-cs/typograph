@@ -252,9 +252,10 @@ plugin boundary decision.
 **Built-in Plugins:**
 
 - JSON open/export for canonical Typograph documents (`.typograph.json`)
-- HTML export for standalone viewing
-- Snapshot export (current state without events)
 - Data-chart Markdown visualization (strict JSON bar and line charts)
+
+Standalone HTML eject remains a separate CLI/portable path; the website File menu
+no longer offers a misleading “Snapshot HTML” export.
 
 **Example Plugins:**
 Example plugins are available in `src/core/plugins/examples/` for reference:
