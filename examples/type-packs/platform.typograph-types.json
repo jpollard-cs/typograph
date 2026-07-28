@@ -10,7 +10,7 @@
       "label": "Service",
       "traits": ["deployable"],
       "appearance": {
-        "icon": "server",
+        "icon": "fa-solid fa-server",
         "style": { "bgColor": "#ffffff", "shape": "rounded" }
       }
     },
@@ -19,7 +19,7 @@
       "label": "Database",
       "traits": ["deployable"],
       "appearance": {
-        "icon": "database",
+        "icon": "fa-solid fa-database",
         "style": { "bgColor": "#f5f5f5", "shape": "rounded" }
       }
     }
