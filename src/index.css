@@ -190,3 +190,10 @@
 .app[data-embed='1'] .remote-url-banner {
   top: 16px;
 }
+
+/* Embed + viz share focus: modal-only — hide document editor chrome. */
+.app[data-embed='1'][data-share-viz-open='1'] .right-panel,
+.app[data-embed='1'][data-share-viz-open='1'] .right-panel-resizer,
+.app[data-embed='1'][data-share-viz-open='1'] .panel-resizer {
+  display: none !important;
+}

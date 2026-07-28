@@ -38,6 +38,7 @@ export const NodeDetailsModal = memo(function NodeDetailsModal({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
+      if (document.body.hasAttribute('data-viz-fullscreen-open')) return
       if (document.body.hasAttribute('data-mermaid-fullscreen-open')) return
       if (document.querySelector('.share-url-modal-overlay')) return
       onClose()

@@ -16,6 +16,8 @@ export interface MarkdownVisualizationRendererProps<Model> {
   readonly model: Model
   /** Canonical share block selector (`typograph-chart:N`) when authoring focused links. */
   readonly shareBlock?: string | null
+  /** Show or hide the fullscreen popout entry point (default true). */
+  readonly allowFullscreen?: boolean
 }
 
 export interface MarkdownVisualizationPluginDefinition<
@@ -64,10 +66,15 @@ export function defineMarkdownVisualizationPlugin<
     decode,
     async loadRenderer() {
       const { default: TypedRenderer } = await loadRenderer()
-      const Renderer = ({ model, shareBlock }: MarkdownVisualizationRendererProps<unknown>) =>
+      const Renderer = ({
+        model,
+        shareBlock,
+        allowFullscreen,
+      }: MarkdownVisualizationRendererProps<unknown>) =>
         createElement(TypedRenderer, {
           model: model as Model,
           shareBlock,
+          allowFullscreen,
         })
       Renderer.displayName = `${label.replace(/\s+/g, '')}RendererAdapter`
       return { default: Renderer }

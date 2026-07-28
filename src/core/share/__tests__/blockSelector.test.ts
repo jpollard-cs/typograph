@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   blockSelectorForStartLine,
+  extractFenceSource,
   formatBlockSelector,
   parseBlockSelector,
   resolveBlockInMarkdown,
@@ -116,5 +117,13 @@ describe('resolveBlockInMarkdown', () => {
     expect(blockSelectorForStartLine(sampleMarkdown, 14)).toBe('mermaid:1')
     expect(blockSelectorForStartLine(sampleMarkdown, 19)).toBeNull()
     expect(blockSelectorForStartLine(sampleMarkdown, null)).toBeNull()
+  })
+
+  it('extracts fence body source for resolved share focus blocks', () => {
+    const mermaid = resolveBlockInMarkdown(sampleMarkdown, parseBlockSelector('mermaid:0')!)!
+    expect(extractFenceSource(sampleMarkdown, mermaid)).toBe('flowchart LR\n  A --> B')
+
+    const chart = resolveBlockInMarkdown(sampleMarkdown, parseBlockSelector('typograph-chart:0')!)!
+    expect(extractFenceSource(sampleMarkdown, chart)).toContain('"type":"bar"')
   })
 })

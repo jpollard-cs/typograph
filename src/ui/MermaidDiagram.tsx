@@ -9,8 +9,8 @@ import {
   useMemo,
   useLayoutEffect,
 } from 'react'
-import { createPortal } from 'react-dom'
 
+import { VisualizationFullscreenModal } from './markdown/visualizations/VisualizationFullscreenModal'
 import { CopyVisualizationShareLinkButton } from './share/CopyVisualizationShareLinkButton'
 import { buildMermaidErrorDiagnostic } from './utils/mermaidErrorDiagnostics'
 import {
@@ -64,7 +64,6 @@ const MIN_ZOOM = 0.2
 const MAX_ZOOM = 8
 const ZOOM_STEP = 0.25
 const VIEWPORT_HORIZONTAL_PADDING = 28
-const MERMAID_FULLSCREEN_BODY_ATTR = 'data-mermaid-fullscreen-open'
 
 let hasWarnedMissingElkLayout = false
 
@@ -769,7 +768,6 @@ export const MermaidDiagram = memo(function MermaidDiagram({
     }
   }, [isEditingZoom, viewTransform.scale])
 
-  const isFullscreenOpen = Boolean(fullscreenSnapshot)
   const hasFullscreenSnapshotDrift =
     Boolean(fullscreenSnapshot) &&
     (fullscreenSnapshot?.code !== code ||
@@ -801,31 +799,6 @@ export const MermaidDiagram = memo(function MermaidDiagram({
   const closeFullscreen = useCallback(() => {
     setFullscreenSnapshot(null)
   }, [])
-
-  useEffect(() => {
-    if (!isFullscreenOpen) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.stopPropagation()
-        closeFullscreen()
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [closeFullscreen, isFullscreenOpen])
-
-  useEffect(() => {
-    if (!isFullscreenOpen || typeof document === 'undefined') return
-    const body = document.body
-    const previousOverflow = body.style.overflow
-    body.style.overflow = 'hidden'
-    body.setAttribute(MERMAID_FULLSCREEN_BODY_ATTR, 'true')
-    return () => {
-      body.style.overflow = previousOverflow
-      body.removeAttribute(MERMAID_FULLSCREEN_BODY_ATTR)
-    }
-  }, [isFullscreenOpen])
 
   const recalculateViewportHeight = useCallback(() => {
     if (fitMode === 'fill') {
@@ -1348,67 +1321,37 @@ export const MermaidDiagram = memo(function MermaidDiagram({
   return (
     <>
       {diagramContent}
-      {allowFullscreen &&
-        fullscreenSnapshot &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            className="modal-overlay mermaid-fullscreen-overlay"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Mermaid fullscreen preview"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) {
-                closeFullscreen()
-              }
-            }}
-          >
-            <div
-              className="modal-content maximized mermaid-fullscreen-modal"
-              onMouseDown={(event) => event.stopPropagation()}
+      {allowFullscreen ? (
+        <VisualizationFullscreenModal
+          open={Boolean(fullscreenSnapshot)}
+          title="Mermaid Preview"
+          ariaLabel="Mermaid fullscreen preview"
+          subtitle="Snapshot is frozen while this view is open."
+          onClose={closeFullscreen}
+          headerActions={
+            <button
+              type="button"
+              className="viz-fullscreen-action-btn mermaid-fullscreen-action-btn"
+              onClick={refreshFullscreenSnapshot}
+              disabled={!hasFullscreenSnapshotDrift}
+              title="Refresh snapshot from latest editor content"
             >
-              <div className="modal-header mermaid-fullscreen-header">
-                <div className="mermaid-fullscreen-title-wrap">
-                  <h2 className="mermaid-fullscreen-title">Mermaid Preview</h2>
-                  <span className="mermaid-fullscreen-subtitle">
-                    Snapshot is frozen while this view is open.
-                  </span>
-                </div>
-                <div className="mermaid-fullscreen-actions">
-                  <button
-                    type="button"
-                    className="mermaid-fullscreen-action-btn"
-                    onClick={refreshFullscreenSnapshot}
-                    disabled={!hasFullscreenSnapshotDrift}
-                    title="Refresh snapshot from latest editor content"
-                  >
-                    Refresh Snapshot
-                  </button>
-                  <button
-                    type="button"
-                    className="mermaid-fullscreen-action-btn"
-                    onClick={closeFullscreen}
-                    title="Close fullscreen preview"
-                    aria-label="Close"
-                  >
-                    Close
-                  </button>
-                </div>
-              </div>
-              <div className="modal-body mermaid-fullscreen-body">
-                <MermaidDiagram
-                  code={fullscreenSnapshot.code}
-                  theme={fullscreenSnapshot.theme}
-                  themeVariables={fullscreenSnapshot.themeVariables}
-                  darkMode={fullscreenSnapshot.darkMode}
-                  allowFullscreen={false}
-                  fitMode="fill"
-                />
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
+              Refresh Snapshot
+            </button>
+          }
+        >
+          {fullscreenSnapshot ? (
+            <MermaidDiagram
+              code={fullscreenSnapshot.code}
+              theme={fullscreenSnapshot.theme}
+              themeVariables={fullscreenSnapshot.themeVariables}
+              darkMode={fullscreenSnapshot.darkMode}
+              allowFullscreen={false}
+              fitMode="fill"
+            />
+          ) : null}
+        </VisualizationFullscreenModal>
+      ) : null}
     </>
   )
 })

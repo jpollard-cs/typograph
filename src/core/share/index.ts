@@ -14,6 +14,7 @@ export {
 export { verifyDocumentIntegrity } from './integrity'
 export {
   blockSelectorForStartLine,
+  extractFenceSource,
   formatBlockSelector,
   isShareFocusLanguage,
   parseBlockSelector,

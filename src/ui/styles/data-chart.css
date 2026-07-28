@@ -102,6 +102,10 @@
   cursor: not-allowed;
 }
 
+.data-chart-fullscreen-btn {
+  min-width: 34px;
+}
+
 .data-chart-export-feedback {
   position: absolute;
   left: 12px;

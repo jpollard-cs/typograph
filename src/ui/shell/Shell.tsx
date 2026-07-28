@@ -23,7 +23,7 @@ import { STRESS_TEST_ENABLED } from '../../core/config'
 import { TGraphDoc, type TTheme } from '../../core/graphSchema'
 import { cryptoRandomId } from '../../core/history'
 import { pluginRegistry } from '../../core/plugins/registry'
-import { areFlowNodesSyncedWithDocument } from '../../core/share'
+import { areFlowNodesSyncedWithDocument, extractFenceSource } from '../../core/share'
 import {
   applyThemeToDOM,
   getEffectiveTheme,
@@ -66,6 +66,11 @@ import { NodeDetailsModal } from '../NodeDetailsModal'
 import { applyTypePackFilesToGraphDoc, reportTypePackDiagnostics } from '../open/openTypographFiles'
 import { QuickActionsFab } from '../QuickActionsFab'
 import { DesktopPanelMode, RightPanel } from '../RightPanel'
+import {
+  buildShareVisualizationFullscreenRequest,
+  ShareVisualizationFullscreen,
+  type ShareVisualizationFullscreenRequest,
+} from '../share/ShareVisualizationFullscreen'
 import { VisualizationShareProvider } from '../share/VisualizationShareContext'
 import { ShareUrlModal } from '../ShareUrlModal'
 import { TopMenu } from '../TopMenu'
@@ -335,6 +340,8 @@ export function Shell({
   const [embedMode, setEmbedMode] = useState(false)
   const [shareFocusWarning, setShareFocusWarning] = useState<string | null>(null)
   const [shareFocusStartLine, setShareFocusStartLine] = useState<number | null>(null)
+  const [shareVizFullscreen, setShareVizFullscreen] =
+    useState<ShareVisualizationFullscreenRequest | null>(null)
   const shareFocusAppliedRef = useRef(false)
 
   // Keep browser/page zoom from hijacking the app layout when enabled.
@@ -687,22 +694,29 @@ export function Shell({
       })
 
       // Open the document panel so the focused description is visible.
-      // Block highlights attach to preview fences (`data-source-start`), which only
-      // render in desktop preview mode — quarter/half/full show the editor alone.
-      if (isMobileViewport) {
-        if (mobilePanelMode === 'hidden') {
-          handleMobilePanelModeChange('half')
+      // When a block is present we open the viz fullscreen modal instead of
+      // (or in addition to) the editor chrome — skip panel for block focus,
+      // especially embed mode which should stay modal-only.
+      if (!outcome.block) {
+        if (isMobileViewport) {
+          if (mobilePanelMode === 'hidden') {
+            handleMobilePanelModeChange('half')
+          }
+        } else if (desktopPanelMode === 'hidden') {
+          handleDesktopPanelModeChange('half')
         }
-      } else if (outcome.block) {
-        if (desktopPanelMode !== 'preview') {
-          handleDesktopPanelModeChange('preview')
-        }
-      } else if (desktopPanelMode === 'hidden') {
-        handleDesktopPanelModeChange('half')
       }
     }
 
-    if (outcome.block) {
+    if (outcome.block && targetNode?.data.description) {
+      const source = extractFenceSource(targetNode.data.description, outcome.block)
+      setShareVizFullscreen(
+        buildShareVisualizationFullscreenRequest({
+          language: outcome.block.language,
+          index: outcome.block.index,
+          source,
+        })
+      )
       setShareFocusStartLine(outcome.block.startLine)
     }
 
@@ -1456,6 +1470,7 @@ export function Shell({
         data-color-vision={userPrefs.colorVisionMode}
         data-render-theme={displayedTheme || 'light'}
         data-embed={embedMode ? '1' : undefined}
+        data-share-viz-open={shareVizFullscreen ? '1' : undefined}
       >
         {!embedMode && <FPSMonitor />}
         {/* Recovery Alert omitted for now - repo handles it */}
@@ -1770,6 +1785,16 @@ export function Shell({
             focus={shareModalMode === 'copy' ? pendingVisualizationShare : null}
             onClose={closeShareModal}
             onSubmit={shareModalMode === 'open' ? submitOpenFromUrl : submitCopyShareLink}
+          />
+        )}
+
+        {shareVizFullscreen && (
+          <ShareVisualizationFullscreen
+            request={shareVizFullscreen}
+            mermaidTheme={mermaidAppearanceConfig.theme}
+            mermaidThemeVariables={mermaidAppearanceConfig.themeVariables}
+            mermaidDarkMode={mermaidAppearanceConfig.darkMode}
+            onClose={() => setShareVizFullscreen(null)}
           />
         )}
       </div>

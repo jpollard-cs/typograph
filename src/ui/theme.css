@@ -1885,14 +1885,32 @@ textarea {
   overflow: hidden;
 }
 
+.viz-fullscreen-body > .mermaid-rendered,
 .mermaid-fullscreen-body > .mermaid-rendered {
   height: 100%;
   margin: 0;
 }
 
+.viz-fullscreen-body > .mermaid-rendered .mermaid-viewport,
 .mermaid-fullscreen-body > .mermaid-rendered .mermaid-viewport {
   max-height: none;
   height: 100% !important;
+}
+
+.viz-fullscreen-chart-host {
+  height: 100%;
+  overflow: auto;
+  padding: 8px 4px 4px;
+  box-sizing: border-box;
+}
+
+.viz-fullscreen-chart-host .markdown-data-chart {
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.viz-fullscreen-chart-host .data-chart-canvas-frame {
+  min-height: min(52vh, 480px);
 }
 
 .mermaid-error {

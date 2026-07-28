@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 
 import { createDataChart } from './chartJsAdapter'
 import { CopyVisualizationShareLinkButton } from '../../../share/CopyVisualizationShareLinkButton'
+import { VisualizationFullscreenModal } from '../VisualizationFullscreenModal'
 
 import type { DataChartHandle } from './chartJsAdapter'
 import type { DataChart } from '../../../../modules/dataChart/domain/dataChart'
@@ -40,10 +41,17 @@ function activePointText({
   return `${label}, ${series.label}: ${numberFormatter.format(value)}`
 }
 
-export default function DataChartVisualization({
+function ChartBody({
   model,
-  shareBlock = null,
-}: MarkdownVisualizationRendererProps<DataChart>) {
+  shareBlock,
+  allowFullscreen,
+  onOpenFullscreen,
+}: {
+  model: DataChart
+  shareBlock: string | null
+  allowFullscreen: boolean
+  onOpenFullscreen?: () => void
+}) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const chartRef = useRef<DataChartHandle | null>(null)
   const [hiddenSeries, setHiddenSeries] = useState<ReadonlySet<string>>(() => new Set())
@@ -162,6 +170,25 @@ export default function DataChartVisualization({
         </div>
       </figcaption>
       <div className="data-chart-export-actions" data-export-ignore>
+        {allowFullscreen && onOpenFullscreen ? (
+          <button
+            type="button"
+            className="data-chart-export-button data-chart-fullscreen-btn"
+            onMouseDown={(event) => {
+              event.preventDefault()
+              event.stopPropagation()
+            }}
+            onClick={(event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              onOpenFullscreen()
+            }}
+            aria-label="Open chart fullscreen preview"
+            title="Open fullscreen preview"
+          >
+            <i className="fa-solid fa-expand" aria-hidden="true" />
+          </button>
+        ) : null}
         <CopyVisualizationShareLinkButton
           className="data-chart-export-button"
           block={shareBlock}
@@ -260,5 +287,78 @@ export default function DataChartVisualization({
         )}
       </details>
     </figure>
+  )
+}
+
+export default function DataChartVisualization({
+  model,
+  shareBlock = null,
+  allowFullscreen = true,
+}: MarkdownVisualizationRendererProps<DataChart>) {
+  const [fullscreenSnapshot, setFullscreenSnapshot] = useState<DataChart | null>(null)
+
+  const openFullscreen = useCallback(() => {
+    setFullscreenSnapshot(model)
+  }, [model])
+
+  const closeFullscreen = useCallback(() => {
+    setFullscreenSnapshot(null)
+  }, [])
+
+  const hasFullscreenSnapshotDrift =
+    Boolean(fullscreenSnapshot) && JSON.stringify(fullscreenSnapshot) !== JSON.stringify(model)
+
+  const refreshFullscreenSnapshot = useCallback(() => {
+    setFullscreenSnapshot(model)
+  }, [model])
+
+  return (
+    <>
+      <ChartBody
+        model={model}
+        shareBlock={shareBlock}
+        allowFullscreen={allowFullscreen}
+        onOpenFullscreen={allowFullscreen ? openFullscreen : undefined}
+      />
+      {allowFullscreen ? (
+        <VisualizationFullscreenModal
+          open={Boolean(fullscreenSnapshot)}
+          title={fullscreenSnapshot?.title ?? model.title}
+          ariaLabel="Chart fullscreen preview"
+          subtitle="Snapshot is frozen while this view is open."
+          onClose={closeFullscreen}
+          headerActions={
+            <>
+              <button
+                type="button"
+                className="viz-fullscreen-action-btn mermaid-fullscreen-action-btn"
+                onClick={refreshFullscreenSnapshot}
+                disabled={!hasFullscreenSnapshotDrift}
+                title="Refresh snapshot from latest editor content"
+              >
+                Refresh Snapshot
+              </button>
+              <CopyVisualizationShareLinkButton
+                className="viz-fullscreen-action-btn mermaid-fullscreen-action-btn"
+                block={shareBlock}
+                visualizationLabel={fullscreenSnapshot?.title ?? model.title}
+                variant="text"
+                label="Share"
+              />
+            </>
+          }
+        >
+          {fullscreenSnapshot ? (
+            <div className="viz-fullscreen-chart-host">
+              <ChartBody
+                model={fullscreenSnapshot}
+                shareBlock={shareBlock}
+                allowFullscreen={false}
+              />
+            </div>
+          ) : null}
+        </VisualizationFullscreenModal>
+      ) : null}
+    </>
   )
 }

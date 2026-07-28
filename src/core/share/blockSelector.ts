@@ -147,6 +147,19 @@ export function formatBlockSelector(focus: {
 }
 
 /**
+ * Extract fence body text (exclusive of opening/closing fence lines) for a
+ * resolved share-focus block.
+ */
+export function extractFenceSource(
+  markdown: string,
+  focus: Pick<ResolvedBlockFocus, 'startLine' | 'endLine'>
+): string {
+  const lines = markdown.replace(/\r\n/g, '\n').split('\n')
+  if (focus.startLine < 1 || focus.endLine <= focus.startLine) return ''
+  return lines.slice(focus.startLine, focus.endLine - 1).join('\n')
+}
+
+/**
  * Build a canonical `lang:n` selector for a fence opening at `startLine`
  * (1-based). Returns null when the line is not a shareable fence.
  */

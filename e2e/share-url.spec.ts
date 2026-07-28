@@ -112,11 +112,13 @@ test.describe('Share URL boot + viz focus', () => {
         )
         .toEqual(['mermaid'])
 
-      // Panel opens and the mermaid fence receives share-focus highlighting.
-      await expect(page.locator('.share-focus-target')).toBeVisible({ timeout: 20_000 })
-      await expect(
-        page.locator('.share-focus-target .mermaid, .share-focus-target [class*="mermaid"]').first()
-      ).toBeVisible({ timeout: 20_000 })
+      // Shared viz opens in the Mermaid-style fullscreen dialog (not editor chrome).
+      const dialog = page.getByRole('dialog', { name: 'Mermaid fullscreen preview' })
+      await expect(dialog).toBeVisible({ timeout: 20_000 })
+      await expect(dialog.locator('.mermaid-rendered, .mermaid').first()).toBeVisible({
+        timeout: 20_000,
+      })
+      await expect(dialog.getByRole('button', { name: 'Close' })).toBeVisible()
     }
   )
 })
