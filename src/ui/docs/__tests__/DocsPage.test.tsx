@@ -10,17 +10,30 @@ describe('DocsPage', () => {
   it('publishes the current CLI contract and release status', () => {
     render(<DocsPage />)
 
+    expect(screen.getByRole('heading', { name: 'Open documents you control' })).toBeInTheDocument()
     expect(
-      screen.getByRole('heading', { name: 'Local diagrams that travel with the work' })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText('portable JSON files you can keep wherever they fit your workflow', {
+      screen.getByText('portable open format for diagrams and deep documentation', {
         exact: false,
       })
     ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Sharing documents' })).toBeInTheDocument()
+    expect(screen.getAllByText('?url=', { exact: false }).length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText('are not auto-fetched', { exact: false })).toBeInTheDocument()
+    expect(screen.getByText('base64', { exact: false })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Focus, theme, and embed' })).toBeInTheDocument()
+    expect(screen.getByText('mermaid:N', { exact: false })).toBeInTheDocument()
+    expect(screen.getAllByText('embed=1', { exact: false }).length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByRole('heading', { name: 'Collaboration status' })).toBeInTheDocument()
+    expect(screen.getByText('CRDT/Yjs lineage', { exact: false })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Remote documents' })).toBeInTheDocument()
+    expect(screen.getByText('graphId', { exact: false })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Type systems / packs' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Portability and export' })).toBeInTheDocument()
+    expect(screen.getByText('Markdown table or CSV', { exact: false })).toBeInTheDocument()
+    expect(screen.queryByText('Export Snapshot (HTML)', { exact: false })).not.toBeInTheDocument()
     expect(screen.getAllByText('typograph eject', { exact: false })).toHaveLength(2)
-    expect(screen.getAllByText('typograph render mermaid', { exact: false })).toHaveLength(2)
-    expect(screen.getAllByText('typograph merge', { exact: false })).toHaveLength(2)
+    expect(screen.getAllByText('typograph render mermaid', { exact: false })).toHaveLength(3)
+    expect(screen.getAllByText('typograph merge', { exact: false })).toHaveLength(3)
     expect(screen.getByRole('heading', { name: 'Review and merge' })).toBeInTheDocument()
     expect(
       screen.getByText('A conflicted merge produces no document output', { exact: false })
@@ -42,7 +55,7 @@ describe('DocsPage', () => {
     ).toBeInTheDocument()
     expect(screen.getByText('typograph types lock create .', { exact: false })).toBeInTheDocument()
     expect(
-      screen.getByText('Version 0.1 is a release candidate', { exact: false })
+      screen.getByText('Version 0.1 remains a release candidate', { exact: false })
     ).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Software supply chain' })).toBeInTheDocument()
     expect(

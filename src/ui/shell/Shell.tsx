@@ -11,7 +11,13 @@ import '@xyflow/react/dist/style.css'
 
 // New Domain Imports
 import { AdvancedSettingsModal, type AdvancedSettingsTab } from '../AdvancedSettingsModal'
-import { GroupModeBanner, LinkModeBanner, PostGroupBanner, RemoteUrlBanner } from './banners'
+import {
+  GroupModeBanner,
+  LinkModeBanner,
+  PostGroupBanner,
+  RemoteUrlBanner,
+  ShareFocusBanner,
+} from './banners'
 import { GraphCanvas } from './GraphCanvas'
 import { STRESS_TEST_ENABLED } from '../../core/config'
 import { TGraphDoc, type TTheme } from '../../core/graphSchema'
@@ -38,6 +44,7 @@ import {
 import { DiagramChooserModal } from '../DiagramChooserModal'
 import { DocumentManagerModal } from '../DocumentManagerModal'
 import { EventLogViewer } from '../EventLogViewer'
+import { resolveShareFocusOutcome } from '../handlers/shareFocus'
 import { useDragGrouping } from '../handlers/useDragGrouping'
 import { useExportHandlers } from '../handlers/useExportHandlers'
 import { useGroupModeHandlers } from '../handlers/useGroupModeHandlers'
@@ -296,6 +303,8 @@ export function Shell({
     remoteSessionActive,
     dismissRemoteBanner,
     showRemoteBanner,
+    pendingShareFocus,
+    clearPendingShareFocus,
     shareModalMode,
     closeShareModal,
     handleOpenFromUrl,
@@ -309,6 +318,10 @@ export function Shell({
   })
 
   const sessionReadOnly = readOnly || remoteSessionActive
+  const [embedMode, setEmbedMode] = useState(false)
+  const [shareFocusWarning, setShareFocusWarning] = useState<string | null>(null)
+  const [shareFocusStartLine, setShareFocusStartLine] = useState<number | null>(null)
+  const shareFocusAppliedRef = useRef(false)
 
   // Keep browser/page zoom from hijacking the app layout when enabled.
   usePageZoomGuard(!sessionReadOnly && userPrefs.preventBrowserZoom)
@@ -499,6 +512,12 @@ export function Shell({
     if (!doc) return
     if (restoredSelectionDocRef.current === currentDocId) return
 
+    // Share deep-links own selection; skip preference restore for this open.
+    if (pendingShareFocus?.nodeId && !shareFocusAppliedRef.current) {
+      restoredSelectionDocRef.current = currentDocId
+      return
+    }
+
     const savedDocId = userPrefs.documentPanelSelectionDocId
     const savedNodeId = userPrefs.documentPanelSelectedNodeId
     const savedEdgeId = userPrefs.documentPanelSelectedEdgeId
@@ -565,6 +584,7 @@ export function Shell({
     doc,
     currentDocId,
     isLoading,
+    pendingShareFocus?.nodeId,
     rfEdges,
     rfNodes,
     setRFEdges,
@@ -573,6 +593,125 @@ export function Shell({
     userPrefs.documentPanelSelectedNodeId,
     userPrefs.documentPanelSelectionDocId,
   ])
+
+  // Apply ?theme / ?cvd / ?embed / ?node / ?block after a share URL open.
+  useEffect(() => {
+    if (!pendingShareFocus) return
+
+    if (pendingShareFocus.embed) {
+      setEmbedMode(true)
+    }
+    if (pendingShareFocus.theme) {
+      updatePrefs({ theme: pendingShareFocus.theme })
+    }
+    if (pendingShareFocus.cvd) {
+      updatePrefs({ colorVisionMode: pendingShareFocus.cvd })
+    }
+
+    // Appearance-only share params (no document focus) can clear immediately.
+    if (!pendingShareFocus.nodeId && !pendingShareFocus.block) {
+      clearPendingShareFocus()
+      return
+    }
+
+    if (isLoading || !doc || !remoteSessionActive) return
+    if (shareFocusAppliedRef.current) return
+    if (pendingShareFocus.nodeId && rfNodes.length === 0 && doc.nodes.length > 0) return
+
+    const targetNode = pendingShareFocus.nodeId
+      ? doc.nodes.find((node) => node.id.toString() === pendingShareFocus.nodeId)
+      : undefined
+    const outcome = resolveShareFocusOutcome({
+      request: pendingShareFocus,
+      nodeExists: Boolean(targetNode),
+      markdown: targetNode?.data.description,
+    })
+
+    if (outcome.warning) {
+      setShareFocusWarning(outcome.warning)
+    }
+
+    if (outcome.nodeId && outcome.nodeFound) {
+      setRFNodes((nodes) => {
+        let changed = false
+        const next = nodes.map((node) => {
+          const shouldSelect = node.id === outcome.nodeId
+          if (node.selected === shouldSelect) return node
+          changed = true
+          return { ...node, selected: shouldSelect }
+        })
+        return changed ? next : nodes
+      })
+      setRFEdges((edges) => {
+        let changed = false
+        const next = edges.map((edge) => {
+          if (!edge.selected) return edge
+          changed = true
+          return { ...edge, selected: false }
+        })
+        return changed ? next : edges
+      })
+
+      // Open the document panel so the focused description is visible.
+      if (isMobileViewport) {
+        if (mobilePanelMode === 'hidden') {
+          handleMobilePanelModeChange('half')
+        }
+      } else if (desktopPanelMode === 'hidden') {
+        handleDesktopPanelModeChange('half')
+      }
+    }
+
+    if (outcome.block) {
+      setShareFocusStartLine(outcome.block.startLine)
+    }
+
+    shareFocusAppliedRef.current = true
+    restoredSelectionDocRef.current = currentDocId
+    clearPendingShareFocus()
+  }, [
+    clearPendingShareFocus,
+    currentDocId,
+    desktopPanelMode,
+    doc,
+    handleDesktopPanelModeChange,
+    handleMobilePanelModeChange,
+    isLoading,
+    isMobileViewport,
+    mobilePanelMode,
+    pendingShareFocus,
+    remoteSessionActive,
+    rfNodes.length,
+    setRFEdges,
+    setRFNodes,
+    updatePrefs,
+  ])
+
+  // Scroll/highlight the shared fence once the preview has rendered it.
+  useEffect(() => {
+    if (shareFocusStartLine === null) return
+    if (typeof document === 'undefined') return
+
+    let attempts = 0
+    const maxAttempts = 40
+    const timer = window.setInterval(() => {
+      attempts += 1
+      const target = document.querySelector<HTMLElement>(
+        `[data-source-start="${shareFocusStartLine}"]`
+      )
+      if (target) {
+        target.classList.add('share-focus-target')
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        window.clearInterval(timer)
+        return
+      }
+      if (attempts >= maxAttempts) {
+        window.clearInterval(timer)
+      }
+    }, 100)
+
+    return () => window.clearInterval(timer)
+  }, [shareFocusStartLine, selectedNodeId, desktopPanelMode, mobilePanelMode])
 
   useEffect(() => {
     if (isLoading) return
@@ -1267,11 +1406,12 @@ export function Shell({
 
   return (
     <div
-      className={`app${userPrefs.reduceMotion ? ' a11y-reduce-motion' : ''}${userPrefs.highContrast ? ' a11y-high-contrast' : ''}`}
+      className={`app${userPrefs.reduceMotion ? ' a11y-reduce-motion' : ''}${userPrefs.highContrast ? ' a11y-high-contrast' : ''}${embedMode ? ' app-embed' : ''}`}
       data-color-vision={userPrefs.colorVisionMode}
       data-render-theme={displayedTheme || 'light'}
+      data-embed={embedMode ? '1' : undefined}
     >
-      <FPSMonitor />
+      {!embedMode && <FPSMonitor />}
       {/* Recovery Alert omitted for now - repo handles it */}
 
       {activeNodeDetails && (
@@ -1464,8 +1604,15 @@ export function Shell({
       )}
 
       {/* Remote URL load banner */}
-      {showRemoteBanner && remoteSourceUrl && (
+      {showRemoteBanner && remoteSourceUrl && !embedMode && (
         <RemoteUrlBanner sourceUrl={remoteSourceUrl} onDismiss={dismissRemoteBanner} />
+      )}
+
+      {shareFocusWarning && (
+        <ShareFocusBanner
+          message={shareFocusWarning}
+          onDismiss={() => setShareFocusWarning(null)}
+        />
       )}
 
       {/* Mobile link mode banner - shows on mobile when desktop FAB is hidden */}
@@ -1514,16 +1661,17 @@ export function Shell({
         />
       )}
 
-      {!sessionReadOnly && (
+      {/* Keep the document panel available for remote share sessions (read-only). */}
+      {(!sessionReadOnly || remoteSessionActive) && (
         <RightPanel
           doc={doc as unknown as TGraphDoc} // Temporary cast until strict typing match
           domainDoc={doc}
           version={version}
-          onTitleChange={handleTitleChange}
+          onTitleChange={sessionReadOnly ? () => undefined : handleTitleChange}
           nodes={rfNodes}
           edges={rfEdges}
-          onNodeChange={updateNode}
-          onEdgeChange={handleEdgeChange}
+          onNodeChange={sessionReadOnly ? () => undefined : updateNode}
+          onEdgeChange={sessionReadOnly ? () => undefined : handleEdgeChange}
           panelMode={mobilePanelMode}
           onPanelModeChange={handleMobilePanelModeChange}
           desktopPanelMode={desktopPanelMode}
@@ -1534,10 +1682,10 @@ export function Shell({
           onPreviewFocusModeChange={handlePreviewFocusModeChange}
           isRestoringSelection={isSelectionRestorePending}
           disableWidthTransition={disablePanelTransition}
-          onAddType={handleAddNodeType}
-          onDeleteType={handleDeleteNodeType}
-          onImportTypePack={(file) => void handleImportTypePack(file)}
-          onSetQuickActionTypes={handleSetQuickActionTypes}
+          onAddType={sessionReadOnly ? () => undefined : handleAddNodeType}
+          onDeleteType={sessionReadOnly ? () => undefined : handleDeleteNodeType}
+          onImportTypePack={sessionReadOnly ? undefined : (file) => void handleImportTypePack(file)}
+          onSetQuickActionTypes={sessionReadOnly ? undefined : handleSetQuickActionTypes}
           lineageMode={lineageMode}
           onShowLineage={setLineageMode}
           onExitLineage={handleExitLineageMode}

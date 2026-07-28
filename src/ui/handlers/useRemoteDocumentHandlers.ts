@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { shareFocusRequestFromQuery, type ShareFocusRequest } from './shareFocus'
 import {
   buildShareLink,
   fetchRemoteDocument,
@@ -23,6 +24,9 @@ export interface UseRemoteDocumentHandlersReturn {
   remoteSessionActive: boolean
   dismissRemoteBanner: () => void
   showRemoteBanner: boolean
+  /** Boot-time share focus / embed prefs from the query string (if present). */
+  pendingShareFocus: ShareFocusRequest | null
+  clearPendingShareFocus: () => void
   shareModalMode: ShareUrlModalMode | null
   closeShareModal: () => void
   handleOpenFromUrl: () => void
@@ -60,6 +64,7 @@ export function useRemoteDocumentHandlers({
   const [remoteSourceUrl, setRemoteSourceUrl] = useState<string | null>(null)
   const [remoteSessionActive, setRemoteSessionActive] = useState(false)
   const [showRemoteBanner, setShowRemoteBanner] = useState(false)
+  const [pendingShareFocus, setPendingShareFocus] = useState<ShareFocusRequest | null>(null)
   const [shareModalMode, setShareModalMode] = useState<ShareUrlModalMode | null>(null)
   const bootLoadStartedRef = useRef(false)
 
@@ -83,15 +88,40 @@ export function useRemoteDocumentHandlers({
     if (!ready || bootLoadStartedRef.current) return
     if (typeof window === 'undefined') return
 
-    const { url, integrity } = readShareQueryParams(window.location.search)
-    if (!url) return
+    const params = readShareQueryParams(window.location.search)
+    const focusRequest = shareFocusRequestFromQuery(params)
+
+    // Theme / CVD / embed can apply even before (or without) a successful fetch.
+    if (
+      focusRequest.theme ||
+      focusRequest.cvd ||
+      focusRequest.embed ||
+      focusRequest.nodeId ||
+      focusRequest.block
+    ) {
+      setPendingShareFocus(focusRequest)
+    }
+
+    if (!params.url) return
 
     bootLoadStartedRef.current = true
     void (async () => {
       try {
-        await commitRemoteDocument(url, integrity)
+        await commitRemoteDocument(params.url!, params.integrity)
       } catch (error) {
         console.error('Remote URL load failed:', error)
+        // Keep theme/cvd/embed; drop node/block focus that cannot be applied.
+        setPendingShareFocus((prev) =>
+          prev
+            ? {
+                nodeId: null,
+                block: null,
+                theme: prev.theme,
+                cvd: prev.cvd,
+                embed: prev.embed,
+              }
+            : null
+        )
         window.alert(formatRemoteError(error))
       }
     })()
@@ -132,11 +162,17 @@ export function useRemoteDocumentHandlers({
     setShowRemoteBanner(false)
   }, [])
 
+  const clearPendingShareFocus = useCallback(() => {
+    setPendingShareFocus(null)
+  }, [])
+
   return {
     remoteSourceUrl,
     remoteSessionActive,
     dismissRemoteBanner,
     showRemoteBanner,
+    pendingShareFocus,
+    clearPendingShareFocus,
     shareModalMode,
     closeShareModal,
     handleOpenFromUrl,

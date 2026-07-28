@@ -12,4 +12,21 @@ export {
   type FetchedRemoteDocument,
 } from './fetchRemoteDocument'
 export { verifyDocumentIntegrity } from './integrity'
-export { buildShareLink, readShareQueryParams, type BuildShareLinkOptions } from './shareLink'
+export {
+  formatBlockSelector,
+  isShareFocusLanguage,
+  parseBlockSelector,
+  resolveBlockInMarkdown,
+  SHARE_FOCUS_LANGUAGES,
+  type ParsedBlockSelector,
+  type ResolvedBlockFocus,
+  type ShareFocusLanguage,
+} from './blockSelector'
+export {
+  buildShareLink,
+  readShareQueryParams,
+  type BuildShareLinkOptions,
+  type ShareCvdParam,
+  type ShareQueryParams,
+  type ShareThemeParam,
+} from './shareLink'
