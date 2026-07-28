@@ -8,6 +8,7 @@ import {
   rasterizeCanvasToPngBlob,
   rasterizeElementToPng,
   rasterizeSvgMarkupToPng,
+  resolveExportCaptureDimensions,
   resolveExportScale,
   supportsPngClipboardWrite,
 } from '../exportMedia'
@@ -195,6 +196,45 @@ describe('exportMedia helpers', () => {
     expect(drawImage).toHaveBeenCalledWith(source, 0, 0, 300, 150)
   })
 
+  it('measures PNG bounds from the filtered clone, not the live source height', () => {
+    const root = document.createElement('figure')
+    Object.defineProperty(root, 'clientWidth', { configurable: true, value: 400 })
+    Object.defineProperty(root, 'scrollWidth', { configurable: true, value: 400 })
+    Object.defineProperty(root, 'scrollHeight', { configurable: true, value: 500 })
+
+    const chart = document.createElement('div')
+    chart.className = 'data-chart-canvas-frame'
+    root.appendChild(chart)
+
+    const table = document.createElement('details')
+    table.className = 'data-chart-table-details'
+    table.open = true
+    root.appendChild(table)
+
+    const appendChild = vi.spyOn(document.body, 'appendChild').mockImplementation(function (
+      this: HTMLElement,
+      node
+    ) {
+      const sandbox = node as HTMLElement
+      const clone = sandbox.firstElementChild
+      if (clone instanceof HTMLElement) {
+        Object.defineProperty(clone, 'scrollWidth', { configurable: true, value: 400 })
+        Object.defineProperty(clone, 'clientWidth', { configurable: true, value: 400 })
+        Object.defineProperty(clone, 'scrollHeight', { configurable: true, value: 140 })
+        Object.defineProperty(clone, 'clientHeight', { configurable: true, value: 140 })
+      }
+      return HTMLElement.prototype.appendChild.call(this, node)
+    })
+
+    const dimensions = resolveExportCaptureDimensions(
+      root,
+      (node) => !(node instanceof Element && node.classList.contains('data-chart-table-details'))
+    )
+
+    expect(dimensions).toEqual({ width: 400, height: 140 })
+    appendChild.mockRestore()
+  })
+
   it('rasterizes a DOM element and replaces canvases with bitmap snapshots', async () => {
     const root = document.createElement('div')
     root.style.width = '120px'
@@ -202,6 +242,21 @@ describe('exportMedia helpers', () => {
     Object.defineProperty(root, 'scrollHeight', { configurable: true, value: 80 })
     Object.defineProperty(root, 'clientWidth', { configurable: true, value: 120 })
     Object.defineProperty(root, 'clientHeight', { configurable: true, value: 80 })
+
+    const appendChild = vi.spyOn(document.body, 'appendChild').mockImplementation(function (
+      this: HTMLElement,
+      node
+    ) {
+      const sandbox = node as HTMLElement
+      const clone = sandbox.firstElementChild
+      if (clone instanceof HTMLElement) {
+        Object.defineProperty(clone, 'scrollWidth', { configurable: true, value: 120 })
+        Object.defineProperty(clone, 'clientWidth', { configurable: true, value: 120 })
+        Object.defineProperty(clone, 'scrollHeight', { configurable: true, value: 80 })
+        Object.defineProperty(clone, 'clientHeight', { configurable: true, value: 80 })
+      }
+      return HTMLElement.prototype.appendChild.call(this, node)
+    })
 
     const canvas = document.createElement('canvas')
     canvas.width = 40
@@ -259,5 +314,6 @@ describe('exportMedia helpers', () => {
     expect(fakeCanvas.width).toBe(240)
     expect(fakeCanvas.height).toBe(160)
     expect(drawImage).toHaveBeenCalled()
+    appendChild.mockRestore()
   })
 })

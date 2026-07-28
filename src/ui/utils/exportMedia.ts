@@ -377,6 +377,46 @@ function cloneElementForExport(source: Element, filter?: (node: Node) => boolean
   return clone
 }
 
+function measureElementLayoutForExport(
+  element: HTMLElement,
+  { referenceWidth }: { readonly referenceWidth: number }
+): { readonly width: number; readonly height: number } {
+  const sandbox = document.createElement('div')
+  sandbox.style.cssText =
+    'position:fixed;left:-9999px;top:0;visibility:hidden;pointer-events:none;overflow:visible;'
+  element.style.boxSizing = 'border-box'
+  element.style.width = `${Math.max(1, Math.ceil(referenceWidth))}px`
+  element.style.height = 'auto'
+  element.style.margin = '0'
+  sandbox.appendChild(element)
+  document.body.appendChild(sandbox)
+
+  try {
+    const width = Math.max(1, Math.ceil(element.scrollWidth || element.clientWidth))
+    const height = Math.max(1, Math.ceil(element.scrollHeight || element.clientHeight))
+    return { width, height }
+  } finally {
+    sandbox.remove()
+  }
+}
+
+/**
+ * Resolve PNG capture dimensions from a filtered clone so omitted nodes
+ * (e.g. expanded data tables) do not reserve empty layout space.
+ */
+export function resolveExportCaptureDimensions(
+  element: HTMLElement,
+  filter?: (node: Node) => boolean
+): { readonly width: number; readonly height: number } {
+  const clone = cloneElementForExport(element, filter)
+  if (!(clone instanceof HTMLElement)) {
+    throw new Error('Export root could not be cloned.')
+  }
+  return measureElementLayoutForExport(clone, {
+    referenceWidth: element.clientWidth || element.scrollWidth,
+  })
+}
+
 /**
  * Rasterize a live DOM subtree to PNG (SVG foreignObject + canvas draw).
  * Canvas nodes are replaced with bitmap snapshots so Chart.js plots survive.
@@ -395,12 +435,14 @@ export async function rasterizeElementToPng(
     readonly padding?: number
   } = {}
 ): Promise<Blob> {
-  const width = Math.max(1, Math.ceil(element.scrollWidth || element.clientWidth))
-  const height = Math.max(1, Math.ceil(element.scrollHeight || element.clientHeight))
   const clone = cloneElementForExport(element, filter)
   if (!(clone instanceof HTMLElement)) {
     throw new Error('Export root could not be cloned.')
   }
+
+  const { width, height } = measureElementLayoutForExport(clone, {
+    referenceWidth: element.clientWidth || element.scrollWidth,
+  })
 
   clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml')
   clone.style.boxSizing = 'border-box'
