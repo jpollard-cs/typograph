@@ -94,10 +94,14 @@ export function MarkdownVisualizationBlock({
   plugin,
   language,
   source,
+  shareBlock = null,
+  allowFullscreen = true,
 }: {
   plugin: RegisteredMarkdownVisualizationPlugin
   language: string
   source: string
+  shareBlock?: string | null
+  allowFullscreen?: boolean
 }) {
   const decoded = useMemo(() => plugin.decode({ language, source }), [language, plugin, source])
 
@@ -115,7 +119,7 @@ export function MarkdownVisualizationBlock({
           </div>
         }
       >
-        <Renderer model={decoded.value} />
+        <Renderer model={decoded.value} shareBlock={shareBlock} allowFullscreen={allowFullscreen} />
       </Suspense>
     </VisualizationErrorBoundary>
   )

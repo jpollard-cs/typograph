@@ -7,6 +7,7 @@ import {
   TTheme,
   TGraphDoc,
 } from '../../core/graphSchema'
+import { hasRemoteShareDocumentUrl } from '../../core/share'
 import { CollaborativeDiagramService } from '../../modules/diagram/application/services/CollaborativeDiagramService'
 import { documentRegistry } from '../../modules/diagram/application/services/DocumentRegistryService'
 import { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
@@ -332,6 +333,8 @@ export function useGraphDocument() {
   const isInitializedRef = useRef(false)
   const docIdRef = useRef('typograph-main')
   const useDemoSeedRef = useRef(false)
+  /** True for `?url=` boots that use an in-memory repo (do not touch the library registry). */
+  const ephemeralSessionRef = useRef(false)
   const registryTouchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const getSeedDocWithLayout = useCallback(async () => {
@@ -339,7 +342,7 @@ export function useGraphDocument() {
   }, [])
 
   const scheduleRegistryTouch = useCallback(() => {
-    if (isTestEnvironment() || getCliRuntime()) return
+    if (isTestEnvironment() || getCliRuntime() || ephemeralSessionRef.current) return
     const docId = docIdRef.current
     if (!docId) return
     if (registryTouchTimeout.current) {
@@ -431,23 +434,33 @@ export function useGraphDocument() {
 
         // Get Document ID from URL or default
         let docId = 'typograph-main'
+        let preferRemoteShare = false
         if (typeof window !== 'undefined') {
           const params = new URLSearchParams(window.location.search)
           const idParam = params.get('doc')
           if (idParam) docId = idParam
-          useDemoSeedRef.current = shouldUseDemoSeedFromUrl(params, docId)
+          preferRemoteShare = hasRemoteShareDocumentUrl(params)
+          // Remote `?url=` sessions must not seed or show the local demo / IndexedDB doc.
+          useDemoSeedRef.current = preferRemoteShare
+            ? false
+            : shouldUseDemoSeedFromUrl(params, docId)
         }
 
         // Test environment override
         if (isTestEnvironment()) {
           docId = `typograph-test-${Date.now()}-${Math.random().toString(36).slice(2)}`
           useDemoSeedRef.current = false
+          preferRemoteShare = false
         }
         docIdRef.current = docId
+        ephemeralSessionRef.current = preferRemoteShare
 
-        // Create Yjs repository
-        // In test environments, we still use IndexedDB via fake-indexeddb
-        const repo = new YjsGraphRepository(!isTestEnvironment() && !getCliRuntime())
+        // Create Yjs repository.
+        // Remote share (`?url=`) uses an in-memory repo so IndexedDB local work is
+        // neither shown nor overwritten — matches the read-only remote session banner.
+        // In test environments, we still use IndexedDB via fake-indexeddb.
+        const enablePersistence = !preferRemoteShare && !isTestEnvironment() && !getCliRuntime()
+        const repo = new YjsGraphRepository(enablePersistence)
 
         await repo.initialize(docId)
 
@@ -458,19 +471,27 @@ export function useGraphDocument() {
         }
         repoRef.current = repo
 
-        // Check if repository has existing data
+        // Check if repository has existing data (ignored for remote share boots).
         const snapshot = repo.getSnapshot()
         const existingMetadata = repo.getMetadata()
         const hasExistingData =
-          snapshot.nodes.size > 0 ||
-          snapshot.edges.size > 0 ||
-          existingMetadata.title !== 'Untitled' ||
-          existingMetadata.configuration !== undefined ||
-          existingMetadata.typeDependencies !== undefined
+          !preferRemoteShare &&
+          (snapshot.nodes.size > 0 ||
+            snapshot.edges.size > 0 ||
+            existingMetadata.title !== 'Untitled' ||
+            existingMetadata.configuration !== undefined ||
+            existingMetadata.typeDependencies !== undefined)
 
         let doc: GraphDocument
 
-        if (hasExistingData) {
+        if (preferRemoteShare) {
+          // Placeholder until `useRemoteDocumentHandlers` replaces with the fetched doc.
+          const createResult = GraphDocument.create({
+            title: 'Loading shared document…',
+            configuration: DEFAULT_DOC.configuration,
+          })
+          doc = createResult.getValue()
+        } else if (hasExistingData) {
           // Load configuration from metadata or fallback to default
           const metadata = existingMetadata
           let configuration: TGraphDoc['configuration'] | undefined = metadata.configuration
@@ -1037,7 +1058,7 @@ export function useGraphDocument() {
       const runtime = getCliRuntime()
       if (runtime?.mode === 'editor' && runtime.persistDocument) {
         runtime.persistDocument(GraphDocumentMapper.toDTO(newDoc))
-      } else if (!isTestEnvironment()) {
+      } else if (!isTestEnvironment() && !ephemeralSessionRef.current) {
         const docId = docIdRef.current
         documentRegistry.update(docId, { title: newDoc.title, lastModified: Date.now() })
       }
