@@ -5,27 +5,35 @@ import {
   TYPOGRAPH_TYPE_PACK_EXTENSIONS,
   buildFileInputAccept,
   buildTypographFilePickerTypes,
+  filterPickedTypographFiles,
 } from '../pickTypographOpenFiles'
 
 describe('pickTypographOpenFiles helpers', () => {
-  it('builds Chromium open-file-picker types for documents and packs', () => {
-    expect(buildTypographFilePickerTypes('document')).toEqual([
+  it('builds Chromium open-file-picker types with only simple .json extensions', () => {
+    const documentTypes = buildTypographFilePickerTypes('document')
+    const packTypes = buildTypographFilePickerTypes('typePack')
+
+    expect(documentTypes).toEqual([
       {
         description: 'Typograph',
-        accept: {
-          'application/json': ['.typograph.json', '.typograph-types.json'],
-        },
+        accept: { 'application/json': ['.json'] },
+      },
+    ])
+    expect(packTypes).toEqual([
+      {
+        description: 'Typograph Type Pack',
+        accept: { 'application/json': ['.json'] },
       },
     ])
 
-    expect(buildTypographFilePickerTypes('typePack')).toEqual([
-      {
-        description: 'Typograph Type Pack',
-        accept: {
-          'application/json': ['.typograph-types.json'],
-        },
-      },
-    ])
+    for (const entry of [...documentTypes, ...packTypes]) {
+      for (const extensions of Object.values(entry.accept)) {
+        for (const extension of extensions) {
+          expect(extension).not.toMatch(/\..+\./)
+          expect(extension).toBe('.json')
+        }
+      }
+    }
   })
 
   it('builds a best-effort accept attribute for the hidden-input fallback', () => {
@@ -33,5 +41,22 @@ describe('pickTypographOpenFiles helpers', () => {
       '.typograph.json,.typograph-types.json'
     )
     expect(buildFileInputAccept(TYPOGRAPH_TYPE_PACK_EXTENSIONS)).toBe('.typograph-types.json')
+  })
+
+  it('filters picked .json files down to Typograph documents and packs', () => {
+    const files = [
+      new File(['{}'], 'arch.typograph.json'),
+      new File(['{}'], 'arch.schema.json'),
+      new File(['{}'], 'platform.typograph-types.json'),
+      new File(['{}'], 'readme.md'),
+    ]
+
+    expect(filterPickedTypographFiles('document', files).map((file) => file.name)).toEqual([
+      'arch.typograph.json',
+      'platform.typograph-types.json',
+    ])
+    expect(filterPickedTypographFiles('typePack', files).map((file) => file.name)).toEqual([
+      'platform.typograph-types.json',
+    ])
   })
 })

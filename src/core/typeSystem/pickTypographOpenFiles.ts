@@ -1,10 +1,17 @@
 /**
  * Open Typograph files via Chromium's showOpenFilePicker when available.
  *
- * Compound extensions like `.typograph.json` are poorly filtered by
- * `<input accept="...">` on macOS; the File System Access API `types`
- * filter is more reliable. Falls back to a transient hidden input.
+ * Chromium only allows simple extensions (e.g. `.json`) in `types.accept` —
+ * compound suffixes like `.typograph.json` throw. We therefore accept `.json`
+ * in the API picker, then filter by Typograph name rules. The `<input>`
+ * fallback can still use compound extensions in its `accept` attribute.
  */
+
+import {
+  isLegacyGraphJsonFileName,
+  isTypePackFileName,
+  isTypographDocumentFileName,
+} from './classifyOpenFiles'
 
 export const TYPOGRAPH_DOCUMENT_OPEN_EXTENSIONS = [
   '.typograph.json',
@@ -13,6 +20,9 @@ export const TYPOGRAPH_DOCUMENT_OPEN_EXTENSIONS = [
 
 export const TYPOGRAPH_TYPE_PACK_EXTENSIONS = ['.typograph-types.json'] as const
 
+/** Only simple extensions are valid for showOpenFilePicker `types.accept`. */
+export const OPEN_FILE_PICKER_JSON_EXTENSIONS = ['.json'] as const
+
 export type FilePickerAcceptType = {
   description: string
   accept: Record<string, string[]>
@@ -20,6 +30,10 @@ export type FilePickerAcceptType = {
 
 export type PickTypographFilesKind = 'document' | 'typePack'
 
+/**
+ * Chromium File System Access API picker types.
+ * Must use simple extensions only (never `.typograph.json` / `.typograph-types.json`).
+ */
 export function buildTypographFilePickerTypes(
   kind: PickTypographFilesKind
 ): FilePickerAcceptType[] {
@@ -27,7 +41,7 @@ export function buildTypographFilePickerTypes(
     return [
       {
         description: 'Typograph Type Pack',
-        accept: { 'application/json': [...TYPOGRAPH_TYPE_PACK_EXTENSIONS] },
+        accept: { 'application/json': [...OPEN_FILE_PICKER_JSON_EXTENSIONS] },
       },
     ]
   }
@@ -35,14 +49,29 @@ export function buildTypographFilePickerTypes(
   return [
     {
       description: 'Typograph',
-      accept: { 'application/json': [...TYPOGRAPH_DOCUMENT_OPEN_EXTENSIONS] },
+      accept: { 'application/json': [...OPEN_FILE_PICKER_JSON_EXTENSIONS] },
     },
   ]
 }
 
-/** Best-effort `accept` attribute for `<input type="file">` fallback. */
+/** Best-effort `accept` attribute for `<input type="file">` fallback (compound OK). */
 export function buildFileInputAccept(extensions: readonly string[]): string {
   return extensions.join(',')
+}
+
+export function filterPickedTypographFiles(
+  kind: PickTypographFilesKind,
+  files: readonly File[]
+): File[] {
+  if (kind === 'typePack') {
+    return files.filter((file) => isTypePackFileName(file.name))
+  }
+  return files.filter(
+    (file) =>
+      isTypographDocumentFileName(file.name) ||
+      isTypePackFileName(file.name) ||
+      isLegacyGraphJsonFileName(file.name)
+  )
 }
 
 export function supportsOpenFilePicker(): boolean {
@@ -122,7 +151,16 @@ export async function pickTypographOpenFiles(
         types: config.types,
       })
       const files = await Promise.all(handles.map((handle) => handle.getFile()))
-      return files.length > 0 ? files : null
+      if (files.length === 0) return null
+      const filtered = filterPickedTypographFiles(kind, files)
+      if (filtered.length === 0) {
+        throw new Error(
+          kind === 'typePack'
+            ? 'Select a Typograph type pack (.typograph-types.json).'
+            : 'Select a Typograph document (.typograph.json).'
+        )
+      }
+      return filtered
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return null
       throw err
