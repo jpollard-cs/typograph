@@ -11,7 +11,7 @@ export class JsonImportPlugin implements IImportPlugin {
   description =
     'Open a Typograph document (.typograph.json) with optional sibling type packs (.typograph-types.json)'
   menuLabel = 'Open Typograph Document...'
-  extensions = ['.typograph.json', '.json', '.typograph-types.json']
+  extensions = ['.typograph.json', '.typograph-types.json']
 
   import(content: string): Promise<TGraphDoc> {
     try {

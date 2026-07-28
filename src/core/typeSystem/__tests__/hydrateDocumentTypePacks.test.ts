@@ -42,6 +42,36 @@ describe('classifyTypographOpenFiles', () => {
     })
   })
 
+  it('ignores .schema.json siblings when a .typograph.json is selected', () => {
+    const result = classifyTypographOpenFiles([
+      new File(['{}'], 'arch.typograph.json'),
+      new File(['{}'], 'typograph-document.schema.json'),
+      new File(['{}'], 'platform.typograph-types.json'),
+    ])
+    expect(result).toEqual({
+      ok: true,
+      documentFile: expect.objectContaining({ name: 'arch.typograph.json' }),
+      packFiles: [expect.objectContaining({ name: 'platform.typograph-types.json' })],
+    })
+  })
+
+  it('rejects schema-only selections', () => {
+    const result = classifyTypographOpenFiles([new File(['{}'], 'typograph-document.schema.json')])
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.error).toMatch(/\.typograph\.json/)
+    }
+  })
+
+  it('still accepts a single legacy plain .json graph', () => {
+    const result = classifyTypographOpenFiles([new File(['{}'], 'legacy-diagram.json')])
+    expect(result).toEqual({
+      ok: true,
+      documentFile: expect.objectContaining({ name: 'legacy-diagram.json' }),
+      packFiles: [],
+    })
+  })
+
   it('rejects pack-only selections', () => {
     const result = classifyTypographOpenFiles([new File(['{}'], 'platform.typograph-types.json')])
     expect(result.ok).toBe(false)

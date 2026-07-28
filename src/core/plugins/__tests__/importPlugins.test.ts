@@ -134,7 +134,7 @@ describe('JsonImportPlugin', () => {
   it('should have correct metadata', () => {
     const plugin = new JsonImportPlugin()
     expect(plugin.format).toBe('json')
-    expect(plugin.extensions).toEqual(['.typograph.json', '.json', '.typograph-types.json'])
+    expect(plugin.extensions).toEqual(['.typograph.json', '.typograph-types.json'])
     expect(plugin.menuLabel).toBe('Open Typograph Document...')
     expect(plugin.description).toMatch(/Typograph document/i)
   })

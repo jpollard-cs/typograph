@@ -99,7 +99,7 @@ describe('TopMenu', () => {
             format: 'json',
             menuLabel: 'Open Typograph Document...',
             description: 'JSON format',
-            extensions: ['.typograph.json', '.json', '.typograph-types.json'],
+            extensions: ['.typograph.json', '.typograph-types.json'],
             import: vi.fn(),
           },
         ]}
@@ -250,7 +250,7 @@ describe('TopMenu', () => {
           format: 'json',
           menuLabel: 'Open Typograph Document...',
           description: 'JSON format',
-          extensions: ['.typograph.json', '.json', '.typograph-types.json'],
+          extensions: ['.typograph.json', '.typograph-types.json'],
           import: vi.fn(),
         },
       ]

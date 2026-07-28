@@ -744,7 +744,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
           type="file"
           ref={fileInputRef}
           style={{ display: 'none' }}
-          accept=".typograph.json,.json,.typograph-types.json"
+          accept=".typograph.json,.typograph-types.json"
           multiple
           onChange={(e) => {
             if (e.target.files && e.target.files.length > 0) {
