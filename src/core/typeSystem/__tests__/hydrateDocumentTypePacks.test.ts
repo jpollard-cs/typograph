@@ -187,8 +187,13 @@ describe('hydrateGraphDocTypePacks', () => {
 
     expect(result.doc.configuration?.nodeTypes?.map((entry) => entry.type)).toEqual(['local'])
     expect(result.resolution.ok).toBe(false)
-    expect(result.resolution.diagnostics.some((item) => item.code === 'invalid-candidate')).toBe(
-      true
+    const diagnostic = result.resolution.diagnostics.find(
+      (item) => item.code === 'invalid-candidate'
     )
+    expect(diagnostic).toMatchObject({
+      code: 'invalid-candidate',
+      source: 'broken.typograph-types.json (unreadable)',
+    })
+    expect(diagnostic?.packId).toBeUndefined()
   })
 })

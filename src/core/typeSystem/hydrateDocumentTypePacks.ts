@@ -79,11 +79,11 @@ export async function hydrateGraphDocTypePacks(
     try {
       json = payload.json ?? decodeJson(payload.bytes, payload.source)
     } catch {
-      // Unreadable bytes → invalid candidate diagnostic; keep opening the doc.
+      // Unreadable bytes → invalid candidate (no fabricated pack id).
       candidates.push({
-        pack: { kind: 'typograph.type-pack', id: `unreadable:${payload.source}` },
+        pack: { kind: 'typograph.type-pack' },
         integrity,
-        source: payload.source,
+        source: `${payload.source} (unreadable)`,
         layer: 'document',
       })
       continue

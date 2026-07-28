@@ -70,12 +70,22 @@ function classifyClipboardFailure(error: unknown): {
   readonly message: string
 } {
   const message = error instanceof Error ? error.message : 'Clipboard operation failed.'
-  const denied = /not allowed|permission|denied|secure|NotAllowedError/i.test(
-    `${error instanceof Error ? error.name : ''} ${message}`
-  )
+  const combined = `${error instanceof Error ? error.name : ''} ${message}`
+  if (/secure context|insecure origin|not a secure context/i.test(combined)) {
+    return {
+      reason: 'denied',
+      message: 'Clipboard requires a secure context (HTTPS or localhost).',
+    }
+  }
+  if (/not allowed|permission|denied|NotAllowedError/i.test(combined)) {
+    return {
+      reason: 'denied',
+      message: 'Clipboard permission denied.',
+    }
+  }
   return {
-    reason: denied ? 'denied' : 'failed',
-    message: denied ? 'Clipboard permission denied.' : message,
+    reason: 'failed',
+    message,
   }
 }
 
