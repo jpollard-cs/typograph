@@ -1,13 +1,19 @@
 import { useCallback } from 'react'
 
+import { parseDocumentJsonBytes } from '../../core/document/parseDocumentJson'
 import { GraphDoc } from '../../core/graphSchema'
+import {
+  MAX_DOCUMENT_FILE_BYTES,
+  MAX_PLUGIN_IMPORT_FILE_BYTES,
+  assertOpenTypePackBudget,
+} from '../../core/json/jsonSafety'
 import { pluginRegistry } from '../../core/plugins/registry'
 import {
   directoryHandleToFolderEntry,
+  parseTypeSystemArtifactBytes,
   pickTypographOpenFiles,
   scanTypographFolderTree,
   supportsDirectoryPicker,
-  type ScannedFolderFile,
   type TypePackFilePayload,
 } from '../../core/typeSystem'
 import { GraphDocumentMapper } from '../../modules/diagram/infrastructure/mappers/GraphDocumentMapper'
@@ -42,15 +48,6 @@ function toFileArray(input: File | File[] | FileList): File[] {
     return [input]
   }
   return Array.from(input as FileList)
-}
-
-async function scannedFileToPackPayload(entry: ScannedFolderFile): Promise<TypePackFilePayload> {
-  const file = await entry.getFile()
-  const buffer = await file.arrayBuffer()
-  return {
-    source: entry.relativePath,
-    bytes: new Uint8Array(buffer),
-  }
 }
 
 /**
@@ -101,6 +98,11 @@ export function useImportHandlers({
       if (!plugin) return
       const file = files[0]
       if (!file) return
+
+      if (file.size > MAX_PLUGIN_IMPORT_FILE_BYTES) {
+        window.alert(`Import file '${file.name}' exceeds ${MAX_PLUGIN_IMPORT_FILE_BYTES} bytes`)
+        return
+      }
 
       const reader = new FileReader()
       reader.onload = async (e) => {
@@ -178,10 +180,40 @@ export function useImportHandlers({
       }
 
       const documentFile = await documentEntry.getFile()
-      const documentText = await documentFile.text()
-      const documentJson = JSON.parse(documentText) as unknown
+      if (documentFile.size > MAX_DOCUMENT_FILE_BYTES) {
+        window.alert(
+          `Document '${documentEntry.relativePath}' exceeds ${MAX_DOCUMENT_FILE_BYTES} bytes`
+        )
+        return
+      }
+
+      const packFiles = await Promise.all(
+        scanned.packs.map(async (entry) => {
+          const file = await entry.getFile()
+          return { entry, file }
+        })
+      )
+      assertOpenTypePackBudget(
+        packFiles.map(({ entry, file }) => ({ size: file.size, name: entry.relativePath }))
+      )
+
+      const documentBuffer = await documentFile.arrayBuffer()
+      const { value: documentJson } = parseDocumentJsonBytes(
+        new Uint8Array(documentBuffer),
+        documentEntry.relativePath
+      )
       const packPayloads = await Promise.all(
-        scanned.packs.map((entry) => scannedFileToPackPayload(entry))
+        packFiles.map(({ entry, file }) =>
+          file.arrayBuffer().then((buffer) => {
+            const bytes = new Uint8Array(buffer)
+            const { value } = parseTypeSystemArtifactBytes(bytes, entry.relativePath)
+            return {
+              source: entry.relativePath,
+              bytes,
+              json: value,
+            } satisfies TypePackFilePayload
+          })
+        )
       )
 
       const result = await openTypographDocumentWithPackPayloads(documentJson, packPayloads)

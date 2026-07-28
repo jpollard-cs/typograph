@@ -1,11 +1,18 @@
 import { randomBytes } from 'node:crypto'
 import { link, lstat, open, rename, unlink } from 'node:fs/promises'
 import * as path from 'node:path'
-import { TextDecoder } from 'node:util'
 
-export const MAX_DOCUMENT_FILE_BYTES = 32 * 1024 * 1024
-export const MAX_DOCUMENT_JSON_DEPTH = 128
-export const MAX_DOCUMENT_JSON_VALUES = 1_000_000
+import {
+  DocumentParseError,
+  parseDocumentJsonBytes as parseDocumentJsonBytesCore,
+} from '../core/document/parseDocumentJson'
+import {
+  MAX_DOCUMENT_FILE_BYTES,
+  MAX_DOCUMENT_JSON_DEPTH,
+  MAX_DOCUMENT_JSON_VALUES,
+} from '../core/json/jsonSafety'
+
+export { MAX_DOCUMENT_FILE_BYTES, MAX_DOCUMENT_JSON_DEPTH, MAX_DOCUMENT_JSON_VALUES }
 
 export type DocumentFileErrorCode =
   'file-exists' | 'file-too-large' | 'invalid-json' | 'unsafe-json' | 'unsupported-file'
@@ -33,77 +40,22 @@ function isNodeError(error: unknown): error is NodeJS.ErrnoException {
   return error instanceof Error && 'code' in error
 }
 
-function assertJsonSafety(value: unknown, filePath: string): void {
-  const pending: Array<{ value: unknown; depth: number }> = [{ value, depth: 0 }]
-  let values = 0
-
-  while (pending.length > 0) {
-    const current = pending.pop()
-    if (!current) break
-    values += 1
-
-    if (values > MAX_DOCUMENT_JSON_VALUES) {
-      throw new DocumentFileError(
-        'unsafe-json',
-        filePath,
-        `${filePath} contains more than ${MAX_DOCUMENT_JSON_VALUES} JSON values`
-      )
-    }
-    if (current.depth > MAX_DOCUMENT_JSON_DEPTH) {
-      throw new DocumentFileError(
-        'unsafe-json',
-        filePath,
-        `${filePath} exceeds the maximum JSON nesting depth of ${MAX_DOCUMENT_JSON_DEPTH}`
-      )
-    }
-
-    if (Array.isArray(current.value)) {
-      current.value.forEach((item) => pending.push({ value: item, depth: current.depth + 1 }))
-      continue
-    }
-    if (current.value === null || typeof current.value !== 'object') continue
-
-    Object.entries(current.value).forEach(([key, item]) => {
-      if (key === '__proto__' || key === 'prototype' || key === 'constructor') {
-        throw new DocumentFileError(
-          'unsafe-json',
-          filePath,
-          `${filePath} contains the forbidden object key '${key}'`
-        )
-      }
-      pending.push({ value: item, depth: current.depth + 1 })
-    })
-  }
+function mapDocumentParseError(error: DocumentParseError, filePath: string): DocumentFileError {
+  return new DocumentFileError(error.code, filePath, error.message)
 }
 
 export function parseDocumentJsonBytes(
   bytes: Uint8Array,
   filePath: string
 ): Pick<LoadedDocumentJson, 'text' | 'value'> {
-  let text: string
   try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw new DocumentFileError(
-      'invalid-json',
-      filePath,
-      `Document '${filePath}' is not valid UTF-8`
-    )
-  }
-
-  let value: unknown
-  try {
-    value = JSON.parse(text) as unknown
+    return parseDocumentJsonBytesCore(bytes, filePath)
   } catch (error) {
-    throw new DocumentFileError(
-      'invalid-json',
-      filePath,
-      `Document '${filePath}' is not valid JSON: ${error instanceof Error ? error.message : String(error)}`
-    )
+    if (error instanceof DocumentParseError) {
+      throw mapDocumentParseError(error, filePath)
+    }
+    throw error
   }
-
-  assertJsonSafety(value, filePath)
-  return { text, value }
 }
 
 export async function readDocumentJson(filePath: string): Promise<LoadedDocumentJson> {

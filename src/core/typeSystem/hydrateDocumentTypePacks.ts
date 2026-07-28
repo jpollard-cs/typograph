@@ -1,5 +1,6 @@
 import { sha256IntegrityBytes } from './integrity'
 import { materializeTypeDefinitions, mergeTypeDefinitions } from './materialize'
+import { parseTypeSystemArtifactBytes } from './parseTypePackArtifact'
 import {
   resolveTypePacks,
   type TypePackCandidate,
@@ -33,13 +34,7 @@ export interface HydrateGraphDocTypePacksResult {
 }
 
 function decodeJson(bytes: Uint8Array, source: string): unknown {
-  try {
-    return JSON.parse(new TextDecoder().decode(bytes)) as unknown
-  } catch (error) {
-    throw new Error(
-      `Failed to parse type pack '${source}': ${error instanceof Error ? error.message : String(error)}`
-    )
-  }
+  return parseTypeSystemArtifactBytes(bytes, source).value
 }
 
 function upsertTypeDependencies(

@@ -1,4 +1,5 @@
 export * from './contract'
 export * from './jsonSchema'
+export * from './parseDocumentJson'
 export * from './schema'
 export * from './versions'
