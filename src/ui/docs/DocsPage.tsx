@@ -14,10 +14,13 @@ const sections = [
   { id: 'get-started', label: 'Get started' },
   { id: 'product-tour', label: 'Product tour' },
   { id: 'documents', label: 'Documents' },
+  { id: 'sharing', label: 'Sharing documents' },
   { id: 'rich-content', label: 'Rich node content' },
   { id: 'commands', label: 'CLI commands' },
   { id: 'document-merge', label: 'Document merge' },
+  { id: 'collaboration', label: 'Collaboration' },
   { id: 'type-systems', label: 'Type systems' },
+  { id: 'remote-documents', label: 'Remote documents' },
   { id: 'portability', label: 'Portability' },
   { id: 'compatibility', label: 'Compatibility' },
   { id: 'security', label: 'Security' },
@@ -336,12 +339,12 @@ export function DocsPage() {
         <main className="docs-content">
           <section id="get-started">
             <p className="docs-kicker">Version 0.1 release candidate</p>
-            <h1>Local diagrams that travel with the work</h1>
+            <h1>Open documents you control</h1>
             <p className="docs-lede">
-              Typograph documents are portable JSON files you can keep wherever they fit your
-              workflow. Open them directly on the web, or put them in source control beside the
-              system they explain and include the CLI in a project&apos;s developer setup so
-              contributors can easily view, edit, validate, and update them as the work evolves.
+              Typograph is a portable open format for diagrams and deep documentation in one JSON
+              file. Open documents in the browser or with the CLI, keep them local-first, and
+              optionally version them with Git beside the system they explain. Ownership stays with
+              you—no account or hosted project is required to keep the work.
             </p>
             <div className="docs-note" role="note">
               <strong>Pre-release:</strong> The package name and version below are the intended
@@ -370,19 +373,50 @@ npx typograph open architecture.typograph.json`}</code>
             <p>
               A <code>.typograph.json</code> file contains graph data, configuration, optional type
               dependencies, and compatibility metadata. It does not contain the editor runtime. Keep
-              it beside the project material it describes, including code or documentation, so
-              related changes can travel through the same commits and pull requests.
+              the file wherever it fits your workflow—local disk, a shared folder, or beside project
+              material in source control when that helps review.
             </p>
             <ul>
-              <li>Review deterministic JSON changes in normal pull requests.</li>
               <li>Open the same data in the website or the local CLI.</li>
               <li>Validate it with the published JSON Schema included in the CLI package.</li>
+              <li>Review deterministic JSON changes in ordinary pull requests when you use Git.</li>
               <li>Retain ownership and licensing control over your document data.</li>
             </ul>
             <pre>
               <code>{`npx typograph validate architecture.typograph.json
 npx typograph format architecture.typograph.json --check`}</code>
             </pre>
+          </section>
+
+          <section id="sharing">
+            <h2>Sharing documents</h2>
+            <p>
+              Share a public raw HTTPS URL to a <code>.typograph.json</code> file. The website opens
+              it with a share link shaped like <code>?url=&lt;encoded-raw-url&gt;</code>, with an
+              optional <code>integrity=sha256-…</code> digest. Opening from a URL uses the
+              browser&apos;s <code>fetch</code> only—no Typograph server proxies or stores the file.
+            </p>
+            <ul>
+              <li>
+                Hosts are allowlisted (currently <code>raw.githubusercontent.com</code> and{' '}
+                <code>gist.githubusercontent.com</code>). HTTPS only; embedded credentials are
+                rejected; the final response URL is checked again after redirects.
+              </li>
+              <li>Optional integrity verifies the fetched bytes before the document is loaded.</li>
+              <li>
+                Type packs and other URLs referenced inside the document are not auto-fetched from a
+                share link.
+              </li>
+              <li>
+                Nothing is uploaded to Typograph. Your file stays on the host you chose; the editor
+                session is read-only for remotely opened documents.
+              </li>
+            </ul>
+            <p>
+              In the editor, use <strong>Open from URL…</strong> or{' '}
+              <strong>Copy share link…</strong> when those actions are available, or construct{' '}
+              <code>/?url=…</code> yourself from a public raw URL.
+            </p>
           </section>
 
           <section id="rich-content">
@@ -438,11 +472,20 @@ npx typograph format architecture.typograph.json --check`}</code>
             </p>
             <h3>Semantic review and merge</h3>
             <p>
-              Compare graph entities by stable ID and combine independent changes from two branches.
+              Prefer Typograph&apos;s semantic merge for combining branches of a document. Compare
+              graph entities by stable ID and combine independent changes from a shared ancestor.
               Separate edits to Markdown paragraphs and fenced blocks merge line by line. A
               conflicted merge produces no document output; it can write a data-only review report
               with actionable paths, overlapping Markdown hunks, and the exact input digests
               instead.
+            </p>
+            <p>
+              Git is a good carrier for the files—commits, review, and distribution—but
+              line-oriented Git merge is not the recommended way to reconcile graph structure. Use{' '}
+              <code>typograph merge</code> (or an equivalent three-way semantic merge) when branches
+              diverge, then commit the result. Semantic merge still has honest limits: overlapping
+              edits to the same field or Markdown hunk need human review, and a conflicted run exits
+              without writing a merged document.
             </p>
             <pre>
               <code>{`npx typograph diff before.typograph.json after.typograph.json --check
@@ -487,7 +530,9 @@ npx typograph merge \\
               <p className="docs-tour-lede">
                 Typograph compares graph entities by stable identity, combines independent changes
                 from a shared ancestor, and validates the complete graph before producing document
-                output. Move through the model from portable data to CLI review evidence.
+                output. Treat Git as the carrier for reviewable files; use semantic merge when
+                branches of the same document need to be combined. Move through the model from
+                portable data to CLI review evidence.
               </p>
             </div>
             <MergeWalkthrough />
@@ -506,11 +551,25 @@ npx typograph merge \\
             </p>
           </section>
 
+          <section id="collaboration">
+            <h2>Collaboration status</h2>
+            <p>
+              The format and local runtime already carry CRDT/Yjs lineage: documents are
+              collaboration-native at the data layer, not waiting on a future rewrite. What is not
+              productized yet is multi-user hosting and attribution on events—there is no hosted
+              multiplayer option today. Use local files, share links to public raw documents, and
+              semantic merge over Git-carried snapshots for team workflows until hosting ships.
+            </p>
+          </section>
+
           <section id="type-systems">
-            <h2>Type systems</h2>
+            <h2>Type systems / packs</h2>
             <p>
               Type packs and task profiles are declarative JSON artifacts. Typograph validates them
-              as data and does not execute package code while resolving them.
+              as data and does not execute package code while resolving them. Use the CLI for
+              validate, install, lock, and resolve workflows, and the in-editor type manager to
+              create, edit, and <strong>Import Type Pack…</strong>. Opening a Typograph document (or
+              folder) can hydrate sibling pack files into the session without executing pack code.
             </p>
             <pre>
               <code>{`npx typograph types validate service.typograph-types.json
@@ -533,8 +592,33 @@ npx typograph types resolve . --frozen-lockfile`}</code>
             </p>
           </section>
 
+          <section id="remote-documents">
+            <h2>Remote documents</h2>
+            <p>
+              Complex systems often need layers or facets—related documents you can navigate into
+              without crowding everything into one file. Typograph is heading toward linked remote
+              documents so a map can zoom into another Typograph document and return without losing
+              context.
+            </p>
+            <h3>What exists today</h3>
+            <p>
+              Nodes can carry a <code>graphId</code> that references another document in the local
+              browser registry. Opening that reference navigates with a <code>?doc=</code> query
+              into the registered local document (IndexedDB / Yjs storage plus a lightweight
+              localStorage registry). This is partial linkage inside one browser profile—not yet a
+              portable filesystem or cloud reference model.
+            </p>
+            <h3>Free / open direction</h3>
+            <p>
+              The open path is relative links to other Typograph documents on the local filesystem
+              or in source control, S3 (and similar object storage), and an open adapter system for
+              other remotes. Share links via <code>?url=</code> already cover allowlisted public raw
+              HTTPS hosts for one-shot open; durable cross-document graphs need those adapters.
+            </p>
+          </section>
+
           <section id="portability">
-            <h2>Portability</h2>
+            <h2>Portability and export</h2>
             <h3>Bundle portable data</h3>
             <p>
               <code>bundle</code> resolves external type definitions and writes a new one-file JSON
@@ -548,7 +632,8 @@ npx typograph types resolve . --frozen-lockfile`}</code>
               <code>eject</code> writes a read-only HTML viewer with the document, JavaScript,
               styles, and fonts embedded. It opens from <code>file://</code> and its content
               security policy blocks runtime network access. Readers can select nodes to open their
-              Markdown, Mermaid diagrams, and built-in data charts.
+              Markdown, Mermaid diagrams, and built-in data charts. Prefer <code>eject</code> for
+              offline HTML—not a browser &quot;Snapshot HTML&quot; export label.
             </p>
             <pre>
               <code>{`npx typograph eject architecture.typograph.json \\
@@ -560,6 +645,13 @@ npx typograph types resolve . --frozen-lockfile`}</code>
               conservative offline dependency-closure check, so prose containing a URL can also be
               rejected. It does not attest a publisher, judge whether content is trustworthy, or
               sandbox executable code.
+            </p>
+            <h3>Images and tabular data</h3>
+            <p>
+              Use <code>typograph render mermaid</code> for Mermaid PNG from the CLI. Chart preview
+              export actions cover PNG images plus Markdown table or CSV of the series matrix. Keep
+              the canonical document as <code>.typograph.json</code>; treat PNG and tabular exports
+              as presentation artifacts, not as a substitute for the portable format.
             </p>
           </section>
 
@@ -648,9 +740,10 @@ npx typograph migrate legacy.json --write`}</code>
           <section id="release-status">
             <h2>Release status</h2>
             <p>
-              Version 0.1 is a release candidate, not a completed public release. Automated tests
-              cover the packed CLI in Chromium, Firefox, and WebKit. Maintainer UAT and portable
-              runtime separation remain release gates before npm publication.
+              Version 0.1 remains a release candidate. Automated tests cover the packed CLI in
+              Chromium, Firefox, and WebKit. Maintainer UAT against the packed tarball and the
+              remaining release bootstrap steps in the repository release docs still gate npm
+              publication.
             </p>
             <p>
               Package licenses, third-party notices, and extension boundaries are maintained with

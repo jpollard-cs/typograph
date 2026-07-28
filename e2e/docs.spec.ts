@@ -31,9 +31,7 @@ test.describe('Documentation', () => {
     await expect(page).toHaveURL(/\/docs\/$/)
     await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', /\/favicon\.svg$/)
     await expectImageLoaded(page.locator('.docs-brand-mark'))
-    await expect(
-      page.getByRole('heading', { name: 'Local diagrams that travel with the work' })
-    ).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Open documents you control' })).toBeVisible()
     await expect(page.getByText('Version 0.1 release candidate')).toBeVisible()
 
     const tour = page.getByRole('region', { name: 'Typograph editor tour' })
@@ -49,9 +47,7 @@ test.describe('Documentation', () => {
     await page.goto('/docs/')
 
     await expect(page.getByText('On this page')).toBeVisible()
-    await expect(
-      page.getByRole('heading', { name: 'Local diagrams that travel with the work' })
-    ).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Open documents you control' })).toBeVisible()
 
     const tour = page.getByRole('region', { name: 'Typograph editor tour' })
     await tour.getByRole('button', { name: 'Mobile', exact: true }).click()
