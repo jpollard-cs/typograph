@@ -615,13 +615,6 @@ npx typograph types resolve . --frozen-lockfile`}</code>
               other remotes. Share links via <code>?url=</code> already cover allowlisted public raw
               HTTPS hosts for one-shot open; durable cross-document graphs need those adapters.
             </p>
-            <h3>Advanced (future hosted capability)</h3>
-            <p>
-              Hosted or paid surfaces may later add stronger graph hygiene across
-              remotes—propagating deletes, blocking delete when a document is still referenced, and
-              detecting circular references across a remote graph. Those controls are planned
-              product work, not present behavior for cross-document references today.
-            </p>
           </section>
 
           <section id="portability">
