@@ -173,6 +173,31 @@ Remote graph linkage should remain orthogonal to semantic node type.
 
 Node type collections (including nested packs) should be installable as plugins, similar to themes, with CLI support for bundle/import/export workflows.
 
+### Hosted review features (comments/versioned review)
+
+Planned delivery model:
+
+- Keep OSS core focused on graph/document collaboration primitives.
+- Model comments/review as a separate bounded context and aggregate set (not inside `GraphDocument` aggregate state).
+- Expose stable extension ports in core (`AnnotationProvider` / `ReviewProvider`) with capability flags (for example `comments`, `versionedView`, `markdownDiff`, `renderedDiff`).
+- Ship OSS with a no-op or local-only provider implementation.
+- Ship hosted deployments with a private provider package maintained in a separate repo and consumed at build time.
+- Enforce entitlement and access in hosted backend APIs (not only front-end flags).
+
+Why this boundary:
+
+- preserves clean domain ownership (`GraphDocument` mutation semantics remain explicit and focused),
+- allows hosted review workflows to evolve independently of OSS runtime cadence,
+- avoids coupling premium workflow logic into the core aggregate model.
+
+Implementation sequence:
+
+1. Define provider contracts and capability negotiation in core.
+2. Implement and ship no-op OSS provider as default.
+3. Build hosted provider package + hosted annotation/review APIs.
+4. Add hosted build profile wiring to include private provider package.
+5. Add contract tests to lock compatibility between core and provider versions.
+
 ## Summary
 
 Current architecture is local-first and collaboration-ready through Yjs + service orchestration, with explicit use-case commands replacing broad node/edge patch commands in the protocol path and in major UI mutation handlers. The next major step is finalizing `CreateGroupWithChildren` atomic overlap policy, then removing remaining patch-style compatibility adapters (`RightPanel`) and adding CRDT text islands for full hybrid completion.

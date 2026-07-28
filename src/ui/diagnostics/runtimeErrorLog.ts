@@ -51,6 +51,7 @@ const RUNTIME_ERROR_LOG_LIMIT = 120
 const HEARTBEAT_MS = 15000
 const ABANDONED_SESSION_WINDOW_MS = 15 * 60 * 1000
 const SESSION_TRAIL_LIMIT = 40
+const UNKNOWN_ABORT_MIN_HEARTBEAT_GAP_MS = HEARTBEAT_MS * 2
 
 export const RUNTIME_ERROR_LOG_UPDATED_EVENT = 'diagram-runtime-error-log-updated'
 
@@ -137,6 +138,14 @@ function inferAbortCause(previousSession: RuntimeSessionState, context: AbortCau
   }
 
   return 'unknown'
+}
+
+function shouldReportSessionAbort(likelyCause: string, context: AbortCauseContext): boolean {
+  if (likelyCause !== 'unknown') {
+    return true
+  }
+
+  return context.previousHeartbeatGapMs >= UNKNOWN_ABORT_MIN_HEARTBEAT_GAP_MS
 }
 
 function isRuntimeLifecycleEvent(value: unknown): value is RuntimeLifecycleEvent {
@@ -278,21 +287,29 @@ export function installRuntimeErrorInstrumentation(): () => void {
       navigationType: navigationDetails.navigationType,
       wasDiscarded: navigationDetails.wasDiscarded,
     })
-    appendRuntimeErrorLogEntry({
-      kind: 'session-abort',
-      message: toSessionAbortMessage(previousSession, currentTime),
-      source: 'session',
-      timestamp: currentTime,
-      details: {
-        ...navigationDetails,
-        previousSessionId: previousSession.sessionId,
-        previousStartedAt: previousSession.startedAt,
-        previousLastHeartbeat: previousSession.lastHeartbeat,
+    if (
+      shouldReportSessionAbort(likelyCause, {
         previousHeartbeatGapMs,
-        likelyCause,
-        previousTrail: previousSession.trail,
-      },
-    })
+        navigationType: navigationDetails.navigationType,
+        wasDiscarded: navigationDetails.wasDiscarded,
+      })
+    ) {
+      appendRuntimeErrorLogEntry({
+        kind: 'session-abort',
+        message: toSessionAbortMessage(previousSession, currentTime),
+        source: 'session',
+        timestamp: currentTime,
+        details: {
+          ...navigationDetails,
+          previousSessionId: previousSession.sessionId,
+          previousStartedAt: previousSession.startedAt,
+          previousLastHeartbeat: previousSession.lastHeartbeat,
+          previousHeartbeatGapMs,
+          likelyCause,
+          previousTrail: previousSession.trail,
+        },
+      })
+    }
   }
 
   const sessionState: RuntimeSessionState = {

@@ -108,4 +108,28 @@ describe('runtimeErrorLog', () => {
 
     cleanup()
   })
+
+  it('suppresses low-confidence unknown session-abort events with short heartbeat gaps', () => {
+    localStorage.setItem(
+      'diagram-manager.runtime-session.v1',
+      JSON.stringify({
+        sessionId: 'unknown-short-gap',
+        startedAt: Date.now() - 3000,
+        lastHeartbeat: Date.now() - 10_000,
+        cleanExit: false,
+        trail: [{ event: 'online', at: Date.now() - 11_000 }],
+      })
+    )
+
+    const cleanup = installRuntimeErrorInstrumentation()
+
+    const log = getRuntimeErrorLog()
+    const sessionAbort = log.find(
+      (entry) =>
+        entry.kind === 'session-abort' && entry.details?.previousSessionId === 'unknown-short-gap'
+    )
+    expect(sessionAbort).toBeUndefined()
+
+    cleanup()
+  })
 })
