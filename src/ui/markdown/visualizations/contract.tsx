@@ -17,6 +17,10 @@ export interface MarkdownVisualizationRendererProps<Model> {
   readonly model: Model
   /** Plugin-declared image export hooks / help text, when the plugin provides them. */
   readonly exportImage?: MarkdownVisualizationImageExport
+  /** Canonical share block selector (`typograph-chart:N`) when authoring focused links. */
+  readonly shareBlock?: string | null
+  /** Show or hide the fullscreen popout entry point (default true). */
+  readonly allowFullscreen?: boolean
 }
 
 export interface MarkdownVisualizationPluginDefinition<
@@ -73,10 +77,16 @@ export function defineMarkdownVisualizationPlugin<
     exportImage,
     async loadRenderer() {
       const { default: TypedRenderer } = await loadRenderer()
-      const Renderer = ({ model }: MarkdownVisualizationRendererProps<unknown>) =>
+      const Renderer = ({
+        model,
+        shareBlock,
+        allowFullscreen,
+      }: MarkdownVisualizationRendererProps<unknown>) =>
         createElement(TypedRenderer, {
           model: model as Model,
           exportImage,
+          shareBlock,
+          allowFullscreen,
         })
       Renderer.displayName = `${label.replace(/\s+/g, '')}RendererAdapter`
       return { default: Renderer }

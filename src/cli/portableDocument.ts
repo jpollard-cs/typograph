@@ -81,6 +81,12 @@ function markTypeSystemBundled(
   dependencies: NonNullable<TTypographDocument['typeDependencies']>,
   runtimeVersion: string
 ): TTypographDocument {
+  const existing = document.extensions[BUNDLED_TYPE_SYSTEM_EXTENSION]
+  const existingRecord =
+    existing && typeof existing === 'object' && !Array.isArray(existing)
+      ? (existing as Record<string, unknown>)
+      : {}
+
   return parseCanonicalDocument({
     ...document,
     createdWith: runtimeVersion,
@@ -88,9 +94,11 @@ function markTypeSystemBundled(
     extensions: {
       ...document.extensions,
       [BUNDLED_TYPE_SYSTEM_EXTENSION]: {
+        ...existingRecord,
         bundled: true,
         dependencies,
-        schemaVersion: '1.0.0',
+        schemaVersion:
+          typeof existingRecord.schemaVersion === 'string' ? existingRecord.schemaVersion : '1.0.0',
       },
     },
   })

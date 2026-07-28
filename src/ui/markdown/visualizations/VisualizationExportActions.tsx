@@ -1,3 +1,4 @@
+import { CopyVisualizationShareLinkButton } from '../../share/CopyVisualizationShareLinkButton'
 import { PreviewActionButton } from '../PreviewActionButton'
 
 import type { MarkdownVisualizationExportHelpText } from './exportImage'
@@ -22,11 +23,16 @@ export interface VisualizationExportActionsProps {
   readonly tableExportPending?: 'download' | 'copy' | 'copy-table' | 'download-csv' | null
   readonly onCopyTable?: () => void
   readonly onDownloadCsv?: () => void
+  /** Optional controls rendered before download/copy (e.g. fullscreen). */
+  readonly leadingActions?: ReactNode
+  /** When set, render Share icon that opens ShareUrlModal in viz mode. */
+  readonly shareBlock?: string | null
+  readonly shareVisualizationLabel?: string
 }
 
 /**
- * Shared copy/download PNG controls for visualization plugins.
- * Help text comes from `resolveVisualizationExportHelpText(plugin.exportImage)`.
+ * Shared visualization action chrome — Mermaid-like icon-only floating toolbar.
+ * Labels live in aria-label / title tooltips; status feedback is shown nearby by the host.
  */
 export function VisualizationExportActions({
   className = 'viz-export-actions',
@@ -42,11 +48,15 @@ export function VisualizationExportActions({
   tableExportPending,
   onCopyTable,
   onDownloadCsv,
+  leadingActions,
+  shareBlock,
+  shareVisualizationLabel,
 }: VisualizationExportActionsProps) {
   const pending = tableExportPending ?? exportPending
 
   return (
     <div className={className} data-export-ignore>
+      {leadingActions}
       <PreviewActionButton
         className={buttonClassName}
         label={helpText.downloadPng}
@@ -55,7 +65,12 @@ export function VisualizationExportActions({
         pendingLabel="Downloading…"
         onActivate={onDownload}
       >
-        {downloadChildren ?? (exportPending === 'download' ? 'Downloading…' : 'Download PNG')}
+        {downloadChildren ?? (
+          <i
+            className={`fa-solid ${exportPending === 'download' ? 'fa-spinner fa-spin' : 'fa-download'}`}
+            aria-hidden="true"
+          />
+        )}
       </PreviewActionButton>
       <PreviewActionButton
         className={buttonClassName}
@@ -65,12 +80,18 @@ export function VisualizationExportActions({
         pendingLabel="Copying…"
         onActivate={onCopy}
       >
-        {copyChildren ??
-          (exportFeedback === 'Copied PNG'
-            ? 'Copied'
-            : exportPending === 'copy'
-              ? 'Copying…'
-              : 'Copy PNG')}
+        {copyChildren ?? (
+          <i
+            className={`fa-solid ${
+              exportFeedback === 'Copied PNG'
+                ? 'fa-check'
+                : exportPending === 'copy'
+                  ? 'fa-spinner fa-spin'
+                  : 'fa-copy'
+            }`}
+            aria-hidden="true"
+          />
+        )}
       </PreviewActionButton>
       {tableHelpText && onCopyTable && (
         <PreviewActionButton
@@ -81,11 +102,16 @@ export function VisualizationExportActions({
           pendingLabel="Copying…"
           onActivate={onCopyTable}
         >
-          {exportFeedback === 'Copied table'
-            ? 'Copied'
-            : pending === 'copy-table'
-              ? 'Copying…'
-              : 'Copy table'}
+          <i
+            className={`fa-solid ${
+              exportFeedback === 'Copied table'
+                ? 'fa-check'
+                : pending === 'copy-table'
+                  ? 'fa-spinner fa-spin'
+                  : 'fa-table'
+            }`}
+            aria-hidden="true"
+          />
         </PreviewActionButton>
       )}
       {tableHelpText && onDownloadCsv && (
@@ -97,8 +123,19 @@ export function VisualizationExportActions({
           pendingLabel="Downloading…"
           onActivate={onDownloadCsv}
         >
-          {pending === 'download-csv' ? 'Downloading…' : 'Download CSV'}
+          <i
+            className={`fa-solid ${pending === 'download-csv' ? 'fa-spinner fa-spin' : 'fa-file-csv'}`}
+            aria-hidden="true"
+          />
         </PreviewActionButton>
+      )}
+      {shareBlock !== undefined && (
+        <CopyVisualizationShareLinkButton
+          className={buttonClassName}
+          block={shareBlock}
+          visualizationLabel={shareVisualizationLabel}
+          variant="icon"
+        />
       )}
     </div>
   )

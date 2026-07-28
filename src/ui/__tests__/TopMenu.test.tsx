@@ -103,6 +103,8 @@ describe('TopMenu', () => {
           },
         ]}
         onManageDocuments={vi.fn()}
+        onOpenFromUrl={vi.fn()}
+        onCopyShareLink={vi.fn()}
       />
     )
 
@@ -112,6 +114,8 @@ describe('TopMenu', () => {
 
     fireEvent.mouseEnter(screen.getByRole('button', { name: 'File' }))
     expect(screen.getByRole('button', { name: 'Export Typograph Document' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open from URL...' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Copy share link...' })).toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: 'Open Typograph Document...' })
     ).not.toBeInTheDocument()

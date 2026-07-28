@@ -59,7 +59,7 @@ describe('GroupNode appearance defaults', () => {
       </ReactFlowProvider>
     )
 
-    const root = container.querySelector('[class*="group-node"]') as HTMLElement | null
+    const root = container.querySelector('[class*="group-node"]')
     expect(root?.className).toMatch(/selected/)
     expect(root?.className).toMatch(/group-nested/)
   })

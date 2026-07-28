@@ -210,6 +210,70 @@ describe('portable documents', () => {
     ).resolves.toEqual(bundled)
   })
 
+  it('preserves document overlay when marking a document bundled', async () => {
+    const root = await temporaryDirectory()
+    const packSource = './types/platform.typograph-types.json'
+    const packIntegrity = await writeJson(path.join(root, packSource), {
+      kind: 'typograph.type-pack',
+      schemaVersion: '1.0.0',
+      id: '@acme/platform',
+      version: '1.2.3',
+      types: [
+        {
+          id: 'service',
+          label: 'Platform service',
+          appearance: { icon: 'fa-solid fa-server', style: { shape: 'card' } },
+        },
+      ],
+    })
+    await writeJson(path.join(root, 'typograph.config.json'), {
+      kind: 'typograph.config',
+      schemaVersion: '1.0.0',
+      typePacks: [packSource],
+    })
+    await writeJson(path.join(root, 'typograph.lock.json'), {
+      kind: 'typograph.lock',
+      schemaVersion: '1.0.0',
+      typePacks: [
+        {
+          id: '@acme/platform',
+          version: '1.2.3',
+          integrity: packIntegrity,
+          source: packSource,
+        },
+      ],
+    })
+    await mkdir(path.join(root, 'diagrams'))
+
+    const source = parseCanonicalDocument({
+      ...createDocument({ createdWith: '0.1.0' }),
+      extensions: {
+        '@typograph/type-system': {
+          schemaVersion: '1.1.0',
+          packs: [],
+          overlay: {
+            disabledTypeIds: ['@acme/platform/service'],
+            typeOverrides: { '@acme/platform/service': { label: 'Svc' } },
+          },
+        },
+      },
+    })
+
+    const bundled = await bundlePortableDocument(source, {
+      frozenLockfile: true,
+      runtimeVersion: '0.2.0',
+      sourceDirectory: path.join(root, 'diagrams'),
+    })
+
+    expect(bundled.extensions['@typograph/type-system']).toMatchObject({
+      bundled: true,
+      overlay: {
+        disabledTypeIds: ['@acme/platform/service'],
+        typeOverrides: { '@acme/platform/service': { label: 'Svc' } },
+      },
+    })
+  })
+
   it('refuses unresolved external dependencies outside a Typograph project', async () => {
     const root = await temporaryDirectory()
     const document = parseCanonicalDocument({

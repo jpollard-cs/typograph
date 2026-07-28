@@ -29,6 +29,7 @@ export interface GraphMetadata {
   theme: GraphTheme
   configuration?: Record<string, unknown>
   typeDependencies?: TGraphDoc['typeDependencies']
+  extensions?: TGraphDoc['extensions']
 }
 
 export interface GraphState {

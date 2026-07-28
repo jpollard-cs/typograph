@@ -3,9 +3,17 @@ import { constants } from 'node:fs'
 import { access, lstat, open, readdir, realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import * as path from 'node:path'
-import { TextDecoder } from 'node:util'
 
 import { isContainedPath } from './pathSecurity'
+import {
+  MAX_TYPE_SYSTEM_FILE_BYTES,
+  MAX_TYPE_SYSTEM_JSON_DEPTH,
+  MAX_TYPE_SYSTEM_JSON_VALUES,
+} from '../core/json/jsonSafety'
+import {
+  TypeSystemParseError,
+  parseTypedTypeSystemArtifactBytes,
+} from '../core/typeSystem/parseTypePackArtifact'
 import {
   LockfileSchema,
   ProfileSchema,
@@ -23,9 +31,7 @@ import type { ZodType } from 'zod'
 
 export const PROJECT_CONFIG_FILENAME = 'typograph.config.json'
 export const PROJECT_LOCK_FILENAME = 'typograph.lock.json'
-export const MAX_TYPE_SYSTEM_FILE_BYTES = 1024 * 1024
-export const MAX_TYPE_SYSTEM_JSON_DEPTH = 64
-export const MAX_TYPE_SYSTEM_JSON_VALUES = 100_000
+export { MAX_TYPE_SYSTEM_FILE_BYTES, MAX_TYPE_SYSTEM_JSON_DEPTH, MAX_TYPE_SYSTEM_JSON_VALUES }
 const MAX_INSTALLED_ARTIFACTS = 512
 const MAX_INSTALL_DIRECTORY_ENTRIES = 4096
 const MAX_INSTALL_DIRECTORY_DEPTH = 4
@@ -109,66 +115,15 @@ function isNodeError(error: unknown): error is NodeJS.ErrnoException {
   return error instanceof Error && 'code' in error
 }
 
-function formatSchemaIssues(
-  issues: ReadonlyArray<{ path: PropertyKey[]; message: string }>
-): string {
-  return issues
-    .slice(0, 5)
-    .map((issue) => {
-      const location = issue.path.length > 0 ? `${issue.path.join('.')}: ` : ''
-      return `${location}${issue.message}`
-    })
-    .join('; ')
-}
-
-function assertJsonComplexity(value: unknown, filePath: string): void {
-  const pending: Array<{ value: unknown; depth: number }> = [{ value, depth: 0 }]
-  let values = 0
-
-  while (pending.length > 0) {
-    const current = pending.pop()
-    if (!current) break
-
-    values += 1
-    if (values > MAX_TYPE_SYSTEM_JSON_VALUES) {
-      throw new TypeSystemFileError(
-        'artifact-limit',
-        filePath,
-        `${filePath} contains too many JSON values`
-      )
-    }
-    if (current.depth > MAX_TYPE_SYSTEM_JSON_DEPTH) {
-      throw new TypeSystemFileError(
-        'artifact-limit',
-        filePath,
-        `${filePath} exceeds the maximum JSON nesting depth`
-      )
-    }
-
-    if (Array.isArray(current.value)) {
-      current.value.forEach((item) => {
-        pending.push({ value: item, depth: current.depth + 1 })
-      })
-      continue
-    }
-
-    if (current.value === null || typeof current.value !== 'object') continue
-
-    Object.entries(current.value).forEach(([key, item]) => {
-      if (key === '__proto__' || key === 'prototype' || key === 'constructor') {
-        throw new TypeSystemFileError(
-          'invalid-artifact',
-          filePath,
-          `${filePath} contains the forbidden object key '${key}'`
-        )
-      }
-      pending.push({ value: item, depth: current.depth + 1 })
-    })
-  }
-}
-
 export function sha256Integrity(content: Uint8Array): string {
   return `sha256-${createHash('sha256').update(content).digest('base64')}`
+}
+
+function mapTypeSystemParseError(
+  error: TypeSystemParseError,
+  filePath: string
+): TypeSystemFileError {
+  return new TypeSystemFileError(error.code, filePath, error.message)
 }
 
 async function readArtifactFile<T>({
@@ -238,48 +193,18 @@ async function readArtifactFile<T>({
     await handle.close()
   }
 
-  if (bytes.byteLength > MAX_TYPE_SYSTEM_FILE_BYTES) {
-    throw new TypeSystemFileError(
-      'file-too-large',
-      filePath,
-      `Type-system artifact '${filePath}' exceeds ${MAX_TYPE_SYSTEM_FILE_BYTES} bytes`
-    )
-  }
-
-  let text: string
+  let artifact: T
   try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw new TypeSystemFileError(
-      'invalid-json',
-      filePath,
-      `Type-system artifact '${filePath}' is not valid UTF-8`
-    )
-  }
-
-  let raw: unknown
-  try {
-    raw = JSON.parse(text) as unknown
+    ;({ artifact } = parseTypedTypeSystemArtifactBytes(bytes, filePath, schema))
   } catch (error) {
-    throw new TypeSystemFileError(
-      'invalid-json',
-      filePath,
-      `Type-system artifact '${filePath}' is not valid JSON: ${error instanceof Error ? error.message : String(error)}`
-    )
-  }
-
-  assertJsonComplexity(raw, filePath)
-  const parsed = schema.safeParse(raw)
-  if (!parsed.success) {
-    throw new TypeSystemFileError(
-      'invalid-artifact',
-      filePath,
-      `Invalid type-system artifact '${filePath}': ${formatSchemaIssues(parsed.error.issues)}`
-    )
+    if (error instanceof TypeSystemParseError) {
+      throw mapTypeSystemParseError(error, filePath)
+    }
+    throw error
   }
 
   return {
-    artifact: parsed.data,
+    artifact,
     bytes,
     filePath: canonicalFile,
     integrity: sha256Integrity(bytes),

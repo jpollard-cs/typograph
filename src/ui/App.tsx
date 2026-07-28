@@ -11,9 +11,13 @@ export default function App() {
   const hasSavedDoc = !!localStorage.getItem('diagram-manager.doc')
   const isLocal =
     window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-  const forceLanding = new URLSearchParams(window.location.search).get('landing') === 'true'
+  const searchParams = new URLSearchParams(window.location.search ?? '')
+  const forceLanding = searchParams.get('landing') === 'true'
+  const hasShareUrl = Boolean(searchParams.get('url'))
 
-  const [showLanding, setShowLanding] = useState((!hasSavedDoc && !isLocal) || forceLanding)
+  const [showLanding, setShowLanding] = useState(
+    !hasShareUrl && ((!hasSavedDoc && !isLocal) || forceLanding)
+  )
 
   if (showLanding) {
     return (

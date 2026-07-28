@@ -1,3 +1,4 @@
+import { isForbiddenJsonObjectKey } from '../../../core/json/jsonSafety'
 import { MAX_MERGE_JSON_DEPTH, MAX_MERGE_JSON_VALUES } from '../domain/jsonComplexity'
 import { formatDocumentPath, type DocumentPath } from '../domain/path'
 
@@ -41,7 +42,7 @@ function objectChildren(
   const keys = Object.keys(descriptors).sort().reverse()
   const children: PendingValue[] = []
   for (const key of keys) {
-    if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+    if (isForbiddenJsonObjectKey(key)) {
       return issue([...path, key], `JSON object key '${key}' is forbidden`)
     }
     const descriptor = descriptors[key]

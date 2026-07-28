@@ -395,6 +395,8 @@ npx typograph format architecture.typograph.json --check`}</code>
               it with a share link shaped like <code>?url=&lt;encoded-raw-url&gt;</code>, with an
               optional <code>integrity=sha256-…</code> digest. Opening from a URL uses the
               browser&apos;s <code>fetch</code> only—no Typograph server proxies or stores the file.
+              This pointer model is the supported share path; Typograph does not embed document
+              payloads as base64 (or similar) in the URL.
             </p>
             <ul>
               <li>
@@ -412,11 +414,57 @@ npx typograph format architecture.typograph.json --check`}</code>
                 session is read-only for remotely opened documents.
               </li>
             </ul>
+            <h3>Focus, theme, and embed</h3>
+            <p>
+              Extend the same <code>?url=</code> link to land on a node and optional built-in
+              diagram fence:
+            </p>
+            <pre>
+              <code>{`/?url=<encoded-raw-url>
+  &integrity=sha256-…
+  &node=<stable-node-id>
+  &block=mermaid:0
+  &theme=dark
+  &cvd=red-green
+  &embed=1`}</code>
+            </pre>
+            <ul>
+              <li>
+                <code>node</code> selects a stable node id after the document opens and opens the
+                document panel.
+              </li>
+              <li>
+                <code>block</code> focuses a built-in fence inside that node&apos;s Markdown:{' '}
+                <code>mermaid:N</code> or <code>typograph-chart:N</code> (0-based index of that
+                language). Optional line fallback: <code>L12</code> for a 1-based source line.
+                Missing node/block soft-fails with a banner; the document still loads.
+              </li>
+              <li>
+                Focus only covers built-in <code>mermaid</code> and <code>typograph-chart</code>
+                fences—remote visualization plugins are not loaded from a share link.
+              </li>
+              <li>
+                <code>theme=light|dark</code> sets the app theme for the session. <code>cvd</code>{' '}
+                applies a supported color-vision preference (<code>default</code>,{' '}
+                <code>red-green</code>, <code>blue-yellow</code>).
+              </li>
+              <li>
+                <code>embed=1</code> enables chrome-light presentation for iframes (menus and
+                editing chrome hidden). It does not change fetch security or CSP.
+              </li>
+            </ul>
             <p>
               In the editor, use <strong>Open from URL…</strong> or{' '}
-              <strong>Copy share link…</strong> when those actions are available, or construct{' '}
-              <code>/?url=…</code> yourself from a public raw URL.
+              <strong>Copy share link…</strong> for a document-level link. On Mermaid diagrams and
+              data charts, use the <strong>share</strong> control to open the same dialog in
+              visualization mode — it copies a link with <code>node</code> and <code>block</code>{' '}
+              already set. Programmatic builders live in <code>src/core/share</code> (
+              <code>buildShareLink</code> / <code>readShareQueryParams</code>). Example deep link to
+              the first Mermaid fence in a node:
             </p>
+            <pre>
+              <code>{`https://<site>/?url=<encoded-raw-url>&node=architecture&block=mermaid:0&theme=dark`}</code>
+            </pre>
           </section>
 
           <section id="rich-content">

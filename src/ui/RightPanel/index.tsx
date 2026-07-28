@@ -35,6 +35,9 @@ type Props = {
   }) => void
   onDeleteType: (typeId: string) => void
   onImportTypePack?: (file: File) => void
+  onRemoveTypePack?: (packId: string) => void
+  onTogglePackType?: (typeId: string, disabled: boolean) => void
+  onExportPackOverlay?: (packId?: string) => void
   onSetQuickActionTypes?: (typeIds: string[]) => void
   // Mobile panel mode control (optional for backwards compatibility)
   panelMode?: PanelMode
@@ -69,6 +72,9 @@ export function RightPanel({
   onAddType,
   onDeleteType,
   onImportTypePack,
+  onRemoveTypePack,
+  onTogglePackType,
+  onExportPackOverlay,
   onSetQuickActionTypes,
   panelMode,
   onPanelModeChange,
@@ -286,6 +292,9 @@ export function RightPanel({
             }}
             onDeleteType={onDeleteType}
             onImportTypePack={onImportTypePack}
+            onRemoveTypePack={onRemoveTypePack}
+            onTogglePackType={onTogglePackType}
+            onExportPackOverlay={onExportPackOverlay}
             onSetQuickActionTypes={onSetQuickActionTypes}
           />
         )}
@@ -543,6 +552,9 @@ export function RightPanel({
               }}
               onDeleteType={onDeleteType}
               onImportTypePack={onImportTypePack}
+              onRemoveTypePack={onRemoveTypePack}
+              onTogglePackType={onTogglePackType}
+              onExportPackOverlay={onExportPackOverlay}
               onSetQuickActionTypes={onSetQuickActionTypes}
             />
           )}

@@ -164,5 +164,8 @@ describe('hydrateGraphDocTypePacks', () => {
     expect(result.resolution.ok).toBe(true)
     expect(result.doc.typeDependencies?.[0]?.id).toBe('@acme/platform')
     expect(result.doc.configuration?.nodeTypes?.[0]?.type).toBe('@acme/platform/service')
+    expect(result.doc.extensions?.['@typograph/type-system']).toMatchObject({
+      packs: [expect.objectContaining({ id: '@acme/platform' })],
+    })
   })
 })

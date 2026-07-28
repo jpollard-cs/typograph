@@ -34,6 +34,7 @@ export interface YjsMetadata {
   theme: TTheme
   configuration?: GraphConfiguration
   typeDependencies?: TGraphDoc['typeDependencies']
+  extensions?: TGraphDoc['extensions']
   createdAt: string
   updatedAt: string
 }

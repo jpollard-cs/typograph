@@ -11,17 +11,33 @@ import '@xyflow/react/dist/style.css'
 
 // New Domain Imports
 import { AdvancedSettingsModal, type AdvancedSettingsTab } from '../AdvancedSettingsModal'
-import { GroupModeBanner, LinkModeBanner, PostGroupBanner } from './banners'
+import {
+  GroupModeBanner,
+  LinkModeBanner,
+  PostGroupBanner,
+  RemoteUrlBanner,
+  ShareFocusBanner,
+} from './banners'
 import { GraphCanvas } from './GraphCanvas'
 import { STRESS_TEST_ENABLED } from '../../core/config'
 import { TGraphDoc, type TTheme } from '../../core/graphSchema'
 import { cryptoRandomId } from '../../core/history'
 import { pluginRegistry } from '../../core/plugins/registry'
+import { areFlowNodesSyncedWithDocument, extractFenceSource } from '../../core/share'
 import {
   applyThemeToDOM,
   getEffectiveTheme,
   resolveMermaidAppearanceConfig,
 } from '../../core/themeUtils'
+import {
+  collectPackOwnedTypeIds,
+  exportOverlayJson,
+  readTypeSystemExtension,
+  removeEmbeddedPack,
+  setTypeAppearanceOverride,
+  setTypeDisabled,
+  type TNodeTypeOverride,
+} from '../../core/typeSystem'
 import { useUserPreferences, useUpdatePreferences } from '../../hooks/useUserPreferences'
 import { documentRegistry } from '../../modules/diagram/application/services/DocumentRegistryService'
 import { Node as DomainNode } from '../../modules/diagram/domain/models/Node'
@@ -38,6 +54,7 @@ import {
 import { DiagramChooserModal } from '../DiagramChooserModal'
 import { DocumentManagerModal } from '../DocumentManagerModal'
 import { EventLogViewer } from '../EventLogViewer'
+import { resolveShareFocusOutcome } from '../handlers/shareFocus'
 import { useDragGrouping } from '../handlers/useDragGrouping'
 import { useExportHandlers } from '../handlers/useExportHandlers'
 import { useGroupModeHandlers } from '../handlers/useGroupModeHandlers'
@@ -45,6 +62,7 @@ import { useImportHandlers } from '../handlers/useImportHandlers'
 import { useLayoutHandlers } from '../handlers/useLayoutHandlers'
 import { useLinkModeHandlers } from '../handlers/useLinkModeHandlers'
 import { useNodeHandlers } from '../handlers/useNodeHandlers'
+import { useRemoteDocumentHandlers } from '../handlers/useRemoteDocumentHandlers'
 import { useThemeHandlers } from '../handlers/useThemeHandlers'
 import { useGraphDocument } from '../hooks/useGraphDocument'
 import { useGraphSync } from '../hooks/useGraphSync'
@@ -57,6 +75,13 @@ import { NodeDetailsModal } from '../NodeDetailsModal'
 import { applyTypePackFilesToGraphDoc, reportTypePackDiagnostics } from '../open/openTypographFiles'
 import { QuickActionsFab } from '../QuickActionsFab'
 import { DesktopPanelMode, RightPanel } from '../RightPanel'
+import {
+  buildShareVisualizationFullscreenRequest,
+  ShareVisualizationFullscreen,
+  type ShareVisualizationFullscreenRequest,
+} from '../share/ShareVisualizationFullscreen'
+import { VisualizationShareProvider } from '../share/VisualizationShareContext'
+import { ShareUrlModal } from '../ShareUrlModal'
 import { TopMenu } from '../TopMenu'
 import { TronAudioControls } from '../TronAudioControls'
 import { TronBackground } from '../TronBackground'
@@ -281,8 +306,55 @@ export function Shell({
   const rfNodeCountRef = useRef(0)
   rfNodeCountRef.current = rfNodes.length
 
+  const fitAfterRemoteLoad = useCallback(() => {
+    setTimeout(() => {
+      if (shouldAutoFitGraph(rfNodeCountRef.current)) {
+        void fitView({ padding: 0.2, duration: 300 })
+      }
+    }, 100)
+  }, [fitView])
+
+  const {
+    remoteSourceUrl,
+    remoteSessionActive,
+    dismissRemoteBanner,
+    showRemoteBanner,
+    shareBootSettled,
+    pendingShareFocus,
+    clearPendingShareFocus,
+    shareModalMode,
+    pendingVisualizationShare,
+    closeShareModal,
+    handleOpenFromUrl,
+    handleCopyShareLink,
+    handleCopyVisualizationShareLink,
+    submitOpenFromUrl,
+    submitCopyShareLink,
+  } = useRemoteDocumentHandlers({
+    replaceDocument,
+    ready: !isLoading,
+    onLoadSuccess: fitAfterRemoteLoad,
+    shareLinkDefaults: {
+      theme: userPrefs.theme === 'light' || userPrefs.theme === 'dark' ? userPrefs.theme : null,
+      cvd:
+        userPrefs.colorVisionMode === 'default' ||
+        userPrefs.colorVisionMode === 'red-green' ||
+        userPrefs.colorVisionMode === 'blue-yellow'
+          ? userPrefs.colorVisionMode
+          : null,
+    },
+  })
+
+  const sessionReadOnly = readOnly || remoteSessionActive
+  const [embedMode, setEmbedMode] = useState(false)
+  const [shareFocusWarning, setShareFocusWarning] = useState<string | null>(null)
+  const [shareFocusStartLine, setShareFocusStartLine] = useState<number | null>(null)
+  const [shareVizFullscreen, setShareVizFullscreen] =
+    useState<ShareVisualizationFullscreenRequest | null>(null)
+  const shareFocusAppliedRef = useRef(false)
+
   // Keep browser/page zoom from hijacking the app layout when enabled.
-  usePageZoomGuard(!readOnly && userPrefs.preventBrowserZoom)
+  usePageZoomGuard(!sessionReadOnly && userPrefs.preventBrowserZoom)
 
   useEffect(() => {
     const handleResize = () => {
@@ -470,6 +542,12 @@ export function Shell({
     if (!doc) return
     if (restoredSelectionDocRef.current === currentDocId) return
 
+    // Share deep-links own selection; skip preference restore for this open.
+    if (pendingShareFocus?.nodeId && !shareFocusAppliedRef.current) {
+      restoredSelectionDocRef.current = currentDocId
+      return
+    }
+
     const savedDocId = userPrefs.documentPanelSelectionDocId
     const savedNodeId = userPrefs.documentPanelSelectedNodeId
     const savedEdgeId = userPrefs.documentPanelSelectedEdgeId
@@ -536,6 +614,7 @@ export function Shell({
     doc,
     currentDocId,
     isLoading,
+    pendingShareFocus?.nodeId,
     rfEdges,
     rfNodes,
     setRFEdges,
@@ -544,6 +623,159 @@ export function Shell({
     userPrefs.documentPanelSelectedNodeId,
     userPrefs.documentPanelSelectionDocId,
   ])
+
+  // Apply ?theme / ?cvd / ?embed / ?node / ?block after a share URL open.
+  useEffect(() => {
+    if (!pendingShareFocus) return
+
+    if (pendingShareFocus.embed) {
+      setEmbedMode(true)
+    }
+    if (pendingShareFocus.theme) {
+      updatePrefs({ theme: pendingShareFocus.theme })
+    }
+    if (pendingShareFocus.cvd) {
+      updatePrefs({ colorVisionMode: pendingShareFocus.cvd })
+    }
+
+    // Appearance-only share params (no document focus) can clear immediately.
+    if (!pendingShareFocus.nodeId && !pendingShareFocus.block) {
+      clearPendingShareFocus()
+      return
+    }
+
+    // Wait for remote boot to finish so we never focus against a stale local doc,
+    // and wait for React Flow to sync the *current* document node ids.
+    if (isLoading || !doc || !shareBootSettled) return
+    if (shareFocusAppliedRef.current) return
+    if (pendingShareFocus.nodeId && !remoteSessionActive) {
+      // Boot settled without a remote session (fetch failed) — focus was cleared
+      // in the loader; nothing left to apply.
+      shareFocusAppliedRef.current = true
+      clearPendingShareFocus()
+      return
+    }
+
+    const documentNodeIds = doc.nodes.map((node) => node.id.toString())
+    const flowNodeIds = rfNodes.map((node) => node.id)
+    if (
+      !areFlowNodesSyncedWithDocument({
+        documentNodeIds,
+        flowNodeIds,
+        requiredNodeId: pendingShareFocus.nodeId,
+      })
+    ) {
+      return
+    }
+
+    const targetNode = pendingShareFocus.nodeId
+      ? doc.nodes.find((node) => node.id.toString() === pendingShareFocus.nodeId)
+      : undefined
+    const outcome = resolveShareFocusOutcome({
+      request: pendingShareFocus,
+      nodeExists: Boolean(targetNode),
+      markdown: targetNode?.data.description,
+    })
+
+    if (outcome.warning) {
+      setShareFocusWarning(outcome.warning)
+    }
+
+    if (outcome.nodeId && outcome.nodeFound) {
+      setRFNodes((nodes) => {
+        let changed = false
+        const next = nodes.map((node) => {
+          const shouldSelect = node.id === outcome.nodeId
+          if (node.selected === shouldSelect) return node
+          changed = true
+          return { ...node, selected: shouldSelect }
+        })
+        return changed ? next : nodes
+      })
+      setRFEdges((edges) => {
+        let changed = false
+        const next = edges.map((edge) => {
+          if (!edge.selected) return edge
+          changed = true
+          return { ...edge, selected: false }
+        })
+        return changed ? next : edges
+      })
+
+      // Open the document panel so the focused description is visible.
+      // When a block is present we open the viz fullscreen modal instead of
+      // (or in addition to) the editor chrome — skip panel for block focus,
+      // especially embed mode which should stay modal-only.
+      if (!outcome.block) {
+        if (isMobileViewport) {
+          if (mobilePanelMode === 'hidden') {
+            handleMobilePanelModeChange('half')
+          }
+        } else if (desktopPanelMode === 'hidden') {
+          handleDesktopPanelModeChange('half')
+        }
+      }
+    }
+
+    if (outcome.block && targetNode?.data.description) {
+      const source = extractFenceSource(targetNode.data.description, outcome.block)
+      setShareVizFullscreen(
+        buildShareVisualizationFullscreenRequest({
+          language: outcome.block.language,
+          index: outcome.block.index,
+          source,
+        })
+      )
+      setShareFocusStartLine(outcome.block.startLine)
+    }
+
+    shareFocusAppliedRef.current = true
+    restoredSelectionDocRef.current = currentDocId
+    clearPendingShareFocus()
+  }, [
+    clearPendingShareFocus,
+    currentDocId,
+    desktopPanelMode,
+    doc,
+    handleDesktopPanelModeChange,
+    handleMobilePanelModeChange,
+    isLoading,
+    isMobileViewport,
+    mobilePanelMode,
+    pendingShareFocus,
+    remoteSessionActive,
+    rfNodes,
+    setRFEdges,
+    setRFNodes,
+    shareBootSettled,
+    updatePrefs,
+  ])
+
+  // Scroll/highlight the shared fence once the preview has rendered it.
+  useEffect(() => {
+    if (shareFocusStartLine === null) return
+    if (typeof document === 'undefined') return
+
+    let attempts = 0
+    const maxAttempts = 40
+    const timer = window.setInterval(() => {
+      attempts += 1
+      const target = document.querySelector<HTMLElement>(
+        `[data-source-start="${shareFocusStartLine}"]`
+      )
+      if (target) {
+        target.classList.add('share-focus-target')
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        window.clearInterval(timer)
+        return
+      }
+      if (attempts >= maxAttempts) {
+        window.clearInterval(timer)
+      }
+    }, 100)
+
+    return () => window.clearInterval(timer)
+  }, [shareFocusStartLine, selectedNodeId, desktopPanelMode, mobilePanelMode])
 
   useEffect(() => {
     if (isLoading) return
@@ -868,12 +1100,28 @@ export function Shell({
     onRedo: () => void redo(),
     onCancelGroup: handleCancelGroupMode,
     groupMode,
-    enabled: !readOnly,
+    enabled: !sessionReadOnly,
   })
 
   // Preferences are now handled by useUserPreferences hook
 
   // Handle adding/editing node types
+  const applyTypeSystemDoc = useCallback(
+    (next: TGraphDoc) => {
+      if (!doc) return
+      updateConfiguration({ nodeTypes: next.configuration?.nodeTypes })
+      if (next.typeDependencies) {
+        doc.updateTypeDependencies(next.typeDependencies)
+      } else {
+        doc.updateTypeDependencies([])
+      }
+      if (next.extensions) {
+        doc.updateExtensions(next.extensions)
+      }
+    },
+    [doc, updateConfiguration]
+  )
+
   const handleAddNodeType = useCallback(
     (t: {
       type: string
@@ -882,7 +1130,22 @@ export function Shell({
       icon?: string
       remoteIcon?: string
     }) => {
-      const currentTypes = doc?.configuration?.nodeTypes || []
+      if (!doc) return
+      const dto = GraphDocumentMapper.toDTO(doc)
+      const extension = readTypeSystemExtension(dto.extensions)
+      const packOwned = extension ? collectPackOwnedTypeIds(extension.packs) : new Set<string>()
+
+      if (packOwned.has(t.type)) {
+        const override: TNodeTypeOverride = {
+          label: t.label,
+          icon: t.icon,
+          style: t.style,
+        }
+        applyTypeSystemDoc(setTypeAppearanceOverride(dto, t.type, override))
+        return
+      }
+
+      const currentTypes = doc.configuration?.nodeTypes || []
       const exists = currentTypes.find((ct) => ct.type === t.type)
 
       const newTypes = exists
@@ -891,7 +1154,7 @@ export function Shell({
 
       updateConfiguration({ nodeTypes: newTypes })
     },
-    [doc?.configuration?.nodeTypes, updateConfiguration]
+    [applyTypeSystemDoc, doc, updateConfiguration]
   )
 
   const handleSetQuickActionTypes = useCallback(
@@ -904,6 +1167,16 @@ export function Shell({
   // Handle deleting node types
   const handleDeleteNodeType = useCallback(
     (typeId: string) => {
+      if (!doc) return
+      const dto = GraphDocumentMapper.toDTO(doc)
+      const extension = readTypeSystemExtension(dto.extensions)
+      const packOwned = extension ? collectPackOwnedTypeIds(extension.packs) : new Set<string>()
+
+      if (packOwned.has(typeId)) {
+        applyTypeSystemDoc(setTypeDisabled(dto, typeId, true))
+        return
+      }
+
       const currentTypes = doc?.configuration?.nodeTypes || []
       const currentQuickActionTypes = doc?.configuration?.quickActionTypes
       const nextConfig: {
@@ -919,7 +1192,7 @@ export function Shell({
 
       updateConfiguration(nextConfig)
     },
-    [doc?.configuration?.nodeTypes, doc?.configuration?.quickActionTypes, updateConfiguration]
+    [applyTypeSystemDoc, doc, updateConfiguration]
   )
 
   const handleImportTypePack = useCallback(
@@ -929,16 +1202,51 @@ export function Shell({
         const dto = GraphDocumentMapper.toDTO(doc)
         const result = await applyTypePackFilesToGraphDoc(dto, [file])
         reportTypePackDiagnostics(result.diagnosticsMessage)
-        updateConfiguration({ nodeTypes: result.doc.configuration?.nodeTypes })
-        if (result.doc.typeDependencies) {
-          doc.updateTypeDependencies(result.doc.typeDependencies)
-        }
+        applyTypeSystemDoc(result.doc)
       } catch (error) {
         console.error('Type pack import failed:', error)
         window.alert(error instanceof Error ? error.message : String(error))
       }
     },
-    [doc, updateConfiguration]
+    [applyTypeSystemDoc, doc]
+  )
+
+  const handleRemoveTypePack = useCallback(
+    (packId: string) => {
+      if (!doc) return
+      if (!confirm(`Remove type pack "${packId}" from this document?`)) return
+      const dto = GraphDocumentMapper.toDTO(doc)
+      applyTypeSystemDoc(removeEmbeddedPack(dto, packId))
+    },
+    [applyTypeSystemDoc, doc]
+  )
+
+  const handleTogglePackType = useCallback(
+    (typeId: string, disabled: boolean) => {
+      if (!doc) return
+      const dto = GraphDocumentMapper.toDTO(doc)
+      applyTypeSystemDoc(setTypeDisabled(dto, typeId, disabled))
+    },
+    [applyTypeSystemDoc, doc]
+  )
+
+  const handleExportPackOverlay = useCallback(
+    (packId?: string) => {
+      if (!doc) return
+      const dto = GraphDocumentMapper.toDTO(doc)
+      const payload = exportOverlayJson(dto, packId)
+      const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], {
+        type: 'application/json',
+      })
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      const suffix = packId ? packId.replace(/[^a-z0-9._-]+/gi, '_') : 'all'
+      anchor.href = url
+      anchor.download = `type-system-overlay.${suffix}.json`
+      anchor.click()
+      URL.revokeObjectURL(url)
+    },
+    [doc]
   )
 
   // Apply theme
@@ -992,7 +1300,7 @@ export function Shell({
     lineageMode,
     onExitLineageMode: handleExitLineageMode,
     hideUnlinked: userPrefs.hideUnlinked,
-    readOnly,
+    readOnly: sessionReadOnly,
   })
 
   // --- Render ---
@@ -1237,298 +1545,346 @@ export function Shell({
   if (!doc || isLoading) return <div className="loading">Loading Diagram...</div>
 
   return (
-    <div
-      className={`app${userPrefs.reduceMotion ? ' a11y-reduce-motion' : ''}${userPrefs.highContrast ? ' a11y-high-contrast' : ''}`}
-      data-color-vision={userPrefs.colorVisionMode}
-      data-render-theme={displayedTheme || 'light'}
+    <VisualizationShareProvider
+      selectedNodeId={activeNodeDetails ? activeNodeDetails.id.toString() : selectedNodeId}
+      openVisualizationShareModal={handleCopyVisualizationShareLink}
+      openShareCopyModal={handleCopyShareLink}
     >
-      <FPSMonitor />
-      {/* Recovery Alert omitted for now - repo handles it */}
+      <div
+        className={`app${userPrefs.reduceMotion ? ' a11y-reduce-motion' : ''}${userPrefs.highContrast ? ' a11y-high-contrast' : ''}${embedMode ? ' app-embed' : ''}`}
+        data-color-vision={userPrefs.colorVisionMode}
+        data-render-theme={displayedTheme || 'light'}
+        data-embed={embedMode ? '1' : undefined}
+        data-share-viz-open={shareVizFullscreen ? '1' : undefined}
+      >
+        {!embedMode && <FPSMonitor />}
+        {/* Recovery Alert omitted for now - repo handles it */}
 
-      {activeNodeDetails && (
-        <NodeDetailsModal
-          title={activeNodeDetails.label}
-          content={activeNodeDetails.data.description || '*No description provided*'}
-          onClose={() => setActiveNodeDetails(null)}
-          mermaidTheme={mermaidAppearanceConfig.theme}
-          mermaidThemeVariables={mermaidAppearanceConfig.themeVariables}
-          mermaidDarkMode={mermaidAppearanceConfig.darkMode}
-        />
-      )}
-
-      {!readOnly && showAdvancedSettings && (
-        <AdvancedSettingsModal
-          preventBrowserZoom={userPrefs.preventBrowserZoom}
-          onPreventBrowserZoomChange={(enabled) => updatePrefs({ preventBrowserZoom: enabled })}
-          reduceMotion={userPrefs.reduceMotion}
-          onReduceMotionChange={(enabled) => updatePrefs({ reduceMotion: enabled })}
-          highContrast={userPrefs.highContrast}
-          onHighContrastChange={(enabled) => updatePrefs({ highContrast: enabled })}
-          colorVisionMode={userPrefs.colorVisionMode}
-          onColorVisionModeChange={(mode) => updatePrefs({ colorVisionMode: mode })}
-          initialTab={advancedSettingsInitialTab}
-          onClose={() => setShowAdvancedSettings(false)}
-        />
-      )}
-
-      <div className="main-content">
-        <TopMenu
-          readOnly={readOnly}
-          statusIndicator={statusIndicator}
-          onLayout={() => void handleLayout()}
-          onFit={() => void fitView({ padding: 0.2 })}
-          onAddNode={handleAddNode}
-          onDelete={handleDeleteSelection}
-          onConnect={handleConnectSelected}
-          onGroup={handleToggleGroupModeExclusive}
-          onUndo={() => void undo()}
-          onRedo={() => void redo()}
-          onPurge={() => void handlePurge()}
-          onExportJSON={() => void handleExportJSON()}
-          onImportJSON={(files) => void handleImportJSON(files)}
-          onShowHistory={() => setShowEventLog(true)}
-          unsavedCount={doc.events.length}
-          selectionCount={selectionCount}
-          showMinimap={showMinimap}
-          onToggleMinimap={() => updatePrefs({ showMinimap: !showMinimap })}
-          availableTypes={doc.configuration?.nodeTypes || []}
-          exportPlugins={pluginRegistry
-            .getAllExportPlugins()
-            .filter((plugin) => !readOnly || plugin.format === 'json')}
-          importPlugins={pluginRegistry.getAllImportPlugins()}
-          themePlugins={pluginRegistry.getAllThemePlugins()}
-          tronThemesUnlocked={tronThemeAvailable}
-          onExport={(format) => void handlePluginExport(format)}
-          onImport={(format, files) => void handlePluginImport(format, files)}
-          onOpenTypographDocument={() => void handleOpenTypographDocument()}
-          onOpenTypographFolder={() => void handleOpenTypographFolder()}
-          supportsFolderOpen={supportsFolderOpen}
-          onExportPreferences={handleExportPreferences}
-          onImportPreferences={(file) => void handleImportPreferences(file)}
-          theme={displayedTheme || doc.theme}
-          onThemeChange={handleThemeChange}
-          background={doc.configuration?.appearance?.background || 'dots'}
-          onBackgroundChange={handleBackgroundChange}
-          // Filter Props
-          filterText={filterText}
-          onFilterChange={setFilterText}
-          // Mermaid theme is now synced with global theme
-          layoutAlgorithm={doc.configuration?.layout?.algorithm || 'layered'}
-          onLayoutAlgorithmChange={(algo) => handleConfigChange('algorithm', algo)}
-          layoutDirection={doc.configuration?.layout?.direction || 'DOWN'}
-          onLayoutDirectionChange={(dir) => handleConfigChange('direction', dir)}
-          edgeRouting={doc.configuration?.layout?.edgeRouting || 'ORTHOGONAL'}
-          onEdgeRoutingChange={(routing) => handleConfigChange('edgeRouting', routing)}
-          nodeSpacing={doc.configuration?.layout?.nodeSpacing || 80}
-          onNodeSpacingChange={(s) => handleConfigChange('nodeSpacing', s)}
-          layerSpacing={doc.configuration?.layout?.layerSpacing || 100}
-          onLayerSpacingChange={(s) => handleConfigChange('layerSpacing', s)}
-          autoLayoutOnGroup={doc.configuration?.layout?.autoLayoutOnGroup || false}
-          onAutoLayoutOnGroupChange={(e) => handleConfigChange('autoLayoutOnGroup', e)}
-          onStressTest={STRESS_TEST_ENABLED ? () => void handleStressTest() : undefined}
-          nodeCount={doc.nodes.length}
-          hideUnlinked={userPrefs.hideUnlinked}
-          onToggleHideUnlinked={() => updatePrefs({ hideUnlinked: !userPrefs.hideUnlinked })}
-          onOpenAdvancedSettings={(preferredTab) => {
-            setAdvancedSettingsInitialTab(preferredTab ?? 'accessibility')
-            setShowAdvancedSettings(true)
-          }}
-          hideDeleteAction={
-            !isMobileViewport && (desktopPanelMode === 'full' || desktopPanelMode === 'preview')
-          }
-          onManageDocuments={() => setShowDocManager(true)}
-          onInsertGraph={() => setShowDocPicker(true)}
-        />
-
-        {!readOnly && showDocManager && (
-          <DocumentManagerModal
-            onClose={() => setShowDocManager(false)}
-            currentDocId={
-              new URLSearchParams(window.location.search).get('doc') || 'typograph-main'
-            }
+        {activeNodeDetails && (
+          <NodeDetailsModal
+            title={activeNodeDetails.label}
+            content={activeNodeDetails.data.description || '*No description provided*'}
+            onClose={() => setActiveNodeDetails(null)}
+            mermaidTheme={mermaidAppearanceConfig.theme}
+            mermaidThemeVariables={mermaidAppearanceConfig.themeVariables}
+            mermaidDarkMode={mermaidAppearanceConfig.darkMode}
           />
         )}
 
-        {!readOnly && showDocPicker && (
-          <DocumentManagerModal
-            onClose={() => setShowDocPicker(false)}
-            currentDocId={
-              new URLSearchParams(window.location.search).get('doc') || 'typograph-main'
-            }
-            mode="select"
-            onSelect={handleInsertGraphRef}
+        {!sessionReadOnly && showAdvancedSettings && (
+          <AdvancedSettingsModal
+            preventBrowserZoom={userPrefs.preventBrowserZoom}
+            onPreventBrowserZoomChange={(enabled) => updatePrefs({ preventBrowserZoom: enabled })}
+            reduceMotion={userPrefs.reduceMotion}
+            onReduceMotionChange={(enabled) => updatePrefs({ reduceMotion: enabled })}
+            highContrast={userPrefs.highContrast}
+            onHighContrastChange={(enabled) => updatePrefs({ highContrast: enabled })}
+            colorVisionMode={userPrefs.colorVisionMode}
+            onColorVisionModeChange={(mode) => updatePrefs({ colorVisionMode: mode })}
+            initialTab={advancedSettingsInitialTab}
+            onClose={() => setShowAdvancedSettings(false)}
           />
         )}
 
-        {!readOnly && showLinkedDocPicker && (
-          <DocumentManagerModal
-            onClose={() => {
-              setShowLinkedDocPicker(false)
-              setGraphRefLinkSourceId(null)
+        <div className="main-content">
+          <TopMenu
+            readOnly={sessionReadOnly}
+            statusIndicator={statusIndicator}
+            onLayout={() => void handleLayout()}
+            onFit={() => void fitView({ padding: 0.2 })}
+            onAddNode={handleAddNode}
+            onDelete={handleDeleteSelection}
+            onConnect={handleConnectSelected}
+            onGroup={handleToggleGroupModeExclusive}
+            onUndo={() => void undo()}
+            onRedo={() => void redo()}
+            onPurge={() => void handlePurge()}
+            onExportJSON={() => void handleExportJSON()}
+            onImportJSON={(files) => void handleImportJSON(files)}
+            onShowHistory={() => setShowEventLog(true)}
+            unsavedCount={doc.events.length}
+            selectionCount={selectionCount}
+            showMinimap={showMinimap}
+            onToggleMinimap={() => updatePrefs({ showMinimap: !showMinimap })}
+            availableTypes={doc.configuration?.nodeTypes || []}
+            exportPlugins={pluginRegistry
+              .getAllExportPlugins()
+              .filter((plugin) => !sessionReadOnly || plugin.format === 'json')}
+            importPlugins={pluginRegistry.getAllImportPlugins()}
+            themePlugins={pluginRegistry.getAllThemePlugins()}
+            tronThemesUnlocked={tronThemeAvailable}
+            onExport={(format) => void handlePluginExport(format)}
+            onImport={(format, files) => void handlePluginImport(format, files)}
+            onOpenTypographDocument={() => void handleOpenTypographDocument()}
+            onOpenTypographFolder={() => void handleOpenTypographFolder()}
+            supportsFolderOpen={supportsFolderOpen}
+            onOpenFromUrl={handleOpenFromUrl}
+            onCopyShareLink={handleCopyShareLink}
+            onExportPreferences={handleExportPreferences}
+            onImportPreferences={(file) => void handleImportPreferences(file)}
+            theme={displayedTheme || doc.theme}
+            onThemeChange={handleThemeChange}
+            background={doc.configuration?.appearance?.background || 'dots'}
+            onBackgroundChange={handleBackgroundChange}
+            // Filter Props
+            filterText={filterText}
+            onFilterChange={setFilterText}
+            // Mermaid theme is now synced with global theme
+            layoutAlgorithm={doc.configuration?.layout?.algorithm || 'layered'}
+            onLayoutAlgorithmChange={(algo) => handleConfigChange('algorithm', algo)}
+            layoutDirection={doc.configuration?.layout?.direction || 'DOWN'}
+            onLayoutDirectionChange={(dir) => handleConfigChange('direction', dir)}
+            edgeRouting={doc.configuration?.layout?.edgeRouting || 'ORTHOGONAL'}
+            onEdgeRoutingChange={(routing) => handleConfigChange('edgeRouting', routing)}
+            nodeSpacing={doc.configuration?.layout?.nodeSpacing || 80}
+            onNodeSpacingChange={(s) => handleConfigChange('nodeSpacing', s)}
+            layerSpacing={doc.configuration?.layout?.layerSpacing || 100}
+            onLayerSpacingChange={(s) => handleConfigChange('layerSpacing', s)}
+            autoLayoutOnGroup={doc.configuration?.layout?.autoLayoutOnGroup || false}
+            onAutoLayoutOnGroupChange={(e) => handleConfigChange('autoLayoutOnGroup', e)}
+            onStressTest={STRESS_TEST_ENABLED ? () => void handleStressTest() : undefined}
+            nodeCount={doc.nodes.length}
+            hideUnlinked={userPrefs.hideUnlinked}
+            onToggleHideUnlinked={() => updatePrefs({ hideUnlinked: !userPrefs.hideUnlinked })}
+            onOpenAdvancedSettings={(preferredTab) => {
+              setAdvancedSettingsInitialTab(preferredTab ?? 'accessibility')
+              setShowAdvancedSettings(true)
             }}
-            currentDocId={
-              new URLSearchParams(window.location.search).get('doc') || 'typograph-main'
+            hideDeleteAction={
+              !isMobileViewport && (desktopPanelMode === 'full' || desktopPanelMode === 'preview')
             }
-            mode="select"
-            onSelect={(docId) => {
-              if (!graphRefLinkSourceId) return
-              handleInsertGraphRefLinked(docId, graphRefLinkSourceId)
-            }}
+            onManageDocuments={() => setShowDocManager(true)}
+            onInsertGraph={() => setShowDocPicker(true)}
           />
-        )}
 
-        <div className={`canvas-container${tronVisualsActive ? ' tron-theme' : ''}`}>
-          {tronVisualsActive && (
-            <TronBackground
-              particleCount={120}
-              showScanline={true}
-              showHorizonGlow={true}
-              reducedMotion={prefersReducedMotion}
-              frequencyData={tronMusicActive ? frequencyData : null}
+          {!sessionReadOnly && showDocManager && (
+            <DocumentManagerModal
+              onClose={() => setShowDocManager(false)}
+              currentDocId={
+                new URLSearchParams(window.location.search).get('doc') || 'typograph-main'
+              }
             />
           )}
-          {tronMusicActive && tronAudioSrc && (
-            <TronAudioControls audioSrc={tronAudioSrc} onFrequencyData={setFrequencyData} />
-          )}
-          <GraphCanvas
-            nodes={visibleGraphElements.nodes}
-            edges={visibleGraphElements.edges}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChangeRF}
-            onNodeDragStart={onNodeDragStart}
-            onNodeDrag={combinedOnNodeDrag}
-            onNodeDragStop={combinedOnNodeDragStop}
-            onNodeClick={onNodeClick}
-            showMinimap={showMinimap}
-            background={doc.configuration?.appearance?.background || 'dots'}
-            preventBrowserZoom={userPrefs.preventBrowserZoom}
-            readOnly={readOnly}
-          />
-        </div>
-      </div>
 
-      {/* Desktop QuickActionsFab - hidden on mobile */}
-      {!readOnly && (
-        <div className="desktop-fab-wrapper">
-          <QuickActionsFab
+          {!sessionReadOnly && showDocPicker && (
+            <DocumentManagerModal
+              onClose={() => setShowDocPicker(false)}
+              currentDocId={
+                new URLSearchParams(window.location.search).get('doc') || 'typograph-main'
+              }
+              mode="select"
+              onSelect={handleInsertGraphRef}
+            />
+          )}
+
+          {!sessionReadOnly && showLinkedDocPicker && (
+            <DocumentManagerModal
+              onClose={() => {
+                setShowLinkedDocPicker(false)
+                setGraphRefLinkSourceId(null)
+              }}
+              currentDocId={
+                new URLSearchParams(window.location.search).get('doc') || 'typograph-main'
+              }
+              mode="select"
+              onSelect={(docId) => {
+                if (!graphRefLinkSourceId) return
+                handleInsertGraphRefLinked(docId, graphRefLinkSourceId)
+              }}
+            />
+          )}
+
+          <div className={`canvas-container${tronVisualsActive ? ' tron-theme' : ''}`}>
+            {tronVisualsActive && (
+              <TronBackground
+                particleCount={120}
+                showScanline={true}
+                showHorizonGlow={true}
+                reducedMotion={prefersReducedMotion}
+                frequencyData={tronMusicActive ? frequencyData : null}
+              />
+            )}
+            {tronMusicActive && tronAudioSrc && (
+              <TronAudioControls audioSrc={tronAudioSrc} onFrequencyData={setFrequencyData} />
+            )}
+            <GraphCanvas
+              nodes={visibleGraphElements.nodes}
+              edges={visibleGraphElements.edges}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChangeRF}
+              onNodeDragStart={onNodeDragStart}
+              onNodeDrag={combinedOnNodeDrag}
+              onNodeDragStop={combinedOnNodeDragStop}
+              onNodeClick={onNodeClick}
+              showMinimap={showMinimap}
+              background={doc.configuration?.appearance?.background || 'dots'}
+              preventBrowserZoom={userPrefs.preventBrowserZoom}
+              readOnly={sessionReadOnly}
+            />
+          </div>
+        </div>
+
+        {/* Desktop QuickActionsFab - hidden on mobile */}
+        {!sessionReadOnly && (
+          <div className="desktop-fab-wrapper">
+            <QuickActionsFab
+              nodeTypes={doc.configuration?.nodeTypes || []}
+              quickActionTypeIds={doc.configuration?.quickActionTypes}
+              onAddNode={handleAddNode}
+              onDeleteSelected={handleDeleteSelection}
+              onConnect={handleToggleLinkModeExclusive}
+              onConnectSelected={handleConnectSelected}
+              onInsertGraphRefLinked={handleOpenLinkedGraphPicker}
+              linkMode={linkMode}
+              onLinkModeChange={setLinkMode}
+              linkModeSelectionCount={linkModeFirstNode ? 1 : 0}
+              selectionCount={selectionCount}
+              hidden={isTopMenuOpen}
+              groupMode={groupMode}
+              onGroupModeChange={handleToggleGroupModeExclusive}
+              groupModeSelectionCount={groupModeNodes.size}
+              onConfirmGroup={handleConfirmGroup}
+            />
+          </div>
+        )}
+
+        {/* Remote URL load banner */}
+        {showRemoteBanner && remoteSourceUrl && !embedMode && (
+          <RemoteUrlBanner sourceUrl={remoteSourceUrl} onDismiss={dismissRemoteBanner} />
+        )}
+
+        {shareFocusWarning && (
+          <ShareFocusBanner
+            message={shareFocusWarning}
+            onDismiss={() => setShareFocusWarning(null)}
+          />
+        )}
+
+        {/* Mobile link mode banner - shows on mobile when desktop FAB is hidden */}
+        {!sessionReadOnly && linkMode && (
+          <LinkModeBanner
+            linkModeFirstNode={linkModeFirstNode}
+            onExit={() => {
+              setLinkMode(false)
+              setLinkModeFirstNode(null)
+            }}
+          />
+        )}
+
+        {/* Post-Group Creation Banner */}
+        {!sessionReadOnly && showPostGroupBanner && (
+          <PostGroupBanner
+            onApplyLayout={() => void handleLayout()}
+            onDismiss={() => setShowPostGroupBanner(false)}
+          />
+        )}
+
+        {/* Mobile group mode banner - shows on mobile when desktop FAB is hidden */}
+        {!sessionReadOnly && groupMode && (
+          <GroupModeBanner
+            groupModeNodesCount={groupModeNodes.size}
+            onCancel={handleCancelGroupMode}
+            onConfirm={handleConfirmGroup}
+          />
+        )}
+
+        {/* Mobile-only unified control bar */}
+        {!sessionReadOnly && (
+          <MobileControlBar
             nodeTypes={doc.configuration?.nodeTypes || []}
             quickActionTypeIds={doc.configuration?.quickActionTypes}
             onAddNode={handleAddNode}
             onDeleteSelected={handleDeleteSelection}
-            onConnect={handleToggleLinkModeExclusive}
-            onConnectSelected={handleConnectSelected}
-            onInsertGraphRefLinked={handleOpenLinkedGraphPicker}
-            linkMode={linkMode}
-            onLinkModeChange={setLinkMode}
-            linkModeSelectionCount={linkModeFirstNode ? 1 : 0}
             selectionCount={selectionCount}
-            hidden={isTopMenuOpen}
+            panelMode={mobilePanelMode}
+            onPanelModeChange={handleMobilePanelModeChange}
+            linkMode={linkMode}
+            onConnect={handleToggleLinkModeExclusive}
+            onInsertGraphRefLinked={handleOpenLinkedGraphPicker}
             groupMode={groupMode}
-            onGroupModeChange={handleToggleGroupModeExclusive}
-            groupModeSelectionCount={groupModeNodes.size}
-            onConfirmGroup={handleConfirmGroup}
+            onGroup={handleToggleGroupModeExclusive}
           />
-        </div>
-      )}
+        )}
 
-      {/* Mobile link mode banner - shows on mobile when desktop FAB is hidden */}
-      {!readOnly && linkMode && (
-        <LinkModeBanner
-          linkModeFirstNode={linkModeFirstNode}
-          onExit={() => {
-            setLinkMode(false)
-            setLinkModeFirstNode(null)
-          }}
-        />
-      )}
+        {/* Keep the document panel available for remote share sessions (read-only). */}
+        {(!sessionReadOnly || remoteSessionActive) && (
+          <RightPanel
+            doc={doc as unknown as TGraphDoc} // Temporary cast until strict typing match
+            domainDoc={doc}
+            version={version}
+            onTitleChange={sessionReadOnly ? () => undefined : handleTitleChange}
+            nodes={rfNodes}
+            edges={rfEdges}
+            onNodeChange={sessionReadOnly ? () => undefined : updateNode}
+            onEdgeChange={sessionReadOnly ? () => undefined : handleEdgeChange}
+            panelMode={mobilePanelMode}
+            onPanelModeChange={handleMobilePanelModeChange}
+            desktopPanelMode={desktopPanelMode}
+            onDesktopPanelModeChange={handleDesktopPanelModeChange}
+            previewEditorSide={userPrefs.documentPreviewEditorSide}
+            onPreviewEditorSideChange={(side) => updatePrefs({ documentPreviewEditorSide: side })}
+            previewFocusMode={previewFocusMode}
+            onPreviewFocusModeChange={handlePreviewFocusModeChange}
+            isRestoringSelection={isSelectionRestorePending}
+            disableWidthTransition={disablePanelTransition}
+            onAddType={sessionReadOnly ? () => undefined : handleAddNodeType}
+            onDeleteType={sessionReadOnly ? () => undefined : handleDeleteNodeType}
+            onImportTypePack={
+              sessionReadOnly ? undefined : (file) => void handleImportTypePack(file)
+            }
+            onRemoveTypePack={sessionReadOnly ? undefined : handleRemoveTypePack}
+            onTogglePackType={sessionReadOnly ? undefined : handleTogglePackType}
+            onExportPackOverlay={sessionReadOnly ? undefined : handleExportPackOverlay}
+            onSetQuickActionTypes={sessionReadOnly ? undefined : handleSetQuickActionTypes}
+            lineageMode={lineageMode}
+            onShowLineage={setLineageMode}
+            onExitLineage={handleExitLineageMode}
+            onOpenDetails={onOpenDetails}
+          />
+        )}
 
-      {/* Post-Group Creation Banner */}
-      {!readOnly && showPostGroupBanner && (
-        <PostGroupBanner
-          onApplyLayout={() => void handleLayout()}
-          onDismiss={() => setShowPostGroupBanner(false)}
-        />
-      )}
+        {!sessionReadOnly && showEventLog && doc && (
+          <EventLogViewer
+            events={doc.events}
+            currentIndex={doc.cursor}
+            onClose={() => setShowEventLog(false)}
+            onRestore={jumpTo}
+            runtimeErrors={runtimeErrors}
+            onClearRuntimeErrors={() => {
+              clearRuntimeErrorLog()
+              setRuntimeErrors([])
+            }}
+          />
+        )}
 
-      {/* Mobile group mode banner - shows on mobile when desktop FAB is hidden */}
-      {!readOnly && groupMode && (
-        <GroupModeBanner
-          groupModeNodesCount={groupModeNodes.size}
-          onCancel={handleCancelGroupMode}
-          onConfirm={handleConfirmGroup}
-        />
-      )}
+        {diagramChooser && (
+          <DiagramChooserModal
+            paths={diagramChooser.paths}
+            onChoose={(path) => diagramChooser.resolve(path)}
+            onCancel={() => diagramChooser.resolve(null)}
+          />
+        )}
 
-      {/* Mobile-only unified control bar */}
-      {!readOnly && (
-        <MobileControlBar
-          nodeTypes={doc.configuration?.nodeTypes || []}
-          quickActionTypeIds={doc.configuration?.quickActionTypes}
-          onAddNode={handleAddNode}
-          onDeleteSelected={handleDeleteSelection}
-          selectionCount={selectionCount}
-          panelMode={mobilePanelMode}
-          onPanelModeChange={handleMobilePanelModeChange}
-          linkMode={linkMode}
-          onConnect={handleToggleLinkModeExclusive}
-          onInsertGraphRefLinked={handleOpenLinkedGraphPicker}
-          groupMode={groupMode}
-          onGroup={handleToggleGroupModeExclusive}
-        />
-      )}
+        {shareModalMode && (
+          <ShareUrlModal
+            mode={shareModalMode}
+            initialUrl={shareModalMode === 'copy' ? (remoteSourceUrl ?? '') : ''}
+            focus={shareModalMode === 'copy' ? pendingVisualizationShare : null}
+            onClose={closeShareModal}
+            onSubmit={shareModalMode === 'open' ? submitOpenFromUrl : submitCopyShareLink}
+          />
+        )}
 
-      {!readOnly && (
-        <RightPanel
-          doc={doc as unknown as TGraphDoc} // Temporary cast until strict typing match
-          domainDoc={doc}
-          version={version}
-          onTitleChange={handleTitleChange}
-          nodes={rfNodes}
-          edges={rfEdges}
-          onNodeChange={updateNode}
-          onEdgeChange={handleEdgeChange}
-          panelMode={mobilePanelMode}
-          onPanelModeChange={handleMobilePanelModeChange}
-          desktopPanelMode={desktopPanelMode}
-          onDesktopPanelModeChange={handleDesktopPanelModeChange}
-          previewEditorSide={userPrefs.documentPreviewEditorSide}
-          onPreviewEditorSideChange={(side) => updatePrefs({ documentPreviewEditorSide: side })}
-          previewFocusMode={previewFocusMode}
-          onPreviewFocusModeChange={handlePreviewFocusModeChange}
-          isRestoringSelection={isSelectionRestorePending}
-          disableWidthTransition={disablePanelTransition}
-          onAddType={handleAddNodeType}
-          onDeleteType={handleDeleteNodeType}
-          onImportTypePack={(file) => void handleImportTypePack(file)}
-          onSetQuickActionTypes={handleSetQuickActionTypes}
-          lineageMode={lineageMode}
-          onShowLineage={setLineageMode}
-          onExitLineage={handleExitLineageMode}
-          onOpenDetails={onOpenDetails}
-        />
-      )}
-
-      {!readOnly && showEventLog && doc && (
-        <EventLogViewer
-          events={doc.events}
-          currentIndex={doc.cursor}
-          onClose={() => setShowEventLog(false)}
-          onRestore={jumpTo}
-          runtimeErrors={runtimeErrors}
-          onClearRuntimeErrors={() => {
-            clearRuntimeErrorLog()
-            setRuntimeErrors([])
-          }}
-        />
-      )}
-
-      {diagramChooser && (
-        <DiagramChooserModal
-          paths={diagramChooser.paths}
-          onChoose={(path) => diagramChooser.resolve(path)}
-          onCancel={() => diagramChooser.resolve(null)}
-        />
-      )}
-    </div>
+        {shareVizFullscreen && (
+          <ShareVisualizationFullscreen
+            request={shareVizFullscreen}
+            mermaidTheme={mermaidAppearanceConfig.theme}
+            mermaidThemeVariables={mermaidAppearanceConfig.themeVariables}
+            mermaidDarkMode={mermaidAppearanceConfig.darkMode}
+            onClose={() => setShareVizFullscreen(null)}
+          />
+        )}
+      </div>
+    </VisualizationShareProvider>
   )
 }

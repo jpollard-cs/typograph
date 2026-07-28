@@ -1,5 +1,13 @@
+import {
+  emptyTypeSystemExtension,
+  readTypeSystemExtension,
+  reconcileTypeSystemExtension,
+  upsertEmbeddedPack,
+  writeTypeSystemExtension,
+  TYPE_SYSTEM_EXTENSION_SCHEMA_VERSION,
+} from './documentExtension'
 import { sha256IntegrityBytes } from './integrity'
-import { materializeTypeDefinitions, mergeTypeDefinitions } from './materialize'
+import { parseTypeSystemArtifactBytes } from './parseTypePackArtifact'
 import {
   resolveTypePacks,
   type TypePackCandidate,
@@ -33,13 +41,7 @@ export interface HydrateGraphDocTypePacksResult {
 }
 
 function decodeJson(bytes: Uint8Array, source: string): unknown {
-  try {
-    return JSON.parse(new TextDecoder().decode(bytes)) as unknown
-  } catch (error) {
-    throw new Error(
-      `Failed to parse type pack '${source}': ${error instanceof Error ? error.message : String(error)}`
-    )
-  }
+  return parseTypeSystemArtifactBytes(bytes, source).value
 }
 
 function upsertTypeDependencies(
@@ -54,8 +56,9 @@ function upsertTypeDependencies(
 }
 
 /**
- * Resolve selected type-pack files against a runtime graph document and merge
- * materialized pack types into `configuration.nodeTypes`.
+ * Resolve selected type-pack files against a runtime graph document, embed
+ * immutable pack snapshots in `extensions['@typograph/type-system']`, and
+ * rematerialize effective `configuration.nodeTypes`.
  *
  * Soft-fails: the document is always returned; check `resolution.ok` / diagnostics.
  */
@@ -90,6 +93,30 @@ export async function hydrateGraphDocTypePacks(
     })
   }
 
+  let extension =
+    readTypeSystemExtension(doc.extensions) ??
+    emptyTypeSystemExtension({
+      dependencies: doc.typeDependencies,
+    })
+
+  // Prefer already-embedded packs when open-time files are absent for a dependency.
+  for (const embedded of extension.packs) {
+    if (
+      candidates.some((candidate) => {
+        if (typeof candidate.pack !== 'object' || candidate.pack === null) return false
+        return 'id' in candidate.pack && (candidate.pack as { id?: string }).id === embedded.id
+      })
+    ) {
+      continue
+    }
+    candidates.push({
+      pack: embedded.pack,
+      integrity: embedded.integrity,
+      source: embedded.source?.label ?? `embedded:${embedded.id}`,
+      layer: 'document',
+    })
+  }
+
   const baseRequirements: TypePackRequirement[] = [...(doc.typeDependencies ?? [])]
 
   if (options.synthesizeRequirementsFromPacks) {
@@ -110,23 +137,46 @@ export async function hydrateGraphDocTypePacks(
   }
 
   const resolution = resolveTypePacks(candidates, baseRequirements)
-  const materialized = materializeTypeDefinitions(resolution.types)
-  const localDefinitions = doc.configuration?.nodeTypes ?? []
-  const nodeTypes = mergeTypeDefinitions(materialized, localDefinitions)
+
+  for (const entry of parsedPacks) {
+    extension = upsertEmbeddedPack(extension, {
+      pack: entry.pack,
+      integrity: entry.integrity,
+      source: { kind: 'file', label: entry.source },
+      modifiability: 'open',
+    })
+  }
 
   const typeDependencies = options.synthesizeRequirementsFromPacks
     ? upsertTypeDependencies(doc.typeDependencies, parsedPacks)
     : doc.typeDependencies
 
+  const hadExtension = Boolean(readTypeSystemExtension(doc.extensions))
+  const shouldPersistExtension = hadExtension || extension.packs.length > 0
+
+  let nextDoc: TGraphDoc = {
+    ...doc,
+    typeDependencies,
+    ...(shouldPersistExtension
+      ? {
+          extensions: writeTypeSystemExtension(doc.extensions, {
+            ...extension,
+            schemaVersion: TYPE_SYSTEM_EXTENSION_SCHEMA_VERSION,
+            ...(typeDependencies
+              ? { dependencies: extension.dependencies ?? typeDependencies }
+              : {}),
+          }),
+        }
+      : {}),
+  }
+
+  // Seed overrides from previously flattened FQ types, then rematerialize.
+  if (shouldPersistExtension) {
+    nextDoc = reconcileTypeSystemExtension(nextDoc)
+  }
+
   return {
-    doc: {
-      ...doc,
-      typeDependencies,
-      configuration: {
-        ...doc.configuration,
-        nodeTypes,
-      },
-    },
+    doc: nextDoc,
     resolution,
   }
 }

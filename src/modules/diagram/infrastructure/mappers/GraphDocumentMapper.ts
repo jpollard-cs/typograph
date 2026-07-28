@@ -135,6 +135,7 @@ export class GraphDocumentMapper {
       theme: dto.theme,
       configuration: dto.configuration,
       typeDependencies: dto.typeDependencies,
+      extensions: dto.extensions,
     })
 
     // Fail safe: return new empty doc or throw?
@@ -174,6 +175,7 @@ export class GraphDocumentMapper {
       theme: domain.theme,
       configuration: domain.configuration as TGraphDoc['configuration'],
       typeDependencies: domain.typeDependencies,
+      extensions: domain.extensions,
       snapshot: {
         nodes,
         edges,
@@ -181,7 +183,8 @@ export class GraphDocumentMapper {
       events,
       metadata: {
         id: domain.id.toString(),
-        userId: domain.userId?.toString(),
+        // Omit undefined: canonical document metadata is JsonObject (no undefined values).
+        ...(domain.userId ? { userId: domain.userId.toString() } : {}),
       },
     }
   }

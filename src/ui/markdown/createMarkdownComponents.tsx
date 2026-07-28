@@ -1,6 +1,7 @@
 import { isValidElement } from 'react'
 
 import { pluginRegistry } from '../../core/plugins/registry'
+import { blockSelectorForStartLine } from '../../core/share'
 import { MermaidDiagram } from '../MermaidDiagram'
 import { PreviewActionButton } from './PreviewActionButton'
 import { createMarkdownEnhancementComponents } from '../utils/markdownEnhancements'
@@ -86,6 +87,7 @@ export function createMarkdownComponents({
       const text = codeText(children)
 
       if (!inline && language === 'mermaid') {
+        const shareBlock = blockSelectorForStartLine(sourceMarkdown, sourceStartLine)
         return (
           <div data-source-start={sourceStartValue} data-source-end={sourceEndValue}>
             <MermaidDiagram
@@ -94,6 +96,7 @@ export function createMarkdownComponents({
               theme={mermaid.theme}
               themeVariables={mermaid.themeVariables}
               darkMode={mermaid.darkMode}
+              shareBlock={shareBlock}
             />
           </div>
         )
@@ -103,12 +106,14 @@ export function createMarkdownComponents({
         ? markdownVisualizationRegistry.findByLanguage(language)
         : undefined
       if (visualization) {
+        const shareBlock = blockSelectorForStartLine(sourceMarkdown, sourceStartLine)
         return (
           <div data-source-start={sourceStartValue} data-source-end={sourceEndValue}>
             <MarkdownVisualizationBlock
               plugin={visualization}
               language={language}
               source={text.replace(/\n$/, '')}
+              shareBlock={shareBlock}
             />
           </div>
         )

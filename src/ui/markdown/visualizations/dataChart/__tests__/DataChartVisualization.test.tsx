@@ -169,4 +169,24 @@ describe('DataChartVisualization', () => {
     expect(screen.getByRole('columnheader', { name: 'Production' })).toBeInTheDocument()
     expect(screen.getByRole('rowheader', { name: 'Week 2' })).toBeInTheDocument()
   })
+
+  it('opens and closes fullscreen chart preview', async () => {
+    render(<DataChartVisualization model={model} />)
+
+    fireEvent.click(screen.getByLabelText('Open chart fullscreen preview'))
+
+    await waitFor(() => {
+      const dialog = screen.getByRole('dialog', { name: 'Chart fullscreen preview' })
+      expect(dialog).toBeInTheDocument()
+      expect(dialog.querySelector('.modal-content.maximized')).not.toBeNull()
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', { name: 'Chart fullscreen preview' })
+      ).not.toBeInTheDocument()
+    })
+  })
 })
