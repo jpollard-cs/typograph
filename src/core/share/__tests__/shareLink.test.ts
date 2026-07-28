@@ -70,12 +70,31 @@ describe('buildShareLink', () => {
     ).toThrow(RemoteDocumentError)
   })
 
-  it('strips path from site origin', () => {
+  it('preserves subpath from site origin for GitHub Pages-style deploys', () => {
     const link = buildShareLink({
-      siteOrigin: 'http://localhost:5173/app/',
+      siteOrigin: 'https://jpollard-cs.github.io/typograph/',
       documentUrl: 'https://raw.githubusercontent.com/o/r/main/a.typograph.json',
     })
-    expect(link.startsWith('http://localhost:5173/?url=')).toBe(true)
+    expect(link.startsWith('https://jpollard-cs.github.io/typograph/?url=')).toBe(true)
+  })
+
+  it('normalizes index.html and ignores query/hash from the current page', () => {
+    const link = buildShareLink({
+      siteOrigin:
+        'https://jpollard-cs.github.io/typograph/index.html?url=https%3A%2F%2Fold.example%2Fdoc.json#hash',
+      documentUrl: 'https://raw.githubusercontent.com/o/r/main/a.typograph.json',
+    })
+    expect(link.startsWith('https://jpollard-cs.github.io/typograph/?url=')).toBe(true)
+    expect(link).not.toContain('old.example')
+    expect(link).not.toContain('#hash')
+  })
+
+  it('keeps a trailing slash on nested app paths', () => {
+    const link = buildShareLink({
+      siteOrigin: 'http://localhost:5173/app',
+      documentUrl: 'https://raw.githubusercontent.com/o/r/main/a.typograph.json',
+    })
+    expect(link.startsWith('http://localhost:5173/app/?url=')).toBe(true)
   })
 })
 

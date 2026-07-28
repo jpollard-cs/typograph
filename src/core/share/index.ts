@@ -27,6 +27,7 @@ export {
 export {
   buildShareLink,
   readShareQueryParams,
+  resolveShareSiteBase,
   type BuildShareLinkOptions,
   type ShareCvdParam,
   type ShareQueryParams,
