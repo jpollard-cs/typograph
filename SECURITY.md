@@ -62,6 +62,8 @@ bypass paths remain welcome.
 The website `?url=` / Open-from-URL path fetches only allowlisted raw HTTPS
 hosts and never follows redirects off that allowlist. It does not fetch type
 packs or other URLs referenced inside a document. Prefer an `integrity=`
-`sha256-…` digest when sharing so recipients can detect tampering. Reports of
-SSRF, allowlist bypass, or unexpected network fetches from this path are in
-scope.
+`sha256-…` digest when sharing so recipients can detect tampering. Optional
+`node` / `block` / `theme` / `cvd` / `embed` query params are selectors and UI
+chrome only — they are not an executable payload and `embed=1` does not weaken
+origin or CSP. Reports of SSRF, allowlist bypass, or unexpected network fetches
+from this path are in scope.

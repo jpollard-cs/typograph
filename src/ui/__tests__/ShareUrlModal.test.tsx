@@ -135,4 +135,28 @@ describe('ShareUrlModal', () => {
       expect(onSubmit).toHaveBeenCalledTimes(1)
     })
   })
+
+  it('shows visualization focus banner when focus props are provided', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+
+    render(
+      <ShareUrlModal
+        mode="copy"
+        initialUrl="https://raw.githubusercontent.com/o/r/main/doc.typograph.json"
+        focus={{ nodeId: 'checkout', block: 'mermaid:0', label: 'Checkout flow' }}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />
+    )
+
+    expect(screen.getByRole('dialog', { name: 'Copy link to visualization' })).toBeInTheDocument()
+    expect(screen.getByText('This visualization')).toBeInTheDocument()
+    expect(screen.getByText('Checkout flow')).toBeInTheDocument()
+    expect(screen.getByText(/open this visualization focused/i)).toBeInTheDocument()
+    expect(screen.getByText('checkout')).toBeInTheDocument()
+    expect(screen.getByText('mermaid:0')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Typograph link' }))
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+  })
 })

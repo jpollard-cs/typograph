@@ -143,6 +143,68 @@ describe('useRemoteDocumentHandlers', () => {
     expect(alertMock).not.toHaveBeenCalled()
   })
 
+  it('appends visualization focus params when copying from viz share modal', async () => {
+    const { result } = renderHook(() =>
+      useRemoteDocumentHandlers({
+        replaceDocument,
+        ready: false,
+        shareLinkDefaults: { theme: 'dark', cvd: 'red-green' },
+      })
+    )
+
+    act(() => {
+      result.current.handleCopyVisualizationShareLink({
+        nodeId: 'checkout',
+        block: 'mermaid:0',
+        label: 'Checkout',
+      })
+    })
+    expect(result.current.shareModalMode).toBe('copy')
+    expect(result.current.pendingVisualizationShare).toEqual({
+      nodeId: 'checkout',
+      block: 'mermaid:0',
+      label: 'Checkout',
+    })
+
+    await act(async () => {
+      await result.current.submitCopyShareLink({
+        url: 'https://raw.githubusercontent.com/o/r/main/doc.typograph.json',
+      })
+    })
+
+    expect(buildShareLinkMock).toHaveBeenCalledWith({
+      siteOrigin: window.location.origin,
+      documentUrl: 'https://raw.githubusercontent.com/o/r/main/doc.typograph.json',
+      integrity: undefined,
+      node: 'checkout',
+      block: 'mermaid:0',
+      theme: 'dark',
+      cvd: 'red-green',
+      embed: undefined,
+    })
+  })
+
+  it('document-level copy clears pending visualization focus', () => {
+    const { result } = renderHook(() =>
+      useRemoteDocumentHandlers({
+        replaceDocument,
+        ready: false,
+      })
+    )
+
+    act(() => {
+      result.current.handleCopyVisualizationShareLink({
+        nodeId: 'n1',
+        block: 'typograph-chart:0',
+      })
+    })
+    act(() => {
+      result.current.handleCopyShareLink()
+    })
+    expect(result.current.pendingVisualizationShare).toBeNull()
+    expect(result.current.shareModalMode).toBe('copy')
+  })
+
   it('keeps alert for boot-time ?url= load failures', async () => {
     const search =
       '?url=https%3A%2F%2Fraw.githubusercontent.com%2Fo%2Fr%2Fmain%2Fdoc.typograph.json'
@@ -170,7 +232,7 @@ describe('useRemoteDocumentHandlers', () => {
 
   it('boots ?url= over local hydrate once ready and settles shareBootSettled', async () => {
     const search =
-      '?url=https%3A%2F%2Fraw.githubusercontent.com%2Fo%2Fr%2Fmain%2Fdoc.typograph.json'
+      '?url=https%3A%2F%2Fraw.githubusercontent.com%2Fo%2Fr%2Fmain%2Fdoc.typograph.json&node=mermaid&block=mermaid%3A0'
     const originalSearch = window.location.search
     window.history.replaceState({}, '', `/${search}`)
 
@@ -196,6 +258,7 @@ describe('useRemoteDocumentHandlers', () => {
       expect(result.current.remoteSessionActive).toBe(true)
       expect(result.current.shareBootSettled).toBe(true)
     })
+    expect(result.current.pendingShareFocus?.nodeId).toBe('mermaid')
     expect(onLoadSuccess).toHaveBeenCalled()
 
     window.history.replaceState({}, '', `/${originalSearch}`)

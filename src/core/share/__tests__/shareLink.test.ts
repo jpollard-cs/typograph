@@ -33,6 +33,34 @@ describe('buildShareLink', () => {
     )
   })
 
+  it('includes focus, theme, cvd, and embed params', () => {
+    const link = buildShareLink({
+      siteOrigin: 'https://typograph.dev',
+      documentUrl: 'https://raw.githubusercontent.com/o/r/main/a.typograph.json',
+      node: 'node_architecture',
+      block: 'mermaid:0',
+      theme: 'dark',
+      cvd: 'red-green',
+      embed: true,
+    })
+    const parsed = new URL(link)
+    expect(parsed.searchParams.get('node')).toBe('node_architecture')
+    expect(parsed.searchParams.get('block')).toBe('mermaid:0')
+    expect(parsed.searchParams.get('theme')).toBe('dark')
+    expect(parsed.searchParams.get('cvd')).toBe('red-green')
+    expect(parsed.searchParams.get('embed')).toBe('1')
+  })
+
+  it('rejects invalid block selectors', () => {
+    expect(() =>
+      buildShareLink({
+        siteOrigin: 'https://typograph.dev',
+        documentUrl: 'https://raw.githubusercontent.com/o/r/main/a.typograph.json',
+        block: 'python:0',
+      })
+    ).toThrow(/Invalid block selector/)
+  })
+
   it('rejects non-allowlisted document URLs', () => {
     expect(() =>
       buildShareLink({
@@ -58,5 +86,31 @@ describe('readShareQueryParams', () => {
     )
     expect(params.url).toBe('https://raw.githubusercontent.com/o/r/main/a.json')
     expect(params.integrity).toBe('sha256-abc')
+    expect(params.embed).toBe(false)
+    expect(params.node).toBeNull()
+    expect(params.parsedBlock).toBeNull()
+  })
+
+  it('reads focus, theme, cvd, and embed', () => {
+    const params = readShareQueryParams(
+      '?url=https%3A%2F%2Fraw.githubusercontent.com%2Fo%2Fr%2Fmain%2Fa.json&node=n1&block=typograph-chart%3A1&theme=light&cvd=blue-yellow&embed=1'
+    )
+    expect(params.node).toBe('n1')
+    expect(params.block).toBe('typograph-chart:1')
+    expect(params.parsedBlock).toEqual({
+      kind: 'lang-index',
+      language: 'typograph-chart',
+      index: 1,
+    })
+    expect(params.theme).toBe('light')
+    expect(params.cvd).toBe('blue-yellow')
+    expect(params.embed).toBe(true)
+  })
+
+  it('ignores unsupported theme/cvd values', () => {
+    const params = readShareQueryParams('?theme=tron&cvd=deuteranopia&embed=no')
+    expect(params.theme).toBeNull()
+    expect(params.cvd).toBeNull()
+    expect(params.embed).toBe(false)
   })
 })

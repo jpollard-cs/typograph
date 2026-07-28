@@ -225,9 +225,10 @@ Open documents via **Open Typograph Document...** (accepts `.typograph.json` and
 
 ## Shareable document links (`?url=`)
 
-The website can open a remote Typograph document from a query parameter:
+The website can open a remote Typograph document from a query parameter (pointer
+model — not a base64/hash payload in the URL):
 
-`https://<site>/?url=<encoded-https-url>&integrity=sha256-<base64>`
+`https://<site>/?url=<encoded-https-url>&integrity=sha256-<base64>&node=<id>&block=mermaid:0&theme=dark&embed=1`
 
 Security constraints (enforced in `src/core/share/`):
 
@@ -241,8 +242,18 @@ Security constraints (enforced in `src/core/share/`):
   single allowlisted document URL is retrieved. Packs must already be embedded
   or opened locally
 
+Optional focus / presentation params:
+
+- `node` — select a stable node id and open the document panel after load
+- `block` — `mermaid:N` or `typograph-chart:N` (0-based index of that language in
+  the node Markdown), or `Lstart` line fallback; missing targets soft-fail
+- `theme` — `light` | `dark`
+- `cvd` — `default` | `red-green` | `blue-yellow` (existing preference values)
+- `embed=1` — chrome-light iframe mode (UI only; does not relax fetch rules)
+
 Use **File → Open from URL…** / **Copy share link…** for the same allowlisted
-flow without editing the address bar.
+flow without editing the address bar. Build links with `buildShareLink` in
+`src/core/share`.
 
 ## Preferences Hierarchy
 
