@@ -134,14 +134,31 @@ function pickFilesViaHiddenInput(accept: string, multiple: boolean): Promise<Fil
   })
 }
 
+function rejectIfNoMatchingFiles(kind: PickTypographFilesKind, files: readonly File[]): File[] {
+  const filtered = filterPickedTypographFiles(kind, files)
+  if (filtered.length === 0) {
+    throw new Error(
+      kind === 'typePack'
+        ? 'Select a Typograph type pack (.typograph-types.json).'
+        : 'Select a Typograph document (.typograph.json).'
+    )
+  }
+  return filtered
+}
+
 /**
  * Pick Typograph document(s) + optional type packs, or a single type pack.
  * Returns `null` when the user cancels.
+ *
+ * `showOpenFilePicker` only accepts simple `.json`; compound Typograph suffixes
+ * are enforced afterward via {@link filterPickedTypographFiles}.
  */
 export async function pickTypographOpenFiles(
   kind: PickTypographFilesKind = 'document'
 ): Promise<File[] | null> {
   const config = pickKindConfig(kind)
+
+  let picked: File[] | null = null
 
   if (supportsOpenFilePicker()) {
     try {
@@ -150,24 +167,17 @@ export async function pickTypographOpenFiles(
         excludeAcceptAllOption: true,
         types: config.types,
       })
-      const files = await Promise.all(handles.map((handle) => handle.getFile()))
-      if (files.length === 0) return null
-      const filtered = filterPickedTypographFiles(kind, files)
-      if (filtered.length === 0) {
-        throw new Error(
-          kind === 'typePack'
-            ? 'Select a Typograph type pack (.typograph-types.json).'
-            : 'Select a Typograph document (.typograph.json).'
-        )
-      }
-      return filtered
+      picked = await Promise.all(handles.map((handle) => handle.getFile()))
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return null
       throw err
     }
+  } else {
+    picked = await pickFilesViaHiddenInput(buildFileInputAccept(config.extensions), config.multiple)
   }
 
-  return pickFilesViaHiddenInput(buildFileInputAccept(config.extensions), config.multiple)
+  if (!picked || picked.length === 0) return null
+  return rejectIfNoMatchingFiles(kind, picked)
 }
 
 export async function pickTypographTypePackFile(): Promise<File | null> {

@@ -59,4 +59,13 @@ describe('pickTypographOpenFiles helpers', () => {
       'platform.typograph-types.json',
     ])
   })
+
+  it('rejects schema/profile json for Import Type Pack filtering', () => {
+    const files = [
+      new File(['{}'], 'typograph-document.schema.json'),
+      new File(['{}'], 'legacy.json'),
+      new File(['{}'], 'platform.typograph-profile.json'),
+    ]
+    expect(filterPickedTypographFiles('typePack', files)).toEqual([])
+  })
 })
