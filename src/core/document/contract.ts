@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { GraphDoc, type TGraphDoc } from '../graphSchema'
+import { migrateToDoc } from '../migrations'
 import {
   CURRENT_DOCUMENT_SCHEMA_VERSION,
   TYPOGRAPH_DOCUMENT_KIND,
@@ -322,4 +323,42 @@ function sortJsonValue(value: JsonValue): JsonValue {
 export function serializeDocument(document: TTypographDocument): string {
   const parsed = parseCanonicalDocument(document)
   return `${JSON.stringify(sortJsonValue(jsonValue(parsed)), null, 2)}\n`
+}
+
+/**
+ * Load a website/runtime graph document from parsed JSON.
+ *
+ * Canonical `typograph.document` files go through the document contract so adjunct fields
+ * (`typeDependencies`, `metadata`, `templates`, …) survive. Legacy `orchestrator.graph` and
+ * older snapshot shapes keep using `migrateToDoc`, which preserves session event history.
+ *
+ * A payload that declares `kind: "typograph.document"` but fails validation is rejected rather
+ * than falling through to the legacy V0 path (which would silently drop contract fields).
+ */
+export function loadGraphDocFromJson(raw: unknown): TGraphDoc {
+  if (isRecord(raw) && raw.kind === TYPOGRAPH_DOCUMENT_KIND) {
+    const { document } = migrateDocument(raw, {
+      // Unused for already-canonical documents; required by the migrate API for legacy inputs.
+      createdWith: typeof raw.createdWith === 'string' ? raw.createdWith : '0.0.0',
+    })
+    return toRuntimeGraphDocument(document)
+  }
+
+  return migrateToDoc(raw)
+}
+
+/**
+ * Serialize a runtime graph as a canonical Typograph document.
+ *
+ * Session event history is discarded: it is not part of the portable document contract.
+ */
+export function exportGraphDocAsTypographDocument(
+  doc: TGraphDoc,
+  options: { createdWith: string }
+): string {
+  const { document } = migrateDocument(doc, {
+    createdWith: options.createdWith,
+    discardHistory: true,
+  })
+  return serializeDocument(document)
 }

@@ -1,17 +1,22 @@
+import { exportGraphDocAsTypographDocument } from '../../document'
+
 import type { TTypographConfig } from '../../config'
 import type { TGraphDoc } from '../../graphSchema'
 import type { IExportPlugin } from '../types'
 
+/** Package version used for `createdWith` on exported documents. */
+const CREATED_WITH = '0.1.0'
+
 /**
- * Export plugin for JSON format (complete document with events)
+ * Export plugin for canonical Typograph documents
  */
 export class JsonExportPlugin implements IExportPlugin {
   format = 'json'
-  description = 'Complete diagram with event history'
-  menuLabel = 'Export JSON'
-  extension = '.json'
+  description = 'Canonical Typograph document (.typograph.json)'
+  menuLabel = 'Export Typograph Document'
+  extension = '.typograph.json'
 
   export(doc: TGraphDoc, _config: TTypographConfig): Promise<string> {
-    return Promise.resolve(JSON.stringify(doc, null, 2))
+    return Promise.resolve(exportGraphDocAsTypographDocument(doc, { createdWith: CREATED_WITH }))
   }
 }

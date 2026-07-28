@@ -72,9 +72,9 @@ describe('Export/Import Handlers', () => {
     const fileMenu = screen.getByText('File')
     fireEvent.mouseEnter(fileMenu)
 
-    // Look for Export JSON option
+    // Look for Export Typograph Document option
     await waitFor(() => {
-      const exportOption = screen.queryByText(/Export JSON/i)
+      const exportOption = screen.queryByText(/Export Typograph Document/i)
       expect(exportOption).toBeTruthy()
     })
   })

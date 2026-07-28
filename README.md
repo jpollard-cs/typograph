@@ -200,24 +200,28 @@ pnpm run security:socket   # Socket scan (token required locally)
 See [SECURITY.md](SECURITY.md) for private vulnerability reporting and
 [CONTRIBUTING.md](CONTRIBUTING.md) for the full dependency policy.
 
-## JSON format
+## Typograph document format
 
-See `orchestrator.schema.json` and `src/core/graphSchema.ts`.
+Canonical files use `kind: "typograph.document"` (usually `.typograph.json`). See
+`src/core/document/schema.ts` and the published JSON Schema. The website and CLI also accept
+legacy `orchestrator.graph` JSON via migration.
 
-The document includes:
+A document includes:
 
-- `theme`: Overall visual theme
-- `configuration.appearance`: Background, node shapes, edge types, Mermaid theme
-- `configuration.layout`: Algorithm, direction, edge routing, spacing
-- `snapshot`: Current graph state (nodes and edges)
-- `events`: Append-only event log for undo/redo
+- `schemaVersion` / `createdWith` / optional `minimumRuntimeVersion`
+- `configuration`: appearance and layout
+- `snapshot`: current graph state (nodes and edges)
+- optional `typeDependencies`, `templates`, `metadata`, and `extensions`
 
-The `events` array is an append-only log; **Purge Event Log** snapshots the current state and clears events.
+The in-session `events` log (undo/redo) lives on the runtime graph only and is **not** part of
+exported `.typograph.json`. **Purge Event Log** snapshots the current state and clears events.
 
-Two export modes:
+Two File-menu export modes:
 
-- **Export JSON** → full doc (snapshot + events)
-- **Export Snapshot** → clean snapshot (no events)
+- **Export Typograph Document** → canonical `typograph.document` (`.typograph.json`)
+- **Export Snapshot** → clean HTML snapshot for standalone viewing
+
+Open documents via **Open Typograph Document...** (accepts `.typograph.json` and legacy `.json`).
 
 ## Preferences Hierarchy
 
@@ -248,7 +252,7 @@ plugin boundary decision.
 
 **Built-in Plugins:**
 
-- JSON export/import with full event history
+- JSON open/export for canonical Typograph documents (`.typograph.json`)
 - HTML export for standalone viewing
 - Snapshot export (current state without events)
 - Data-chart Markdown visualization (strict JSON bar and line charts)

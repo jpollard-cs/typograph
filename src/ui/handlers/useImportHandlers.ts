@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 
+import { loadGraphDocFromJson } from '../../core/document'
 import { GraphDoc } from '../../core/graphSchema'
 import { pluginRegistry } from '../../core/plugins/registry'
 import { GraphDocumentMapper } from '../../modules/diagram/infrastructure/mappers/GraphDocumentMapper'
@@ -17,7 +18,7 @@ export interface UseImportHandlersReturn {
 }
 
 /**
- * Custom hook for import handlers (JSON, plugins)
+ * Custom hook for import handlers (Typograph documents, plugins)
  */
 export function useImportHandlers({
   replaceDocument,
@@ -29,8 +30,8 @@ export function useImportHandlers({
         const reader = new FileReader()
         reader.onload = async (e) => {
           try {
-            const dto = JSON.parse(e.target?.result as string) as unknown
-            const validated = GraphDoc.parse(dto)
+            const raw = JSON.parse(e.target?.result as string) as unknown
+            const validated = loadGraphDocFromJson(raw)
             const restored = GraphDocumentMapper.toDomain(validated)
 
             const success = await replaceDocument(restored)
@@ -59,6 +60,7 @@ export function useImportHandlers({
       reader.onload = async (e) => {
         try {
           const content = e.target?.result as string
+          // Import plugins (including JsonImportPlugin) return a runtime graph document.
           const dto = await plugin.import(content)
           const validated = GraphDoc.parse(dto)
           const restored = GraphDocumentMapper.toDomain(validated)

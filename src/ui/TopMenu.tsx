@@ -280,7 +280,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
               ) : (
                 <>
                   <button onClick={() => handleMenuItemClick(props.onExportJSON)}>
-                    Export JSON {props.unsavedCount > 0 && `(${props.unsavedCount}*)`}
+                    Export Typograph Document {props.unsavedCount > 0 && `(${props.unsavedCount}*)`}
                   </button>
                   <button onClick={() => handleMenuItemClick(props.onExportSnapshot)}>
                     Export Snapshot (HTML)
@@ -312,7 +312,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                     <button
                       onClick={() => handleMenuItemClick(() => fileInputRef.current?.click())}
                     >
-                      Import JSON...
+                      Open Typograph Document...
                     </button>
                   )}
 
@@ -729,7 +729,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
           type="file"
           ref={fileInputRef}
           style={{ display: 'none' }}
-          accept=".json"
+          accept=".typograph.json,.json"
           onChange={(e) => {
             if (e.target.files?.[0]) {
               props.onImportJSON(e.target.files[0])

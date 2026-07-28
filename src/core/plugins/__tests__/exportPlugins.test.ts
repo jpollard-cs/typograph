@@ -30,23 +30,23 @@ const mockDoc: TGraphDoc = {
 }
 
 describe('JsonExportPlugin', () => {
-  it('should export document as JSON', async () => {
+  it('should export a canonical typograph.document', async () => {
     const plugin = new JsonExportPlugin()
     const result = await plugin.export(mockDoc, DEFAULT_CONFIG)
 
     expect(result).toBeTypeOf('string')
     const parsed = JSON.parse(result)
-    expect(parsed.kind).toBe('orchestrator.graph')
+    expect(parsed.kind).toBe('typograph.document')
     expect(parsed.title).toBe('Test Diagram')
-    expect(parsed.events).toHaveLength(1)
+    expect(parsed.createdWith).toBe('0.1.0')
+    expect(parsed).not.toHaveProperty('events')
   })
 
   it('should have correct metadata', () => {
     const plugin = new JsonExportPlugin()
     expect(plugin.format).toBe('json')
-    expect(plugin.extension).toBe('.json')
-    expect(plugin.menuLabel).toBeTruthy()
-    expect(plugin.menuLabel).toBeTruthy()
+    expect(plugin.extension).toBe('.typograph.json')
+    expect(plugin.menuLabel).toBe('Export Typograph Document')
     expect(plugin.description).toBeTruthy()
   })
 })

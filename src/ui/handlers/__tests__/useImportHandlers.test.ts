@@ -3,12 +3,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 import { useImportHandlers } from '../useImportHandlers'
 
-const { getImportPluginMock, registerMock } = vi.hoisted(() => ({
+const { getImportPluginMock, registerMock, loadGraphDocFromJsonMock } = vi.hoisted(() => ({
   getImportPluginMock: vi.fn(),
   registerMock: vi.fn(),
+  loadGraphDocFromJsonMock: vi.fn((dto) => dto),
 }))
 
-// Mock dependencies
+vi.mock('../../../core/document', () => ({
+  loadGraphDocFromJson: loadGraphDocFromJsonMock,
+}))
+
 vi.mock('../../../core/graphSchema', () => ({
   GraphDoc: {
     parse: vi.fn((dto) => dto),
@@ -38,6 +42,7 @@ describe('useImportHandlers', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    loadGraphDocFromJsonMock.mockImplementation((dto) => dto)
     mockReplaceDocument = vi.fn().mockResolvedValue(true) as any
   })
 
@@ -61,6 +66,7 @@ describe('useImportHandlers', () => {
       await new Promise((resolve) => setTimeout(resolve, 100))
     })
 
+    expect(loadGraphDocFromJsonMock).toHaveBeenCalledTimes(1)
     expect(mockReplaceDocument).toHaveBeenCalledTimes(1)
     expect(onImportSuccess).toHaveBeenCalledTimes(1)
   })
