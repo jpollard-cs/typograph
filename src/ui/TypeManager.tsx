@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { resolveNodeTypeStyle } from '../core/nodeTypeStyles'
+import { pickTypographTypePackFile } from '../core/typeSystem'
 import { MAX_QUICK_ACTION_TYPES, sanitizeQuickActionTypeIds } from './utils/quickActionTypes'
 
 import type { TGraphDoc } from '../core/graphSchema'
@@ -29,7 +30,6 @@ export function TypeManager({
   onImportTypePack,
   onSetQuickActionTypes,
 }: Props) {
-  const packFileInputRef = useRef<HTMLInputElement>(null)
   const [label, setLabel] = useState('')
   const [bgColor, setBgColor] = useState('#ffffff')
   const [textColor, setTextColor] = useState('#000000')
@@ -298,21 +298,21 @@ export function TypeManager({
                 <button
                   type="button"
                   className="btn-secondary"
-                  onClick={() => packFileInputRef.current?.click()}
+                  onClick={() => {
+                    void (async () => {
+                      try {
+                        const file = await pickTypographTypePackFile()
+                        if (file) onImportTypePack(file)
+                      } catch (err) {
+                        if (err instanceof DOMException && err.name === 'AbortError') return
+                        console.error('Import type pack failed:', err)
+                        window.alert(err instanceof Error ? err.message : String(err))
+                      }
+                    })()
+                  }}
                 >
                   Import Type Pack…
                 </button>
-                <input
-                  ref={packFileInputRef}
-                  type="file"
-                  accept=".typograph-types.json,application/json"
-                  style={{ display: 'none' }}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0]
-                    if (file) onImportTypePack(file)
-                    event.target.value = ''
-                  }}
-                />
               </div>
             </div>
           )}

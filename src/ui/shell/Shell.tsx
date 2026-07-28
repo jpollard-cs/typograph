@@ -672,27 +672,32 @@ export function Shell({
     }
   }, [visibleNodesData.nodeIds.size, fitView])
 
-  const { handleImportJSON, handlePluginImport, handleOpenTypographFolder, supportsFolderOpen } =
-    useImportHandlers({
-      replaceDocument,
-      onImportSuccess: () => {
-        setTimeout(() => {
-          if (shouldAutoFitGraph(rfNodeCountRef.current)) {
-            void fitView({ padding: 0.2, duration: 300 })
-          }
-        }, 100)
-      },
-      onChooseDiagram: (paths) =>
-        new Promise((resolve) => {
-          setDiagramChooser({
-            paths,
-            resolve: (path) => {
-              setDiagramChooser(null)
-              resolve(path)
-            },
-          })
-        }),
-    })
+  const {
+    handleImportJSON,
+    handlePluginImport,
+    handleOpenTypographDocument,
+    handleOpenTypographFolder,
+    supportsFolderOpen,
+  } = useImportHandlers({
+    replaceDocument,
+    onImportSuccess: () => {
+      setTimeout(() => {
+        if (shouldAutoFitGraph(rfNodeCountRef.current)) {
+          void fitView({ padding: 0.2, duration: 300 })
+        }
+      }, 100)
+    },
+    onChooseDiagram: (paths) =>
+      new Promise((resolve) => {
+        setDiagramChooser({
+          paths,
+          resolve: (path) => {
+            setDiagramChooser(null)
+            resolve(path)
+          },
+        })
+      }),
+  })
 
   const handleExportPreferences = useCallback(() => {
     const serialized = preferencesService.exportToJson()
@@ -1296,6 +1301,7 @@ export function Shell({
           tronThemesUnlocked={tronThemeAvailable}
           onExport={(format) => void handlePluginExport(format)}
           onImport={(format, files) => void handlePluginImport(format, files)}
+          onOpenTypographDocument={() => void handleOpenTypographDocument()}
           onOpenTypographFolder={() => void handleOpenTypographFolder()}
           supportsFolderOpen={supportsFolderOpen}
           onExportPreferences={handleExportPreferences}

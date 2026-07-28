@@ -4,6 +4,7 @@ import { GraphDoc } from '../../core/graphSchema'
 import { pluginRegistry } from '../../core/plugins/registry'
 import {
   directoryHandleToFolderEntry,
+  pickTypographOpenFiles,
   scanTypographFolderTree,
   supportsDirectoryPicker,
   type ScannedFolderFile,
@@ -27,6 +28,7 @@ export interface UseImportHandlersOptions {
 export interface UseImportHandlersReturn {
   handleImportJSON: (files: File | File[] | FileList) => Promise<void>
   handlePluginImport: (format: string, file: File | File[] | FileList) => void
+  handleOpenTypographDocument: () => Promise<void>
   handleOpenTypographFolder: () => Promise<void>
   supportsFolderOpen: boolean
 }
@@ -123,6 +125,18 @@ export function useImportHandlers({
     [handleImportJSON, replaceDocument, onImportSuccess]
   )
 
+  const handleOpenTypographDocument = useCallback(async () => {
+    try {
+      const files = await pickTypographOpenFiles('document')
+      if (!files) return
+      await handleImportJSON(files)
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return
+      console.error('Open document failed:', err)
+      window.alert(err instanceof Error ? err.message : String(err))
+    }
+  }, [handleImportJSON])
+
   const handleOpenTypographFolder = useCallback(async () => {
     if (!supportsDirectoryPicker()) {
       window.alert(
@@ -188,6 +202,7 @@ export function useImportHandlers({
   return {
     handleImportJSON,
     handlePluginImport,
+    handleOpenTypographDocument,
     handleOpenTypographFolder,
     supportsFolderOpen: supportsDirectoryPicker(),
   }

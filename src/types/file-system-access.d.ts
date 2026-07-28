@@ -24,10 +24,24 @@ interface FileSystemDirectoryHandle extends FileSystemHandle {
   getFileHandle(name: string, options?: { create?: boolean }): Promise<FileSystemFileHandle>
 }
 
+interface FilePickerAcceptType {
+  description?: string
+  accept: Record<string, string | string[]>
+}
+
+interface OpenFilePickerOptions {
+  multiple?: boolean
+  excludeAcceptAllOption?: boolean
+  types?: FilePickerAcceptType[]
+  id?: string
+  startIn?: FileSystemHandle | string
+}
+
 interface Window {
   showDirectoryPicker?: (options?: {
     id?: string
     mode?: 'read' | 'readwrite'
     startIn?: FileSystemHandle | string
   }) => Promise<FileSystemDirectoryHandle>
+  showOpenFilePicker?: (options?: OpenFilePickerOptions) => Promise<FileSystemFileHandle[]>
 }

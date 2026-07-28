@@ -139,6 +139,7 @@ describe('useImportHandlers', () => {
 
     expect(result.current.handleImportJSON).toBeDefined()
     expect(result.current.handlePluginImport).toBeDefined()
+    expect(result.current.handleOpenTypographDocument).toBeDefined()
     expect(result.current.handleOpenTypographFolder).toBeDefined()
     expect(result.current.supportsFolderOpen).toBe(false)
   })
