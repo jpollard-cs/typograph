@@ -2,7 +2,9 @@ import {
   DocumentContractError,
   assertRuntimeCompatibility,
   createDocument,
+  exportGraphDocAsTypographDocument,
   inspectDocument,
+  loadGraphDocFromJson,
   mergeRuntimeGraphDocument,
   migrateDocument,
   parseCanonicalDocument,
@@ -184,5 +186,45 @@ describe('canonical document contract', () => {
     }
     expect(() => assertRuntimeCompatibility(document, '0.1.9')).toThrow(/requires Typograph/)
     expect(() => assertRuntimeCompatibility(document, '0.2.0')).not.toThrow()
+  })
+
+  it('loadGraphDocFromJson preserves canonical adjunct fields and rejects invalid declarations', () => {
+    const canonical = {
+      ...createDocument({ createdWith: '0.1.0', title: 'Contract Load' }),
+      typeDependencies: [
+        {
+          id: '@acme/platform-types',
+          version: '1.0.0',
+          integrity: 'sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+        },
+      ],
+      metadata: { owner: 'qa' },
+      templates: { blank: { nodes: [], edges: [] } },
+      snapshot: {
+        nodes: [{ id: 'n1', type: 'service', label: 'One', position: { x: 0, y: 0 }, data: {} }],
+        edges: [],
+      },
+    }
+
+    const loaded = loadGraphDocFromJson(canonical)
+    expect(loaded.kind).toBe('orchestrator.graph')
+    expect(loaded.snapshot.nodes.map((node) => node.id)).toEqual(['n1'])
+    expect(loaded.typeDependencies).toEqual(canonical.typeDependencies)
+    expect(loaded.metadata).toEqual(canonical.metadata)
+    expect(loaded.templates).toEqual(canonical.templates)
+
+    expect(() =>
+      loadGraphDocFromJson({
+        kind: 'typograph.document',
+        schemaVersion: '3.0.0',
+        createdWith: '0.1.0',
+      })
+    ).toThrow(DocumentContractError)
+
+    const serialized = exportGraphDocAsTypographDocument(loaded, { createdWith: '0.1.0' })
+    expect(JSON.parse(serialized).kind).toBe('typograph.document')
+    expect(loadGraphDocFromJson(JSON.parse(serialized)).typeDependencies).toEqual(
+      canonical.typeDependencies
+    )
   })
 })

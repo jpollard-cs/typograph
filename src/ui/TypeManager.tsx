@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { resolveNodeTypeStyle } from '../core/nodeTypeStyles'
+import { pickTypographTypePackFile } from '../core/typeSystem'
 import { MAX_QUICK_ACTION_TYPES, sanitizeQuickActionTypeIds } from './utils/quickActionTypes'
 
 import type { TGraphDoc } from '../core/graphSchema'
@@ -17,6 +18,7 @@ type Props = {
     remoteIcon?: string
   }) => void
   onDeleteType: (typeId: string) => void
+  onImportTypePack?: (file: File) => void
   onSetQuickActionTypes?: (typeIds: string[]) => void
 }
 
@@ -25,6 +27,7 @@ export function TypeManager({
   onClose,
   onAddType,
   onDeleteType,
+  onImportTypePack,
   onSetQuickActionTypes,
 }: Props) {
   const [label, setLabel] = useState('')
@@ -273,6 +276,47 @@ export function TypeManager({
         </div>
 
         <div className="modal-body">
+          {onImportTypePack && (
+            <div className="existing-types" style={{ marginBottom: 16 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                }}
+              >
+                <div>
+                  <h4 style={{ margin: 0 }}>Type packs</h4>
+                  <p style={{ margin: '4px 0 0', fontSize: 13, opacity: 0.8 }}>
+                    Import a `.typograph-types.json` pack into this document.
+                    {doc.typeDependencies && doc.typeDependencies.length > 0
+                      ? ` Document lists ${doc.typeDependencies.length} typeDependencies.`
+                      : ''}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    void (async () => {
+                      try {
+                        const file = await pickTypographTypePackFile()
+                        if (file) onImportTypePack(file)
+                      } catch (err) {
+                        if (err instanceof DOMException && err.name === 'AbortError') return
+                        console.error('Import type pack failed:', err)
+                        window.alert(err instanceof Error ? err.message : String(err))
+                      }
+                    })()
+                  }}
+                >
+                  Import Type Pack…
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="existing-types">
             <h4>Existing Types</h4>
             <div className="type-grid">

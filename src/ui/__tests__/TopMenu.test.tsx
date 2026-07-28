@@ -88,18 +88,18 @@ describe('TopMenu', () => {
         exportPlugins={[
           {
             format: 'json',
-            menuLabel: 'Export JSON',
+            menuLabel: 'Export Typograph Document',
             description: 'JSON format',
-            extension: '.json',
+            extension: '.typograph.json',
             export: vi.fn(),
           },
         ]}
         importPlugins={[
           {
             format: 'json',
-            menuLabel: 'Import JSON',
+            menuLabel: 'Open Typograph Document...',
             description: 'JSON format',
-            extensions: ['.json'],
+            extensions: ['.typograph.json', '.typograph-types.json'],
             import: vi.fn(),
           },
         ]}
@@ -112,8 +112,10 @@ describe('TopMenu', () => {
     expect(screen.queryByRole('button', { name: 'Insert' })).not.toBeInTheDocument()
 
     fireEvent.mouseEnter(screen.getByRole('button', { name: 'File' }))
-    expect(screen.getByRole('button', { name: 'Export JSON' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Import JSON' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Export Typograph Document' })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Open Typograph Document...' })
+    ).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'My Diagrams...' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Clear All' })).not.toBeInTheDocument()
 
@@ -180,36 +182,46 @@ describe('TopMenu', () => {
 
   describe('File Menu - Plugin System', () => {
     it('should render fallback export/import buttons when no plugins provided', () => {
-      render(<TopMenu {...defaultProps} />)
+      render(<TopMenu {...defaultProps} onOpenTypographFolder={vi.fn()} supportsFolderOpen />)
 
       // Open File menu
       fireEvent.mouseEnter(screen.getByText('File'))
 
       // Should show fallback export buttons
-      expect(screen.getByText('Export JSON')).toBeInTheDocument()
+      expect(screen.getByText('Export Typograph Document')).toBeInTheDocument()
       expect(screen.getByText('Export Snapshot (HTML)')).toBeInTheDocument()
-      expect(screen.getByText('Import JSON...')).toBeInTheDocument()
+      expect(screen.getByText('Open Typograph Document...')).toBeInTheDocument()
+      expect(screen.getByText('Open Typograph Folder...')).toBeInTheDocument()
     })
 
     it('should render fallback export/import buttons when plugins are empty arrays', () => {
-      render(<TopMenu {...defaultProps} exportPlugins={[]} importPlugins={[]} />)
+      render(
+        <TopMenu
+          {...defaultProps}
+          exportPlugins={[]}
+          importPlugins={[]}
+          onOpenTypographFolder={vi.fn()}
+          supportsFolderOpen
+        />
+      )
 
       // Open File menu
       fireEvent.mouseEnter(screen.getByText('File'))
 
       // Should show fallback export buttons
-      expect(screen.getByText('Export JSON')).toBeInTheDocument()
+      expect(screen.getByText('Export Typograph Document')).toBeInTheDocument()
       expect(screen.getByText('Export Snapshot (HTML)')).toBeInTheDocument()
-      expect(screen.getByText('Import JSON...')).toBeInTheDocument()
+      expect(screen.getByText('Open Typograph Document...')).toBeInTheDocument()
+      expect(screen.getByText('Open Typograph Folder...')).toBeInTheDocument()
     })
 
     it('should render dynamic export plugins when provided', () => {
       const mockExportPlugins = [
         {
           format: 'json',
-          menuLabel: 'Export JSON',
+          menuLabel: 'Export Typograph Document',
           description: 'JSON format',
-          extension: '.json',
+          extension: '.typograph.json',
           export: vi.fn(),
         },
         {
@@ -228,7 +240,7 @@ describe('TopMenu', () => {
       fireEvent.mouseEnter(screen.getByText('File'))
 
       // Should show plugin-based export buttons
-      expect(screen.getByText('Export JSON')).toBeInTheDocument()
+      expect(screen.getByText('Export Typograph Document')).toBeInTheDocument()
       expect(screen.getByText('Export Mermaid')).toBeInTheDocument()
     })
 
@@ -236,9 +248,9 @@ describe('TopMenu', () => {
       const mockImportPlugins = [
         {
           format: 'json',
-          menuLabel: 'Import JSON',
+          menuLabel: 'Open Typograph Document...',
           description: 'JSON format',
-          extensions: ['.json'],
+          extensions: ['.typograph.json', '.typograph-types.json'],
           import: vi.fn(),
         },
       ]
@@ -250,16 +262,16 @@ describe('TopMenu', () => {
       fireEvent.mouseEnter(screen.getByText('File'))
 
       // Should show plugin-based import button
-      expect(screen.getByText('Import JSON')).toBeInTheDocument()
+      expect(screen.getByText('Open Typograph Document...')).toBeInTheDocument()
     })
 
     it('should call onExport when plugin export button is clicked', () => {
       const mockExportPlugins = [
         {
           format: 'json',
-          menuLabel: 'Export JSON',
+          menuLabel: 'Export Typograph Document',
           description: 'JSON format',
-          extension: '.json',
+          extension: '.typograph.json',
           export: vi.fn(),
         },
       ]
@@ -269,7 +281,7 @@ describe('TopMenu', () => {
 
       // Open File menu and click export
       fireEvent.mouseEnter(screen.getByText('File'))
-      fireEvent.click(screen.getByText('Export JSON'))
+      fireEvent.click(screen.getByText('Export Typograph Document'))
 
       // Should call onExport with the format
       expect(onExport).toHaveBeenCalledWith('json')
@@ -281,7 +293,7 @@ describe('TopMenu', () => {
 
       // Open File menu and click export
       fireEvent.mouseEnter(screen.getByText('File'))
-      fireEvent.click(screen.getByText('Export JSON'))
+      fireEvent.click(screen.getByText('Export Typograph Document'))
 
       // Should call legacy handler
       expect(onExportJSON).toHaveBeenCalled()

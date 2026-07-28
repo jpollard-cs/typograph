@@ -29,7 +29,7 @@ type Props = {
   onPurge: () => void
   onExportJSON: () => void
   onExportSnapshot: () => void
-  onImportJSON: (file: File) => void
+  onImportJSON: (files: File[]) => void
   onShowHistory: () => void
   unsavedCount: number
   selectionCount: number
@@ -41,7 +41,10 @@ type Props = {
   exportPlugins?: IExportPlugin[]
   importPlugins?: IImportPlugin[]
   onExport?: (format: string) => void
-  onImport?: (format: string, file: File) => void
+  onImport?: (format: string, files: File[]) => void
+  onOpenTypographDocument?: () => void
+  onOpenTypographFolder?: () => void
+  supportsFolderOpen?: boolean
   onExportPreferences?: () => void
   onImportPreferences?: (file: File) => void
   onManageDocuments?: () => void
@@ -91,6 +94,26 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
   const importFileInputRefs = useRef<Record<string, HTMLInputElement | null>>({})
   const menuRef = useRef<HTMLDivElement>(null)
   const [isMobile, setIsMobile] = useState(false)
+
+  const openTypographDocument = useCallback(() => {
+    if (props.onOpenTypographDocument) {
+      props.onOpenTypographDocument()
+      return
+    }
+    fileInputRef.current?.click()
+  }, [props.onOpenTypographDocument])
+
+  const openImportPlugin = useCallback(
+    (format: string) => {
+      if (format === 'json' && props.onOpenTypographDocument) {
+        props.onOpenTypographDocument()
+        return
+      }
+      const input = importFileInputRefs.current[format]
+      if (input) input.click()
+    },
+    [props.onOpenTypographDocument]
+  )
 
   // Detect mobile
   useEffect(() => {
@@ -178,9 +201,9 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
   const handleImportFileChange = useCallback(
     (format: string) => {
       return (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (e.target.files?.[0]) {
+        if (e.target.files && e.target.files.length > 0) {
           if (onImport) {
-            onImport(format, e.target.files[0])
+            onImport(format, Array.from(e.target.files))
           }
           // Reset value
           e.target.value = ''
@@ -280,7 +303,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
               ) : (
                 <>
                   <button onClick={() => handleMenuItemClick(props.onExportJSON)}>
-                    Export JSON {props.unsavedCount > 0 && `(${props.unsavedCount}*)`}
+                    Export Typograph Document {props.unsavedCount > 0 && `(${props.unsavedCount}*)`}
                   </button>
                   <button onClick={() => handleMenuItemClick(props.onExportSnapshot)}>
                     Export Snapshot (HTML)
@@ -299,8 +322,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                         <button
                           onClick={() =>
                             handleMenuItemClick(() => {
-                              const input = importFileInputRefs.current[plugin.format]
-                              if (input) input.click()
+                              openImportPlugin(plugin.format)
                             })
                           }
                         >
@@ -309,10 +331,21 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                       </div>
                     ))
                   ) : (
+                    <button onClick={() => handleMenuItemClick(openTypographDocument)}>
+                      Open Typograph Document...
+                    </button>
+                  )}
+                  {props.onOpenTypographFolder && (
                     <button
-                      onClick={() => handleMenuItemClick(() => fileInputRef.current?.click())}
+                      onClick={() => handleMenuItemClick(() => props.onOpenTypographFolder?.())}
+                      title={
+                        props.supportsFolderOpen === false
+                          ? 'Requires a browser with the File System Access API'
+                          : undefined
+                      }
+                      disabled={props.supportsFolderOpen === false}
                     >
-                      Import JSON...
+                      Open Typograph Folder...
                     </button>
                   )}
 
@@ -724,15 +757,16 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
         </div>
       </div>
 
-      {!props.readOnly && (
+      {!props.readOnly && !props.onOpenTypographDocument && (
         <input
           type="file"
           ref={fileInputRef}
           style={{ display: 'none' }}
-          accept=".json"
+          accept=".typograph.json,.typograph-types.json"
+          multiple
           onChange={(e) => {
-            if (e.target.files?.[0]) {
-              props.onImportJSON(e.target.files[0])
+            if (e.target.files && e.target.files.length > 0) {
+              props.onImportJSON(Array.from(e.target.files))
               e.target.value = ''
             }
           }}
@@ -754,20 +788,23 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
         />
       )}
 
-      {/* Persistent File Inputs for Plugins */}
+      {/* Persistent File Inputs for Plugins (non-json; json uses showOpenFilePicker) */}
       {!props.readOnly &&
-        props.importPlugins?.map((plugin) => (
-          <input
-            key={plugin.format}
-            ref={(el) => {
-              importFileInputRefs.current[plugin.format] = el
-            }}
-            type="file"
-            accept={plugin.extensions.join(',')}
-            onChange={handleImportFileChange(plugin.format)}
-            style={{ display: 'none' }}
-          />
-        ))}
+        props.importPlugins
+          ?.filter((plugin) => !(plugin.format === 'json' && props.onOpenTypographDocument))
+          .map((plugin) => (
+            <input
+              key={plugin.format}
+              ref={(el) => {
+                importFileInputRefs.current[plugin.format] = el
+              }}
+              type="file"
+              accept={plugin.extensions.join(',')}
+              multiple={plugin.format === 'json'}
+              onChange={handleImportFileChange(plugin.format)}
+              style={{ display: 'none' }}
+            />
+          ))}
 
       <style>{`
         .top-menu {

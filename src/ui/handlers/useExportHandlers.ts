@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 
 import { DEFAULT_CONFIG } from '../../core/config'
+import { exportGraphDocAsTypographDocument } from '../../core/document'
 import { pluginRegistry } from '../../core/plugins/registry'
 import { GraphDocumentMapper } from '../../modules/diagram/infrastructure/mappers/GraphDocumentMapper'
 
@@ -18,6 +19,8 @@ export interface UseExportHandlersReturn {
   handlePluginExport: (format: string) => Promise<void>
 }
 
+const EXPORT_CREATED_WITH = '0.1.0'
+
 function download(name: string, text: string) {
   const a = document.createElement('a')
   const blob = new Blob([text], { type: 'application/json' })
@@ -29,7 +32,7 @@ function download(name: string, text: string) {
 }
 
 /**
- * Custom hook for export handlers (JSON, HTML, plugins)
+ * Custom hook for export handlers (Typograph document, HTML, plugins)
  */
 export function useExportHandlers({ doc }: UseExportHandlersOptions): UseExportHandlersReturn {
   const handlePluginExport = useCallback(
@@ -56,17 +59,16 @@ export function useExportHandlers({ doc }: UseExportHandlersOptions): UseExportH
     if (!doc) return
     try {
       const dto = GraphDocumentMapper.toDTO(doc)
-      const json = JSON.stringify(dto, null, 2)
-      download(`diagram-${Date.now()}.json`, json)
+      const json = exportGraphDocAsTypographDocument(dto, { createdWith: EXPORT_CREATED_WITH })
+      download(`diagram-${Date.now()}.typograph.json`, json)
     } catch (err) {
       console.error('Export failed:', err)
-      alert('Failed to export JSON')
+      alert('Failed to export Typograph document')
     }
   }, [doc])
 
   const handleExportSnapshot = useCallback(async () => {
     if (!doc) return
-    // Use the HTML plugin for snapshot export
     await handlePluginExport('html')
   }, [doc, handlePluginExport])
 

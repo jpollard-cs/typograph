@@ -133,7 +133,7 @@ describe('App Integration', () => {
     // With CRDT auto-persistence, there's no "unsaved" indicator
     // Just verify export is available after making changes
     await waitFor(() => {
-      const exportBtn = screen.getByText(/Export JSON/)
+      const exportBtn = screen.getByText(/Export Typograph Document/)
       expect(exportBtn).toBeInTheDocument()
     })
   })
