@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
+import { DEFAULT_CONFIG } from '../../config'
 import {
   createDocument,
   exportGraphDocAsTypographDocument,
   loadGraphDocFromJson,
   toRuntimeGraphDocument,
 } from '../../document'
+import { DEFAULT_DOC } from '../../graphSchema'
+import { JsonExportPlugin } from '../../plugins/exporters/jsonExporter'
+import { GraphDocumentMapper } from '../../../modules/diagram/infrastructure/mappers/GraphDocumentMapper'
 import {
   TYPE_SYSTEM_EXTENSION_ID,
   TypeSystemExtensionSchema,
@@ -299,5 +303,55 @@ describe('extensions round-trip', () => {
 
     const reopened = loadGraphDocFromJson(exported)
     expect(readTypeSystemExtension(reopened.extensions)?.packs).toHaveLength(1)
+  })
+
+  it('exports runtime graphs from GraphDocumentMapper with packs + overlay', async () => {
+    const bytes = encodeJson(packJson())
+    const integrity = await sha256IntegrityBytes(bytes)
+    const runtime = {
+      ...DEFAULT_DOC,
+      title: 'Mapper export',
+      typeDependencies: [{ id: '@acme/platform', version: '1.0.0', integrity }],
+      extensions: writeTypeSystemExtension(
+        {},
+        emptyTypeSystemExtension({
+          packs: [
+            {
+              id: '@acme/platform',
+              version: '1.0.0',
+              integrity,
+              pack: packJson(),
+              modifiability: 'open' as const,
+              source: { kind: 'file' as const, label: 'platform.typograph-types.json' },
+            },
+          ],
+          overlay: {
+            disabledTypeIds: [],
+            typeOverrides: {
+              '@acme/platform/service': { label: 'Platform Service', icon: 'fa-solid fa-server' },
+            },
+          },
+        })
+      ),
+      metadata: { id: 'current' },
+    }
+
+    const dto = GraphDocumentMapper.toDTO(GraphDocumentMapper.toDomain(runtime))
+    expect(dto.metadata).not.toHaveProperty('userId')
+
+    const plugin = new JsonExportPlugin()
+    const serialized = await plugin.export(dto, DEFAULT_CONFIG)
+    const exported = JSON.parse(serialized)
+
+    expect(exported.kind).toBe('typograph.document')
+    expect(exported.extensions[TYPE_SYSTEM_EXTENSION_ID].packs).toHaveLength(1)
+    expect(exported.extensions[TYPE_SYSTEM_EXTENSION_ID].overlay.typeOverrides).toMatchObject({
+      '@acme/platform/service': { label: 'Platform Service' },
+    })
+    expect(exported.metadata).toEqual({ id: 'current' })
+
+    // Default docs without packs also export after the mapper path.
+    const defaultDto = GraphDocumentMapper.toDTO(GraphDocumentMapper.toDomain(DEFAULT_DOC))
+    await expect(plugin.export(defaultDto, DEFAULT_CONFIG)).resolves.toContain('typograph.document')
   })
 })

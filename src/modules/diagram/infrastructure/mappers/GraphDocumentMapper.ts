@@ -183,7 +183,8 @@ export class GraphDocumentMapper {
       events,
       metadata: {
         id: domain.id.toString(),
-        userId: domain.userId?.toString(),
+        // Omit undefined: canonical document metadata is JsonObject (no undefined values).
+        ...(domain.userId ? { userId: domain.userId.toString() } : {}),
       },
     }
   }

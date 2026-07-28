@@ -248,6 +248,20 @@ function jsonValue(value: unknown): JsonValue {
   return value as JsonValue
 }
 
+/**
+ * Drop `undefined` object keys so payloads satisfy JsonValue / JsonObject schemas.
+ * Runtime graph DTOs (e.g. domain mapper metadata) often include optional undefined fields.
+ */
+function stripUndefinedJson(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stripUndefinedJson)
+  if (value === null || typeof value !== 'object') return value
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>)
+      .filter(([, entry]) => entry !== undefined)
+      .map(([key, entry]) => [key, stripUndefinedJson(entry)])
+  )
+}
+
 function migrateLegacy(legacy: TGraphDoc, options: MigrateDocumentOptions): TTypographDocument {
   if (legacy.events.length > 0 && !options.discardHistory) {
     throw new DocumentContractError(
@@ -269,25 +283,29 @@ function migrateLegacy(legacy: TGraphDoc, options: MigrateDocumentOptions): TTyp
 
   const runtimeExtensions =
     legacy.extensions && typeof legacy.extensions === 'object' && !Array.isArray(legacy.extensions)
-      ? (legacy.extensions as Record<string, JsonValue>)
+      ? (stripUndefinedJson(legacy.extensions) as Record<string, JsonValue>)
       : {}
 
-  return TypographDocumentSchema.parse({
-    kind: TYPOGRAPH_DOCUMENT_KIND,
-    schemaVersion: CURRENT_DOCUMENT_SCHEMA_VERSION,
-    createdWith: options.createdWith,
-    title: legacy.title,
-    theme: legacy.theme,
-    snapshot: legacy.snapshot,
-    configuration: legacy.configuration ?? {},
-    typeDependencies: legacy.typeDependencies,
-    templates: legacy.templates,
-    metadata: legacy.metadata,
-    extensions: {
-      ...runtimeExtensions,
-      '@typograph/legacy': legacyExtension,
-    },
-  })
+  const parsed = TypographDocumentSchema.safeParse(
+    stripUndefinedJson({
+      kind: TYPOGRAPH_DOCUMENT_KIND,
+      schemaVersion: CURRENT_DOCUMENT_SCHEMA_VERSION,
+      createdWith: options.createdWith,
+      title: legacy.title,
+      theme: legacy.theme,
+      snapshot: legacy.snapshot,
+      configuration: legacy.configuration ?? {},
+      typeDependencies: legacy.typeDependencies,
+      templates: legacy.templates,
+      metadata: legacy.metadata,
+      extensions: {
+        ...runtimeExtensions,
+        '@typograph/legacy': legacyExtension,
+      },
+    })
+  )
+  if (!parsed.success) throw invalidDocument('Invalid Typograph document', parsed.error)
+  return parsed.data
 }
 
 export function migrateDocument(raw: unknown, options: MigrateDocumentOptions): MigrationResult {

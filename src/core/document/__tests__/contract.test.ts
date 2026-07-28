@@ -227,4 +227,25 @@ describe('canonical document contract', () => {
       canonical.typeDependencies
     )
   })
+
+  it('strips undefined metadata fields when exporting runtime graphs', () => {
+    const serialized = exportGraphDocAsTypographDocument(
+      {
+        kind: 'orchestrator.graph',
+        version: '1.1.0',
+        title: 'Undefined metadata',
+        theme: 'neutral',
+        snapshot: { nodes: [], edges: [] },
+        events: [],
+        metadata: {
+          id: 'current',
+          userId: undefined as unknown as string,
+        },
+      },
+      { createdWith: '0.1.0' }
+    )
+    const exported = JSON.parse(serialized)
+    expect(exported.kind).toBe('typograph.document')
+    expect(exported.metadata).toEqual({ id: 'current' })
+  })
 })
