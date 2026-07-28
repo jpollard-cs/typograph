@@ -274,7 +274,7 @@ export function useGraphSync({
       // Z-index strategy:
       // - Groups at depth D get z-index = D * 1000
       // - Non-group children at depth D get z-index = D * 1000 + 500
-      // Edge labels stay above these via .react-flow__edgelabel-renderer { z-index: 10000 }
+      // Edge labels stay above these via .react-flow__edgelabel-renderer { z-index: 20000 }
       // in src/index.css (do not force selected-group z-index in CSS — that hid labels).
       const zIndex = isGroupNode ? nestingDepth * 1000 : nestingDepth * 1000 + 500
 

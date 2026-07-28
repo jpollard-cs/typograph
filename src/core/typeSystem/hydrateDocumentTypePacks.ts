@@ -60,7 +60,9 @@ function upsertTypeDependencies(
  * immutable pack snapshots in `extensions['@typograph/type-system']`, and
  * rematerialize effective `configuration.nodeTypes`.
  *
- * Soft-fails: the document is always returned; check `resolution.ok` / diagnostics.
+ * Soft-fails pack resolution: unmet/mismatched/unreadable packs become
+ * diagnostics on `resolution` and the document is still returned. Hard size /
+ * budget failures from Web Crypto itself still reject the promise.
  */
 export async function hydrateGraphDocTypePacks(
   doc: TGraphDoc,
@@ -72,7 +74,19 @@ export async function hydrateGraphDocTypePacks(
 
   for (const payload of packs) {
     const integrity = await sha256IntegrityBytes(payload.bytes)
-    const json = payload.json ?? decodeJson(payload.bytes, payload.source)
+    let json: unknown
+    try {
+      json = payload.json ?? decodeJson(payload.bytes, payload.source)
+    } catch {
+      // Unreadable bytes → invalid candidate diagnostic; keep opening the doc.
+      candidates.push({
+        pack: { kind: 'typograph.type-pack', id: `unreadable:${payload.source}` },
+        integrity,
+        source: payload.source,
+        layer: 'document',
+      })
+      continue
+    }
     const parsed = TypePackSchema.safeParse(json)
     if (!parsed.success) {
       candidates.push({

@@ -252,11 +252,13 @@ function jsonValue(value: unknown): JsonValue {
 }
 
 /**
- * Drop `undefined` object keys so payloads satisfy JsonValue / JsonObject schemas.
+ * Drop `undefined` object keys / array holes so payloads satisfy JsonValue schemas.
  * Runtime graph DTOs (e.g. domain mapper metadata) often include optional undefined fields.
  */
 function stripUndefinedJson(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(stripUndefinedJson)
+  if (Array.isArray(value)) {
+    return value.filter((entry) => entry !== undefined).map((entry) => stripUndefinedJson(entry))
+  }
   if (value === null || typeof value !== 'object') return value
   return Object.fromEntries(
     Object.entries(value as Record<string, unknown>)

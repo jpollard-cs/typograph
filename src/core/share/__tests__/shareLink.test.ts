@@ -107,6 +107,11 @@ describe('readShareQueryParams', () => {
     expect(params.embed).toBe(true)
   })
 
+  it('treats whitespace-only url as absent', () => {
+    expect(readShareQueryParams('?url=%20%09').url).toBeNull()
+    expect(readShareQueryParams('?url=  ').url).toBeNull()
+  })
+
   it('ignores unsupported theme/cvd values', () => {
     const params = readShareQueryParams('?theme=tron&cvd=deuteranopia&embed=no')
     expect(params.theme).toBeNull()

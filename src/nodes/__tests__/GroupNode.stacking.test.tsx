@@ -16,7 +16,7 @@ describe('nested group edge-label stacking', () => {
     const rendererBlock = css.match(/\.react-flow__edgelabel-renderer\s*\{[^}]*\}/)?.[0]
 
     expect(rendererBlock).toBeTruthy()
-    expect(rendererBlock).toMatch(/z-index:\s*10000/)
+    expect(rendererBlock).toMatch(/z-index:\s*20000/)
   })
 
   it('does not force selected groups below edge labels via z-index override', () => {

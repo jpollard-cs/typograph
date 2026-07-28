@@ -47,6 +47,8 @@ export function ShareUrlModal({ mode, initialUrl = '', focus = null, onClose, on
   const helpId = useId()
   const errorId = useId()
   const focusId = useId()
+  const urlInputId = useId()
+  const integrityInputId = useId()
   const urlInputRef = useRef<HTMLInputElement>(null)
 
   const [url, setUrl] = useState(initialUrl)
@@ -175,10 +177,10 @@ export function ShareUrlModal({ mode, initialUrl = '', focus = null, onClose, on
           </p>
 
           <div className="form-group">
-            <label htmlFor="share-url-input">Document URL</label>
+            <label htmlFor={urlInputId}>Document URL</label>
             <input
               ref={urlInputRef}
-              id="share-url-input"
+              id={urlInputId}
               className="input-field"
               type="url"
               inputMode="url"
@@ -199,9 +201,9 @@ export function ShareUrlModal({ mode, initialUrl = '', focus = null, onClose, on
 
           {showIntegrity ? (
             <div className="form-group">
-              <label htmlFor="share-integrity-input">Integrity (optional)</label>
+              <label htmlFor={integrityInputId}>Integrity (optional)</label>
               <input
-                id="share-integrity-input"
+                id={integrityInputId}
                 className="input-field"
                 type="text"
                 autoComplete="off"

@@ -119,7 +119,7 @@ export const GroupNode = memo(({ id, data: rawData, selected }: NodeProps) => {
   }, [childNodes])
 
   const customContentFill = data.contentBgColor || data.customBgColor
-  const contentOpacity = Math.round((data.bgOpacity ?? 0.45) * 100)
+  const contentOpacity = Math.round((data.bgOpacity ?? 0.5) * 100)
 
   return (
     <div

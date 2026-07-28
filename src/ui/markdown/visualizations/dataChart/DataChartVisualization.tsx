@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { createDataChart } from './chartJsAdapter'
 import { DATA_CHART_TABLE_EXPORT_HELP_TEXT, dataChartExportImage } from './dataChartExportImage'
@@ -467,8 +467,11 @@ export default function DataChartVisualization({
     setFullscreenSnapshot(null)
   }, [])
 
-  const hasFullscreenSnapshotDrift =
-    Boolean(fullscreenSnapshot) && JSON.stringify(fullscreenSnapshot) !== JSON.stringify(model)
+  const hasFullscreenSnapshotDrift = useMemo(
+    () =>
+      Boolean(fullscreenSnapshot) && JSON.stringify(fullscreenSnapshot) !== JSON.stringify(model),
+    [fullscreenSnapshot, model]
+  )
 
   const refreshFullscreenSnapshot = useCallback(() => {
     setFullscreenSnapshot(model)

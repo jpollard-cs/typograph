@@ -85,6 +85,20 @@ describe('exportMedia helpers', () => {
     })
   })
 
+  it('classifies non-permission clipboard failures as failed', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: vi.fn().mockRejectedValue(new Error('Clipboard unavailable')),
+      },
+    })
+
+    await expect(copyTextToClipboard('secret')).resolves.toMatchObject({
+      ok: false,
+      reason: 'failed',
+    })
+  })
+
   it('detects PNG clipboard support and falls back when missing', async () => {
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,

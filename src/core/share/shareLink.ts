@@ -117,8 +117,10 @@ export function readShareQueryParams(
       : new URLSearchParams(typeof search === 'string' ? search : '')
 
   const block = params.get('block')
+  const rawUrl = params.get('url')
+  const trimmedUrl = rawUrl?.trim() ?? null
   return {
-    url: params.get('url'),
+    url: trimmedUrl && trimmedUrl.length > 0 ? trimmedUrl : null,
     integrity: params.get('integrity'),
     node: params.get('node'),
     block,
