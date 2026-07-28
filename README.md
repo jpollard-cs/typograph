@@ -223,6 +223,16 @@ Two File-menu export modes:
 
 Open documents via **Open Typograph Document...** (accepts `.typograph.json` and legacy `.json`).
 
+### Markdown / visualization copy and download
+
+In the description preview, Mermaid and data-chart visualizations expose local
+export actions (no network):
+
+- **PNG**: rasterizes the canonical figure (chart + legend for data charts;
+  diagram for Mermaid). Plugins opt in via the visualization `exportImage` API.
+- **Copy markdown table** / **Download CSV**: data charts only; built from series
+  data helpers, not from DOM scraping.
+
 ## Preferences Hierarchy
 
 Settings are loaded in this priority order:
