@@ -11,7 +11,7 @@ import '@xyflow/react/dist/style.css'
 
 // New Domain Imports
 import { AdvancedSettingsModal, type AdvancedSettingsTab } from '../AdvancedSettingsModal'
-import { GroupModeBanner, LinkModeBanner, PostGroupBanner } from './banners'
+import { GroupModeBanner, LinkModeBanner, PostGroupBanner, RemoteUrlBanner } from './banners'
 import { GraphCanvas } from './GraphCanvas'
 import { STRESS_TEST_ENABLED } from '../../core/config'
 import { TGraphDoc, type TTheme } from '../../core/graphSchema'
@@ -45,6 +45,7 @@ import { useImportHandlers } from '../handlers/useImportHandlers'
 import { useLayoutHandlers } from '../handlers/useLayoutHandlers'
 import { useLinkModeHandlers } from '../handlers/useLinkModeHandlers'
 import { useNodeHandlers } from '../handlers/useNodeHandlers'
+import { useRemoteDocumentHandlers } from '../handlers/useRemoteDocumentHandlers'
 import { useThemeHandlers } from '../handlers/useThemeHandlers'
 import { useGraphDocument } from '../hooks/useGraphDocument'
 import { useGraphSync } from '../hooks/useGraphSync'
@@ -281,8 +282,31 @@ export function Shell({
   const rfNodeCountRef = useRef(0)
   rfNodeCountRef.current = rfNodes.length
 
+  const fitAfterRemoteLoad = useCallback(() => {
+    setTimeout(() => {
+      if (shouldAutoFitGraph(rfNodeCountRef.current)) {
+        void fitView({ padding: 0.2, duration: 300 })
+      }
+    }, 100)
+  }, [fitView])
+
+  const {
+    remoteSourceUrl,
+    remoteSessionActive,
+    dismissRemoteBanner,
+    showRemoteBanner,
+    handleOpenFromUrl,
+    handleCopyShareLink,
+  } = useRemoteDocumentHandlers({
+    replaceDocument,
+    ready: !isLoading,
+    onLoadSuccess: fitAfterRemoteLoad,
+  })
+
+  const sessionReadOnly = readOnly || remoteSessionActive
+
   // Keep browser/page zoom from hijacking the app layout when enabled.
-  usePageZoomGuard(!readOnly && userPrefs.preventBrowserZoom)
+  usePageZoomGuard(!sessionReadOnly && userPrefs.preventBrowserZoom)
 
   useEffect(() => {
     const handleResize = () => {
@@ -868,7 +892,7 @@ export function Shell({
     onRedo: () => void redo(),
     onCancelGroup: handleCancelGroupMode,
     groupMode,
-    enabled: !readOnly,
+    enabled: !sessionReadOnly,
   })
 
   // Preferences are now handled by useUserPreferences hook
@@ -992,7 +1016,7 @@ export function Shell({
     lineageMode,
     onExitLineageMode: handleExitLineageMode,
     hideUnlinked: userPrefs.hideUnlinked,
-    readOnly,
+    readOnly: sessionReadOnly,
   })
 
   // --- Render ---
@@ -1256,7 +1280,7 @@ export function Shell({
         />
       )}
 
-      {!readOnly && showAdvancedSettings && (
+      {!sessionReadOnly && showAdvancedSettings && (
         <AdvancedSettingsModal
           preventBrowserZoom={userPrefs.preventBrowserZoom}
           onPreventBrowserZoomChange={(enabled) => updatePrefs({ preventBrowserZoom: enabled })}
@@ -1273,7 +1297,7 @@ export function Shell({
 
       <div className="main-content">
         <TopMenu
-          readOnly={readOnly}
+          readOnly={sessionReadOnly}
           statusIndicator={statusIndicator}
           onLayout={() => void handleLayout()}
           onFit={() => void fitView({ padding: 0.2 })}
@@ -1295,7 +1319,7 @@ export function Shell({
           availableTypes={doc.configuration?.nodeTypes || []}
           exportPlugins={pluginRegistry
             .getAllExportPlugins()
-            .filter((plugin) => !readOnly || plugin.format === 'json')}
+            .filter((plugin) => !sessionReadOnly || plugin.format === 'json')}
           importPlugins={pluginRegistry.getAllImportPlugins()}
           themePlugins={pluginRegistry.getAllThemePlugins()}
           tronThemesUnlocked={tronThemeAvailable}
@@ -1304,6 +1328,8 @@ export function Shell({
           onOpenTypographDocument={() => void handleOpenTypographDocument()}
           onOpenTypographFolder={() => void handleOpenTypographFolder()}
           supportsFolderOpen={supportsFolderOpen}
+          onOpenFromUrl={() => void handleOpenFromUrl()}
+          onCopyShareLink={() => void handleCopyShareLink()}
           onExportPreferences={handleExportPreferences}
           onImportPreferences={(file) => void handleImportPreferences(file)}
           theme={displayedTheme || doc.theme}
@@ -1341,7 +1367,7 @@ export function Shell({
           onInsertGraph={() => setShowDocPicker(true)}
         />
 
-        {!readOnly && showDocManager && (
+        {!sessionReadOnly && showDocManager && (
           <DocumentManagerModal
             onClose={() => setShowDocManager(false)}
             currentDocId={
@@ -1350,7 +1376,7 @@ export function Shell({
           />
         )}
 
-        {!readOnly && showDocPicker && (
+        {!sessionReadOnly && showDocPicker && (
           <DocumentManagerModal
             onClose={() => setShowDocPicker(false)}
             currentDocId={
@@ -1361,7 +1387,7 @@ export function Shell({
           />
         )}
 
-        {!readOnly && showLinkedDocPicker && (
+        {!sessionReadOnly && showLinkedDocPicker && (
           <DocumentManagerModal
             onClose={() => {
               setShowLinkedDocPicker(false)
@@ -1403,13 +1429,13 @@ export function Shell({
             showMinimap={showMinimap}
             background={doc.configuration?.appearance?.background || 'dots'}
             preventBrowserZoom={userPrefs.preventBrowserZoom}
-            readOnly={readOnly}
+            readOnly={sessionReadOnly}
           />
         </div>
       </div>
 
       {/* Desktop QuickActionsFab - hidden on mobile */}
-      {!readOnly && (
+      {!sessionReadOnly && (
         <div className="desktop-fab-wrapper">
           <QuickActionsFab
             nodeTypes={doc.configuration?.nodeTypes || []}
@@ -1432,8 +1458,13 @@ export function Shell({
         </div>
       )}
 
+      {/* Remote URL load banner */}
+      {showRemoteBanner && remoteSourceUrl && (
+        <RemoteUrlBanner sourceUrl={remoteSourceUrl} onDismiss={dismissRemoteBanner} />
+      )}
+
       {/* Mobile link mode banner - shows on mobile when desktop FAB is hidden */}
-      {!readOnly && linkMode && (
+      {!sessionReadOnly && linkMode && (
         <LinkModeBanner
           linkModeFirstNode={linkModeFirstNode}
           onExit={() => {
@@ -1444,7 +1475,7 @@ export function Shell({
       )}
 
       {/* Post-Group Creation Banner */}
-      {!readOnly && showPostGroupBanner && (
+      {!sessionReadOnly && showPostGroupBanner && (
         <PostGroupBanner
           onApplyLayout={() => void handleLayout()}
           onDismiss={() => setShowPostGroupBanner(false)}
@@ -1452,7 +1483,7 @@ export function Shell({
       )}
 
       {/* Mobile group mode banner - shows on mobile when desktop FAB is hidden */}
-      {!readOnly && groupMode && (
+      {!sessionReadOnly && groupMode && (
         <GroupModeBanner
           groupModeNodesCount={groupModeNodes.size}
           onCancel={handleCancelGroupMode}
@@ -1461,7 +1492,7 @@ export function Shell({
       )}
 
       {/* Mobile-only unified control bar */}
-      {!readOnly && (
+      {!sessionReadOnly && (
         <MobileControlBar
           nodeTypes={doc.configuration?.nodeTypes || []}
           quickActionTypeIds={doc.configuration?.quickActionTypes}
@@ -1478,7 +1509,7 @@ export function Shell({
         />
       )}
 
-      {!readOnly && (
+      {!sessionReadOnly && (
         <RightPanel
           doc={doc as unknown as TGraphDoc} // Temporary cast until strict typing match
           domainDoc={doc}
@@ -1509,7 +1540,7 @@ export function Shell({
         />
       )}
 
-      {!readOnly && showEventLog && doc && (
+      {!sessionReadOnly && showEventLog && doc && (
         <EventLogViewer
           events={doc.events}
           currentIndex={doc.cursor}
