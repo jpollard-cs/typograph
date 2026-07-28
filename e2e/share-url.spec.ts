@@ -57,6 +57,7 @@ test.describe('Share URL boot + viz focus', () => {
     'opens ?url= remote document instead of prior local IndexedDB doc',
     { tag: '@smoke' },
     async ({ page }) => {
+      test.setTimeout(90_000)
       await seedConflictingLocalDocument(page)
       await mockShareDocumentFetch(page)
 
@@ -64,23 +65,13 @@ test.describe('Share URL boot + viz focus', () => {
       await page.goto(sharePath)
 
       await expect(page.getByTestId('remote-url-banner')).toBeVisible({ timeout: 30_000 })
-      await expect
-        .poll(
-          async () =>
-            page.evaluate(() => {
-              const title =
-                (
-                  window as Window & {
-                    graphService?: { getDomainDocument?: () => { title: string } }
-                  }
-                ).graphService?.getDomainDocument?.()?.title ?? null
-              // Ignore the ephemeral placeholder title while boot is in flight.
-              if (!title || title.startsWith('Loading shared document')) return null
-              return title
-            }),
-          { timeout: 30_000 }
-        )
-        .toBe(FIXTURE_DOC.title)
+      // Prefer the visible editor title over window.graphService: a superseded Strict
+      // Mode tree can leave the global on the loading placeholder after a successful
+      // replace, while the live React tree already shows the remote document.
+      await expect(page.getByRole('textbox', { name: 'Untitled Diagram' })).toHaveValue(
+        FIXTURE_DOC.title,
+        { timeout: 45_000 }
+      )
 
       await expect(page.getByText('LOCAL_SEED_DOC_SHOULD_NOT_APPEAR')).toHaveCount(0)
 
