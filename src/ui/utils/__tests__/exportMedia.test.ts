@@ -5,7 +5,6 @@ import {
   copyPngBlobToClipboard,
   copyTextToClipboard,
   downloadBlob,
-  expandOverflowForExportClone,
   rasterizeCanvasToPngBlob,
   rasterizeElementToPng,
   rasterizeSvgMarkupToPng,
@@ -194,24 +193,6 @@ describe('exportMedia helpers', () => {
     expect(fakeCanvas.width).toBe(300)
     expect(fakeCanvas.height).toBe(150)
     expect(drawImage).toHaveBeenCalledWith(source, 0, 0, 300, 150)
-  })
-
-  it('expands overflow/max-height scrollports on export clones so clipped rows are included', () => {
-    const root = document.createElement('div')
-    const scroll = document.createElement('div')
-    scroll.className = 'data-chart-table-scroll'
-    scroll.style.maxHeight = '40px'
-    scroll.style.overflow = 'auto'
-    scroll.style.height = '40px'
-    root.appendChild(scroll)
-
-    expandOverflowForExportClone(root)
-
-    expect(scroll.style.maxHeight).toBe('none')
-    expect(scroll.style.overflow).toBe('visible')
-    expect(scroll.style.overflowX).toBe('visible')
-    expect(scroll.style.overflowY).toBe('visible')
-    expect(scroll.style.height).toBe('auto')
   })
 
   it('rasterizes a DOM element and replaces canvases with bitmap snapshots', async () => {

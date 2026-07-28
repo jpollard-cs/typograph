@@ -79,7 +79,7 @@ describe('PreviewActionButton', () => {
       <PreviewActionButton
         className="x"
         label="Download chart as PNG"
-        title="Downloads PNG including legend, and the data table if expanded"
+        title="Downloads PNG of the chart and legend"
         onActivate={() => {}}
       >
         Download PNG
@@ -87,9 +87,6 @@ describe('PreviewActionButton', () => {
     )
 
     const button = screen.getByRole('button', { name: 'Download chart as PNG' })
-    expect(button).toHaveAttribute(
-      'title',
-      'Downloads PNG including legend, and the data table if expanded'
-    )
+    expect(button).toHaveAttribute('title', 'Downloads PNG of the chart and legend')
   })
 })

@@ -3,16 +3,25 @@ import { PreviewActionButton } from '../PreviewActionButton'
 import type { MarkdownVisualizationExportHelpText } from './exportImage'
 import type { ReactNode } from 'react'
 
+export interface VisualizationTableExportHelpText {
+  readonly copyTable: string
+  readonly downloadCsv: string
+}
+
 export interface VisualizationExportActionsProps {
   readonly className?: string
   readonly buttonClassName: string
   readonly helpText: MarkdownVisualizationExportHelpText
-  readonly exportPending: 'download' | 'copy' | null
+  readonly exportPending: 'download' | 'copy' | 'copy-table' | 'download-csv' | null
   readonly exportFeedback: string | null
   readonly onDownload: () => void
   readonly onCopy: () => void
   readonly downloadChildren?: ReactNode
   readonly copyChildren?: ReactNode
+  readonly tableHelpText?: VisualizationTableExportHelpText
+  readonly tableExportPending?: 'download' | 'copy' | 'copy-table' | 'download-csv' | null
+  readonly onCopyTable?: () => void
+  readonly onDownloadCsv?: () => void
 }
 
 /**
@@ -29,7 +38,13 @@ export function VisualizationExportActions({
   onCopy,
   downloadChildren,
   copyChildren,
+  tableHelpText,
+  tableExportPending,
+  onCopyTable,
+  onDownloadCsv,
 }: VisualizationExportActionsProps) {
+  const pending = tableExportPending ?? exportPending
+
   return (
     <div className={className} data-export-ignore>
       <PreviewActionButton
@@ -57,6 +72,34 @@ export function VisualizationExportActions({
               ? 'Copying…'
               : 'Copy PNG')}
       </PreviewActionButton>
+      {tableHelpText && onCopyTable && (
+        <PreviewActionButton
+          className={buttonClassName}
+          label={tableHelpText.copyTable}
+          title={tableHelpText.copyTable}
+          isPending={pending === 'copy-table'}
+          pendingLabel="Copying…"
+          onActivate={onCopyTable}
+        >
+          {exportFeedback === 'Copied table'
+            ? 'Copied'
+            : pending === 'copy-table'
+              ? 'Copying…'
+              : 'Copy table'}
+        </PreviewActionButton>
+      )}
+      {tableHelpText && onDownloadCsv && (
+        <PreviewActionButton
+          className={buttonClassName}
+          label={tableHelpText.downloadCsv}
+          title={tableHelpText.downloadCsv}
+          isPending={pending === 'download-csv'}
+          pendingLabel="Downloading…"
+          onActivate={onDownloadCsv}
+        >
+          {pending === 'download-csv' ? 'Downloading…' : 'Download CSV'}
+        </PreviewActionButton>
+      )}
     </div>
   )
 }

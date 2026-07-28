@@ -2,7 +2,12 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { shouldIncludeVisualizationExportNode } from '../../exportImage'
-import { DATA_CHART_EXPORT_HELP_TEXT, resolveDataChartCaptureRoot } from '../dataChartExportImage'
+import {
+  DATA_CHART_EXPORT_HELP_TEXT,
+  DATA_CHART_TABLE_EXPORT_HELP_TEXT,
+  resolveDataChartCaptureRoot,
+  shouldIncludeDataChartExportNode,
+} from '../dataChartExportImage'
 import DataChartVisualization from '../DataChartVisualization'
 
 const chartHandle = vi.hoisted(() => ({
@@ -18,6 +23,8 @@ const chartHandle = vi.hoisted(() => ({
 vi.mock('../chartJsAdapter', () => ({
   createDataChart: vi.fn(() => chartHandle),
 }))
+
+const writeText = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 
 const model = {
   version: '1.0' as const,
@@ -35,19 +42,30 @@ const model = {
 describe('DataChartVisualization', () => {
   beforeEach(() => {
     Object.values(chartHandle).forEach((mock) => mock.mockClear())
+    writeText.mockClear()
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
   })
 
-  it('exposes download and copy PNG actions with legend/table help text', () => {
+  it('exposes PNG and table export actions with chart-specific help text', () => {
     render(<DataChartVisualization model={model} />)
-    const download = screen.getByRole('button', { name: DATA_CHART_EXPORT_HELP_TEXT.downloadPng })
-    const copy = screen.getByRole('button', { name: DATA_CHART_EXPORT_HELP_TEXT.copyPng })
-    expect(download).toBeInTheDocument()
-    expect(copy).toBeInTheDocument()
-    expect(download).toHaveAttribute('title', DATA_CHART_EXPORT_HELP_TEXT.downloadPng)
-    expect(copy).toHaveAttribute('title', DATA_CHART_EXPORT_HELP_TEXT.copyPng)
+    expect(
+      screen.getByRole('button', { name: DATA_CHART_EXPORT_HELP_TEXT.downloadPng })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: DATA_CHART_EXPORT_HELP_TEXT.copyPng })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: DATA_CHART_TABLE_EXPORT_HELP_TEXT.copyTable })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: DATA_CHART_TABLE_EXPORT_HELP_TEXT.downloadCsv })
+    ).toBeInTheDocument()
   })
 
-  it('selects a capture root that includes the legend and omits collapsed tables', () => {
+  it('selects a capture root with legend and plot but omits the data table', () => {
     const { container } = render(<DataChartVisualization model={model} />)
     const host = container.querySelector('[data-viz-export-root]')
     if (!(host instanceof HTMLElement)) throw new Error('Expected export root')
@@ -61,10 +79,11 @@ describe('DataChartVisualization', () => {
     if (!(details instanceof HTMLDetailsElement)) throw new Error('Expected details')
     expect(details.open).toBe(false)
     expect(shouldIncludeVisualizationExportNode(details)).toBe(false)
+    expect(shouldIncludeDataChartExportNode(details)).toBe(false)
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
-  it('includes the expanded data table in the capture root selection', () => {
+  it('still omits the data table from PNG capture when expanded in the UI', () => {
     const { container } = render(<DataChartVisualization model={model} />)
     const host = container.querySelector('[data-viz-export-root]')
     if (!(host instanceof HTMLElement)) throw new Error('Expected export root')
@@ -77,11 +96,27 @@ describe('DataChartVisualization', () => {
     })
 
     expect(shouldIncludeVisualizationExportNode(details)).toBe(true)
+    expect(shouldIncludeDataChartExportNode(details)).toBe(false)
     expect(resolveDataChartCaptureRoot(host)?.querySelector('table')).not.toBeNull()
     expect(screen.getByRole('table')).toBeInTheDocument()
-    // In-app `.data-chart-table-scroll` may scroll; PNG capture expands overflow on the clone
-    // (see expandOverflowForExportClone) so all rows are included when the table is open.
-    expect(host.querySelector('.data-chart-table-scroll')).not.toBeNull()
+  })
+
+  it('copies the series matrix as a markdown table', async () => {
+    render(<DataChartVisualization model={model} />)
+    fireEvent.click(
+      screen.getByRole('button', { name: DATA_CHART_TABLE_EXPORT_HELP_TEXT.copyTable })
+    )
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
+    expect(writeText.mock.calls[0]?.[0]).toBe(
+      [
+        '| Week | Production | Staging |',
+        '| --- | --- | --- |',
+        '| Week 1 | 12 | 20 |',
+        '| Week 2 | 18 | 24 |',
+      ].join('\n')
+    )
+    expect(await screen.findByRole('status')).toHaveTextContent('Copied table')
   })
 
   it('offers keyboard navigation across points and visible series', () => {

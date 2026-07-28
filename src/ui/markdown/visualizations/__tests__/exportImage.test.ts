@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { DATA_CHART_EXPORT_HELP_TEXT } from '../dataChart/dataChartExportImage'
+import {
+  DATA_CHART_EXPORT_HELP_TEXT,
+  shouldIncludeDataChartExportNode,
+} from '../dataChart/dataChartExportImage'
 import {
   DEFAULT_VISUALIZATION_EXPORT_HELP_TEXT,
   buildVisualizationPngBlob,
@@ -56,6 +59,14 @@ describe('visualization exportImage helpers', () => {
     expect(shouldIncludeVisualizationExportNode(details)).toBe(false)
     details.open = true
     expect(shouldIncludeVisualizationExportNode(details)).toBe(true)
+  })
+
+  it('lets chart plugins omit the data table even when expanded', () => {
+    const details = document.createElement('details')
+    details.className = 'data-chart-table-details'
+    details.open = true
+    expect(shouldIncludeVisualizationExportNode(details)).toBe(true)
+    expect(shouldIncludeDataChartExportNode(details)).toBe(false)
   })
 
   it('delegates PNG export to a plugin exportPngBlob hook when provided', async () => {

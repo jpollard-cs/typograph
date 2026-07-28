@@ -377,77 +377,9 @@ function cloneElementForExport(source: Element, filter?: (node: Node) => boolean
   return clone
 }
 
-function isConstrainedOverflowValue(value: string): boolean {
-  return Boolean(value) && value !== 'visible' && value !== 'clip'
-}
-
-/**
- * In-app scrollports (overflow / max-height) must not clip PNG captures.
- * Expand those constraints on the export clone so foreignObject paints full content
- * (e.g. an expanded chart data table that scrolls on screen).
- */
-export function expandOverflowForExportClone(root: HTMLElement): void {
-  const all = new Set<HTMLElement>([root, ...Array.from(root.querySelectorAll<HTMLElement>('*'))])
-
-  for (const el of all) {
-    // Keep replaced canvas bitmaps at their captured pixel box.
-    if (el.tagName === 'IMG' || el.tagName === 'CANVAS') continue
-
-    const overflow = el.style.overflow
-    const overflowX = el.style.overflowX || overflow
-    const overflowY = el.style.overflowY || overflow
-    const maxHeight = el.style.maxHeight
-    const isScrollPort =
-      isConstrainedOverflowValue(overflowX) ||
-      isConstrainedOverflowValue(overflowY) ||
-      (Boolean(maxHeight) && maxHeight !== 'none')
-
-    if (!isScrollPort && el !== root) continue
-
-    el.style.maxHeight = 'none'
-    el.style.overflow = 'visible'
-    el.style.overflowX = 'visible'
-    el.style.overflowY = 'visible'
-    // Used height on a scrollport is the clipped viewport; let content define height.
-    if (isScrollPort) {
-      el.style.height = 'auto'
-    }
-  }
-}
-
-function measureExportCloneSize(
-  clone: HTMLElement,
-  {
-    width,
-  }: {
-    readonly width: number
-  }
-): { width: number; height: number } {
-  const host = document.createElement('div')
-  host.style.cssText =
-    'position:fixed;left:-100000px;top:0;width:auto;height:auto;overflow:visible;visibility:hidden;pointer-events:none;'
-  clone.style.width = `${width}px`
-  clone.style.height = 'auto'
-  clone.style.maxHeight = 'none'
-  clone.style.overflow = 'visible'
-  clone.style.margin = '0'
-  host.appendChild(clone)
-  document.body.appendChild(host)
-  try {
-    return {
-      width: Math.max(1, Math.ceil(Math.max(clone.scrollWidth, clone.offsetWidth, width))),
-      height: Math.max(1, Math.ceil(Math.max(clone.scrollHeight, clone.offsetHeight))),
-    }
-  } finally {
-    host.remove()
-  }
-}
-
 /**
  * Rasterize a live DOM subtree to PNG (SVG foreignObject + canvas draw).
  * Canvas nodes are replaced with bitmap snapshots so Chart.js plots survive.
- * Nested overflow/max-height scrollports are expanded on the clone so captures
- * include clipped on-screen content (e.g. full expanded chart tables).
  */
 export async function rasterizeElementToPng(
   element: HTMLElement,
@@ -463,32 +395,24 @@ export async function rasterizeElementToPng(
     readonly padding?: number
   } = {}
 ): Promise<Blob> {
+  const width = Math.max(1, Math.ceil(element.scrollWidth || element.clientWidth))
+  const height = Math.max(1, Math.ceil(element.scrollHeight || element.clientHeight))
   const clone = cloneElementForExport(element, filter)
   if (!(clone instanceof HTMLElement)) {
     throw new Error('Export root could not be cloned.')
   }
 
-  expandOverflowForExportClone(clone)
-  const fallbackWidth = Math.max(1, Math.ceil(element.scrollWidth || element.clientWidth || 1))
-  const fallbackHeight = Math.max(1, Math.ceil(element.scrollHeight || element.clientHeight || 1))
-  const measured = measureExportCloneSize(clone, { width: fallbackWidth })
-  // Prefer the expanded clone measure (full scrollport content). Floor on the source box so
-  // environments without layout still produce a sensible bitmap.
-  const width = Math.max(measured.width, fallbackWidth)
-  const height = Math.max(measured.height, fallbackHeight)
-
   clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml')
   clone.style.boxSizing = 'border-box'
   clone.style.width = `${width}px`
   clone.style.height = `${height}px`
-  clone.style.maxHeight = 'none'
-  clone.style.overflow = 'visible'
   clone.style.margin = '0'
 
   const serialized = new XMLSerializer().serializeToString(clone)
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
   <foreignObject width="100%" height="100%">${serialized}</foreignObject>
 </svg>`
+
   const image = new Image()
   image.decoding = 'async'
   image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`

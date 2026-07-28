@@ -1,10 +1,17 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
 import { createDataChart } from './chartJsAdapter'
-import { dataChartExportImage } from './dataChartExportImage'
+import { DATA_CHART_TABLE_EXPORT_HELP_TEXT, dataChartExportImage } from './dataChartExportImage'
+import {
+  buildDataChartTableMatrix,
+  buildTimestampedChartCsvFilename,
+  formatDataChartTableCsv,
+  formatDataChartTableMarkdown,
+} from './dataChartTableExport'
 import {
   buildTimestampedFilename,
   copyPngBlobToClipboard,
+  copyTextToClipboard,
   downloadBlob,
   resolveExportScale,
 } from '../../../utils/exportMedia'
@@ -59,7 +66,9 @@ export default function DataChartVisualization({
   const [activePoint, setActivePoint] = useState<ActivePoint | null>(null)
   const [tableOpen, setTableOpen] = useState(false)
   const [exportFeedback, setExportFeedback] = useState<string | null>(null)
-  const [exportPending, setExportPending] = useState<'download' | 'copy' | null>(null)
+  const [exportPending, setExportPending] = useState<
+    'download' | 'copy' | 'copy-table' | 'download-csv' | null
+  >(null)
   const exportFeedbackTimerRef = useRef<number | null>(null)
   const descriptionId = useId()
   const keyboardHelpId = useId()
@@ -129,6 +138,47 @@ export default function DataChartVisualization({
         showExportFeedback('Copied PNG')
       } catch (error) {
         showExportFeedback(error instanceof Error ? error.message : 'Copy failed')
+      } finally {
+        setExportPending(null)
+      }
+    })()
+  }
+
+  const tableMatrix = buildDataChartTableMatrix(model)
+
+  const handleCopyTable = () => {
+    if (exportPending) return
+    setExportPending('copy-table')
+    void (async () => {
+      try {
+        const markdown = formatDataChartTableMarkdown(tableMatrix)
+        const result = await copyTextToClipboard(markdown)
+        if (!result.ok) {
+          showExportFeedback(result.message)
+          return
+        }
+        showExportFeedback('Copied table')
+      } catch (error) {
+        showExportFeedback(error instanceof Error ? error.message : 'Copy failed')
+      } finally {
+        setExportPending(null)
+      }
+    })()
+  }
+
+  const handleDownloadCsv = () => {
+    if (exportPending) return
+    setExportPending('download-csv')
+    void (async () => {
+      try {
+        const csv = formatDataChartTableCsv(tableMatrix)
+        downloadBlob(
+          new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+          buildTimestampedChartCsvFilename()
+        )
+        showExportFeedback('Downloaded CSV')
+      } catch (error) {
+        showExportFeedback(error instanceof Error ? error.message : 'Download failed')
       } finally {
         setExportPending(null)
       }
@@ -254,6 +304,10 @@ export default function DataChartVisualization({
           exportFeedback={exportFeedback}
           onDownload={handleDownloadPng}
           onCopy={handleCopyPng}
+          tableHelpText={DATA_CHART_TABLE_EXPORT_HELP_TEXT}
+          tableExportPending={exportPending}
+          onCopyTable={handleCopyTable}
+          onDownloadCsv={handleDownloadCsv}
         />
       </figcaption>
       {exportFeedback && (

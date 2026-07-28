@@ -199,11 +199,7 @@
 
 .data-chart-table-scroll {
   margin-top: 10px;
-  /*
-   * Soft cap so huge tables keep an in-app scrollbar. Budget fits typical small
-   * charts (~8 rows); PNG export expands overflow/max-height on the capture clone
-   * so expanded tables are fully included even when this scrollport is active.
-   */
+  /* Soft cap so huge tables keep an in-app scrollbar; typical ~8-row charts fit without one. */
   max-height: min(50vh, 24rem);
   overflow: auto;
 }

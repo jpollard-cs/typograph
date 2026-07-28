@@ -18,10 +18,15 @@ export const DEFAULT_VISUALIZATION_EXPORT_HELP_TEXT: MarkdownVisualizationExport
  * Optional image-export surface for markdown visualization plugins.
  *
  * Core UI resolves help text and PNG blobs through this API so chart-specific
- * assumptions (legend, expanded data table, etc.) stay in the plugin.
+ * assumptions (legend, data table export, etc.) stay in the plugin.
  */
 export interface MarkdownVisualizationImageExport {
   readonly helpText?: Partial<MarkdownVisualizationExportHelpText>
+  /**
+   * Filter cloned DOM nodes during PNG rasterization. Defaults to
+   * `shouldIncludeVisualizationExportNode`.
+   */
+  readonly shouldIncludeExportNode?: (node: Node) => boolean
   /**
    * Select the DOM subtree to rasterize. Defaults to `[data-viz-export-root]`
    * under the host, or the host itself when it carries that attribute.
@@ -92,7 +97,7 @@ export async function buildVisualizationPngBlob({
 
   return rasterizeElementToPng(root, {
     background: exportImage?.background,
-    filter: shouldIncludeVisualizationExportNode,
+    filter: exportImage?.shouldIncludeExportNode ?? shouldIncludeVisualizationExportNode,
     scale,
   })
 }
