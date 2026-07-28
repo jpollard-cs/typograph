@@ -216,10 +216,9 @@ A document includes:
 The in-session `events` log (undo/redo) lives on the runtime graph only and is **not** part of
 exported `.typograph.json`. **Purge Event Log** snapshots the current state and clears events.
 
-Two File-menu export modes:
+File-menu export:
 
 - **Export Typograph Document** → canonical `typograph.document` (`.typograph.json`)
-- **Export Snapshot** → clean HTML snapshot for standalone viewing
 
 Open documents via **Open Typograph Document...** (accepts `.typograph.json` and legacy `.json`).
 
@@ -253,9 +252,10 @@ plugin boundary decision.
 **Built-in Plugins:**
 
 - JSON open/export for canonical Typograph documents (`.typograph.json`)
-- HTML export for standalone viewing
-- Snapshot export (current state without events)
 - Data-chart Markdown visualization (strict JSON bar and line charts)
+
+Standalone HTML eject remains a separate CLI/portable path; the website File menu
+no longer offers a misleading “Snapshot HTML” export.
 
 **Example Plugins:**
 Example plugins are available in `src/core/plugins/examples/` for reference:
