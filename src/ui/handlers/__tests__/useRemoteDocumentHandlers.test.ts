@@ -133,7 +133,7 @@ describe('useRemoteDocumentHandlers', () => {
     })
 
     expect(buildShareLinkMock).toHaveBeenCalledWith({
-      siteOrigin: window.location.origin,
+      siteOrigin: window.location.href,
       documentUrl: 'https://raw.githubusercontent.com/o/r/main/doc.typograph.json',
       integrity: 'sha256-abc',
     })
@@ -173,7 +173,7 @@ describe('useRemoteDocumentHandlers', () => {
     })
 
     expect(buildShareLinkMock).toHaveBeenCalledWith({
-      siteOrigin: window.location.origin,
+      siteOrigin: window.location.href,
       documentUrl: 'https://raw.githubusercontent.com/o/r/main/doc.typograph.json',
       integrity: undefined,
       node: 'checkout',
