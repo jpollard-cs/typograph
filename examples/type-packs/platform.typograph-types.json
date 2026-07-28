@@ -1,0 +1,27 @@
+{
+  "kind": "typograph.type-pack",
+  "schemaVersion": "1.0.0",
+  "id": "@acme/platform",
+  "version": "1.0.0",
+  "description": "Minimal sample type pack for Import Type Pack testing",
+  "types": [
+    {
+      "id": "service",
+      "label": "Service",
+      "traits": ["deployable"],
+      "appearance": {
+        "icon": "server",
+        "style": { "bgColor": "#ffffff", "shape": "rounded" }
+      }
+    },
+    {
+      "id": "database",
+      "label": "Database",
+      "traits": ["deployable"],
+      "appearance": {
+        "icon": "database",
+        "style": { "bgColor": "#f5f5f5", "shape": "rounded" }
+      }
+    }
+  ]
+}
