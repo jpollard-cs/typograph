@@ -1418,8 +1418,9 @@ export function Shell({
 
   return (
     <VisualizationShareProvider
-      selectedNodeId={selectedNodeId}
+      selectedNodeId={activeNodeDetails ? activeNodeDetails.id.toString() : selectedNodeId}
       openVisualizationShareModal={handleCopyVisualizationShareLink}
+      openShareCopyModal={handleCopyShareLink}
     >
       <div
         className={`app${userPrefs.reduceMotion ? ' a11y-reduce-motion' : ''}${userPrefs.highContrast ? ' a11y-high-contrast' : ''}${embedMode ? ' app-embed' : ''}`}

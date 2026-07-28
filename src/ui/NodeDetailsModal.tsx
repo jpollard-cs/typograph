@@ -6,9 +6,12 @@ import remarkGfm from 'remark-gfm'
 import { createMarkdownComponents } from './markdown/createMarkdownComponents'
 import { MarkdownPreviewLimitNotice } from './markdown/MarkdownPreviewLimitNotice'
 import { assessMarkdownPreview } from './markdown/previewPolicy'
+import { annotateMarkdownSourceLines } from './RightPanel/components/descriptionEditor/shared'
 import { preprocessMarkdownExtensions } from './utils/markdownEnhancements'
 
 import type { TMermaidTheme } from '../core/graphSchema'
+
+const MARKDOWN_REMARK_PLUGINS = [remarkGfm, annotateMarkdownSourceLines]
 
 type Props = {
   content: string
@@ -31,11 +34,12 @@ export const NodeDetailsModal = memo(function NodeDetailsModal({
   const titleId = useId()
   const previewAssessment = useMemo(() => assessMarkdownPreview(content), [content])
 
-  // Close on Escape key
+  // Close on Escape key (skip when a higher-priority share dialog is open)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       if (document.body.hasAttribute('data-mermaid-fullscreen-open')) return
+      if (document.querySelector('.share-url-modal-overlay')) return
       onClose()
     }
     document.addEventListener('keydown', handleKeyDown)
@@ -88,7 +92,10 @@ export const NodeDetailsModal = memo(function NodeDetailsModal({
         </div>
         <div className="modal-body markdown-body">
           {previewAssessment.supported ? (
-            <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents ?? undefined}>
+            <ReactMarkdown
+              remarkPlugins={MARKDOWN_REMARK_PLUGINS}
+              components={markdownComponents ?? undefined}
+            >
               {renderedContent}
             </ReactMarkdown>
           ) : (

@@ -22,7 +22,8 @@ export interface CopyVisualizationShareLinkButtonProps {
 
 /**
  * Share icon/control for Option B authoring.
- * Always opens ShareUrlModal in visualization-share mode (same modal as File → Copy share link).
+ * Always opens ShareUrlModal (never a silent no-op). Prefers viz-focused mode when
+ * node + block resolve; otherwise opens document-level copy so the user can paste a URL.
  */
 export function CopyVisualizationShareLinkButton({
   className,
@@ -43,15 +44,17 @@ export function CopyVisualizationShareLinkButton({
   const helpText = !nodeId ? UNAVAILABLE_NODE_HELP : !block ? UNAVAILABLE_BLOCK_HELP : DEFAULT_HELP
 
   const activate = () => {
-    if (!canResolve) {
-      share.reportShareUnavailable(!nodeId ? UNAVAILABLE_NODE_HELP : UNAVAILABLE_BLOCK_HELP)
+    if (canResolve) {
+      share.openVisualizationShareModal({
+        nodeId: nodeId!,
+        block: block!,
+        label: visualizationLabel,
+      })
       return
     }
-    share.openVisualizationShareModal({
-      nodeId: nodeId!,
-      block: block!,
-      label: visualizationLabel,
-    })
+    // Never silent no-op: still open the share modal so the user can paste a document URL.
+    share.reportShareUnavailable(!nodeId ? UNAVAILABLE_NODE_HELP : UNAVAILABLE_BLOCK_HELP)
+    share.openShareCopyModal()
   }
 
   if (variant === 'icon') {

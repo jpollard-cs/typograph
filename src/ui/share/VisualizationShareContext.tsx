@@ -14,6 +14,11 @@ export interface VisualizationShareContextValue {
    * Always opens the modal (never one-click copies).
    */
   readonly openVisualizationShareModal: (focus: VisualizationShareFocus) => void
+  /**
+   * Open ShareUrlModal in copy mode without viz focus (document-level).
+   * Used as a never-silent fallback when node/block cannot be resolved.
+   */
+  readonly openShareCopyModal: () => void
   /** Soft-fail when node/block cannot be resolved for authoring. */
   readonly reportShareUnavailable: (message: string) => void
   readonly lastShareFeedback: string | null
@@ -25,12 +30,14 @@ export interface VisualizationShareProviderProps {
   readonly children: React.ReactNode
   readonly selectedNodeId: string | null
   readonly openVisualizationShareModal: (focus: VisualizationShareFocus) => void
+  readonly openShareCopyModal: () => void
 }
 
 export function VisualizationShareProvider({
   children,
   selectedNodeId,
   openVisualizationShareModal,
+  openShareCopyModal,
 }: VisualizationShareProviderProps) {
   const [lastShareFeedback, setLastShareFeedback] = useState<string | null>(null)
   const feedbackTimerRef = useRef<number | null>(null)
@@ -50,10 +57,17 @@ export function VisualizationShareProvider({
     () => ({
       selectedNodeId,
       openVisualizationShareModal,
+      openShareCopyModal,
       reportShareUnavailable,
       lastShareFeedback,
     }),
-    [lastShareFeedback, openVisualizationShareModal, reportShareUnavailable, selectedNodeId]
+    [
+      lastShareFeedback,
+      openShareCopyModal,
+      openVisualizationShareModal,
+      reportShareUnavailable,
+      selectedNodeId,
+    ]
   )
 
   return (

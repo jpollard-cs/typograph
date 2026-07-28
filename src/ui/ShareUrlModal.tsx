@@ -130,7 +130,7 @@ export function ShareUrlModal({ mode, initialUrl = '', focus = null, onClose, on
 
   return createPortal(
     <div
-      className="modal-overlay"
+      className="modal-overlay share-url-modal-overlay"
       onClick={() => {
         if (!busy) onClose()
       }}
@@ -251,6 +251,10 @@ export function ShareUrlModal({ mode, initialUrl = '', focus = null, onClose, on
       </div>
 
       <style>{`
+        .share-url-modal-overlay {
+          /* Stack above node lightbox / other same-tier modals when authoring from charts. */
+          z-index: 10001;
+        }
         .share-url-modal {
           width: 480px;
           max-width: 92vw;
