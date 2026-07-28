@@ -455,8 +455,10 @@ npx typograph format architecture.typograph.json --check`}</code>
             </ul>
             <p>
               In the editor, use <strong>Open from URL…</strong> or{' '}
-              <strong>Copy share link…</strong> when those actions are available, or construct the
-              query yourself. Programmatic builders live in <code>src/core/share</code> (
+              <strong>Copy share link…</strong> for a document-level link. On Mermaid diagrams and
+              data charts, use the <strong>share</strong> control to open the same dialog in
+              visualization mode — it copies a link with <code>node</code> and <code>block</code>{' '}
+              already set. Programmatic builders live in <code>src/core/share</code> (
               <code>buildShareLink</code> / <code>readShareQueryParams</code>). Example deep link to
               the first Mermaid fence in a node:
             </p>

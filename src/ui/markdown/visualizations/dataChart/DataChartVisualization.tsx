@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
 import { createDataChart } from './chartJsAdapter'
+import { CopyVisualizationShareLinkButton } from '../../../share/CopyVisualizationShareLinkButton'
 
 import type { DataChartHandle } from './chartJsAdapter'
 import type { DataChart } from '../../../../modules/dataChart/domain/dataChart'
@@ -41,6 +42,7 @@ function activePointText({
 
 export default function DataChartVisualization({
   model,
+  shareBlock = null,
 }: MarkdownVisualizationRendererProps<DataChart>) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const chartRef = useRef<DataChartHandle | null>(null)
@@ -153,9 +155,20 @@ export default function DataChartVisualization({
 
   return (
     <figure className="markdown-data-chart" data-chart-type={model.type}>
-      <figcaption>
-        <strong>{model.title}</strong>
-        <span id={descriptionId}>{model.description}</span>
+      <figcaption className="data-chart-header">
+        <div className="data-chart-caption-copy">
+          <strong>{model.title}</strong>
+          <span id={descriptionId}>{model.description}</span>
+        </div>
+        <div className="data-chart-export-actions" data-export-ignore>
+          <CopyVisualizationShareLinkButton
+            className="data-chart-export-button"
+            block={shareBlock}
+            visualizationLabel={model.title}
+            label="Copy share link"
+            variant="text"
+          />
+        </div>
       </figcaption>
 
       <fieldset className="data-chart-series">

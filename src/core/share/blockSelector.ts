@@ -145,3 +145,18 @@ export function formatBlockSelector(focus: {
 }): string {
   return `${focus.language}:${focus.index}`
 }
+
+/**
+ * Build a canonical `lang:n` selector for a fence opening at `startLine`
+ * (1-based). Returns null when the line is not a shareable fence.
+ */
+export function blockSelectorForStartLine(
+  markdown: string | null | undefined,
+  startLine: number | null | undefined
+): string | null {
+  if (typeof markdown !== 'string' || markdown.length === 0) return null
+  if (typeof startLine !== 'number' || !Number.isInteger(startLine) || startLine < 1) return null
+  const resolved = resolveBlockInMarkdown(markdown, { kind: 'line', startLine })
+  if (!resolved) return null
+  return formatBlockSelector(resolved)
+}

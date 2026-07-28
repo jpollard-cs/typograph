@@ -6,10 +6,13 @@ import {
   fetchRemoteDocument,
   readShareQueryParams,
   RemoteDocumentError,
+  type ShareCvdParam,
+  type ShareThemeParam,
 } from '../../core/share'
 import { GraphDocumentMapper } from '../../modules/diagram/infrastructure/mappers/GraphDocumentMapper'
 
 import type { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
+import type { VisualizationShareFocus } from '../share/VisualizationShareContext'
 import type { ShareUrlModalMode } from '../ShareUrlModal'
 
 export interface UseRemoteDocumentHandlersOptions {
@@ -17,6 +20,12 @@ export interface UseRemoteDocumentHandlersOptions {
   /** When false, skip boot-time `?url=` load (e.g. still hydrating local doc). */
   ready: boolean
   onLoadSuccess?: () => void
+  /** Optional prefs included when building authored share links. */
+  shareLinkDefaults?: {
+    theme?: ShareThemeParam | null
+    cvd?: ShareCvdParam | null
+    embed?: boolean
+  }
 }
 
 export interface UseRemoteDocumentHandlersReturn {
@@ -28,9 +37,13 @@ export interface UseRemoteDocumentHandlersReturn {
   pendingShareFocus: ShareFocusRequest | null
   clearPendingShareFocus: () => void
   shareModalMode: ShareUrlModalMode | null
+  /** When set, copy-modal submit includes this node/block focus. */
+  pendingVisualizationShare: VisualizationShareFocus | null
   closeShareModal: () => void
   handleOpenFromUrl: () => void
   handleCopyShareLink: () => void
+  /** Open copy modal to attach a raw URL, then copy a focused viz share link. */
+  handleCopyVisualizationShareLink: (focus: VisualizationShareFocus) => void
   submitOpenFromUrl: (values: { url: string; integrity?: string }) => Promise<void>
   submitCopyShareLink: (values: { url: string; integrity?: string }) => Promise<void>
 }
@@ -60,13 +73,18 @@ export function useRemoteDocumentHandlers({
   replaceDocument,
   ready,
   onLoadSuccess,
+  shareLinkDefaults,
 }: UseRemoteDocumentHandlersOptions): UseRemoteDocumentHandlersReturn {
   const [remoteSourceUrl, setRemoteSourceUrl] = useState<string | null>(null)
   const [remoteSessionActive, setRemoteSessionActive] = useState(false)
   const [showRemoteBanner, setShowRemoteBanner] = useState(false)
   const [pendingShareFocus, setPendingShareFocus] = useState<ShareFocusRequest | null>(null)
   const [shareModalMode, setShareModalMode] = useState<ShareUrlModalMode | null>(null)
+  const [pendingVisualizationShare, setPendingVisualizationShare] =
+    useState<VisualizationShareFocus | null>(null)
   const bootLoadStartedRef = useRef(false)
+  const shareLinkDefaultsRef = useRef(shareLinkDefaults)
+  shareLinkDefaultsRef.current = shareLinkDefaults
 
   const commitRemoteDocument = useCallback(
     async (sourceUrl: string, integrity?: string | null) => {
@@ -128,15 +146,23 @@ export function useRemoteDocumentHandlers({
   }, [ready, commitRemoteDocument])
 
   const handleOpenFromUrl = useCallback(() => {
+    setPendingVisualizationShare(null)
     setShareModalMode('open')
   }, [])
 
   const handleCopyShareLink = useCallback(() => {
+    setPendingVisualizationShare(null)
+    setShareModalMode('copy')
+  }, [])
+
+  const handleCopyVisualizationShareLink = useCallback((focus: VisualizationShareFocus) => {
+    setPendingVisualizationShare(focus)
     setShareModalMode('copy')
   }, [])
 
   const closeShareModal = useCallback(() => {
     setShareModalMode(null)
+    setPendingVisualizationShare(null)
   }, [])
 
   const submitOpenFromUrl = useCallback(
@@ -148,14 +174,27 @@ export function useRemoteDocumentHandlers({
 
   const submitCopyShareLink = useCallback(
     async ({ url, integrity }: { url: string; integrity?: string }) => {
+      const defaults = shareLinkDefaultsRef.current
+      const focus = pendingVisualizationShare
       const link = buildShareLink({
         siteOrigin: window.location.origin,
         documentUrl: url,
         integrity,
+        ...(focus
+          ? {
+              node: focus.nodeId,
+              block: focus.block,
+              theme: defaults?.theme ?? undefined,
+              cvd: defaults?.cvd ?? undefined,
+              embed: defaults?.embed || undefined,
+            }
+          : {}),
       })
       await copyText(link)
+      // Remember URL for prefilling later share dialogs (does not start a remote session).
+      setRemoteSourceUrl((current) => current ?? url.trim())
     },
-    []
+    [pendingVisualizationShare]
   )
 
   const dismissRemoteBanner = useCallback(() => {
@@ -174,9 +213,11 @@ export function useRemoteDocumentHandlers({
     pendingShareFocus,
     clearPendingShareFocus,
     shareModalMode,
+    pendingVisualizationShare,
     closeShareModal,
     handleOpenFromUrl,
     handleCopyShareLink,
+    handleCopyVisualizationShareLink,
     submitOpenFromUrl,
     submitCopyShareLink,
   }

@@ -5,10 +5,23 @@ import { parseAllowedRemoteDocumentUrl } from '../core/share'
 
 export type ShareUrlModalMode = 'open' | 'copy'
 
+/** Focus metadata when authoring a visualization-scoped share link. */
+export interface ShareUrlModalVisualizationFocus {
+  readonly nodeId: string
+  readonly block: string
+  /** Optional human label, e.g. "Mermaid diagram" or chart title. */
+  readonly label?: string
+}
+
 type Props = {
   mode: ShareUrlModalMode
   /** Prefill for copy when a remote session URL is already known. */
   initialUrl?: string
+  /**
+   * When set (copy mode only), modal is visualization-share: clear UI that the
+   * link will focus this diagram, and submit includes node/block focus.
+   */
+  focus?: ShareUrlModalVisualizationFocus | null
   onClose: () => void
   /**
    * Called after allowlist validation succeeds.
@@ -22,10 +35,18 @@ function formatError(error: unknown): string {
   return String(error)
 }
 
-export function ShareUrlModal({ mode, initialUrl = '', onClose, onSubmit }: Props) {
+function describeBlock(block: string): string {
+  const match = /^(mermaid|typograph-chart):(\d+)$/i.exec(block.trim())
+  if (!match) return block
+  const kind = match[1].toLowerCase() === 'mermaid' ? 'Mermaid' : 'Data chart'
+  return `${kind} #${Number.parseInt(match[2], 10) + 1}`
+}
+
+export function ShareUrlModal({ mode, initialUrl = '', focus = null, onClose, onSubmit }: Props) {
   const titleId = useId()
   const helpId = useId()
   const errorId = useId()
+  const focusId = useId()
   const urlInputRef = useRef<HTMLInputElement>(null)
 
   const [url, setUrl] = useState(initialUrl)
@@ -36,11 +57,18 @@ export function ShareUrlModal({ mode, initialUrl = '', onClose, onSubmit }: Prop
   const [copied, setCopied] = useState(false)
 
   const isOpenMode = mode === 'open'
-  const title = isOpenMode ? 'Open from URL' : 'Copy share link'
+  const isVisualizationShare = mode === 'copy' && Boolean(focus?.nodeId && focus?.block)
+  const title = isOpenMode
+    ? 'Open from URL'
+    : isVisualizationShare
+      ? 'Copy link to visualization'
+      : 'Copy share link'
   const submitLabel = isOpenMode ? 'Open' : 'Copy Typograph link'
   const helpText = isOpenMode
     ? 'Paste a raw HTTPS URL from raw.githubusercontent.com or gist.githubusercontent.com.'
-    : 'Paste the public raw HTTPS URL for this document (GitHub raw or Gist raw). Host the file yourself first — Typograph only builds a link to it.'
+    : isVisualizationShare
+      ? 'Paste the public raw HTTPS URL for this document (GitHub raw or Gist raw). The copied Typograph link will open this visualization focused.'
+      : 'Paste the public raw HTTPS URL for this document (GitHub raw or Gist raw). Host the file yourself first — Typograph only builds a link to it.'
 
   useEffect(() => {
     urlInputRef.current?.focus()
@@ -98,6 +126,8 @@ export function ShareUrlModal({ mode, initialUrl = '', onClose, onSubmit }: Prop
     }
   }
 
+  const focusLabel = focus?.label?.trim() || (focus ? describeBlock(focus.block) : null)
+
   return createPortal(
     <div
       className="modal-overlay"
@@ -112,7 +142,7 @@ export function ShareUrlModal({ mode, initialUrl = '', onClose, onSubmit }: Prop
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        aria-describedby={helpId}
+        aria-describedby={isVisualizationShare ? `${focusId} ${helpId}` : helpId}
       >
         <div className="modal-header">
           <h3 id={titleId}>{title}</h3>
@@ -128,6 +158,18 @@ export function ShareUrlModal({ mode, initialUrl = '', onClose, onSubmit }: Prop
         </div>
 
         <form className="modal-body share-url-modal-body" onSubmit={(e) => void handleSubmit(e)}>
+          {isVisualizationShare && focus && (
+            <div id={focusId} className="share-url-viz-banner" role="status">
+              <span className="share-url-viz-badge">This visualization</span>
+              <div className="share-url-viz-meta">
+                <strong>{focusLabel}</strong>
+                <span>
+                  node <code>{focus.nodeId}</code> · block <code>{focus.block}</code>
+                </span>
+              </div>
+            </div>
+          )}
+
           <p id={helpId} className="share-url-help">
             {helpText}
           </p>
@@ -223,6 +265,45 @@ export function ShareUrlModal({ mode, initialUrl = '', onClose, onSubmit }: Prop
           font-size: 13px;
           line-height: 1.5;
           color: var(--muted, #71717a);
+        }
+        .share-url-viz-banner {
+          display: flex;
+          align-items: flex-start;
+          gap: 10px;
+          padding: 10px 12px;
+          border-radius: 8px;
+          border: 1px solid color-mix(in oklab, #2563eb 28%, var(--border, #e4e4e7));
+          background: color-mix(in oklab, #2563eb 8%, var(--panel, #fff));
+        }
+        .share-url-viz-badge {
+          flex-shrink: 0;
+          margin-top: 1px;
+          padding: 2px 8px;
+          border-radius: 999px;
+          background: color-mix(in oklab, #2563eb 18%, var(--panel, #fff));
+          color: #1d4ed8;
+          font-size: 11px;
+          font-weight: 700;
+          letter-spacing: 0.02em;
+          text-transform: uppercase;
+        }
+        .share-url-viz-meta {
+          display: grid;
+          gap: 2px;
+          min-width: 0;
+        }
+        .share-url-viz-meta strong {
+          font-size: 13px;
+          color: var(--ink, #18181b);
+        }
+        .share-url-viz-meta span {
+          font-size: 12px;
+          color: var(--muted, #71717a);
+          line-height: 1.4;
+          word-break: break-word;
+        }
+        .share-url-viz-meta code {
+          font-size: 11px;
         }
         .share-url-secondary-toggle {
           align-self: flex-start;

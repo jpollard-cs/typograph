@@ -13,6 +13,7 @@ export {
 } from './fetchRemoteDocument'
 export { verifyDocumentIntegrity } from './integrity'
 export {
+  blockSelectorForStartLine,
   formatBlockSelector,
   isShareFocusLanguage,
   parseBlockSelector,

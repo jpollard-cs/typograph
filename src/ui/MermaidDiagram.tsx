@@ -11,6 +11,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 
+import { CopyVisualizationShareLinkButton } from './share/CopyVisualizationShareLinkButton'
 import { buildMermaidErrorDiagnostic } from './utils/mermaidErrorDiagnostics'
 import {
   ensureMermaidElkLayout,
@@ -44,6 +45,8 @@ type Props = {
   allowFullscreen?: boolean
   /** Height behavior for the render viewport */
   fitMode?: 'adaptive' | 'fill'
+  /** Canonical share block selector (`mermaid:N`) when authoring focused links. */
+  shareBlock?: string | null
 }
 
 type MermaidViewTransform = {
@@ -618,6 +621,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
   onErrorChange,
   allowFullscreen = true,
   fitMode = 'adaptive',
+  shareBlock = null,
 }: Props) {
   const [svg, setSvg] = useState('')
   const [diagnostic, setDiagnostic] = useState<MermaidErrorDiagnostic | null>(null)
@@ -1199,6 +1203,11 @@ export const MermaidDiagram = memo(function MermaidDiagram({
             <i className="fa-solid fa-expand" />
           </button>
         )}
+        <CopyVisualizationShareLinkButton
+          className="mermaid-zoom-btn"
+          block={shareBlock}
+          variant="icon"
+        />
         <button
           type="button"
           className={`mermaid-zoom-lock-btn ${isZoomUnlocked ? 'is-unlocked' : 'is-locked'}`}

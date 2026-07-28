@@ -94,10 +94,12 @@ export function MarkdownVisualizationBlock({
   plugin,
   language,
   source,
+  shareBlock = null,
 }: {
   plugin: RegisteredMarkdownVisualizationPlugin
   language: string
   source: string
+  shareBlock?: string | null
 }) {
   const decoded = useMemo(() => plugin.decode({ language, source }), [language, plugin, source])
 
@@ -115,7 +117,7 @@ export function MarkdownVisualizationBlock({
           </div>
         }
       >
-        <Renderer model={decoded.value} />
+        <Renderer model={decoded.value} shareBlock={shareBlock} />
       </Suspense>
     </VisualizationErrorBoundary>
   )
