@@ -252,18 +252,28 @@ function jsonValue(value: unknown): JsonValue {
 }
 
 /**
- * Drop `undefined` object keys / array holes so payloads satisfy JsonValue schemas.
- * Runtime graph DTOs (e.g. domain mapper metadata) often include optional undefined fields.
+ * Prepare a runtime value for JsonValue schemas.
+ * - Object keys with `undefined` are omitted (normal optional DTO fields).
+ * - `undefined` inside arrays is rejected — JSON never has that, so it indicates
+ *   a mapper/runtime bug rather than a serializable document.
  */
-function stripUndefinedJson(value: unknown): unknown {
+function stripUndefinedJson(value: unknown, path = '$'): unknown {
   if (Array.isArray(value)) {
-    return value.filter((entry) => entry !== undefined).map((entry) => stripUndefinedJson(entry))
+    return value.map((entry, index) => {
+      if (entry === undefined) {
+        throw new DocumentContractError(
+          'invalid-document',
+          `Invalid Typograph document: ${path}[${index}] is undefined (arrays must not contain undefined)`
+        )
+      }
+      return stripUndefinedJson(entry, `${path}[${index}]`)
+    })
   }
   if (value === null || typeof value !== 'object') return value
   return Object.fromEntries(
     Object.entries(value as Record<string, unknown>)
       .filter(([, entry]) => entry !== undefined)
-      .map(([key, entry]) => [key, stripUndefinedJson(entry)])
+      .map(([key, entry]) => [key, stripUndefinedJson(entry, `${path}.${key}`)])
   )
 }
 

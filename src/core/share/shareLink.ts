@@ -69,7 +69,7 @@ export function resolveShareSiteBase(siteUrl: string): string {
   try {
     parsed = new URL(siteUrl)
   } catch {
-    throw new Error('Invalid site origin for share link.')
+    throw new Error('Invalid site URL for share link.')
   }
 
   let path = parsed.pathname || '/'
@@ -79,7 +79,9 @@ export function resolveShareSiteBase(siteUrl: string): string {
     path = `${path.slice(0, -'index.html'.length)}/`
   } else {
     const lastSegment = path.split('/').pop() ?? ''
-    if (lastSegment.includes('.')) {
+    // Only strip real file-like segments (e.g. app.js). Keep versioned dirs
+    // (`/v1.2`) and dotted directory names (`.well-known`).
+    if (looksLikeFileSegment(lastSegment)) {
       path = `${path.slice(0, path.lastIndexOf('/') + 1)}`
     }
   }
@@ -89,6 +91,12 @@ export function resolveShareSiteBase(siteUrl: string): string {
   }
 
   return `${parsed.origin}${path}`
+}
+
+function looksLikeFileSegment(segment: string): boolean {
+  if (!segment || segment.startsWith('.')) return false
+  // Require a letter-led extension so `v1.2` (numeric suffix) is kept as a dir.
+  return /\.[a-zA-Z][a-zA-Z0-9]{0,7}$/.test(segment)
 }
 
 /**

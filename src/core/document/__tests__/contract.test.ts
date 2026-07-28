@@ -157,6 +157,26 @@ describe('canonical document contract', () => {
     })
   })
 
+  it('rejects runtime documents with undefined array entries instead of stripping them', () => {
+    const legacy = {
+      kind: 'orchestrator.graph',
+      version: '1.0.0',
+      title: 'Legacy',
+      theme: 'neutral',
+      snapshot: { nodes: [], edges: [] },
+      events: [],
+      extensions: {
+        '@acme/notes': {
+          items: ['ok', undefined, 'also'],
+        },
+      },
+    }
+
+    expect(() =>
+      migrateDocument(legacy as never, { createdWith: '0.1.0', discardHistory: true })
+    ).toThrow(/undefined/)
+  })
+
   it('rejects malformed legacy input without producing an empty document', () => {
     expect(() =>
       migrateDocument(
@@ -239,7 +259,7 @@ describe('canonical document contract', () => {
         events: [],
         metadata: {
           id: 'current',
-          userId: undefined as unknown as string,
+          userId: undefined,
         },
       },
       { createdWith: '0.1.0' }

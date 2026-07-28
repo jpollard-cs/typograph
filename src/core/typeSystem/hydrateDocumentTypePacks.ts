@@ -60,9 +60,10 @@ function upsertTypeDependencies(
  * immutable pack snapshots in `extensions['@typograph/type-system']`, and
  * rematerialize effective `configuration.nodeTypes`.
  *
- * Soft-fails pack resolution: unmet/mismatched/unreadable packs become
- * diagnostics on `resolution` and the document is still returned. Hard size /
- * budget failures from Web Crypto itself still reject the promise.
+ * Soft-fails pack *resolution* so a diagram can still open when companions are
+ * missing, mismatched, or unreadable (unknown types keep generic fallback).
+ * Callers should surface `resolution` diagnostics (alert + durable runtime log).
+ * Hard failures (e.g. Web Crypto unavailable) still reject the promise.
  */
 export async function hydrateGraphDocTypePacks(
   doc: TGraphDoc,

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildShareLink, readShareQueryParams, RemoteDocumentError } from '../index'
+import {
+  buildShareLink,
+  readShareQueryParams,
+  RemoteDocumentError,
+  resolveShareSiteBase,
+} from '../index'
 
 describe('buildShareLink', () => {
   it('encodes the document URL in the query string', () => {
@@ -95,6 +100,25 @@ describe('buildShareLink', () => {
       documentUrl: 'https://raw.githubusercontent.com/o/r/main/a.typograph.json',
     })
     expect(link.startsWith('http://localhost:5173/app/?url=')).toBe(true)
+  })
+
+  it('keeps versioned and dotted directory segments', () => {
+    expect(
+      resolveShareSiteBase('https://example.com/v1.2').startsWith('https://example.com/v1.2/')
+    ).toBe(true)
+    expect(
+      resolveShareSiteBase('https://example.com/.well-known').startsWith(
+        'https://example.com/.well-known/'
+      )
+    ).toBe(true)
+  })
+
+  it('still strips real file segments from the site URL', () => {
+    expect(
+      resolveShareSiteBase('https://example.com/typograph/app.js').startsWith(
+        'https://example.com/typograph/'
+      )
+    ).toBe(true)
   })
 })
 
