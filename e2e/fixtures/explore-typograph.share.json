@@ -1,0 +1,417 @@
+{
+  "configuration": {
+    "appearance": {
+      "background": "dots",
+      "defaultEdgeType": "smoothstep",
+      "defaultNodeShape": "rounded",
+      "mermaidTheme": "default"
+    },
+    "layout": {
+      "algorithm": "radial",
+      "autoLayoutOnGroup": true,
+      "direction": "RIGHT",
+      "edgeRouting": "ORTHOGONAL",
+      "layerSpacing": 170,
+      "nodeSpacing": 150
+    },
+    "nodeTypes": [
+      {
+        "icon": "fa-solid fa-compass",
+        "label": "Guide",
+        "style": {
+          "bgColor": "#fce7f3",
+          "shape": "rounded",
+          "textColor": "#9d174d"
+        },
+        "type": "guide"
+      },
+      {
+        "icon": "fa-solid fa-diagram-project",
+        "label": "Canvas",
+        "style": {
+          "bgColor": "#dbeafe",
+          "shape": "rounded",
+          "textColor": "#1e40af"
+        },
+        "type": "canvas"
+      },
+      {
+        "icon": "fa-solid fa-file-lines",
+        "label": "Document",
+        "style": {
+          "bgColor": "#dcfce7",
+          "shape": "rounded",
+          "textColor": "#166534"
+        },
+        "type": "document"
+      },
+      {
+        "icon": "fa-solid fa-chart-column",
+        "label": "Visualization",
+        "style": {
+          "bgColor": "#ede9fe",
+          "shape": "rounded",
+          "textColor": "#6d28d9"
+        },
+        "type": "visualization"
+      },
+      {
+        "icon": "fa-solid fa-palette",
+        "label": "Visual language",
+        "style": {
+          "bgColor": "#fef3c7",
+          "shape": "rounded",
+          "textColor": "#92400e"
+        },
+        "type": "style"
+      },
+      {
+        "icon": "fa-solid fa-box-archive",
+        "label": "Portable artifact",
+        "style": {
+          "bgColor": "#cffafe",
+          "shape": "rounded",
+          "textColor": "#155e75"
+        },
+        "type": "portable"
+      },
+      {
+        "icon": "fa-solid fa-database",
+        "label": "Database",
+        "style": {
+          "bgColor": "#f5f5f5",
+          "shape": "rounded"
+        },
+        "traits": ["deployable"],
+        "type": "@acme/platform/database"
+      },
+      {
+        "icon": "fa-solid fa-server",
+        "label": "Service",
+        "style": {
+          "bgColor": "#ffffff",
+          "shape": "rounded"
+        },
+        "traits": ["deployable"],
+        "type": "@acme/platform/service"
+      }
+    ],
+    "quickActionTypes": ["guide", "document", "visualization", "canvas"]
+  },
+  "createdWith": "0.1.0",
+  "extensions": {
+    "@typograph/legacy": {
+      "sourceKind": "orchestrator.graph",
+      "sourceVersion": "1.1.0"
+    }
+  },
+  "kind": "typograph.document",
+  "metadata": {
+    "id": "graph_9e61de3b-6532-4bd2-9b72-96558d033ec6"
+  },
+  "schemaVersion": "2.0.0",
+  "snapshot": {
+    "edges": [
+      {
+        "id": "welcome-canvas",
+        "label": "navigate",
+        "source": "welcome",
+        "sourceHandle": "source-right",
+        "target": "canvas",
+        "targetHandle": "target-left"
+      },
+      {
+        "id": "welcome-markdown",
+        "label": "document",
+        "source": "welcome",
+        "sourceHandle": "source-bottom",
+        "target": "markdown",
+        "targetHandle": "target-top"
+      },
+      {
+        "id": "welcome-mermaid",
+        "label": "render",
+        "source": "welcome",
+        "sourceHandle": "source-left",
+        "target": "mermaid",
+        "targetHandle": "target-right"
+      },
+      {
+        "id": "welcome-customize",
+        "label": "style",
+        "source": "welcome",
+        "sourceHandle": "source-top",
+        "target": "customize",
+        "targetHandle": "target-bottom"
+      },
+      {
+        "id": "welcome-portable",
+        "label": "share",
+        "source": "welcome",
+        "sourceHandle": "source-right",
+        "target": "portable",
+        "targetHandle": "target-left"
+      },
+      {
+        "id": "mermaid-trend",
+        "label": "trend",
+        "source": "mermaid",
+        "sourceHandle": "source-bottom",
+        "target": "trend-chart",
+        "targetHandle": "target-top"
+      },
+      {
+        "id": "mermaid-comparison",
+        "label": "compare",
+        "source": "mermaid",
+        "sourceHandle": "source-top",
+        "target": "comparison-chart",
+        "targetHandle": "target-bottom"
+      }
+    ],
+    "nodes": [
+      {
+        "data": {
+          "description": "# A map with room for the details\n\nTypograph connects **visual structure** with the documentation that makes it useful. Select the neighboring nodes to explore a compact, editable product tour.\n\n> The graph stays easy to scan while each node can hold a complete document.\n\n- [x] Arrange ideas on a connected canvas\n- [x] Write and preview rich Markdown\n- [x] Embed diagrams and interactive charts\n- [x] Keep the portable JSON wherever it belongs\n\n:::tip Try it\nMove a node, switch the layout or theme, then open a node's document preview. Every example here is ordinary Typograph data.\n:::",
+          "shape": "rounded",
+          "tags": []
+        },
+        "id": "welcome",
+        "label": "Start here",
+        "position": {
+          "x": 382.3652204684672,
+          "y": 439.6609194718915
+        },
+        "type": "guide"
+      },
+      {
+        "data": {
+          "description": "## See the whole shape\n\nPan, zoom, connect, group, filter, and automatically lay out the graph without flattening the documentation inside it.\n\n| View control | Useful for |\n| --- | --- |\n| Layered and tree layouts | Flows and hierarchies |\n| Force and radial layouts | Networks and clusters |\n| Lineage mode | Following upstream and downstream context |\n| Themes and color-vision modes | Matching the audience and environment |\n\nOn smaller screens, large bottom controls expose focused menus for adding, editing, connecting, grouping, and fitting the graph.",
+          "shape": "rounded",
+          "tags": []
+        },
+        "id": "canvas",
+        "label": "Connected canvas",
+        "position": {
+          "x": 752.7304409369343,
+          "y": 653.4913792078372
+        },
+        "type": "canvas"
+      },
+      {
+        "data": {
+          "description": "# Every node can explain itself\n\nUse headings, **emphasis**, tables, task lists, links, images, block quotes, admonitions, and highlighted code. Edit and preview side by side, then open the result as a focused document.\n\n```typescript\ntype Decision = {\n  owner: string\n  status: 'proposed' | 'accepted'\n  rationale: string\n}\n\nconst decision: Decision = {\n  owner: 'Platform team',\n  status: 'accepted',\n  rationale: 'Portable data keeps the diagram useful everywhere.',\n}\n```\n\n:::note Merge-friendly\nChanges to separate Markdown paragraphs and fenced blocks can merge from a shared ancestor without adding conflict markers to the document.\n:::",
+          "shape": "rounded",
+          "tags": []
+        },
+        "id": "markdown",
+        "label": "Rich Markdown",
+        "position": {
+          "x": 382.3652204684672,
+          "y": 867.321838943783
+        },
+        "type": "document"
+      },
+      {
+        "data": {
+          "availableTypes": [
+            {
+              "icon": "fa-solid fa-compass",
+              "label": "Guide",
+              "style": {
+                "bgColor": "#fce7f3",
+                "textColor": "#9d174d"
+              },
+              "type": "guide"
+            },
+            {
+              "icon": "fa-solid fa-diagram-project",
+              "label": "Canvas",
+              "style": {
+                "bgColor": "#dbeafe",
+                "textColor": "#1e40af"
+              },
+              "type": "canvas"
+            },
+            {
+              "icon": "fa-solid fa-file-lines",
+              "label": "Document",
+              "style": {
+                "bgColor": "#dcfce7",
+                "textColor": "#166534"
+              },
+              "type": "document"
+            },
+            {
+              "icon": "fa-solid fa-chart-column",
+              "label": "Visualization",
+              "style": {
+                "bgColor": "#ede9fe",
+                "textColor": "#6d28d9"
+              },
+              "type": "visualization"
+            },
+            {
+              "icon": "fa-solid fa-palette",
+              "label": "Visual language",
+              "style": {
+                "bgColor": "#fef3c7",
+                "textColor": "#92400e"
+              },
+              "type": "style"
+            },
+            {
+              "icon": "fa-solid fa-box-archive",
+              "label": "Portable artifact",
+              "style": {
+                "bgColor": "#cffafe",
+                "textColor": "#155e75"
+              },
+              "type": "portable"
+            },
+            {
+              "icon": "fa-solid fa-database",
+              "label": "Database",
+              "style": {
+                "bgColor": "#f5f5f5",
+                "shape": "rounded"
+              },
+              "traits": ["deployable"],
+              "type": "@acme/platform/database"
+            },
+            {
+              "icon": "fa-solid fa-server",
+              "label": "Service",
+              "style": {
+                "bgColor": "#ffffff",
+                "shape": "rounded"
+              },
+              "traits": ["deployable"],
+              "type": "@acme/platform/service"
+            }
+          ],
+          "bgColor": "#ede9fe",
+          "compactHandleMask": 21,
+          "customBgColor": "#ede9fe",
+          "customTextColor": "#6d28d9",
+          "description": "# Mermaid diagrams\n\nMermaid previews use the same theme and can use Typograph's bundled ELK layout support for more capable automatic arrangement.\n\n```mermaid\nflowchart LR\n    Idea[Capture an idea] --> Shape[Connect the parts]\n    Shape --> Explain[Add the reasoning]\n    Explain --> Share[Share portable data]\n    Review[Review changes] --> Explain\n```\n\nInvalid syntax stays contained in the preview with an actionable diagnostic instead of breaking the surrounding document.",
+          "isDragLeaving": false,
+          "isDragTarget": false,
+          "isGroupSelected": false,
+          "isLinkModeFirstNode": false,
+          "kind": "visualization",
+          "label": "Visualizations",
+          "lineageBadge": null,
+          "linkMode": false,
+          "mermaidDarkMode": false,
+          "mermaidTheme": "default",
+          "mermaidThemeVariables": {
+            "activationBkgColor": "#fce7f3",
+            "actorBkg": "#ffffff",
+            "actorBorder": "#fb7185",
+            "actorLineColor": "#fb7185",
+            "actorTextColor": "#44403c",
+            "background": "#fef3f2",
+            "clusterBkg": "#fff0d4",
+            "clusterBorder": "#fb7185",
+            "edgeLabelBackground": "#ffffff",
+            "labelBoxBkgColor": "#ffffff",
+            "labelBoxBorderColor": "#fb7185",
+            "labelTextColor": "#44403c",
+            "lineColor": "#78716c",
+            "loopTextColor": "#44403c",
+            "mainBkg": "#ffffff",
+            "nodeBorder": "#fb7185",
+            "noteBkgColor": "#fff0d4",
+            "noteBorderColor": "#fb7185",
+            "noteTextColor": "#44403c",
+            "primaryColor": "#ffffff",
+            "primaryTextColor": "#44403c",
+            "secondaryColor": "#fecaca",
+            "signalColor": "#78716c",
+            "signalTextColor": "#44403c",
+            "tertiaryColor": "#fff",
+            "textColor": "#44403c"
+          },
+          "nestingDepth": 0,
+          "nodeCount": 8,
+          "quickActionTypeIds": ["guide", "document", "visualization", "canvas"],
+          "readOnly": false,
+          "renderBgColor": "#ede9fe",
+          "renderBorderColor": "#fb7185",
+          "renderMutedColor": "#5f6368",
+          "renderTextColor": "#6d28d9",
+          "selectionCount": 0,
+          "shape": "rounded",
+          "tags": [],
+          "textColor": "#6d28d9"
+        },
+        "id": "mermaid",
+        "label": "Visualizations",
+        "position": {
+          "x": -45.29569900342426,
+          "y": 439.6609194718915
+        },
+        "type": "visualization"
+      },
+      {
+        "data": {
+          "description": "# Interactive line charts\n\nChart data remains strict, reviewable JSON. Toggle series, use arrow keys to inspect values, or expand the semantic table below the chart.\n\n```typograph-chart\n{\n  \"version\": \"1.0\",\n  \"type\": \"line\",\n  \"title\": \"Release confidence\",\n  \"description\": \"Confidence rises as discovery becomes validated delivery.\",\n  \"axes\": {\n    \"x\": { \"label\": \"Milestone\" },\n    \"y\": { \"label\": \"Confidence percent\" }\n  },\n  \"labels\": [\"Discover\", \"Shape\", \"Build\", \"Review\", \"Ship\"],\n  \"series\": [\n    { \"id\": \"team\", \"label\": \"Team\", \"values\": [38, 55, 72, 88, 96] },\n    { \"id\": \"stakeholders\", \"label\": \"Stakeholders\", \"values\": [24, 43, 61, 82, 93] }\n  ]\n}\n```",
+          "shape": "rounded",
+          "tags": []
+        },
+        "id": "trend-chart",
+        "label": "Track a trend",
+        "position": {
+          "x": -197.28449536456367,
+          "y": 774.3218389437823
+        },
+        "type": "visualization"
+      },
+      {
+        "data": {
+          "description": "# Accessible bar charts\n\nTheme-owned colors and non-color patterns keep series distinguishable while rendering stays bounded and animation-free.\n\n```typograph-chart\n{\n  \"version\": \"1.0\",\n  \"type\": \"bar\",\n  \"title\": \"Documentation coverage\",\n  \"description\": \"Documented decisions before and after a focused review.\",\n  \"axes\": {\n    \"x\": { \"label\": \"Area\" },\n    \"y\": { \"label\": \"Coverage percent\" }\n  },\n  \"labels\": [\"Architecture\", \"Operations\", \"Security\", \"Product\"],\n  \"series\": [\n    { \"id\": \"before\", \"label\": \"Before review\", \"values\": [54, 38, 62, 47] },\n    { \"id\": \"after\", \"label\": \"After review\", \"values\": [92, 81, 95, 88] }\n  ]\n}\n```",
+          "shape": "rounded",
+          "tags": []
+        },
+        "id": "comparison-chart",
+        "label": "Compare outcomes",
+        "position": {
+          "x": -197.284495364564,
+          "y": 105.00000000000108
+        },
+        "type": "visualization"
+      },
+      {
+        "data": {
+          "description": "## Make meaning visible\n\nDefine reusable node types with labels, icons, shapes, and theme-aware colors. Then change layout and presentation without rewriting the underlying graph data.\n\n| Reusable choice | Examples |\n| --- | --- |\n| Node types | Decision, person, service, task |\n| Shapes | Rounded, sharp, pill, card, minimal |\n| Icons | Searchable built-in icon catalog |\n| Themes | Light, dark, neutral, blueprint, pastel |\n\nAccessibility settings include reduced motion, contrast controls, and color-vision palettes that apply across the graph.",
+          "shape": "rounded",
+          "tags": []
+        },
+        "id": "customize",
+        "label": "Your visual language",
+        "position": {
+          "x": 382.36522046846716,
+          "y": 12
+        },
+        "type": "style"
+      },
+      {
+        "data": {
+          "description": "# Own the document\n\nA Typograph document is JSON data, not a hosted account. Keep it locally, share it directly, or commit it beside the system and documentation it explains.\n\n```bash\nnpx typograph validate system.typograph.json\nnpx typograph open system.typograph.json\nnpx typograph merge --base base.json --ours ours.json --theirs theirs.json --check\nnpx typograph eject system.typograph.json --strict-portable\n```\n\n:::info Self-contained export\n`eject` can create one read-only HTML file with the viewer, styles, fonts, document, Mermaid, and built-in charts embedded for offline use.\n:::",
+          "shape": "rounded",
+          "tags": []
+        },
+        "id": "portable",
+        "label": "Portable and local",
+        "position": {
+          "x": 752.7304409369342,
+          "y": 225.83045973594545
+        },
+        "type": "portable"
+      }
+    ]
+  },
+  "theme": "pastel",
+  "title": "Explore Typograph"
+}

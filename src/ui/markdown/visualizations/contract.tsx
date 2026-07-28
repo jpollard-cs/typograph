@@ -1,5 +1,6 @@
 import { createElement } from 'react'
 
+import type { MarkdownVisualizationImageExport } from './exportImage'
 import type { UseCaseResult } from '../../../shared/application/result'
 import type { ComponentType } from 'react'
 
@@ -14,6 +15,12 @@ export interface MarkdownVisualizationFailure {
 
 export interface MarkdownVisualizationRendererProps<Model> {
   readonly model: Model
+  /** Plugin-declared image export hooks / help text, when the plugin provides them. */
+  readonly exportImage?: MarkdownVisualizationImageExport
+  /** Canonical share block selector (`typograph-chart:N`) when authoring focused links. */
+  readonly shareBlock?: string | null
+  /** Show or hide the fullscreen popout entry point (default true). */
+  readonly allowFullscreen?: boolean
 }
 
 export interface MarkdownVisualizationPluginDefinition<
@@ -30,6 +37,11 @@ export interface MarkdownVisualizationPluginDefinition<
   readonly loadRenderer: () => Promise<{
     readonly default: ComponentType<MarkdownVisualizationRendererProps<Model>>
   }>
+  /**
+   * Optional PNG copy/download surface. Core UI should prefer these hooks over
+   * hardcoding visualization-specific export behavior.
+   */
+  readonly exportImage?: MarkdownVisualizationImageExport
 }
 
 export interface RegisteredMarkdownVisualizationPlugin {
@@ -43,6 +55,7 @@ export interface RegisteredMarkdownVisualizationPlugin {
   readonly loadRenderer: () => Promise<{
     readonly default: ComponentType<MarkdownVisualizationRendererProps<unknown>>
   }>
+  readonly exportImage?: MarkdownVisualizationImageExport
 }
 
 export function defineMarkdownVisualizationPlugin<
@@ -54,16 +67,27 @@ export function defineMarkdownVisualizationPlugin<
   languages,
   decode,
   loadRenderer,
+  exportImage,
 }: MarkdownVisualizationPluginDefinition<Model, Failure>): RegisteredMarkdownVisualizationPlugin {
   return {
     id,
     label,
     languages,
     decode,
+    exportImage,
     async loadRenderer() {
       const { default: TypedRenderer } = await loadRenderer()
-      const Renderer = ({ model }: MarkdownVisualizationRendererProps<unknown>) =>
-        createElement(TypedRenderer, { model: model as Model })
+      const Renderer = ({
+        model,
+        shareBlock,
+        allowFullscreen,
+      }: MarkdownVisualizationRendererProps<unknown>) =>
+        createElement(TypedRenderer, {
+          model: model as Model,
+          exportImage,
+          shareBlock,
+          allowFullscreen,
+        })
       Renderer.displayName = `${label.replace(/\s+/g, '')}RendererAdapter`
       return { default: Renderer }
     },

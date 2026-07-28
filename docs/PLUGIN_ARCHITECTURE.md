@@ -154,14 +154,10 @@ interface IImportPlugin {
 ### Export Plugins
 
 1. **JsonExportPlugin** (`json`)
-   - Exports complete document with event history
-   - Extension: `.json`
+   - Exports canonical Typograph document (no event history)
+   - Extension: `.typograph.json`
 
-2. **SnapshotExportPlugin** (`snapshot`)
-   - Exports current state without events
-   - Extension: `.snapshot.json`
-
-3. **HtmlExportPlugin** (`html`)
+2. **HtmlExportPlugin** (`html`)
    - Exports standalone HTML document
    - Extension: `.html`
 
@@ -253,11 +249,10 @@ const importDiagram = async (file: File) => {
 # Export to different formats
 npx tsx src/cli/cli.ts export diagram.json -f json -o output.json
 npx tsx src/cli/cli.ts export diagram.json -f html -o output.html
-npx tsx src/cli/cli.ts export diagram.json -f snapshot -o snapshot.json
 
 # List available formats (shown on error)
 npx tsx src/cli/cli.ts export diagram.json -f invalid
-# Output: Available formats: json, snapshot, html
+# Output: Available formats: json, html
 ```
 
 ## Creating Custom Plugins
@@ -1013,11 +1008,7 @@ program
   .command('export <filename>')
   .description('Export a diagram to various formats')
   .option('-o, --output <output>', 'Output filename')
-  .option(
-    '-f, --format <format>',
-    'Export format (json, html, snapshot, mermaid, plantuml)',
-    'html'
-  )
+  .option('-f, --format <format>', 'Export format (json, html, mermaid, plantuml)', 'html')
   .action(async (filename, options) => {
     // ... existing code
   })

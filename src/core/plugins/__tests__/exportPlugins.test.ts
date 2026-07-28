@@ -3,7 +3,6 @@ import { describe, it, expect } from 'vitest'
 import { DEFAULT_CONFIG } from '../../config'
 import { HtmlExportPlugin } from '../exporters/htmlExporter'
 import { JsonExportPlugin } from '../exporters/jsonExporter'
-import { SnapshotExportPlugin } from '../exporters/snapshotExporter'
 
 import type { TGraphDoc } from '../../graphSchema'
 
@@ -47,36 +46,6 @@ describe('JsonExportPlugin', () => {
     expect(plugin.format).toBe('json')
     expect(plugin.extension).toBe('.typograph.json')
     expect(plugin.menuLabel).toBe('Export Typograph Document')
-    expect(plugin.description).toBeTruthy()
-  })
-})
-
-describe('SnapshotExportPlugin', () => {
-  it('should export document without events', async () => {
-    const plugin = new SnapshotExportPlugin()
-    const result = await plugin.export(mockDoc, DEFAULT_CONFIG)
-
-    expect(result).toBeTypeOf('string')
-    const parsed = JSON.parse(result)
-    expect(parsed.kind).toBe('orchestrator.graph')
-    expect(parsed.title).toBe('Test Diagram')
-    expect(parsed.events).toHaveLength(0)
-  })
-
-  it('should preserve snapshot state', async () => {
-    const plugin = new SnapshotExportPlugin()
-    const result = await plugin.export(mockDoc, DEFAULT_CONFIG)
-
-    const parsed = JSON.parse(result)
-    expect(parsed.snapshot.nodes).toHaveLength(1)
-    expect(parsed.snapshot.nodes[0].id).toBe('n1')
-  })
-
-  it('should have correct metadata', () => {
-    const plugin = new SnapshotExportPlugin()
-    expect(plugin.format).toBe('snapshot')
-    expect(plugin.extension).toBe('.snapshot.json')
-    expect(plugin.menuLabel).toBeTruthy()
     expect(plugin.description).toBeTruthy()
   })
 })

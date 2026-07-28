@@ -29,9 +29,11 @@ vi.mock('../../shell/GraphCanvas', () => ({
 const chartHandle = vi.hoisted(() => ({
   clearFocus: vi.fn(),
   destroy: vi.fn(),
+  exportPngBlob: vi.fn(async () => new Blob(['png'], { type: 'image/png' })),
   focusPoint: vi.fn(),
   refreshTheme: vi.fn(),
   setSeriesVisible: vi.fn(),
+  withExportResolution: vi.fn(async (_scale: number, run: () => Promise<unknown>) => run()),
 }))
 
 vi.mock('../../markdown/visualizations/dataChart/chartJsAdapter', () => ({

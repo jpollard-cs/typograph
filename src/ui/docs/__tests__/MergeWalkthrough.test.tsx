@@ -27,8 +27,8 @@ describe('MergeWalkthrough', () => {
     expectSeparatedCopy('Similar nodes stay separate', 'Each distinct ID remains distinct')
 
     fireEvent.click(screen.getByRole('tab', { name: /Merge/ }))
-    expectSeparatedCopy('Online collaboration', 'CRDT convergence')
-    expectSeparatedCopy('Offline/source control', 'Three-way merge')
+    expectSeparatedCopy('Online collaboration', 'CRDT/Yjs convergence')
+    expectSeparatedCopy('Offline/source control', 'Three-way semantic merge')
 
     fireEvent.click(screen.getByRole('tab', { name: /Outcomes/ }))
     const panel = screen.getByRole('tabpanel')

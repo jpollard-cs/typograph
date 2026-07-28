@@ -28,7 +28,6 @@ type Props = {
   onRedo: () => void
   onPurge: () => void
   onExportJSON: () => void
-  onExportSnapshot: () => void
   onImportJSON: (files: File[]) => void
   onShowHistory: () => void
   unsavedCount: number
@@ -45,6 +44,8 @@ type Props = {
   onOpenTypographDocument?: () => void
   onOpenTypographFolder?: () => void
   supportsFolderOpen?: boolean
+  onOpenFromUrl?: () => void
+  onCopyShareLink?: () => void
   onExportPreferences?: () => void
   onImportPreferences?: (file: File) => void
   onManageDocuments?: () => void
@@ -301,13 +302,24 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                   </button>
                 ))
               ) : (
+                <button onClick={() => handleMenuItemClick(props.onExportJSON)}>
+                  Export Typograph Document {props.unsavedCount > 0 && `(${props.unsavedCount}*)`}
+                </button>
+              )}
+
+              {(props.onOpenFromUrl || props.onCopyShareLink) && (
                 <>
-                  <button onClick={() => handleMenuItemClick(props.onExportJSON)}>
-                    Export Typograph Document {props.unsavedCount > 0 && `(${props.unsavedCount}*)`}
-                  </button>
-                  <button onClick={() => handleMenuItemClick(props.onExportSnapshot)}>
-                    Export Snapshot (HTML)
-                  </button>
+                  <div className="separator" />
+                  {props.onOpenFromUrl && (
+                    <button onClick={() => handleMenuItemClick(() => props.onOpenFromUrl?.())}>
+                      Open from URL...
+                    </button>
+                  )}
+                  {props.onCopyShareLink && (
+                    <button onClick={() => handleMenuItemClick(() => props.onCopyShareLink?.())}>
+                      Copy share link...
+                    </button>
+                  )}
                 </>
               )}
 

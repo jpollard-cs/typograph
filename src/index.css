@@ -139,17 +139,71 @@
   }
 }
 
+/*
+ * Edge labels portal into .react-flow__edgelabel-renderer, which sits under
+ * nodes in the DOM. Nested groups use z-index = depth * 1000, so without an
+ * elevated label layer, unfocused nested groups paint over cross-boundary
+ * edge labels. (Selected groups previously forced z-index: 10, which made
+ * labels appear only while the group was selected.)
+ */
+.react-flow__edgelabel-renderer {
+  z-index: 10000;
+}
+
 /* React Flow Node Wrapper Overrides */
 .react-flow__node-group.selected {
   outline: none;
-  /* Apply the Green Glow on the parent wrapper (fully outside) */
-  box-shadow: 0 0 0 6px rgba(0, 255, 136, 0.6) !important;
-  border-radius: 4px;
-  z-index: 10 !important;
+  /* Accent ring on the wrapper; keep nesting z-index intact (do not override). */
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #fb7185) 40%, transparent) !important;
+  border-radius: 12px;
 }
 
 /* Hide edge connection handles by default - they still work for connections */
 .react-flow__handle {
   opacity: 0;
   pointer-events: auto;
+}
+
+/* Share link embed mode: chrome-light iframe presentation */
+.app[data-embed='1'] .top-menu,
+.app[data-embed='1'] .desktop-fab-wrapper,
+.app[data-embed='1'] .mobile-control-bar,
+.app[data-embed='1'] .fps-monitor {
+  display: none !important;
+}
+
+.app[data-embed='1'] .main-content {
+  padding-top: 0;
+}
+
+.share-focus-target {
+  outline: 2px solid #2563eb;
+  outline-offset: 4px;
+  border-radius: 8px;
+  animation: share-focus-pulse 1.2s ease-out 1;
+}
+
+@keyframes share-focus-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 12px rgba(37, 99, 235, 0);
+  }
+}
+
+.share-focus-banner {
+  top: 24px;
+}
+
+.app[data-embed='1'] .share-focus-banner,
+.app[data-embed='1'] .remote-url-banner {
+  top: 16px;
+}
+
+/* Embed + viz share focus: modal-only — hide document editor chrome. */
+.app[data-embed='1'][data-share-viz-open='1'] .right-panel,
+.app[data-embed='1'][data-share-viz-open='1'] .right-panel-resizer,
+.app[data-embed='1'][data-share-viz-open='1'] .panel-resizer {
+  display: none !important;
 }

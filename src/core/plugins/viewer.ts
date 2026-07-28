@@ -1,5 +1,4 @@
 import { JsonExportPlugin } from './exporters/jsonExporter'
-import { SnapshotExportPlugin } from './exporters/snapshotExporter'
 import { PrettierCodeBlockFormatterPlugin } from './formatters/prettierCodeFormatter'
 import { JsonImportPlugin } from './importers/jsonImporter'
 import { pluginRegistry } from './registry'
@@ -12,7 +11,6 @@ import { BUILTIN_THEME_PLUGINS } from './themes/builtinThemes'
 export function registerViewerPlugins(): void {
   // Export plugins (excluding HTML export)
   pluginRegistry.registerExportPlugin(new JsonExportPlugin())
-  pluginRegistry.registerExportPlugin(new SnapshotExportPlugin())
 
   // Import plugins
   pluginRegistry.registerImportPlugin(new JsonImportPlugin())

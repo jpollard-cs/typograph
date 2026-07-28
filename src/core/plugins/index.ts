@@ -4,7 +4,6 @@ export * from './registry'
 
 // Export built-in plugins
 export { JsonExportPlugin } from './exporters/jsonExporter'
-export { SnapshotExportPlugin } from './exporters/snapshotExporter'
 export { HtmlExportPlugin } from './exporters/htmlExporter'
 export { PrettierCodeBlockFormatterPlugin } from './formatters/prettierCodeFormatter'
 export { JsonImportPlugin } from './importers/jsonImporter'
@@ -15,7 +14,6 @@ export { MermaidExportPlugin } from './examples/mermaidExporter'
 // Setup default plugins
 // import { HtmlExportPlugin } from './exporters/htmlExporter'
 import { JsonExportPlugin } from './exporters/jsonExporter'
-import { SnapshotExportPlugin } from './exporters/snapshotExporter'
 import { PrettierCodeBlockFormatterPlugin } from './formatters/prettierCodeFormatter'
 import { JsonImportPlugin } from './importers/jsonImporter'
 import { pluginRegistry } from './registry'
@@ -27,7 +25,6 @@ import { BUILTIN_THEME_PLUGINS } from './themes/builtinThemes'
 export function registerBuiltinPlugins(): void {
   // Export plugins
   pluginRegistry.registerExportPlugin(new JsonExportPlugin())
-  pluginRegistry.registerExportPlugin(new SnapshotExportPlugin())
   // pluginRegistry.registerExportPlugin(new HtmlExportPlugin())
 
   // Import plugins

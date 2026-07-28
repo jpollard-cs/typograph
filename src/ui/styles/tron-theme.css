@@ -213,6 +213,10 @@
   box-shadow: none;
 }
 
+.tron-theme .react-flow__node-group.selected {
+  box-shadow: none !important;
+}
+
 /* The actual inner group node gets the tron styling with consistent border radius */
 .tron-theme .react-flow__node-group > div {
   background: var(--tron-surface);

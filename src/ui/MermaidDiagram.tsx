@@ -9,9 +9,17 @@ import {
   useMemo,
   useLayoutEffect,
 } from 'react'
-import { createPortal } from 'react-dom'
 
+import { VisualizationFullscreenModal } from './markdown/visualizations/VisualizationFullscreenModal'
+import { CopyVisualizationShareLinkButton } from './share/CopyVisualizationShareLinkButton'
+import {
+  buildTimestampedFilename,
+  copyPngBlobToClipboard,
+  downloadBlob,
+  resolveExportScale,
+} from './utils/exportMedia'
 import { buildMermaidErrorDiagnostic } from './utils/mermaidErrorDiagnostics'
+import { rasterizeMermaidSvgToPng } from '../core/mermaid/rasterizePng'
 import {
   ensureMermaidElkLayout,
   normalizeMermaidSource,
@@ -27,6 +35,7 @@ import { getContrastRatio, resolveReadableTextColor } from '../core/themeUtils'
 
 import type { TMermaidTheme } from '../core/graphSchema'
 import type { MermaidErrorDiagnostic } from './utils/mermaidErrorDiagnostics'
+import type { MermaidPngBackground } from '../core/mermaid/rasterizePng'
 
 type Props = {
   code: string
@@ -44,6 +53,8 @@ type Props = {
   allowFullscreen?: boolean
   /** Height behavior for the render viewport */
   fitMode?: 'adaptive' | 'fill'
+  /** Canonical share block selector (`mermaid:N`) when authoring focused links. */
+  shareBlock?: string | null
 }
 
 type MermaidViewTransform = {
@@ -61,7 +72,6 @@ const MIN_ZOOM = 0.2
 const MAX_ZOOM = 8
 const ZOOM_STEP = 0.25
 const VIEWPORT_HORIZONTAL_PADDING = 28
-const MERMAID_FULLSCREEN_BODY_ATTR = 'data-mermaid-fullscreen-open'
 
 let hasWarnedMissingElkLayout = false
 
@@ -618,6 +628,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
   onErrorChange,
   allowFullscreen = true,
   fitMode = 'adaptive',
+  shareBlock = null,
 }: Props) {
   const [svg, setSvg] = useState('')
   const [diagnostic, setDiagnostic] = useState<MermaidErrorDiagnostic | null>(null)
@@ -634,6 +645,9 @@ export const MermaidDiagram = memo(function MermaidDiagram({
     themeVariables?: Record<string, string>
     darkMode: boolean
   } | null>(null)
+  const [exportFeedback, setExportFeedback] = useState<string | null>(null)
+  const exportFeedbackTimerRef = useRef<number | null>(null)
+  const [exportPending, setExportPending] = useState<'download' | 'copy' | null>(null)
   const viewportRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLDivElement | null>(null)
   const zoomInputRef = useRef<HTMLInputElement | null>(null)
@@ -765,7 +779,6 @@ export const MermaidDiagram = memo(function MermaidDiagram({
     }
   }, [isEditingZoom, viewTransform.scale])
 
-  const isFullscreenOpen = Boolean(fullscreenSnapshot)
   const hasFullscreenSnapshotDrift =
     Boolean(fullscreenSnapshot) &&
     (fullscreenSnapshot?.code !== code ||
@@ -798,30 +811,79 @@ export const MermaidDiagram = memo(function MermaidDiagram({
     setFullscreenSnapshot(null)
   }, [])
 
-  useEffect(() => {
-    if (!isFullscreenOpen) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.stopPropagation()
-        closeFullscreen()
-      }
+  const showExportFeedback = useCallback((message: string) => {
+    setExportFeedback(message)
+    if (exportFeedbackTimerRef.current !== null) {
+      window.clearTimeout(exportFeedbackTimerRef.current)
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [closeFullscreen, isFullscreenOpen])
+    exportFeedbackTimerRef.current = window.setTimeout(() => {
+      exportFeedbackTimerRef.current = null
+      setExportFeedback(null)
+    }, 1800)
+  }, [])
 
   useEffect(() => {
-    if (!isFullscreenOpen || typeof document === 'undefined') return
-    const body = document.body
-    const previousOverflow = body.style.overflow
-    body.style.overflow = 'hidden'
-    body.setAttribute(MERMAID_FULLSCREEN_BODY_ATTR, 'true')
     return () => {
-      body.style.overflow = previousOverflow
-      body.removeAttribute(MERMAID_FULLSCREEN_BODY_ATTR)
+      if (exportFeedbackTimerRef.current !== null) {
+        window.clearTimeout(exportFeedbackTimerRef.current)
+      }
     }
-  }, [isFullscreenOpen])
+  }, [])
+
+  const resolvePngBackground = useCallback((): MermaidPngBackground => {
+    return /^#[0-9a-fA-F]{6}$/.test(backdropColor)
+      ? (backdropColor as `#${string}`)
+      : darkMode
+        ? '#0f172a'
+        : '#ffffff'
+  }, [backdropColor, darkMode])
+
+  const buildMermaidPngBlob = useCallback(async () => {
+    if (!svg) {
+      throw new Error('Mermaid diagram is still rendering.')
+    }
+    const rasterized = await rasterizeMermaidSvgToPng({
+      background: resolvePngBackground(),
+      scale: resolveExportScale(),
+      svgMarkup: svg,
+    })
+    if (!rasterized.ok) {
+      throw new Error(rasterized.error.message)
+    }
+    return rasterized.value.blob
+  }, [resolvePngBackground, svg])
+
+  const handleDownloadPng = useCallback(async () => {
+    if (exportPending) return
+    setExportPending('download')
+    try {
+      const blob = await buildMermaidPngBlob()
+      downloadBlob(blob, buildTimestampedFilename('mermaid'))
+      showExportFeedback('Downloaded PNG')
+    } catch (error) {
+      showExportFeedback(error instanceof Error ? error.message : 'Download failed')
+    } finally {
+      setExportPending(null)
+    }
+  }, [buildMermaidPngBlob, exportPending, showExportFeedback])
+
+  const handleCopyPng = useCallback(async () => {
+    if (exportPending) return
+    setExportPending('copy')
+    try {
+      const blob = await buildMermaidPngBlob()
+      const result = await copyPngBlobToClipboard(blob)
+      if (!result.ok) {
+        showExportFeedback(result.message)
+        return
+      }
+      showExportFeedback('Copied PNG')
+    } catch (error) {
+      showExportFeedback(error instanceof Error ? error.message : 'Copy failed')
+    } finally {
+      setExportPending(null)
+    }
+  }, [buildMermaidPngBlob, exportPending, showExportFeedback])
 
   const recalculateViewportHeight = useCallback(() => {
     if (fitMode === 'fill') {
@@ -1201,6 +1263,47 @@ export const MermaidDiagram = memo(function MermaidDiagram({
         )}
         <button
           type="button"
+          className="mermaid-zoom-btn"
+          onMouseDown={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+          }}
+          onClick={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            void handleDownloadPng()
+          }}
+          disabled={!svg || exportPending !== null}
+          aria-label="Download diagram as PNG"
+          title="Download diagram as PNG"
+        >
+          <i className="fa-solid fa-download" />
+        </button>
+        <button
+          type="button"
+          className="mermaid-zoom-btn"
+          onMouseDown={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+          }}
+          onClick={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            void handleCopyPng()
+          }}
+          disabled={!svg || exportPending !== null}
+          aria-label="Copy diagram PNG to clipboard"
+          title="Copy diagram PNG to clipboard"
+        >
+          <i className={`fa-solid ${exportFeedback === 'Copied PNG' ? 'fa-check' : 'fa-copy'}`} />
+        </button>
+        <CopyVisualizationShareLinkButton
+          className="mermaid-zoom-btn"
+          block={shareBlock}
+          variant="icon"
+        />
+        <button
+          type="button"
           className={`mermaid-zoom-lock-btn ${isZoomUnlocked ? 'is-unlocked' : 'is-locked'}`}
           onMouseDown={(event) => {
             event.preventDefault()
@@ -1333,73 +1436,48 @@ export const MermaidDiagram = memo(function MermaidDiagram({
           />
         </div>
       </div>
+      {exportFeedback && (
+        <div className="mermaid-export-feedback" role="status" aria-live="polite">
+          {exportFeedback}
+        </div>
+      )}
     </div>
   )
 
   return (
     <>
       {diagramContent}
-      {allowFullscreen &&
-        fullscreenSnapshot &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            className="modal-overlay mermaid-fullscreen-overlay"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Mermaid fullscreen preview"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) {
-                closeFullscreen()
-              }
-            }}
-          >
-            <div
-              className="modal-content maximized mermaid-fullscreen-modal"
-              onMouseDown={(event) => event.stopPropagation()}
+      {allowFullscreen ? (
+        <VisualizationFullscreenModal
+          open={Boolean(fullscreenSnapshot)}
+          title="Mermaid Preview"
+          ariaLabel="Mermaid fullscreen preview"
+          subtitle="Snapshot is frozen while this view is open."
+          onClose={closeFullscreen}
+          headerActions={
+            <button
+              type="button"
+              className="viz-fullscreen-action-btn mermaid-fullscreen-action-btn"
+              onClick={refreshFullscreenSnapshot}
+              disabled={!hasFullscreenSnapshotDrift}
+              title="Refresh snapshot from latest editor content"
             >
-              <div className="modal-header mermaid-fullscreen-header">
-                <div className="mermaid-fullscreen-title-wrap">
-                  <h2 className="mermaid-fullscreen-title">Mermaid Preview</h2>
-                  <span className="mermaid-fullscreen-subtitle">
-                    Snapshot is frozen while this view is open.
-                  </span>
-                </div>
-                <div className="mermaid-fullscreen-actions">
-                  <button
-                    type="button"
-                    className="mermaid-fullscreen-action-btn"
-                    onClick={refreshFullscreenSnapshot}
-                    disabled={!hasFullscreenSnapshotDrift}
-                    title="Refresh snapshot from latest editor content"
-                  >
-                    Refresh Snapshot
-                  </button>
-                  <button
-                    type="button"
-                    className="mermaid-fullscreen-action-btn"
-                    onClick={closeFullscreen}
-                    title="Close fullscreen preview"
-                    aria-label="Close"
-                  >
-                    Close
-                  </button>
-                </div>
-              </div>
-              <div className="modal-body mermaid-fullscreen-body">
-                <MermaidDiagram
-                  code={fullscreenSnapshot.code}
-                  theme={fullscreenSnapshot.theme}
-                  themeVariables={fullscreenSnapshot.themeVariables}
-                  darkMode={fullscreenSnapshot.darkMode}
-                  allowFullscreen={false}
-                  fitMode="fill"
-                />
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
+              Refresh Snapshot
+            </button>
+          }
+        >
+          {fullscreenSnapshot ? (
+            <MermaidDiagram
+              code={fullscreenSnapshot.code}
+              theme={fullscreenSnapshot.theme}
+              themeVariables={fullscreenSnapshot.themeVariables}
+              darkMode={fullscreenSnapshot.darkMode}
+              allowFullscreen={false}
+              fitMode="fill"
+            />
+          ) : null}
+        </VisualizationFullscreenModal>
+      ) : null}
     </>
   )
 })

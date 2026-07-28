@@ -55,7 +55,6 @@ describe('TopMenu', () => {
     onRedo: vi.fn(),
     onPurge: vi.fn(),
     onExportJSON: vi.fn(),
-    onExportSnapshot: vi.fn(),
     onImportJSON: vi.fn(),
     onShowHistory: vi.fn(),
     unsavedCount: 0,
@@ -104,6 +103,8 @@ describe('TopMenu', () => {
           },
         ]}
         onManageDocuments={vi.fn()}
+        onOpenFromUrl={vi.fn()}
+        onCopyShareLink={vi.fn()}
       />
     )
 
@@ -113,6 +114,8 @@ describe('TopMenu', () => {
 
     fireEvent.mouseEnter(screen.getByRole('button', { name: 'File' }))
     expect(screen.getByRole('button', { name: 'Export Typograph Document' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open from URL...' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Copy share link...' })).toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: 'Open Typograph Document...' })
     ).not.toBeInTheDocument()
@@ -189,7 +192,7 @@ describe('TopMenu', () => {
 
       // Should show fallback export buttons
       expect(screen.getByText('Export Typograph Document')).toBeInTheDocument()
-      expect(screen.getByText('Export Snapshot (HTML)')).toBeInTheDocument()
+      expect(screen.queryByText('Export Snapshot (HTML)')).not.toBeInTheDocument()
       expect(screen.getByText('Open Typograph Document...')).toBeInTheDocument()
       expect(screen.getByText('Open Typograph Folder...')).toBeInTheDocument()
     })
@@ -210,7 +213,7 @@ describe('TopMenu', () => {
 
       // Should show fallback export buttons
       expect(screen.getByText('Export Typograph Document')).toBeInTheDocument()
-      expect(screen.getByText('Export Snapshot (HTML)')).toBeInTheDocument()
+      expect(screen.queryByText('Export Snapshot (HTML)')).not.toBeInTheDocument()
       expect(screen.getByText('Open Typograph Document...')).toBeInTheDocument()
       expect(screen.getByText('Open Typograph Folder...')).toBeInTheDocument()
     })
@@ -297,18 +300,6 @@ describe('TopMenu', () => {
 
       // Should call legacy handler
       expect(onExportJSON).toHaveBeenCalled()
-    })
-
-    it('should call legacy onExportSnapshot when no plugins provided', () => {
-      const onExportSnapshot = vi.fn()
-      render(<TopMenu {...defaultProps} onExportSnapshot={onExportSnapshot} />)
-
-      // Open File menu and click export
-      fireEvent.mouseEnter(screen.getByText('File'))
-      fireEvent.click(screen.getByText('Export Snapshot (HTML)'))
-
-      // Should call legacy handler
-      expect(onExportSnapshot).toHaveBeenCalled()
     })
   })
 

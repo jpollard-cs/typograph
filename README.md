@@ -216,12 +216,53 @@ A document includes:
 The in-session `events` log (undo/redo) lives on the runtime graph only and is **not** part of
 exported `.typograph.json`. **Purge Event Log** snapshots the current state and clears events.
 
-Two File-menu export modes:
+File-menu export:
 
 - **Export Typograph Document** → canonical `typograph.document` (`.typograph.json`)
-- **Export Snapshot** → clean HTML snapshot for standalone viewing
 
 Open documents via **Open Typograph Document...** (accepts `.typograph.json` and legacy `.json`).
+
+## Shareable document links (`?url=`)
+
+The website can open a remote Typograph document from a query parameter (pointer
+model — not a base64/hash payload in the URL):
+
+`https://<site>/?url=<encoded-https-url>&integrity=sha256-<base64>&node=<id>&block=mermaid:0&theme=dark&embed=1`
+
+Security constraints (enforced in `src/core/share/`):
+
+- **HTTPS only**, exact host allowlist (`raw.githubusercontent.com`,
+  `gist.githubusercontent.com`), no embedded credentials
+- Final redirect URL is re-checked against the same allowlist
+- Body size is capped with the shared document byte limit; HTML content types
+  and HTML-looking bodies are rejected
+- Optional `integrity` (`sha256-…`) is verified with Web Crypto when provided
+- **Type packs are never auto-fetched** from URLs inside the document; only the
+  single allowlisted document URL is retrieved. Packs must already be embedded
+  or opened locally
+
+Optional focus / presentation params:
+
+- `node` — select a stable node id and open the document panel after load
+- `block` — `mermaid:N` or `typograph-chart:N` (0-based index of that language in
+  the node Markdown), or `Lstart` line fallback; missing targets soft-fail
+- `theme` — `light` | `dark`
+- `cvd` — `default` | `red-green` | `blue-yellow` (existing preference values)
+- `embed=1` — chrome-light iframe mode (UI only; does not relax fetch rules)
+
+Use **File → Open from URL…** / **Copy share link…** for the same allowlisted
+flow without editing the address bar. Build links with `buildShareLink` in
+`src/core/share`.
+
+### Markdown / visualization copy and download
+
+In the description preview, Mermaid and data-chart visualizations expose local
+export actions (no network):
+
+- **PNG**: rasterizes the canonical figure (chart + legend for data charts;
+  diagram for Mermaid). Plugins opt in via the visualization `exportImage` API.
+- **Copy markdown table** / **Download CSV**: data charts only; built from series
+  data helpers, not from DOM scraping.
 
 ## Preferences Hierarchy
 
@@ -257,9 +298,10 @@ plugin boundary decision.
 **Built-in Plugins:**
 
 - JSON open/export for canonical Typograph documents (`.typograph.json`)
-- HTML export for standalone viewing
-- Snapshot export (current state without events)
 - Data-chart Markdown visualization (strict JSON bar and line charts)
+
+Standalone HTML eject remains a separate CLI/portable path; the website File menu
+no longer offers a misleading “Snapshot HTML” export.
 
 **Example Plugins:**
 Example plugins are available in `src/core/plugins/examples/` for reference:
