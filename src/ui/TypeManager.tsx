@@ -368,7 +368,9 @@ export function TypeManager({
                           textAlign: 'left',
                           padding: '10px 12px',
                           borderRadius: 8,
-                          border: selected ? '1px solid var(--accent, #333)' : '1px solid var(--border)',
+                          border: selected
+                            ? '1px solid var(--accent, #333)'
+                            : '1px solid var(--border)',
                           background: selected ? 'var(--bg-subtle)' : 'var(--panel)',
                           color: 'var(--ink)',
                           cursor: 'pointer',
@@ -441,9 +443,7 @@ export function TypeManager({
                               effective?.style?.textColor ||
                               typeDef.appearance?.style?.textColor ||
                               'var(--ink)',
-                            border: hasOverride
-                              ? '2px solid #059669'
-                              : '1px solid var(--border)',
+                            border: hasOverride ? '2px solid #059669' : '1px solid var(--border)',
                             cursor: 'pointer',
                           }}
                           onClick={() => {
@@ -470,7 +470,11 @@ export function TypeManager({
                             <button
                               type="button"
                               className="delete-type-btn"
-                              style={{ opacity: 1, transform: 'scale(1)', background: disabled ? '#059669' : '#ff5252' }}
+                              style={{
+                                opacity: 1,
+                                transform: 'scale(1)',
+                                background: disabled ? '#059669' : '#ff5252',
+                              }}
                               onClick={(e) => {
                                 e.stopPropagation()
                                 onTogglePackType(fqId, !disabled)
@@ -484,9 +488,7 @@ export function TypeManager({
                             {icon?.startsWith('fa') ? <i className={icon} /> : icon || '🔹'}
                           </span>
                           <span className="type-label">{label}</span>
-                          {disabled && (
-                            <span style={{ fontSize: 10, opacity: 0.8 }}>Disabled</span>
-                          )}
+                          {disabled && <span style={{ fontSize: 10, opacity: 0.8 }}>Disabled</span>}
                           {hasOverride && !disabled && (
                             <span style={{ fontSize: 10, opacity: 0.8 }}>Override</span>
                           )}
@@ -542,9 +544,7 @@ export function TypeManager({
                       {t.icon?.startsWith('fa') ? <i className={t.icon} /> : t.icon || '🔹'}
                     </span>
                     <span className="type-label">{t.label}</span>
-                    {fromPack && (
-                      <span style={{ fontSize: 10, opacity: 0.75 }}>Pack</span>
-                    )}
+                    {fromPack && <span style={{ fontSize: 10, opacity: 0.75 }}>Pack</span>}
                   </div>
                 )
               })}

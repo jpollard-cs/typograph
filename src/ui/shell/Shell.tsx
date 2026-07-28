@@ -22,6 +22,15 @@ import {
   getEffectiveTheme,
   resolveMermaidAppearanceConfig,
 } from '../../core/themeUtils'
+import {
+  collectPackOwnedTypeIds,
+  exportOverlayJson,
+  readTypeSystemExtension,
+  removeEmbeddedPack,
+  setTypeAppearanceOverride,
+  setTypeDisabled,
+  type TNodeTypeOverride,
+} from '../../core/typeSystem'
 import { useUserPreferences, useUpdatePreferences } from '../../hooks/useUserPreferences'
 import { documentRegistry } from '../../modules/diagram/application/services/DocumentRegistryService'
 import { Node as DomainNode } from '../../modules/diagram/domain/models/Node'
@@ -55,15 +64,6 @@ import { useStressTest } from '../hooks/useStressTest'
 import { MobileControlBar } from '../MobileControlBar'
 import { NodeDetailsModal } from '../NodeDetailsModal'
 import { applyTypePackFilesToGraphDoc, reportTypePackDiagnostics } from '../open/openTypographFiles'
-import {
-  collectPackOwnedTypeIds,
-  exportOverlayJson,
-  readTypeSystemExtension,
-  removeEmbeddedPack,
-  setTypeAppearanceOverride,
-  setTypeDisabled,
-  type TNodeTypeOverride,
-} from '../../core/typeSystem'
 import { QuickActionsFab } from '../QuickActionsFab'
 import { DesktopPanelMode, RightPanel } from '../RightPanel'
 import { TopMenu } from '../TopMenu'

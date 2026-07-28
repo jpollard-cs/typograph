@@ -240,7 +240,10 @@ export function mergeRuntimeGraphDocument(
     snapshot: { ...canonical.snapshot, nodes, edges },
     configuration: mergeRecordFields(canonical.configuration, graph.configuration),
     typeDependencies: graph.typeDependencies ?? canonical.typeDependencies,
-    extensions: mergeRecordFields(canonical.extensions, graph.extensions ?? {}) as TTypographDocument['extensions'],
+    extensions: mergeRecordFields(
+      canonical.extensions,
+      graph.extensions ?? {}
+    ) as TTypographDocument['extensions'],
   })
 }
 

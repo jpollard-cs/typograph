@@ -63,11 +63,16 @@ export const TypeSystemExtensionSchema = z
   .object({
     schemaVersion: TypeSystemSchemaVersion.default(TYPE_SYSTEM_EXTENSION_SCHEMA_VERSION),
     bundled: z.boolean().optional(),
-    dependencies: z.array(z.object({
-      id: PackIdSchema,
-      version: ExactVersionSchema,
-      integrity: IntegritySchema,
-    })).max(256).optional(),
+    dependencies: z
+      .array(
+        z.object({
+          id: PackIdSchema,
+          version: ExactVersionSchema,
+          integrity: IntegritySchema,
+        })
+      )
+      .max(256)
+      .optional(),
     packs: z.array(EmbeddedTypePackSchema).max(256).default([]),
     overlay: TypeSystemOverlaySchema,
   })
@@ -344,12 +349,8 @@ export function upsertEmbeddedPack(
   })
 }
 
-export function removeEmbeddedPack(
-  doc: TGraphDoc,
-  packId: string
-): TGraphDoc {
-  const extension =
-    readTypeSystemExtension(doc.extensions) ?? emptyTypeSystemExtension()
+export function removeEmbeddedPack(doc: TGraphDoc, packId: string): TGraphDoc {
+  const extension = readTypeSystemExtension(doc.extensions) ?? emptyTypeSystemExtension()
   const remainingPacks = extension.packs.filter((pack) => pack.id !== packId)
   const overlay: TTypeSystemOverlay = {
     disabledTypeIds: extension.overlay.disabledTypeIds.filter(
@@ -380,13 +381,8 @@ export function removeEmbeddedPack(
   })
 }
 
-export function setTypeDisabled(
-  doc: TGraphDoc,
-  typeId: string,
-  disabled: boolean
-): TGraphDoc {
-  const extension =
-    readTypeSystemExtension(doc.extensions) ?? emptyTypeSystemExtension()
+export function setTypeDisabled(doc: TGraphDoc, typeId: string, disabled: boolean): TGraphDoc {
+  const extension = readTypeSystemExtension(doc.extensions) ?? emptyTypeSystemExtension()
   const disabledTypeIds = new Set(extension.overlay.disabledTypeIds)
   if (disabled) disabledTypeIds.add(typeId)
   else disabledTypeIds.delete(typeId)
@@ -409,8 +405,7 @@ export function setTypeAppearanceOverride(
   typeId: string,
   override: TNodeTypeOverride | null
 ): TGraphDoc {
-  const extension =
-    readTypeSystemExtension(doc.extensions) ?? emptyTypeSystemExtension()
+  const extension = readTypeSystemExtension(doc.extensions) ?? emptyTypeSystemExtension()
   const typeOverrides = { ...extension.overlay.typeOverrides }
   if (override === null || Object.keys(override).length === 0) {
     delete typeOverrides[typeId]
@@ -440,8 +435,7 @@ export function exportOverlayJson(
   packId?: string
   overlay: TTypeSystemOverlay
 } {
-  const extension =
-    readTypeSystemExtension(doc.extensions) ?? emptyTypeSystemExtension()
+  const extension = readTypeSystemExtension(doc.extensions) ?? emptyTypeSystemExtension()
   if (!packId) {
     return {
       kind: 'typograph.type-system-overlay',

@@ -236,11 +236,15 @@ Settings are loaded in this priority order:
 
 ### Custom Node Types
 
-Define new node types in the **Manage Node Types** panel:
+Define new node types in the **Manage Node Types** / **Manage Types** panel:
 
 - Set custom colors and icons
 - Add Font Awesome icons or emoji
-- Types are saved in the document configuration
+- Import `.typograph-types.json` packs; immutable pack snapshots are embedded in
+  `extensions['@typograph/type-system']` with thin `typeDependencies` locks
+- Disable types, override appearance, remove packs, and export overlay JSON
+  without rewriting pack bytes
+- Effective `configuration.nodeTypes` are rematerialized from packs + overlay
 
 ### Plugin System
 

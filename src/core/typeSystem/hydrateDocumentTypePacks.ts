@@ -101,10 +101,12 @@ export async function hydrateGraphDocTypePacks(
 
   // Prefer already-embedded packs when open-time files are absent for a dependency.
   for (const embedded of extension.packs) {
-    if (candidates.some((candidate) => {
-      if (typeof candidate.pack !== 'object' || candidate.pack === null) return false
-      return 'id' in candidate.pack && (candidate.pack as { id?: string }).id === embedded.id
-    })) {
+    if (
+      candidates.some((candidate) => {
+        if (typeof candidate.pack !== 'object' || candidate.pack === null) return false
+        return 'id' in candidate.pack && (candidate.pack as { id?: string }).id === embedded.id
+      })
+    ) {
       continue
     }
     candidates.push({
@@ -160,7 +162,9 @@ export async function hydrateGraphDocTypePacks(
           extensions: writeTypeSystemExtension(doc.extensions, {
             ...extension,
             schemaVersion: TYPE_SYSTEM_EXTENSION_SCHEMA_VERSION,
-            ...(typeDependencies ? { dependencies: extension.dependencies ?? typeDependencies } : {}),
+            ...(typeDependencies
+              ? { dependencies: extension.dependencies ?? typeDependencies }
+              : {}),
           }),
         }
       : {}),

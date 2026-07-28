@@ -98,9 +98,7 @@ function markTypeSystemBundled(
         bundled: true,
         dependencies,
         schemaVersion:
-          typeof existingRecord.schemaVersion === 'string'
-            ? existingRecord.schemaVersion
-            : '1.0.0',
+          typeof existingRecord.schemaVersion === 'string' ? existingRecord.schemaVersion : '1.0.0',
       },
     },
   })

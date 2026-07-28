@@ -1,15 +1,5 @@
 import { describe, expect, it } from 'vitest'
 
-import { DEFAULT_CONFIG } from '../../config'
-import {
-  createDocument,
-  exportGraphDocAsTypographDocument,
-  loadGraphDocFromJson,
-  toRuntimeGraphDocument,
-} from '../../document'
-import { DEFAULT_DOC } from '../../graphSchema'
-import { JsonExportPlugin } from '../../plugins/exporters/jsonExporter'
-import { GraphDocumentMapper } from '../../../modules/diagram/infrastructure/mappers/GraphDocumentMapper'
 import {
   TYPE_SYSTEM_EXTENSION_ID,
   TypeSystemExtensionSchema,
@@ -24,6 +14,16 @@ import {
   writeTypeSystemExtension,
   TypePackSchema,
 } from '..'
+import { GraphDocumentMapper } from '../../../modules/diagram/infrastructure/mappers/GraphDocumentMapper'
+import { DEFAULT_CONFIG } from '../../config'
+import {
+  createDocument,
+  exportGraphDocAsTypographDocument,
+  loadGraphDocFromJson,
+  toRuntimeGraphDocument,
+} from '../../document'
+import { DEFAULT_DOC } from '../../graphSchema'
+import { JsonExportPlugin } from '../../plugins/exporters/jsonExporter'
 import { sha256IntegrityBytes } from '../integrity'
 
 function packJson(version = '1.0.0', typeId = 'service') {
@@ -85,7 +85,13 @@ describe('TypeSystemExtensionSchema', () => {
     const parsed = TypeSystemExtensionSchema.parse({
       schemaVersion: '1.0.0',
       bundled: true,
-      dependencies: [{ id: '@acme/platform', version: '1.0.0', integrity: 'sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=' }],
+      dependencies: [
+        {
+          id: '@acme/platform',
+          version: '1.0.0',
+          integrity: 'sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+        },
+      ],
     })
     expect(parsed.packs).toEqual([])
     expect(parsed.overlay).toEqual({ disabledTypeIds: [], typeOverrides: {} })
