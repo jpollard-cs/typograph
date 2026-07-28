@@ -8,9 +8,10 @@ import type { IImportPlugin } from '../types'
  */
 export class JsonImportPlugin implements IImportPlugin {
   format = 'json'
-  description = 'Open a Typograph document (.typograph.json) or legacy diagram JSON'
+  description =
+    'Open a Typograph document (.typograph.json) with optional sibling type packs (.typograph-types.json)'
   menuLabel = 'Open Typograph Document...'
-  extensions = ['.typograph.json', '.json']
+  extensions = ['.typograph.json', '.json', '.typograph-types.json']
 
   import(content: string): Promise<TGraphDoc> {
     try {

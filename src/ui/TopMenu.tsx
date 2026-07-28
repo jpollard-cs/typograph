@@ -29,7 +29,7 @@ type Props = {
   onPurge: () => void
   onExportJSON: () => void
   onExportSnapshot: () => void
-  onImportJSON: (file: File) => void
+  onImportJSON: (files: File[]) => void
   onShowHistory: () => void
   unsavedCount: number
   selectionCount: number
@@ -41,7 +41,9 @@ type Props = {
   exportPlugins?: IExportPlugin[]
   importPlugins?: IImportPlugin[]
   onExport?: (format: string) => void
-  onImport?: (format: string, file: File) => void
+  onImport?: (format: string, files: File[]) => void
+  onOpenTypographFolder?: () => void
+  supportsFolderOpen?: boolean
   onExportPreferences?: () => void
   onImportPreferences?: (file: File) => void
   onManageDocuments?: () => void
@@ -178,9 +180,9 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
   const handleImportFileChange = useCallback(
     (format: string) => {
       return (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (e.target.files?.[0]) {
+        if (e.target.files && e.target.files.length > 0) {
           if (onImport) {
-            onImport(format, e.target.files[0])
+            onImport(format, Array.from(e.target.files))
           }
           // Reset value
           e.target.value = ''
@@ -313,6 +315,19 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                       onClick={() => handleMenuItemClick(() => fileInputRef.current?.click())}
                     >
                       Open Typograph Document...
+                    </button>
+                  )}
+                  {props.onOpenTypographFolder && (
+                    <button
+                      onClick={() => handleMenuItemClick(() => props.onOpenTypographFolder?.())}
+                      title={
+                        props.supportsFolderOpen === false
+                          ? 'Requires a browser with the File System Access API'
+                          : undefined
+                      }
+                      disabled={props.supportsFolderOpen === false}
+                    >
+                      Open Typograph Folder...
                     </button>
                   )}
 
@@ -729,10 +744,11 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
           type="file"
           ref={fileInputRef}
           style={{ display: 'none' }}
-          accept=".typograph.json,.json"
+          accept=".typograph.json,.json,.typograph-types.json"
+          multiple
           onChange={(e) => {
-            if (e.target.files?.[0]) {
-              props.onImportJSON(e.target.files[0])
+            if (e.target.files && e.target.files.length > 0) {
+              props.onImportJSON(Array.from(e.target.files))
               e.target.value = ''
             }
           }}
@@ -764,6 +780,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
             }}
             type="file"
             accept={plugin.extensions.join(',')}
+            multiple={plugin.format === 'json'}
             onChange={handleImportFileChange(plugin.format)}
             style={{ display: 'none' }}
           />

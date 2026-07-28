@@ -25,6 +25,7 @@ import {
 import { useUserPreferences, useUpdatePreferences } from '../../hooks/useUserPreferences'
 import { documentRegistry } from '../../modules/diagram/application/services/DocumentRegistryService'
 import { Node as DomainNode } from '../../modules/diagram/domain/models/Node'
+import { GraphDocumentMapper } from '../../modules/diagram/infrastructure/mappers/GraphDocumentMapper'
 import { preferencesService } from '../../services/preferences'
 import { AppNode, AppEdge } from '../../types/reactflow'
 import { FPSMonitor } from '../components/FPSMonitor'
@@ -34,6 +35,7 @@ import {
   type RuntimeErrorEntry,
   RUNTIME_ERROR_LOG_UPDATED_EVENT,
 } from '../diagnostics/runtimeErrorLog'
+import { DiagramChooserModal } from '../DiagramChooserModal'
 import { DocumentManagerModal } from '../DocumentManagerModal'
 import { EventLogViewer } from '../EventLogViewer'
 import { useDragGrouping } from '../handlers/useDragGrouping'
@@ -52,6 +54,7 @@ import { usePageZoomGuard } from '../hooks/usePageZoomGuard'
 import { useStressTest } from '../hooks/useStressTest'
 import { MobileControlBar } from '../MobileControlBar'
 import { NodeDetailsModal } from '../NodeDetailsModal'
+import { applyTypePackFilesToGraphDoc, reportTypePackDiagnostics } from '../open/openTypographFiles'
 import { QuickActionsFab } from '../QuickActionsFab'
 import { DesktopPanelMode, RightPanel } from '../RightPanel'
 import { TopMenu } from '../TopMenu'
@@ -206,6 +209,10 @@ export function Shell({
   const [showAdvancedSettings, setShowAdvancedSettings] = useState(false)
   const [advancedSettingsInitialTab, setAdvancedSettingsInitialTab] =
     useState<AdvancedSettingsTab>('accessibility')
+  const [diagramChooser, setDiagramChooser] = useState<{
+    paths: string[]
+    resolve: (path: string | null) => void
+  } | null>(null)
   const [showDocPicker, setShowDocPicker] = useState(false)
   const [showLinkedDocPicker, setShowLinkedDocPicker] = useState(false)
   const [graphRefLinkSourceId, setGraphRefLinkSourceId] = useState<string | null>(null)
@@ -665,16 +672,27 @@ export function Shell({
     }
   }, [visibleNodesData.nodeIds.size, fitView])
 
-  const { handleImportJSON, handlePluginImport } = useImportHandlers({
-    replaceDocument,
-    onImportSuccess: () => {
-      setTimeout(() => {
-        if (shouldAutoFitGraph(rfNodeCountRef.current)) {
-          void fitView({ padding: 0.2, duration: 300 })
-        }
-      }, 100)
-    },
-  })
+  const { handleImportJSON, handlePluginImport, handleOpenTypographFolder, supportsFolderOpen } =
+    useImportHandlers({
+      replaceDocument,
+      onImportSuccess: () => {
+        setTimeout(() => {
+          if (shouldAutoFitGraph(rfNodeCountRef.current)) {
+            void fitView({ padding: 0.2, duration: 300 })
+          }
+        }, 100)
+      },
+      onChooseDiagram: (paths) =>
+        new Promise((resolve) => {
+          setDiagramChooser({
+            paths,
+            resolve: (path) => {
+              setDiagramChooser(null)
+              resolve(path)
+            },
+          })
+        }),
+    })
 
   const handleExportPreferences = useCallback(() => {
     const serialized = preferencesService.exportToJson()
@@ -897,6 +915,25 @@ export function Shell({
       updateConfiguration(nextConfig)
     },
     [doc?.configuration?.nodeTypes, doc?.configuration?.quickActionTypes, updateConfiguration]
+  )
+
+  const handleImportTypePack = useCallback(
+    async (file: File) => {
+      if (!doc) return
+      try {
+        const dto = GraphDocumentMapper.toDTO(doc)
+        const result = await applyTypePackFilesToGraphDoc(dto, [file])
+        reportTypePackDiagnostics(result.diagnosticsMessage)
+        updateConfiguration({ nodeTypes: result.doc.configuration?.nodeTypes })
+        if (result.doc.typeDependencies) {
+          doc.updateTypeDependencies(result.doc.typeDependencies)
+        }
+      } catch (error) {
+        console.error('Type pack import failed:', error)
+        window.alert(error instanceof Error ? error.message : String(error))
+      }
+    },
+    [doc, updateConfiguration]
   )
 
   // Apply theme
@@ -1244,7 +1281,7 @@ export function Shell({
           onPurge={() => void handlePurge()}
           onExportJSON={() => void handleExportJSON()}
           onExportSnapshot={() => void handleExportSnapshot()}
-          onImportJSON={(file) => void handleImportJSON(file)}
+          onImportJSON={(files) => void handleImportJSON(files)}
           onShowHistory={() => setShowEventLog(true)}
           unsavedCount={doc.events.length}
           selectionCount={selectionCount}
@@ -1258,7 +1295,9 @@ export function Shell({
           themePlugins={pluginRegistry.getAllThemePlugins()}
           tronThemesUnlocked={tronThemeAvailable}
           onExport={(format) => void handlePluginExport(format)}
-          onImport={(format, file) => void handlePluginImport(format, file)}
+          onImport={(format, files) => void handlePluginImport(format, files)}
+          onOpenTypographFolder={() => void handleOpenTypographFolder()}
+          supportsFolderOpen={supportsFolderOpen}
           onExportPreferences={handleExportPreferences}
           onImportPreferences={(file) => void handleImportPreferences(file)}
           theme={displayedTheme || doc.theme}
@@ -1455,6 +1494,7 @@ export function Shell({
           disableWidthTransition={disablePanelTransition}
           onAddType={handleAddNodeType}
           onDeleteType={handleDeleteNodeType}
+          onImportTypePack={(file) => void handleImportTypePack(file)}
           onSetQuickActionTypes={handleSetQuickActionTypes}
           lineageMode={lineageMode}
           onShowLineage={setLineageMode}
@@ -1474,6 +1514,14 @@ export function Shell({
             clearRuntimeErrorLog()
             setRuntimeErrors([])
           }}
+        />
+      )}
+
+      {diagramChooser && (
+        <DiagramChooserModal
+          paths={diagramChooser.paths}
+          onChoose={(path) => diagramChooser.resolve(path)}
+          onCancel={() => diagramChooser.resolve(null)}
         />
       )}
     </div>

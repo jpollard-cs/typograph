@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { resolveNodeTypeStyle } from '../core/nodeTypeStyles'
@@ -17,6 +17,7 @@ type Props = {
     remoteIcon?: string
   }) => void
   onDeleteType: (typeId: string) => void
+  onImportTypePack?: (file: File) => void
   onSetQuickActionTypes?: (typeIds: string[]) => void
 }
 
@@ -25,8 +26,10 @@ export function TypeManager({
   onClose,
   onAddType,
   onDeleteType,
+  onImportTypePack,
   onSetQuickActionTypes,
 }: Props) {
+  const packFileInputRef = useRef<HTMLInputElement>(null)
   const [label, setLabel] = useState('')
   const [bgColor, setBgColor] = useState('#ffffff')
   const [textColor, setTextColor] = useState('#000000')
@@ -273,6 +276,47 @@ export function TypeManager({
         </div>
 
         <div className="modal-body">
+          {onImportTypePack && (
+            <div className="existing-types" style={{ marginBottom: 16 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                }}
+              >
+                <div>
+                  <h4 style={{ margin: 0 }}>Type packs</h4>
+                  <p style={{ margin: '4px 0 0', fontSize: 13, opacity: 0.8 }}>
+                    Import a `.typograph-types.json` pack into this document.
+                    {doc.typeDependencies && doc.typeDependencies.length > 0
+                      ? ` Document lists ${doc.typeDependencies.length} typeDependencies.`
+                      : ''}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => packFileInputRef.current?.click()}
+                >
+                  Import Type Pack…
+                </button>
+                <input
+                  ref={packFileInputRef}
+                  type="file"
+                  accept=".typograph-types.json,application/json"
+                  style={{ display: 'none' }}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0]
+                    if (file) onImportTypePack(file)
+                    event.target.value = ''
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
           <div className="existing-types">
             <h4>Existing Types</h4>
             <div className="type-grid">

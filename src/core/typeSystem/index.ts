@@ -1,3 +1,7 @@
+export * from './classifyOpenFiles'
+export * from './hydrateDocumentTypePacks'
+export * from './integrity'
 export * from './materialize'
 export * from './resolver'
+export * from './scanTypographFolder'
 export * from './schemas'
