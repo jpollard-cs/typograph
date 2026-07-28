@@ -506,6 +506,12 @@ The document layer is browser- and Node-compatible and imports neither UI nor
 filesystem code. Browser code does not import Node built-ins. CLI configuration
 and filesystem handling do not leak into browser bundles.
 
+Bounded JSON decode and safety checks live in `src/core/json` and
+`src/core/document/parseDocumentJson` (plus type-pack parsers under
+`src/core/typeSystem`). The website and CLI both call these shared helpers; CLI
+modules remain thin filesystem adapters and must not reintroduce a second parse
+pipeline with weaker limits.
+
 Type-system lifecycle commands use an application port with separate create-lock,
 refresh-lock, install-pack, and install-profile use cases. Expected conflicts are
 discriminated result data that command adapters must handle. The filesystem
