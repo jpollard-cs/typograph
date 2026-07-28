@@ -160,16 +160,15 @@ export default function DataChartVisualization({
           <strong>{model.title}</strong>
           <span id={descriptionId}>{model.description}</span>
         </div>
-        <div className="data-chart-export-actions" data-export-ignore>
-          <CopyVisualizationShareLinkButton
-            className="data-chart-export-button"
-            block={shareBlock}
-            visualizationLabel={model.title}
-            label="Copy share link"
-            variant="text"
-          />
-        </div>
       </figcaption>
+      <div className="data-chart-export-actions" data-export-ignore>
+        <CopyVisualizationShareLinkButton
+          className="data-chart-export-button"
+          block={shareBlock}
+          visualizationLabel={model.title}
+          variant="icon"
+        />
+      </div>
 
       <fieldset className="data-chart-series">
         <legend>Series</legend>
