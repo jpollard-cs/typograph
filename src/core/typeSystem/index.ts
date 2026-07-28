@@ -1,4 +1,5 @@
 export * from './classifyOpenFiles'
+export * from './documentExtension'
 export * from './hydrateDocumentTypePacks'
 export * from './integrity'
 export * from './materialize'

@@ -480,7 +480,8 @@ export function useGraphDocument() {
             snapshot.edges.size > 0 ||
             existingMetadata.title !== 'Untitled' ||
             existingMetadata.configuration !== undefined ||
-            existingMetadata.typeDependencies !== undefined)
+            existingMetadata.typeDependencies !== undefined ||
+            existingMetadata.extensions !== undefined)
 
         let doc: GraphDocument
 
@@ -521,6 +522,7 @@ export function useGraphDocument() {
             title: metadata.title || existingInfo?.title || 'Untitled',
             configuration,
             typeDependencies: metadata.typeDependencies,
+            extensions: metadata.extensions,
           })
           doc = createResult.getValue()
 

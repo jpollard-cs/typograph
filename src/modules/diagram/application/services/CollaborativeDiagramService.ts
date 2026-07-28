@@ -1369,6 +1369,7 @@ export class CollaborativeDiagramService {
         theme: this.document.theme,
         configuration: this.document.configuration as Record<string, unknown>,
         typeDependencies: this.document.typeDependencies,
+        extensions: this.document.extensions,
       })
     })
   }
@@ -1408,6 +1409,7 @@ export class CollaborativeDiagramService {
       }
     }
     this.document.typeDependencies = metadata.typeDependencies
+    this.document.extensions = metadata.extensions
 
     if (snapshot.events) {
       this.document.replaceEvents(snapshot.events)

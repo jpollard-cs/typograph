@@ -2,7 +2,11 @@ import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { resolveNodeTypeStyle } from '../core/nodeTypeStyles'
-import { pickTypographTypePackFile } from '../core/typeSystem'
+import {
+  collectPackOwnedTypeIds,
+  pickTypographTypePackFile,
+  readTypeSystemExtension,
+} from '../core/typeSystem'
 import { MAX_QUICK_ACTION_TYPES, sanitizeQuickActionTypeIds } from './utils/quickActionTypes'
 
 import type { TGraphDoc } from '../core/graphSchema'
@@ -19,6 +23,9 @@ type Props = {
   }) => void
   onDeleteType: (typeId: string) => void
   onImportTypePack?: (file: File) => void
+  onRemoveTypePack?: (packId: string) => void
+  onTogglePackType?: (typeId: string, disabled: boolean) => void
+  onExportPackOverlay?: (packId?: string) => void
   onSetQuickActionTypes?: (typeIds: string[]) => void
 }
 
@@ -28,6 +35,9 @@ export function TypeManager({
   onAddType,
   onDeleteType,
   onImportTypePack,
+  onRemoveTypePack,
+  onTogglePackType,
+  onExportPackOverlay,
   onSetQuickActionTypes,
 }: Props) {
   const [label, setLabel] = useState('')
@@ -85,6 +95,25 @@ export function TypeManager({
   }
 
   const allTypes = useMemo(() => doc.configuration?.nodeTypes || [], [doc.configuration?.nodeTypes])
+  const typeSystem = useMemo(() => readTypeSystemExtension(doc.extensions), [doc.extensions])
+  const attachedPacks = useMemo(() => typeSystem?.packs ?? [], [typeSystem])
+  const packOwnedTypeIds = useMemo(
+    () => (typeSystem ? collectPackOwnedTypeIds(typeSystem.packs) : new Set<string>()),
+    [typeSystem]
+  )
+  const disabledTypeIds = useMemo(
+    () => new Set(typeSystem?.overlay.disabledTypeIds ?? []),
+    [typeSystem]
+  )
+  const overrideTypeIds = useMemo(
+    () => new Set(Object.keys(typeSystem?.overlay.typeOverrides ?? {})),
+    [typeSystem]
+  )
+  const [selectedPackId, setSelectedPackId] = useState<string | null>(null)
+  const selectedPack = useMemo(
+    () => attachedPacks.find((pack) => pack.id === selectedPackId) ?? attachedPacks[0] ?? null,
+    [attachedPacks, selectedPackId]
+  )
   const defaultQuickActionTypeIds = useMemo(
     () => allTypes.slice(0, MAX_QUICK_ACTION_TYPES).map((typeDef) => typeDef.type),
     [allTypes]
@@ -276,12 +305,12 @@ export function TypeManager({
         </div>
 
         <div className="modal-body">
-          {onImportTypePack && (
+          {(onImportTypePack || attachedPacks.length > 0) && (
             <div className="existing-types" style={{ marginBottom: 16 }}>
               <div
                 style={{
                   display: 'flex',
-                  alignItems: 'center',
+                  alignItems: 'flex-start',
                   justifyContent: 'space-between',
                   gap: 12,
                 }}
@@ -289,31 +318,186 @@ export function TypeManager({
                 <div>
                   <h4 style={{ margin: 0 }}>Type packs</h4>
                   <p style={{ margin: '4px 0 0', fontSize: 13, opacity: 0.8 }}>
-                    Import a `.typograph-types.json` pack into this document.
-                    {doc.typeDependencies && doc.typeDependencies.length > 0
-                      ? ` Document lists ${doc.typeDependencies.length} typeDependencies.`
-                      : ''}
+                    Add a type pack to this document. Packs stay as references; you can turn types
+                    off and override appearance.
+                  </p>
+                  <p style={{ margin: '6px 0 0', fontSize: 12, opacity: 0.75 }}>
+                    {attachedPacks.length > 0
+                      ? `${attachedPacks.length} pack${attachedPacks.length === 1 ? '' : 's'} attached`
+                      : 'No type packs yet.'}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => {
-                    void (async () => {
-                      try {
-                        const file = await pickTypographTypePackFile()
-                        if (file) onImportTypePack(file)
-                      } catch (err) {
-                        if (err instanceof DOMException && err.name === 'AbortError') return
-                        console.error('Import type pack failed:', err)
-                        window.alert(err instanceof Error ? err.message : String(err))
-                      }
-                    })()
-                  }}
-                >
-                  Import Type Pack…
-                </button>
+                {onImportTypePack && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => {
+                      void (async () => {
+                        try {
+                          const file = await pickTypographTypePackFile()
+                          if (file) onImportTypePack(file)
+                        } catch (err) {
+                          if (err instanceof DOMException && err.name === 'AbortError') return
+                          console.error('Import type pack failed:', err)
+                          window.alert(err instanceof Error ? err.message : String(err))
+                        }
+                      })()
+                    }}
+                  >
+                    Import pack…
+                  </button>
+                )}
               </div>
+
+              {attachedPacks.length > 0 && (
+                <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {attachedPacks.map((pack) => {
+                    const packDisabled = pack.pack.types.filter((typeDef) =>
+                      disabledTypeIds.has(`${pack.id}/${typeDef.id}`)
+                    ).length
+                    const packOverrides = pack.pack.types.filter((typeDef) =>
+                      overrideTypeIds.has(`${pack.id}/${typeDef.id}`)
+                    ).length
+                    const selected = selectedPack?.id === pack.id
+                    return (
+                      <button
+                        key={pack.id}
+                        type="button"
+                        onClick={() => setSelectedPackId(pack.id)}
+                        style={{
+                          textAlign: 'left',
+                          padding: '10px 12px',
+                          borderRadius: 8,
+                          border: selected
+                            ? '1px solid var(--accent, #333)'
+                            : '1px solid var(--border)',
+                          background: selected ? 'var(--bg-subtle)' : 'var(--panel)',
+                          color: 'var(--ink)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div style={{ fontWeight: 600, fontSize: 13 }}>{pack.id}</div>
+                        <div style={{ fontSize: 12, opacity: 0.75, marginTop: 2 }}>
+                          v{pack.version} · {pack.pack.types.length} types
+                          {packDisabled > 0 ? ` · ${packDisabled} disabled` : ''}
+                          {packOverrides > 0 ? ` · has overrides` : ''}
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+
+              {selectedPack && (
+                <div style={{ marginTop: 14 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                      marginBottom: 8,
+                    }}
+                  >
+                    <h4 style={{ margin: 0, fontSize: 13 }}>{selectedPack.id}</h4>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      {onExportPackOverlay && (
+                        <button
+                          type="button"
+                          className="btn-link"
+                          onClick={() => onExportPackOverlay(selectedPack.id)}
+                        >
+                          Export modifications…
+                        </button>
+                      )}
+                      {onRemoveTypePack && (
+                        <button
+                          type="button"
+                          className="btn-link"
+                          onClick={() => onRemoveTypePack(selectedPack.id)}
+                        >
+                          Remove pack
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="type-grid">
+                    {selectedPack.pack.types.map((typeDef) => {
+                      const fqId = `${selectedPack.id}/${typeDef.id}`
+                      const disabled = disabledTypeIds.has(fqId)
+                      const hasOverride = overrideTypeIds.has(fqId)
+                      const effective = allTypes.find((entry) => entry.type === fqId)
+                      const icon = effective?.icon ?? typeDef.appearance?.icon
+                      const label = effective?.label ?? typeDef.label
+                      return (
+                        <div
+                          key={fqId}
+                          className="type-card custom"
+                          style={{
+                            opacity: disabled ? 0.45 : 1,
+                            backgroundColor:
+                              effective?.style?.bgColor ||
+                              typeDef.appearance?.style?.bgColor ||
+                              'var(--bg-subtle)',
+                            color:
+                              effective?.style?.textColor ||
+                              typeDef.appearance?.style?.textColor ||
+                              'var(--ink)',
+                            border: hasOverride ? '2px solid #059669' : '1px solid var(--border)',
+                            cursor: 'pointer',
+                          }}
+                          onClick={() => {
+                            if (disabled) return
+                            handleEdit({
+                              type: fqId,
+                              label,
+                              style: {
+                                bgColor:
+                                  effective?.style?.bgColor ||
+                                  typeDef.appearance?.style?.bgColor ||
+                                  '#ffffff',
+                                textColor:
+                                  effective?.style?.textColor ||
+                                  typeDef.appearance?.style?.textColor ||
+                                  '#000000',
+                              },
+                              icon: icon || '',
+                            })
+                          }}
+                          title={hasOverride ? 'Has appearance override' : undefined}
+                        >
+                          {onTogglePackType && (
+                            <button
+                              type="button"
+                              className="delete-type-btn"
+                              style={{
+                                opacity: 1,
+                                transform: 'scale(1)',
+                                background: disabled ? '#059669' : '#ff5252',
+                              }}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                onTogglePackType(fqId, !disabled)
+                              }}
+                              title={disabled ? 'Enable type' : 'Disable type'}
+                            >
+                              {disabled ? '+' : '×'}
+                            </button>
+                          )}
+                          <span className="type-icon">
+                            {icon?.startsWith('fa') ? <i className={icon} /> : icon || '🔹'}
+                          </span>
+                          <span className="type-label">{label}</span>
+                          {disabled && <span style={{ fontSize: 10, opacity: 0.8 }}>Disabled</span>}
+                          {hasOverride && !disabled && (
+                            <span style={{ fontSize: 10, opacity: 0.8 }}>Override</span>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -322,6 +506,7 @@ export function TypeManager({
             <div className="type-grid">
               {allTypes.map((t) => {
                 const effectiveStyle = resolveNodeTypeStyle(allTypes, t.type, doc.theme)
+                const fromPack = packOwnedTypeIds.has(t.type)
                 return (
                   <div
                     key={t.type}
@@ -337,6 +522,13 @@ export function TypeManager({
                       className="delete-type-btn"
                       onClick={(e) => {
                         e.stopPropagation()
+                        if (fromPack) {
+                          if (confirm(`Disable pack type "${t.label}"?`)) {
+                            onDeleteType(t.type)
+                            if (editingType === t.type) handleReset()
+                          }
+                          return
+                        }
                         if (confirm(`Delete type "${t.label}"?`)) {
                           onDeleteType(t.type)
                           setQuickActionTypeIds((current) =>
@@ -352,6 +544,7 @@ export function TypeManager({
                       {t.icon?.startsWith('fa') ? <i className={t.icon} /> : t.icon || '🔹'}
                     </span>
                     <span className="type-label">{t.label}</span>
+                    {fromPack && <span style={{ fontSize: 10, opacity: 0.75 }}>Pack</span>}
                   </div>
                 )
               })}
@@ -414,7 +607,13 @@ export function TypeManager({
 
           <form onSubmit={handleSubmit} className="add-type-form">
             <div className="form-header-row">
-              <h4>{editingType ? 'Edit Type' : 'Add New Type'}</h4>
+              <h4>
+                {editingType
+                  ? packOwnedTypeIds.has(editingType)
+                    ? 'Override Pack Type'
+                    : 'Edit Type'
+                  : 'Add New Type'}
+              </h4>
               {editingType && (
                 <button type="button" className="btn-link" onClick={handleReset}>
                   Cancel Edit
@@ -518,7 +717,11 @@ export function TypeManager({
                 Cancel
               </button>
               <button type="submit" className="btn primary" disabled={!label}>
-                {editingType ? 'Update Type' : 'Create Type'}
+                {editingType
+                  ? packOwnedTypeIds.has(editingType)
+                    ? 'Save Override'
+                    : 'Update Type'
+                  : 'Create Type'}
               </button>
             </div>
           </form>

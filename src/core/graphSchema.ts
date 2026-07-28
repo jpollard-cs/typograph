@@ -384,6 +384,11 @@ export const GraphDoc = preservingUnknown(
     typeDependencies: TypePackDependenciesSchema.optional(),
     templates: z.record(z.string(), GraphState).optional(),
     metadata: z.record(z.string(), z.any()).optional(),
+    /**
+     * Portable document extensions (e.g. `@typograph/type-system` pack snapshots + overlay).
+     * Loose on the runtime graph so website open → domain → export can round-trip them.
+     */
+    extensions: z.record(z.string(), z.any()).optional(),
   })
 )
 

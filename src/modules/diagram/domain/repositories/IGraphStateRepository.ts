@@ -35,6 +35,7 @@ export interface GraphMetadata {
   version: number
   configuration?: Record<string, unknown>
   typeDependencies?: TGraphDoc['typeDependencies']
+  extensions?: TGraphDoc['extensions']
 }
 
 export interface SemanticLedgerSnapshot {

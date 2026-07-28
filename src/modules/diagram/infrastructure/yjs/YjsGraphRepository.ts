@@ -171,6 +171,7 @@ export class YjsGraphRepository implements IGraphStateRepository {
       version: (this.yMeta.get('version') as number) || CURRENT_SCHEMA_VERSION,
       configuration: this.yMeta.get('configuration') as Record<string, unknown> | undefined,
       typeDependencies: this.yMeta.get('typeDependencies') as GraphMetadata['typeDependencies'],
+      extensions: this.yMeta.get('extensions') as GraphMetadata['extensions'],
     }
   }
 
@@ -247,6 +248,9 @@ export class YjsGraphRepository implements IGraphStateRepository {
       if (patch.configuration !== undefined) this.yMeta.set('configuration', patch.configuration)
       if (patch.typeDependencies !== undefined) {
         this.yMeta.set('typeDependencies', patch.typeDependencies)
+      }
+      if (patch.extensions !== undefined) {
+        this.yMeta.set('extensions', patch.extensions)
       }
     }, this.currentOrigin)
 
@@ -528,6 +532,11 @@ export class YjsGraphRepository implements IGraphStateRepository {
         this.yMeta.set('typeDependencies', data.metadata.typeDependencies)
       } else {
         this.yMeta.delete('typeDependencies')
+      }
+      if (data.metadata.extensions !== undefined) {
+        this.yMeta.set('extensions', data.metadata.extensions)
+      } else {
+        this.yMeta.delete('extensions')
       }
     }, this.currentOrigin)
 
