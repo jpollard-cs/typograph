@@ -38,10 +38,63 @@
   padding: 16px;
 }
 
-.markdown-data-chart figcaption {
+.data-chart-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.data-chart-caption-copy {
   display: grid;
   gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.markdown-data-chart figcaption {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 12px;
+}
+
+.data-chart-export-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.data-chart-export-button {
+  border: 1px solid var(--border);
+  background: color-mix(in oklab, var(--panel, #ffffff), transparent 8%);
+  color: var(--ink);
+  border-radius: 999px;
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.data-chart-export-button:hover:not(:disabled) {
+  border-color: var(--border-hover, #a1a1aa);
+  background: var(--bg-subtle, #f4f4f5);
+}
+
+.data-chart-export-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.data-chart-export-feedback {
+  margin: -4px 0 10px;
+  color: var(--muted, #667085);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .markdown-data-chart figcaption strong {
@@ -49,7 +102,8 @@
   line-height: 1.35;
 }
 
-.markdown-data-chart figcaption span {
+.markdown-data-chart figcaption span,
+.markdown-data-chart .data-chart-caption-copy span {
   color: var(--muted);
   font-size: 13px;
   line-height: 1.5;
@@ -145,7 +199,9 @@
 
 .data-chart-table-scroll {
   margin-top: 10px;
-  overflow-x: auto;
+  /* Soft cap so huge tables keep an in-app scrollbar; typical ~8-row charts fit without one. */
+  max-height: min(50vh, 24rem);
+  overflow: auto;
 }
 
 .markdown-body .data-chart-table-scroll table {

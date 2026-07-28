@@ -58,6 +58,7 @@ import { createMarkdownComponents } from '../../markdown/createMarkdownComponent
 import { MarkdownPreviewLimitNotice } from '../../markdown/MarkdownPreviewLimitNotice'
 import { assessMarkdownPreview } from '../../markdown/previewPolicy'
 import { MermaidDiagram } from '../../MermaidDiagram'
+import { copyTextToClipboard } from '../../utils/exportMedia'
 import { preprocessMarkdownExtensions } from '../../utils/markdownEnhancements'
 import Prism from '../../utils/prism-setup'
 
@@ -305,6 +306,8 @@ export function DescriptionEditor({
     message: string
   } | null>(null)
   const [pendingPreviewActionKey, setPendingPreviewActionKey] = useState<string | null>(null)
+  const [copyContentStatus, setCopyContentStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const copyContentResetRef = useRef<number | null>(null)
   const [previewRenderValue, setPreviewRenderValue] = useState(value)
   const deferredPreviewValue = useDeferredValue(localValue)
   const previewValue = previewMode ? previewRenderValue : ''
@@ -365,6 +368,30 @@ export function DescriptionEditor({
   const setScrollSyncIntent = useCallback(() => {
     setSyncIntent('scroll')
   }, [setSyncIntent])
+
+  const queueCopyContentStatusReset = useCallback(() => {
+    if (copyContentResetRef.current !== null) {
+      window.clearTimeout(copyContentResetRef.current)
+    }
+    copyContentResetRef.current = window.setTimeout(() => {
+      copyContentResetRef.current = null
+      setCopyContentStatus('idle')
+    }, 1600)
+  }, [])
+
+  const handleCopyAllContent = useCallback(async () => {
+    const result = await copyTextToClipboard(localValue)
+    setCopyContentStatus(result.ok ? 'copied' : 'failed')
+    queueCopyContentStatusReset()
+  }, [localValue, queueCopyContentStatusReset])
+
+  useEffect(() => {
+    return () => {
+      if (copyContentResetRef.current !== null) {
+        window.clearTimeout(copyContentResetRef.current)
+      }
+    }
+  }, [])
 
   // Sync from props only when not actively editing
   useEffect(() => {
@@ -1821,31 +1848,53 @@ export function DescriptionEditor({
 
   return (
     <div className="form-group description-group">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div className="description-header">
         <label>Description</label>
-        {onOpenDetails && (
+        <div className="description-header-actions">
           <button
-            className="btn-icon-text"
-            onClick={onOpenDetails}
-            title="Open in full screen modal"
-            style={{
-              fontSize: '11px',
-              padding: '2px 6px',
-              height: 'auto',
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--accent)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
+            type="button"
+            className="description-header-action"
+            onClick={() => {
+              void handleCopyAllContent()
             }}
+            title={
+              copyContentStatus === 'failed'
+                ? 'Could not copy description. Check clipboard permissions.'
+                : 'Copy all description content'
+            }
+            aria-label="Copy all description content"
           >
-            <i className="fa-solid fa-expand" />
-            Preview
+            <i
+              className={`fa-solid ${copyContentStatus === 'copied' ? 'fa-check' : copyContentStatus === 'failed' ? 'fa-triangle-exclamation' : 'fa-copy'}`}
+              aria-hidden="true"
+            />
+            {copyContentStatus === 'copied'
+              ? 'Copied'
+              : copyContentStatus === 'failed'
+                ? 'Copy failed'
+                : 'Copy'}
           </button>
-        )}
+          {onOpenDetails && (
+            <button
+              type="button"
+              className="description-header-action"
+              onClick={onOpenDetails}
+              title="Open in full screen modal"
+              aria-label="Open description preview"
+            >
+              <i className="fa-solid fa-expand" aria-hidden="true" />
+              Preview
+            </button>
+          )}
+        </div>
       </div>
+      {copyContentStatus !== 'idle' && (
+        <span className="description-copy-status" role="status" aria-live="polite">
+          {copyContentStatus === 'copied'
+            ? 'Description copied to clipboard'
+            : 'Could not copy description to clipboard'}
+        </span>
+      )}
 
       {activeMermaidError && (
         <div className="description-mermaid-error-banner" role="status" aria-live="polite">

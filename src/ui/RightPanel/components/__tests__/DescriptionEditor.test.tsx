@@ -81,6 +81,34 @@ describe('DescriptionEditor', () => {
     MockMermaidDiagram.mockClear()
   })
 
+  it('copies all description content to the clipboard', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    const originalClipboard = Object.getOwnPropertyDescriptor(window.navigator, 'clipboard')
+    Object.defineProperty(window.navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+
+    try {
+      render(<DescriptionEditor value="# Hello copy" onChange={() => {}} doc={mockDoc} />)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Copy all description content' }))
+
+      await waitFor(() => {
+        expect(writeText).toHaveBeenCalledWith('# Hello copy')
+        expect(
+          screen.getByRole('button', { name: 'Copy all description content' })
+        ).toHaveTextContent('Copied')
+      })
+    } finally {
+      if (originalClipboard) {
+        Object.defineProperty(window.navigator, 'clipboard', originalClipboard)
+      } else {
+        Reflect.deleteProperty(window.navigator, 'clipboard')
+      }
+    }
+  })
+
   it('does not render preview split panes when preview mode is disabled', () => {
     const { container } = render(
       <DescriptionEditor value="Normal editor mode" onChange={() => {}} doc={mockDoc} />

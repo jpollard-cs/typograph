@@ -3,6 +3,51 @@
   flex-direction: column;
 }
 
+.description-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.description-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.description-header-action {
+  font-size: 11px;
+  padding: 2px 6px;
+  height: auto;
+  background: transparent;
+  border: none;
+  color: var(--accent);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.description-header-action:hover {
+  text-decoration: underline;
+}
+
+.description-header-action:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--accent, #2563eb), transparent 35%);
+  outline-offset: 2px;
+}
+
+.description-copy-status {
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
 .description-preview-split {
   display: flex;
   gap: 12px;
