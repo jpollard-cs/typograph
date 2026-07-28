@@ -345,7 +345,9 @@ export function Shell({
     },
   })
 
-  const sessionReadOnly = readOnly || remoteSessionActive
+  // Read-only for remote sessions and while a ?url= boot fetch is still in flight
+  // (placeholder doc would otherwise accept edits that are about to be replaced).
+  const sessionReadOnly = readOnly || remoteSessionActive || !shareBootSettled
   const [embedMode, setEmbedMode] = useState(false)
   const [shareFocusWarning, setShareFocusWarning] = useState<string | null>(null)
   const [shareFocusStartLine, setShareFocusStartLine] = useState<number | null>(null)
@@ -751,31 +753,33 @@ export function Shell({
     updatePrefs,
   ])
 
-  // Scroll/highlight the shared fence once the preview has rendered it.
+  // Scroll/highlight the shared fence once after focus resolves (do not re-run on
+  // later selection/panel changes — that yank-scrolled users away from their work).
   useEffect(() => {
     if (shareFocusStartLine === null) return
     if (typeof document === 'undefined') return
 
+    const startLine = shareFocusStartLine
     let attempts = 0
     const maxAttempts = 40
     const timer = window.setInterval(() => {
       attempts += 1
-      const target = document.querySelector<HTMLElement>(
-        `[data-source-start="${shareFocusStartLine}"]`
-      )
+      const target = document.querySelector<HTMLElement>(`[data-source-start="${startLine}"]`)
       if (target) {
         target.classList.add('share-focus-target')
         target.scrollIntoView({ behavior: 'smooth', block: 'center' })
         window.clearInterval(timer)
+        setShareFocusStartLine(null)
         return
       }
       if (attempts >= maxAttempts) {
         window.clearInterval(timer)
+        setShareFocusStartLine(null)
       }
     }, 100)
 
     return () => window.clearInterval(timer)
-  }, [shareFocusStartLine, selectedNodeId, desktopPanelMode, mobilePanelMode])
+  }, [shareFocusStartLine])
 
   useEffect(() => {
     if (isLoading) return
@@ -1136,6 +1140,16 @@ export function Shell({
       const packOwned = extension ? collectPackOwnedTypeIds(extension.packs) : new Set<string>()
 
       if (packOwned.has(t.type)) {
+        const current = (doc.configuration?.nodeTypes || []).find((ct) => ct.type === t.type)
+        // Only compare fields pack overrides can persist (TNodeTypeOverride has no remoteIcon).
+        const unchanged =
+          current &&
+          current.label === t.label &&
+          (current.icon ?? undefined) === (t.icon ?? undefined) &&
+          current.style?.bgColor === t.style.bgColor &&
+          current.style?.textColor === t.style.textColor
+        if (unchanged) return
+
         const override: TNodeTypeOverride = {
           label: t.label,
           icon: t.icon,
@@ -1243,8 +1257,11 @@ export function Shell({
       const suffix = packId ? packId.replace(/[^a-z0-9._-]+/gi, '_') : 'all'
       anchor.href = url
       anchor.download = `type-system-overlay.${suffix}.json`
+      anchor.rel = 'noopener'
+      document.body.appendChild(anchor)
       anchor.click()
-      URL.revokeObjectURL(url)
+      anchor.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 100)
     },
     [doc]
   )

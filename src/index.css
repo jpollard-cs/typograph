@@ -141,13 +141,12 @@
 
 /*
  * Edge labels portal into .react-flow__edgelabel-renderer, which sits under
- * nodes in the DOM. Nested groups use z-index = depth * 1000, so without an
- * elevated label layer, unfocused nested groups paint over cross-boundary
- * edge labels. (Selected groups previously forced z-index: 10, which made
- * labels appear only while the group was selected.)
+ * nodes in the DOM. Nested groups use z-index = depth * 1000 (+500 for leaf
+ * nodes), and the UI allows nesting up to depth 10 (max leaf z-index 10500).
+ * Keep the label layer safely above that ceiling.
  */
 .react-flow__edgelabel-renderer {
-  z-index: 10000;
+  z-index: 20000;
 }
 
 /* React Flow Node Wrapper Overrides */

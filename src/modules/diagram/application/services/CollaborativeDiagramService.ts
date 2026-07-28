@@ -107,17 +107,24 @@ export class CollaborativeDiagramService {
 
     this.repository = repository
 
+    if (options?.overwrite) {
+      // Clear + push BEFORE subscribing. Otherwise clear() notifies and
+      // syncFromRepository() can wipe the in-memory document we are replacing with.
+      repository.clear()
+      this.pushStateToRepository()
+      repository.getUndoRedoManager().clear()
+      this.repositoryUnsubscribe = repository.onChange((change) => {
+        this.handleRepositoryChange(change)
+      })
+      return
+    }
+
     // Subscribe to repository changes (remote updates, undo/redo)
     this.repositoryUnsubscribe = repository.onChange((change) => {
       this.handleRepositoryChange(change)
     })
 
-    if (options?.overwrite) {
-      // Clear existing state first (Replacement mode)
-      repository.clear()
-      this.pushStateToRepository()
-      repository.getUndoRedoManager().clear()
-    } else if (options?.migrateExistingState) {
+    if (options?.migrateExistingState) {
       // Push existing document state to repository (Initialization mode)
       this.pushStateToRepository()
       // Clear undo stack after migration

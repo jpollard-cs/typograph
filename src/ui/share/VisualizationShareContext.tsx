@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 
 export interface VisualizationShareFocus {
   readonly nodeId: string
@@ -51,6 +51,15 @@ export function VisualizationShareProvider({
       feedbackTimerRef.current = null
       setLastShareFeedback(null)
     }, 2200)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current !== null) {
+        window.clearTimeout(feedbackTimerRef.current)
+        feedbackTimerRef.current = null
+      }
+    }
   }, [])
 
   const value = useMemo<VisualizationShareContextValue>(

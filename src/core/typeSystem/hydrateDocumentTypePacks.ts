@@ -60,7 +60,10 @@ function upsertTypeDependencies(
  * immutable pack snapshots in `extensions['@typograph/type-system']`, and
  * rematerialize effective `configuration.nodeTypes`.
  *
- * Soft-fails: the document is always returned; check `resolution.ok` / diagnostics.
+ * Soft-fails pack *resolution* so a diagram can still open when companions are
+ * missing, mismatched, or unreadable (unknown types keep generic fallback).
+ * Callers should surface `resolution` diagnostics (alert + durable runtime log).
+ * Hard failures (e.g. Web Crypto unavailable) still reject the promise.
  */
 export async function hydrateGraphDocTypePacks(
   doc: TGraphDoc,
@@ -72,7 +75,19 @@ export async function hydrateGraphDocTypePacks(
 
   for (const payload of packs) {
     const integrity = await sha256IntegrityBytes(payload.bytes)
-    const json = payload.json ?? decodeJson(payload.bytes, payload.source)
+    let json: unknown
+    try {
+      json = payload.json ?? decodeJson(payload.bytes, payload.source)
+    } catch {
+      // Unreadable bytes → invalid candidate (no fabricated pack id).
+      candidates.push({
+        pack: { kind: 'typograph.type-pack' },
+        integrity,
+        source: `${payload.source} (unreadable)`,
+        layer: 'document',
+      })
+      continue
+    }
     const parsed = TypePackSchema.safeParse(json)
     if (!parsed.success) {
       candidates.push({

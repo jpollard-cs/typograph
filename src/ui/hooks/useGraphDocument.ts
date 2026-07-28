@@ -84,6 +84,13 @@ function isDefaultDemoSeedEnabled(docId: string): boolean {
   )
 }
 
+/**
+ * Monotonic mount epoch for `useGraphDocument`. A superseded Strict Mode tree must
+ * not publish `window.graphService` / Container after a newer mount has taken over
+ * (e.g. after a successful `?url=` replace).
+ */
+let graphDocumentPublishEpoch = 0
+
 function shouldUseDemoSeedFromUrl(params: URLSearchParams, docId: string): boolean {
   const demoParam = params.get('demo')?.toLowerCase()
   const modeParam = params.get('mode')?.toLowerCase()
@@ -331,6 +338,10 @@ export function useGraphDocument() {
   const serviceSubscriptionRef = useRef<(() => void) | null>(null)
   const isMountedRef = useRef(false)
   const isInitializedRef = useRef(false)
+  /** Bumped on effect cleanup so in-flight Strict Mode loadGraph cannot bind late. */
+  const loadGenerationRef = useRef(0)
+  /** Matches `graphDocumentPublishEpoch` while this mount is the active publisher. */
+  const publishEpochRef = useRef(0)
   const docIdRef = useRef('typograph-main')
   const useDemoSeedRef = useRef(false)
   /** True for `?url=` boots that use an in-memory repo (do not touch the library registry). */
@@ -340,6 +351,8 @@ export function useGraphDocument() {
   const getSeedDocWithLayout = useCallback(async () => {
     return useDemoSeedRef.current ? getDemoReferenceDocWithLayout() : getDefaultDocWithLayout()
   }, [])
+  const getSeedDocWithLayoutRef = useRef(getSeedDocWithLayout)
+  getSeedDocWithLayoutRef.current = getSeedDocWithLayout
 
   const scheduleRegistryTouch = useCallback(() => {
     if (isTestEnvironment() || getCliRuntime() || ephemeralSessionRef.current) return
@@ -403,9 +416,22 @@ export function useGraphDocument() {
 
   const bindService = useCallback(
     (nextService: CollaborativeDiagramService) => {
+      // Reject superseded Strict Mode trees. Checking only isMountedRef is not
+      // enough if a late bind races the remount: setState on the old tree is
+      // ignored while a synchronous window.graphService write would still stick,
+      // leaving E2E on the loading placeholder while the UI shows the replaced doc.
+      if (!isMountedRef.current || publishEpochRef.current !== graphDocumentPublishEpoch) {
+        return false
+      }
       unsubscribeService()
       container.current.setDiagramService(nextService)
       serviceRef.current = nextService
+      // Publish immediately (also mirrored by the service effect) so seed helpers and
+      // share boot do not wait an extra frame for window.graphService.
+      if (typeof window !== 'undefined') {
+        ;(window as Window & { graphService?: CollaborativeDiagramService }).graphService =
+          nextService
+      }
       setService(nextService)
       serviceSubscriptionRef.current = nextService.subscribe(() => {
         if (isMountedRef.current) {
@@ -418,15 +444,22 @@ export function useGraphDocument() {
           scheduleRegistryTouch()
         }
       })
+      return true
     },
     [scheduleRegistryTouch, unsubscribeService]
   )
+  const bindServiceRef = useRef(bindService)
+  bindServiceRef.current = bindService
+  const disposeCurrentServiceRef = useRef(disposeCurrentService)
+  disposeCurrentServiceRef.current = disposeCurrentService
 
   useEffect(() => {
-    // Prevent double initialization in React 18 StrictMode
+    // Mount-once lifecycle (Strict Mode remount still runs cleanup + this body again).
     if (isInitializedRef.current) return
     isInitializedRef.current = true
     isMountedRef.current = true
+    const loadGeneration = ++loadGenerationRef.current
+    publishEpochRef.current = ++graphDocumentPublishEpoch
 
     const loadGraph = async () => {
       try {
@@ -465,7 +498,7 @@ export function useGraphDocument() {
         await repo.initialize(docId)
 
         // Check if unmounted during async operation
-        if (!isMountedRef.current) {
+        if (!isMountedRef.current || loadGeneration !== loadGenerationRef.current) {
           repo.dispose()
           return
         }
@@ -547,12 +580,12 @@ export function useGraphDocument() {
             doc = GraphDocumentMapper.toDomain(embeddedDoc)
           } else {
             // Fallback to default
-            const defaultDTO = await getSeedDocWithLayout()
+            const defaultDTO = await getSeedDocWithLayoutRef.current()
             doc = GraphDocumentMapper.toDomain(defaultDTO)
           }
         } else {
           // Create default document with simple setup
-          const defaultDTO = await getSeedDocWithLayout()
+          const defaultDTO = await getSeedDocWithLayoutRef.current()
           const existingInfo = !isTestEnvironment() ? documentRegistry.get(docId) : undefined
           const seededDTO = {
             ...defaultDTO,
@@ -575,8 +608,8 @@ export function useGraphDocument() {
           }
         }
 
-        // Check if unmounted during async operation
-        if (!isMountedRef.current) {
+        // Check if unmounted / superseded during async seed work
+        if (!isMountedRef.current || loadGeneration !== loadGenerationRef.current) {
           repo.dispose()
           return
         }
@@ -585,19 +618,24 @@ export function useGraphDocument() {
         const newService = new CollaborativeDiagramService(doc)
         newService.connect(repo, { migrateExistingState: !hasExistingData })
 
-        // Check if unmounted during async operation
-        if (!isMountedRef.current) {
+        // Re-check after connect: Strict Mode may have remounted and a live tree may
+        // already have replaced this placeholder via ?url= boot.
+        if (!isMountedRef.current || loadGeneration !== loadGenerationRef.current) {
           newService.dispose()
           repo.dispose()
           return
         }
 
-        bindService(newService)
+        if (!bindServiceRef.current(newService)) {
+          newService.dispose()
+          repo.dispose()
+          return
+        }
 
         setIsLoading(false)
       } catch (err) {
         console.error('Failed to load graph:', err)
-        if (isMountedRef.current) {
+        if (isMountedRef.current && loadGeneration === loadGenerationRef.current) {
           setError(err instanceof Error ? err.message : 'Failed to load graph')
           setIsLoading(false)
         }
@@ -608,9 +646,10 @@ export function useGraphDocument() {
 
     // Cleanup on unmount
     return () => {
+      loadGenerationRef.current += 1
       isMountedRef.current = false
       isInitializedRef.current = false
-      disposeCurrentService()
+      disposeCurrentServiceRef.current()
       if (repoRef.current) {
         repoRef.current.dispose()
         repoRef.current = null
@@ -619,14 +658,14 @@ export function useGraphDocument() {
         clearTimeout(registryTouchTimeout.current)
       }
     }
-  }, [bindService, disposeCurrentService, getSeedDocWithLayout]) // Empty lifecycle guarded by isInitializedRef
+    // Intentionally mount-once: bind/dispose/seed accessors are read via refs.
+  }, [])
 
-  // Expose service for E2E coverage and debugging
+  // Expose the live editor service for E2E / debugging. Always follow React state so
+  // the global cannot stick on a superseded placeholder after ?url= replace.
   useEffect(() => {
-    if (service && typeof window !== 'undefined') {
-      // Extending window for E2E test access
-      ;(window as Window & { graphService?: CollaborativeDiagramService }).graphService = service
-    }
+    if (typeof window === 'undefined' || !service) return
+    ;(window as Window & { graphService?: CollaborativeDiagramService }).graphService = service
   }, [service])
 
   // Get domain document for backward compatibility
@@ -1055,7 +1094,12 @@ export function useGraphDocument() {
       disposeCurrentService()
       const newService = new CollaborativeDiagramService(newDoc)
       newService.connect(repo, { overwrite: true })
-      bindService(newService)
+      if (!bindService(newService)) {
+        newService.dispose()
+        setError('Editor unmounted while replacing document')
+        setIsSaving(false)
+        return false
+      }
 
       const runtime = getCliRuntime()
       if (runtime?.mode === 'editor' && runtime.persistDocument) {
@@ -1106,7 +1150,14 @@ export function useGraphDocument() {
       const newService = new CollaborativeDiagramService(defaultDoc)
       newService.connect(repo, { migrateExistingState: true })
 
-      bindService(newService)
+      if (!bindService(newService)) {
+        newService.dispose()
+        repo.dispose()
+        repoRef.current = null
+        setError('Editor unmounted while resetting document')
+        setIsSaving(false)
+        return false
+      }
 
       if (!isTestEnvironment()) {
         const existingInfo = documentRegistry.get(dbName)

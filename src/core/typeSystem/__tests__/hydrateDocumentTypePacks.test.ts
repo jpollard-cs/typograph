@@ -168,4 +168,32 @@ describe('hydrateGraphDocTypePacks', () => {
       packs: [expect.objectContaining({ id: '@acme/platform' })],
     })
   })
+
+  it('soft-fails unreadable pack bytes instead of rejecting the hydrate', async () => {
+    const integrity = await sha256IntegrityBytes(encodeJson(packJson()))
+    const doc = toRuntimeGraphDocument({
+      ...createDocument({ createdWith: '0.1.0' }),
+      typeDependencies: [{ id: '@acme/platform', version: '1.0.0', integrity }],
+      snapshot: { nodes: [], edges: [] },
+      configuration: { nodeTypes: [{ type: 'local', label: 'Local' }] },
+    })
+
+    const result = await hydrateGraphDocTypePacks(doc, [
+      {
+        source: 'broken.typograph-types.json',
+        bytes: new TextEncoder().encode('{not-json'),
+      },
+    ])
+
+    expect(result.doc.configuration?.nodeTypes?.map((entry) => entry.type)).toEqual(['local'])
+    expect(result.resolution.ok).toBe(false)
+    const diagnostic = result.resolution.diagnostics.find(
+      (item) => item.code === 'invalid-candidate'
+    )
+    expect(diagnostic).toMatchObject({
+      code: 'invalid-candidate',
+      source: 'broken.typograph-types.json (unreadable)',
+    })
+    expect(diagnostic?.packId).toBeUndefined()
+  })
 })

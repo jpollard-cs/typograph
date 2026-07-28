@@ -49,10 +49,11 @@ export function TypeManager({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!label) return
+    const trimmedLabel = label.trim()
+    if (!trimmedLabel) return
 
     // If editing, keep the original type ID, otherwise generate new one
-    const typeId = editingType || label.toLowerCase().replace(/[^a-z0-9]/g, '_')
+    const typeId = editingType || trimmedLabel.toLowerCase().replace(/[^a-z0-9]/g, '_')
 
     // Check for duplicates if creating new
     if (!editingType && doc.configuration?.nodeTypes?.some((t) => t.type === typeId)) {
@@ -62,13 +63,18 @@ export function TypeManager({
 
     onAddType({
       type: typeId,
-      label,
+      label: trimmedLabel,
       style: { bgColor, textColor },
       icon,
       remoteIcon: remoteIcon.trim() || undefined,
     })
-    onClose()
+    // Keep the modal open so multiple edits can be applied in one session.
+    // After create, switch into edit mode on the new type id.
+    setEditingType(typeId)
   }
+
+  const previewLabel = label.trim() || (editingType ? 'Selected type' : 'New type')
+  const previewIcon = icon || '📦'
 
   const handleEdit = (t: {
     type: string
@@ -432,7 +438,7 @@ export function TypeManager({
                       return (
                         <div
                           key={fqId}
-                          className="type-card custom"
+                          className={`type-card custom${editingType === fqId ? ' selected-type' : ''}`}
                           style={{
                             opacity: disabled ? 0.45 : 1,
                             backgroundColor:
@@ -485,7 +491,11 @@ export function TypeManager({
                             </button>
                           )}
                           <span className="type-icon">
-                            {icon?.startsWith('fa') ? <i className={icon} /> : icon || '🔹'}
+                            {icon?.startsWith('fa') ? (
+                              <i className={icon} aria-hidden="true" />
+                            ) : (
+                              icon || '🔹'
+                            )}
                           </span>
                           <span className="type-label">{label}</span>
                           {disabled && <span style={{ fontSize: 10, opacity: 0.8 }}>Disabled</span>}
@@ -510,7 +520,7 @@ export function TypeManager({
                 return (
                   <div
                     key={t.type}
-                    className="type-card custom"
+                    className={`type-card custom${editingType === t.type ? ' selected-type' : ''}`}
                     style={{
                       backgroundColor: effectiveStyle?.bgColor || t.style?.bgColor,
                       color: effectiveStyle?.textColor || t.style?.textColor,
@@ -541,7 +551,11 @@ export function TypeManager({
                       ×
                     </button>
                     <span className="type-icon">
-                      {t.icon?.startsWith('fa') ? <i className={t.icon} /> : t.icon || '🔹'}
+                      {t.icon?.startsWith('fa') ? (
+                        <i className={t.icon} aria-hidden="true" />
+                      ) : (
+                        t.icon || '🔹'
+                      )}
                     </span>
                     <span className="type-label">{t.label}</span>
                     {fromPack && <span style={{ fontSize: 10, opacity: 0.75 }}>Pack</span>}
@@ -583,7 +597,11 @@ export function TypeManager({
                       }
                     >
                       <span className="quick-action-icon">
-                        {t.icon?.startsWith('fa') ? <i className={t.icon} /> : t.icon || '🔹'}
+                        {t.icon?.startsWith('fa') ? (
+                          <i className={t.icon} aria-hidden="true" />
+                        ) : (
+                          t.icon || '🔹'
+                        )}
                       </span>
                       <span className="quick-action-label">{t.label}</span>
                     </button>
@@ -619,6 +637,28 @@ export function TypeManager({
                   Cancel Edit
                 </button>
               )}
+            </div>
+
+            <div
+              className="type-live-preview"
+              style={{ backgroundColor: bgColor, color: textColor }}
+              aria-live="polite"
+            >
+              <span className="type-live-preview-icon">
+                {previewIcon.startsWith('fa') ? (
+                  <i className={previewIcon} aria-hidden="true" />
+                ) : (
+                  previewIcon
+                )}
+              </span>
+              <div className="type-live-preview-copy">
+                <strong>{previewLabel}</strong>
+                <span>
+                  {editingType
+                    ? `Editing ${editingType}`
+                    : 'Live preview — apply keeps this dialog open'}
+                </span>
+              </div>
             </div>
 
             <div className="form-group">
@@ -663,7 +703,11 @@ export function TypeManager({
                   placeholder="Selected icon class (e.g. fa-solid fa-database)"
                 />
                 <div className="icon-preview">
-                  {icon?.startsWith('fa') ? <i className={icon} /> : icon || '🔹'}
+                  {icon?.startsWith('fa') ? (
+                    <i className={icon} aria-hidden="true" />
+                  ) : (
+                    icon || '🔹'
+                  )}
                 </div>
               </div>
 
@@ -671,7 +715,7 @@ export function TypeManager({
                 <div className="icon-search-row">
                   <label className="sub-label">Common Icons</label>
                   <div className="search-input-wrapper">
-                    <i className="fa-solid fa-magnifying-glass search-icon" />
+                    <i className="fa-solid fa-magnifying-glass search-icon" aria-hidden="true" />
                     <input
                       className="icon-search-input"
                       placeholder="Search icons..."
@@ -689,7 +733,7 @@ export function TypeManager({
                       onClick={() => setIcon(ic)}
                       title={ic}
                     >
-                      <i className={ic} />
+                      <i className={ic} aria-hidden="true" />
                     </button>
                   ))}
                   {filteredIcons.length === 0 && <div className="no-icons">No icons found</div>}
@@ -707,20 +751,24 @@ export function TypeManager({
                   placeholder="Optional icon for remote references of this type"
                 />
                 <div className="icon-preview">
-                  {remoteIcon?.startsWith('fa') ? <i className={remoteIcon} /> : remoteIcon || '↗'}
+                  {remoteIcon?.startsWith('fa') ? (
+                    <i className={remoteIcon} aria-hidden="true" />
+                  ) : (
+                    remoteIcon || '↗'
+                  )}
                 </div>
               </div>
             </div>
 
             <div className="form-actions">
               <button type="button" onClick={onClose} className="btn">
-                Cancel
+                Close
               </button>
-              <button type="submit" className="btn primary" disabled={!label}>
+              <button type="submit" className="btn primary" disabled={!label.trim()}>
                 {editingType
                   ? packOwnedTypeIds.has(editingType)
-                    ? 'Save Override'
-                    : 'Update Type'
+                    ? 'Apply Override'
+                    : 'Apply Changes'
                   : 'Create Type'}
               </button>
             </div>
@@ -855,6 +903,46 @@ export function TypeManager({
                 .type-card:hover {
                     transform: translateY(-2px);
                     box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+                }
+                .type-card.selected-type {
+                    outline: 2px solid var(--accent, #2563eb);
+                    outline-offset: 1px;
+                }
+                .type-live-preview {
+                    display: flex;
+                    align-items: center;
+                    gap: 12px;
+                    padding: 12px 14px;
+                    border-radius: 10px;
+                    border: 1px solid var(--border);
+                    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.04);
+                }
+                .type-live-preview-icon {
+                    width: 36px;
+                    height: 36px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 18px;
+                    border-radius: 8px;
+                    background: rgba(0,0,0,0.06);
+                    flex-shrink: 0;
+                }
+                .type-live-preview-copy {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 2px;
+                    min-width: 0;
+                }
+                .type-live-preview-copy strong {
+                    font-size: 14px;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+                .type-live-preview-copy span {
+                    font-size: 11px;
+                    opacity: 0.8;
                 }
                 .type-card.theme-default {
                     background: var(--bg-subtle);

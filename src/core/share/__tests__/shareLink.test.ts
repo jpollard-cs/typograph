@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildShareLink, readShareQueryParams, RemoteDocumentError } from '../index'
+import {
+  buildShareLink,
+  readShareQueryParams,
+  RemoteDocumentError,
+  resolveShareSiteBase,
+} from '../index'
 
 describe('buildShareLink', () => {
   it('encodes the document URL in the query string', () => {
@@ -96,6 +101,25 @@ describe('buildShareLink', () => {
     })
     expect(link.startsWith('http://localhost:5173/app/?url=')).toBe(true)
   })
+
+  it('keeps versioned and dotted directory segments', () => {
+    expect(
+      resolveShareSiteBase('https://example.com/v1.2').startsWith('https://example.com/v1.2/')
+    ).toBe(true)
+    expect(
+      resolveShareSiteBase('https://example.com/.well-known').startsWith(
+        'https://example.com/.well-known/'
+      )
+    ).toBe(true)
+  })
+
+  it('still strips real file segments from the site URL', () => {
+    expect(
+      resolveShareSiteBase('https://example.com/typograph/app.js').startsWith(
+        'https://example.com/typograph/'
+      )
+    ).toBe(true)
+  })
 })
 
 describe('readShareQueryParams', () => {
@@ -124,6 +148,11 @@ describe('readShareQueryParams', () => {
     expect(params.theme).toBe('light')
     expect(params.cvd).toBe('blue-yellow')
     expect(params.embed).toBe(true)
+  })
+
+  it('treats whitespace-only url as absent', () => {
+    expect(readShareQueryParams('?url=%20%09').url).toBeNull()
+    expect(readShareQueryParams('?url=  ').url).toBeNull()
   })
 
   it('ignores unsupported theme/cvd values', () => {

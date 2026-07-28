@@ -82,6 +82,38 @@ describe('exportMedia helpers', () => {
     await expect(copyTextToClipboard('secret')).resolves.toMatchObject({
       ok: false,
       reason: 'denied',
+      message: 'Clipboard permission denied.',
+    })
+  })
+
+  it('reports secure-context clipboard failures distinctly', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: vi
+          .fn()
+          .mockRejectedValue(new Error('Clipboard is only available in a secure context')),
+      },
+    })
+
+    await expect(copyTextToClipboard('secret')).resolves.toMatchObject({
+      ok: false,
+      reason: 'denied',
+      message: 'Clipboard requires a secure context (HTTPS or localhost).',
+    })
+  })
+
+  it('classifies non-permission clipboard failures as failed', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: vi.fn().mockRejectedValue(new Error('Clipboard unavailable')),
+      },
+    })
+
+    await expect(copyTextToClipboard('secret')).resolves.toMatchObject({
+      ok: false,
+      reason: 'failed',
     })
   })
 

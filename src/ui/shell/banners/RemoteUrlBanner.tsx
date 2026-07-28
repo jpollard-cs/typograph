@@ -11,7 +11,7 @@ export function RemoteUrlBanner({ sourceUrl, onDismiss }: RemoteUrlBannerProps) 
       data-testid="remote-url-banner"
     >
       <div className="post-group-content">
-        <span className="post-group-icon" aria-hidden>
+        <span className="post-group-icon" aria-hidden="true">
           🔗
         </span>
         <span className="post-group-text">

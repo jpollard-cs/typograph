@@ -9,6 +9,7 @@ import {
   type TypePackFilePayload,
   type TypeResolutionResult,
 } from '../../core/typeSystem'
+import { appendRuntimeErrorLogEntry } from '../diagnostics/runtimeErrorLog'
 
 import type { TGraphDoc } from '../../core/graphSchema'
 
@@ -99,5 +100,11 @@ export async function openTypographDocumentWithPackPayloads(
 
 export function reportTypePackDiagnostics(message: string): void {
   if (!message) return
+  // Durable trail for Event Log Viewer (in addition to the interactive alert).
+  appendRuntimeErrorLogEntry({
+    kind: 'error',
+    message: `Type pack resolution:\n${message}`,
+    source: 'type-pack',
+  })
   window.alert(`Type pack resolution:\n${message}`)
 }

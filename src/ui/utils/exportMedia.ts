@@ -61,7 +61,32 @@ export function downloadBlob(blob: Blob, filename: string): void {
   document.body.appendChild(anchor)
   anchor.click()
   anchor.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 0)
+  // Match other exporters: delay revoke so the browser can start the download.
+  window.setTimeout(() => URL.revokeObjectURL(url), 100)
+}
+
+function classifyClipboardFailure(error: unknown): {
+  readonly reason: 'denied' | 'failed'
+  readonly message: string
+} {
+  const message = error instanceof Error ? error.message : 'Clipboard operation failed.'
+  const combined = `${error instanceof Error ? error.name : ''} ${message}`
+  if (/secure context|insecure origin|not a secure context/i.test(combined)) {
+    return {
+      reason: 'denied',
+      message: 'Clipboard requires a secure context (HTTPS or localhost).',
+    }
+  }
+  if (/not allowed|permission|denied|NotAllowedError/i.test(combined)) {
+    return {
+      reason: 'denied',
+      message: 'Clipboard permission denied.',
+    }
+  }
+  return {
+    reason: 'failed',
+    message,
+  }
 }
 
 export async function copyTextToClipboard(text: string): Promise<ClipboardWriteResult> {
@@ -71,10 +96,11 @@ export async function copyTextToClipboard(text: string): Promise<ClipboardWriteR
       return { ok: true }
     }
   } catch (error) {
+    const classified = classifyClipboardFailure(error)
     return {
       ok: false,
-      reason: 'denied',
-      message: error instanceof Error ? error.message : 'Clipboard permission denied.',
+      reason: classified.reason,
+      message: classified.message,
     }
   }
 

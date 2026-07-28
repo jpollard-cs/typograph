@@ -1258,7 +1258,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
             aria-label="Open mermaid fullscreen preview"
             title="Open fullscreen preview"
           >
-            <i className="fa-solid fa-expand" />
+            <i className="fa-solid fa-expand" aria-hidden="true" />
           </button>
         )}
         <button
@@ -1277,7 +1277,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
           aria-label="Download diagram as PNG"
           title="Download diagram as PNG"
         >
-          <i className="fa-solid fa-download" />
+          <i className="fa-solid fa-download" aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -1295,7 +1295,10 @@ export const MermaidDiagram = memo(function MermaidDiagram({
           aria-label="Copy diagram PNG to clipboard"
           title="Copy diagram PNG to clipboard"
         >
-          <i className={`fa-solid ${exportFeedback === 'Copied PNG' ? 'fa-check' : 'fa-copy'}`} />
+          <i
+            className={`fa-solid ${exportFeedback === 'Copied PNG' ? 'fa-check' : 'fa-copy'}`}
+            aria-hidden="true"
+          />
         </button>
         <CopyVisualizationShareLinkButton
           className="mermaid-zoom-btn"
