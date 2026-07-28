@@ -291,8 +291,9 @@ See [LICENSING.md](LICENSING.md) for the package boundaries and commercial
 licensing model, and [TRADEMARKS.md](TRADEMARKS.md) for use of the Typograph name
 and logo. The contributor agreement, portable-runtime license, and maintainer
 [UAT sign-off](docs/UAT.md) remain public release gates. Maintainers should use
-the [trusted release procedure](docs/RELEASING.md) for CLI candidates,
-attestations, and npm staging.
+the [first-release runbook](docs/FIRST_CLI_RELEASE_RUNBOOK.md) for the initial
+CLI publication and the [trusted release procedure](docs/RELEASING.md) for
+subsequent candidates, attestations, and npm staging.
 
 ---
 

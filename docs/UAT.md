@@ -7,6 +7,11 @@ CI is a prerequisite, not a substitute for maintainer UAT. Do not publish the
 npm package, create a stable Git tag, or describe version 0.1 as generally
 available until the sign-off section is complete.
 
+Use this file as a template: copy it into a release-tracking issue or another
+immutable release record. Do not fill it in and commit it after building the
+candidate, because that commit would have a different candidate identity. The
+first publication follows [FIRST_CLI_RELEASE_RUNBOOK.md](FIRST_CLI_RELEASE_RUNBOOK.md).
+
 ## Candidate identity
 
 - Candidate version:
@@ -67,6 +72,8 @@ the representative automatic and needs-review runs below.
 - [ ] Confirm identity-collection reordering alone produces an identical semantic diff.
 - [ ] Confirm `diff --check` exits `0` for identical documents, `1` for differences, and `2` for invalid input.
 - [ ] Merge independent node, edge, layout, type-definition, and extension changes from a common base.
+- [ ] Confirm independent line edits to the same Markdown field merge automatically.
+- [ ] Confirm overlapping Markdown edits produce typed, one-based conflict hunks without writing conflict markers into the document.
 - [ ] Validate the automatically merged document and inspect its deterministic formatting.
 - [ ] Create scalar, delete-versus-edit, topology, layout, ordered-list, and dependency-lock conflicts.
 - [ ] Confirm every conflicted merge exits `1` and never creates the requested document output.
@@ -140,6 +147,8 @@ the representative automatic and needs-review runs below.
 - [ ] Follow the public quickstart from a clean directory without undocumented knowledge.
 - [ ] Verify every documented command and option against `--help`.
 - [ ] Verify landing-page portability and local-first claims against observed behavior.
+- [ ] Open a fresh default document and confirm the compact product tour includes rich Markdown, Mermaid, and representative line and bar charts.
+- [ ] Verify the plugin page's real screenshot loads and its trust, provider, and strict-portability claims match released behavior.
 - [ ] Verify docs clearly distinguish released behavior from planned plugin/cloud features.
 - [ ] Verify diagrams remain usable without an account, hosted service, or network connection.
 - [ ] Review desktop and mobile docs pages for overflow, overlap, broken links, and readability.
