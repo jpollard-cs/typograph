@@ -67,8 +67,13 @@ export function TypeManager({
       icon,
       remoteIcon: remoteIcon.trim() || undefined,
     })
-    onClose()
+    // Keep the modal open so multiple edits can be applied in one session.
+    // After create, switch into edit mode on the new type id.
+    setEditingType(typeId)
   }
+
+  const previewLabel = label.trim() || (editingType ? 'Selected type' : 'New type')
+  const previewIcon = icon || '📦'
 
   const handleEdit = (t: {
     type: string
@@ -432,7 +437,7 @@ export function TypeManager({
                       return (
                         <div
                           key={fqId}
-                          className="type-card custom"
+                          className={`type-card custom${editingType === fqId ? ' selected-type' : ''}`}
                           style={{
                             opacity: disabled ? 0.45 : 1,
                             backgroundColor:
@@ -510,7 +515,7 @@ export function TypeManager({
                 return (
                   <div
                     key={t.type}
-                    className="type-card custom"
+                    className={`type-card custom${editingType === t.type ? ' selected-type' : ''}`}
                     style={{
                       backgroundColor: effectiveStyle?.bgColor || t.style?.bgColor,
                       color: effectiveStyle?.textColor || t.style?.textColor,
@@ -621,6 +626,24 @@ export function TypeManager({
               )}
             </div>
 
+            <div
+              className="type-live-preview"
+              style={{ backgroundColor: bgColor, color: textColor }}
+              aria-live="polite"
+            >
+              <span className="type-live-preview-icon">
+                {previewIcon.startsWith('fa') ? <i className={previewIcon} /> : previewIcon}
+              </span>
+              <div className="type-live-preview-copy">
+                <strong>{previewLabel}</strong>
+                <span>
+                  {editingType
+                    ? `Editing ${editingType}`
+                    : 'Live preview — apply keeps this dialog open'}
+                </span>
+              </div>
+            </div>
+
             <div className="form-group">
               <label>Label</label>
               <input
@@ -714,13 +737,13 @@ export function TypeManager({
 
             <div className="form-actions">
               <button type="button" onClick={onClose} className="btn">
-                Cancel
+                Close
               </button>
               <button type="submit" className="btn primary" disabled={!label}>
                 {editingType
                   ? packOwnedTypeIds.has(editingType)
-                    ? 'Save Override'
-                    : 'Update Type'
+                    ? 'Apply Override'
+                    : 'Apply Changes'
                   : 'Create Type'}
               </button>
             </div>
@@ -855,6 +878,46 @@ export function TypeManager({
                 .type-card:hover {
                     transform: translateY(-2px);
                     box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+                }
+                .type-card.selected-type {
+                    outline: 2px solid var(--accent, #2563eb);
+                    outline-offset: 1px;
+                }
+                .type-live-preview {
+                    display: flex;
+                    align-items: center;
+                    gap: 12px;
+                    padding: 12px 14px;
+                    border-radius: 10px;
+                    border: 1px solid var(--border);
+                    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.04);
+                }
+                .type-live-preview-icon {
+                    width: 36px;
+                    height: 36px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 18px;
+                    border-radius: 8px;
+                    background: rgba(0,0,0,0.06);
+                    flex-shrink: 0;
+                }
+                .type-live-preview-copy {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 2px;
+                    min-width: 0;
+                }
+                .type-live-preview-copy strong {
+                    font-size: 14px;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+                .type-live-preview-copy span {
+                    font-size: 11px;
+                    opacity: 0.8;
                 }
                 .type-card.theme-default {
                     background: var(--bg-subtle);

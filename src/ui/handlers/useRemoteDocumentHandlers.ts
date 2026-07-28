@@ -113,6 +113,11 @@ export function useRemoteDocumentHandlers({
     [replaceDocument, onLoadSuccess]
   )
 
+  const replaceDocumentRef = useRef(replaceDocument)
+  replaceDocumentRef.current = replaceDocument
+  const onLoadSuccessRef = useRef(onLoadSuccess)
+  onLoadSuccessRef.current = onLoadSuccess
+
   useEffect(() => {
     if (!ready || bootLoadStartedRef.current) return
     if (typeof window === 'undefined') return
@@ -151,7 +156,7 @@ export function useRemoteDocumentHandlers({
         if (cancelled || generation !== bootGenerationRef.current) return
 
         const restored = GraphDocumentMapper.toDomain(result.doc)
-        const success = await replaceDocument(restored)
+        const success = await replaceDocumentRef.current(restored)
         if (!success) {
           throw new Error('Failed to load remote document into the editor.')
         }
@@ -160,7 +165,7 @@ export function useRemoteDocumentHandlers({
         setRemoteSourceUrl(result.finalUrl)
         setRemoteSessionActive(true)
         setShowRemoteBanner(true)
-        onLoadSuccess?.()
+        onLoadSuccessRef.current?.()
       } catch (error) {
         if (cancelled || generation !== bootGenerationRef.current) return
         console.error('Remote URL load failed:', error)
@@ -190,7 +195,7 @@ export function useRemoteDocumentHandlers({
       // live service / repository instead of completing into a disposed tree.
       bootLoadStartedRef.current = false
     }
-  }, [ready, replaceDocument, onLoadSuccess])
+  }, [ready])
 
   const handleOpenFromUrl = useCallback(() => {
     setPendingVisualizationShare(null)

@@ -67,14 +67,17 @@ test.describe('Share URL boot + viz focus', () => {
       await expect
         .poll(
           async () =>
-            page.evaluate(
-              () =>
+            page.evaluate(() => {
+              const title =
                 (
                   window as Window & {
                     graphService?: { getDomainDocument?: () => { title: string } }
                   }
                 ).graphService?.getDomainDocument?.()?.title ?? null
-            ),
+              // Ignore the ephemeral placeholder title while boot is in flight.
+              if (!title || title.startsWith('Loading shared document')) return null
+              return title
+            }),
           { timeout: 30_000 }
         )
         .toBe(FIXTURE_DOC.title)
