@@ -79,6 +79,9 @@ describe('DataChartVisualization', () => {
     expect(shouldIncludeVisualizationExportNode(details)).toBe(true)
     expect(resolveDataChartCaptureRoot(host)?.querySelector('table')).not.toBeNull()
     expect(screen.getByRole('table')).toBeInTheDocument()
+    // In-app `.data-chart-table-scroll` may scroll; PNG capture expands overflow on the clone
+    // (see expandOverflowForExportClone) so all rows are included when the table is open.
+    expect(host.querySelector('.data-chart-table-scroll')).not.toBeNull()
   })
 
   it('offers keyboard navigation across points and visible series', () => {
