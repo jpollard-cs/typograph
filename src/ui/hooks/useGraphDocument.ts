@@ -396,6 +396,13 @@ export function useGraphDocument() {
   const disposeCurrentService = useCallback(() => {
     unsubscribeService()
     if (serviceRef.current) {
+      if (
+        typeof window !== 'undefined' &&
+        (window as Window & { graphService?: CollaborativeDiagramService }).graphService ===
+          serviceRef.current
+      ) {
+        delete (window as Window & { graphService?: CollaborativeDiagramService }).graphService
+      }
       serviceRef.current.dispose()
       serviceRef.current = null
     }
@@ -406,6 +413,12 @@ export function useGraphDocument() {
       unsubscribeService()
       container.current.setDiagramService(nextService)
       serviceRef.current = nextService
+      // Expose immediately so E2E / debugging don't wait on a useEffect tick
+      // (share boot can otherwise appear stuck on the loading placeholder title).
+      if (typeof window !== 'undefined') {
+        ;(window as Window & { graphService?: CollaborativeDiagramService }).graphService =
+          nextService
+      }
       setService(nextService)
       serviceSubscriptionRef.current = nextService.subscribe(() => {
         if (isMountedRef.current) {

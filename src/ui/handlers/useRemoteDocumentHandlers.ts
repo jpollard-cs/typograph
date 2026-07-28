@@ -143,7 +143,24 @@ export function useRemoteDocumentHandlers({
 
     void (async () => {
       try {
-        await commitRemoteDocument(params.url!, params.integrity)
+        const result = await fetchRemoteDocument(params.url!, {
+          integrity: params.integrity,
+        })
+        // Strict Mode remounts cancel the in-flight boot; do not commit into a
+        // disposed tree (that can leave window.graphService on the placeholder).
+        if (cancelled || generation !== bootGenerationRef.current) return
+
+        const restored = GraphDocumentMapper.toDomain(result.doc)
+        const success = await replaceDocument(restored)
+        if (!success) {
+          throw new Error('Failed to load remote document into the editor.')
+        }
+        if (cancelled || generation !== bootGenerationRef.current) return
+
+        setRemoteSourceUrl(result.finalUrl)
+        setRemoteSessionActive(true)
+        setShowRemoteBanner(true)
+        onLoadSuccess?.()
       } catch (error) {
         if (cancelled || generation !== bootGenerationRef.current) return
         console.error('Remote URL load failed:', error)
@@ -173,7 +190,7 @@ export function useRemoteDocumentHandlers({
       // live service / repository instead of completing into a disposed tree.
       bootLoadStartedRef.current = false
     }
-  }, [ready, commitRemoteDocument])
+  }, [ready, replaceDocument, onLoadSuccess])
 
   const handleOpenFromUrl = useCallback(() => {
     setPendingVisualizationShare(null)

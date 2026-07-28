@@ -65,15 +65,17 @@ test.describe('Share URL boot + viz focus', () => {
 
       await expect(page.getByTestId('remote-url-banner')).toBeVisible({ timeout: 30_000 })
       await expect
-        .poll(async () =>
-          page.evaluate(
-            () =>
-              (
-                window as Window & {
-                  graphService?: { getDomainDocument?: () => { title: string } }
-                }
-              ).graphService?.getDomainDocument?.()?.title ?? null
-          )
+        .poll(
+          async () =>
+            page.evaluate(
+              () =>
+                (
+                  window as Window & {
+                    graphService?: { getDomainDocument?: () => { title: string } }
+                  }
+                ).graphService?.getDomainDocument?.()?.title ?? null
+            ),
+          { timeout: 30_000 }
         )
         .toBe(FIXTURE_DOC.title)
 
