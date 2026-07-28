@@ -13,9 +13,7 @@ const rootDir = join(dirname(fileURLToPath(import.meta.url)), '../..')
 describe('nested group edge-label stacking', () => {
   it('keeps the edge-label renderer above nested group z-indexes', () => {
     const css = readFileSync(join(rootDir, 'index.css'), 'utf8')
-    const rendererBlock = css.match(
-      /\.react-flow__edgelabel-renderer\s*\{[^}]*\}/
-    )?.[0]
+    const rendererBlock = css.match(/\.react-flow__edgelabel-renderer\s*\{[^}]*\}/)?.[0]
 
     expect(rendererBlock).toBeTruthy()
     expect(rendererBlock).toMatch(/z-index:\s*10000/)
@@ -23,9 +21,7 @@ describe('nested group edge-label stacking', () => {
 
   it('does not force selected groups below edge labels via z-index override', () => {
     const css = readFileSync(join(rootDir, 'index.css'), 'utf8')
-    const selectedBlock = css.match(
-      /\.react-flow__node-group\.selected\s*\{[^}]*\}/
-    )?.[0]
+    const selectedBlock = css.match(/\.react-flow__node-group\.selected\s*\{[^}]*\}/)?.[0]
 
     expect(selectedBlock).toBeTruthy()
     expect(selectedBlock).not.toMatch(/z-index\s*:/)
