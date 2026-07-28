@@ -202,8 +202,8 @@ export function LandingPage({ onLaunch, easterEggsUnlocked }: Props) {
               <p className="section-kicker">Detail without clutter</p>
               <h2 id="document-story-title">Map the system. Document the decisions.</h2>
               <p>
-                Keep the canvas easy to scan, then open any node as a focused document with
-                Markdown, code, decisions, links, and rendered Mermaid diagrams.
+                Scan the whole system on the canvas; zoom in for details that stay rich, editable,
+                and portable.
               </p>
             </div>
             <pre aria-label="Example rich node document">
