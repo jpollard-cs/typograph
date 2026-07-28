@@ -687,9 +687,15 @@ export function Shell({
       })
 
       // Open the document panel so the focused description is visible.
+      // Block highlights attach to preview fences (`data-source-start`), which only
+      // render in desktop preview mode — quarter/half/full show the editor alone.
       if (isMobileViewport) {
         if (mobilePanelMode === 'hidden') {
           handleMobilePanelModeChange('half')
+        }
+      } else if (outcome.block) {
+        if (desktopPanelMode !== 'preview') {
+          handleDesktopPanelModeChange('preview')
         }
       } else if (desktopPanelMode === 'hidden') {
         handleDesktopPanelModeChange('half')
