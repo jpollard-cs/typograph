@@ -223,6 +223,27 @@ Two File-menu export modes:
 
 Open documents via **Open Typograph Document...** (accepts `.typograph.json` and legacy `.json`).
 
+## Shareable document links (`?url=`)
+
+The website can open a remote Typograph document from a query parameter:
+
+`https://<site>/?url=<encoded-https-url>&integrity=sha256-<base64>`
+
+Security constraints (enforced in `src/core/share/`):
+
+- **HTTPS only**, exact host allowlist (`raw.githubusercontent.com`,
+  `gist.githubusercontent.com`), no embedded credentials
+- Final redirect URL is re-checked against the same allowlist
+- Body size is capped with the shared document byte limit; HTML content types
+  and HTML-looking bodies are rejected
+- Optional `integrity` (`sha256-…`) is verified with Web Crypto when provided
+- **Type packs are never auto-fetched** from URLs inside the document; only the
+  single allowlisted document URL is retrieved. Packs must already be embedded
+  or opened locally
+
+Use **File → Open from URL…** / **Copy share link…** for the same allowlisted
+flow without editing the address bar.
+
 ## Preferences Hierarchy
 
 Settings are loaded in this priority order:
