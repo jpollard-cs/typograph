@@ -208,7 +208,8 @@ export function useRemoteDocumentHandlers({
       const defaults = shareLinkDefaultsRef.current
       const focus = pendingVisualizationShare
       const link = buildShareLink({
-        siteOrigin: window.location.origin,
+        // Pass href (not origin) so GitHub Pages `/repo/` base path is kept.
+        siteOrigin: window.location.href,
         documentUrl: url,
         integrity,
         ...(focus

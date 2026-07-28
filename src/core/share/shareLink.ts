@@ -7,7 +7,11 @@ export type ShareCvdParam = 'default' | 'red-green' | 'blue-yellow'
 export type ShareThemeParam = 'light' | 'dark'
 
 export interface BuildShareLinkOptions {
-  /** Site origin, e.g. `https://typograph.dev` or `http://localhost:5173`. */
+  /**
+   * Site origin or full page URL, e.g. `https://typograph.dev`,
+   * `http://localhost:5173`, or `https://user.github.io/typograph/?url=…`.
+   * Path is preserved so subpath deploys (GitHub Pages) keep working.
+   */
   siteOrigin: string
   /** Public raw document URL (must pass the remote allowlist). */
   documentUrl: string
@@ -56,19 +60,45 @@ function parseEmbedParam(raw: string | null): boolean {
 }
 
 /**
+ * Normalize a site URL to the shareable app base (`origin` + directory path).
+ * Preserves subpath deploys (e.g. GitHub Pages `/typograph/`) and ignores
+ * query/hash from the current page. Strips a trailing `index.html`.
+ */
+export function resolveShareSiteBase(siteUrl: string): string {
+  let parsed: URL
+  try {
+    parsed = new URL(siteUrl)
+  } catch {
+    throw new Error('Invalid site origin for share link.')
+  }
+
+  let path = parsed.pathname || '/'
+  if (path.endsWith('/index.html')) {
+    path = path.slice(0, -'index.html'.length)
+  } else if (path.endsWith('index.html')) {
+    path = `${path.slice(0, -'index.html'.length)}/`
+  } else {
+    const lastSegment = path.split('/').pop() ?? ''
+    if (lastSegment.includes('.')) {
+      path = `${path.slice(0, path.lastIndexOf('/') + 1)}`
+    }
+  }
+
+  if (!path.endsWith('/')) {
+    path = `${path}/`
+  }
+
+  return `${parsed.origin}${path}`
+}
+
+/**
  * Build a Typograph website share link:
- * `origin/?url=<encoded>&integrity=...&node=...&block=...&theme=...&cvd=...&embed=1`.
+ * `origin/base/?url=<encoded>&integrity=...&node=...&block=...&theme=...&cvd=...&embed=1`.
  * Encodes via URLSearchParams (encodeURIComponent-equivalent for query values).
  */
 export function buildShareLink(options: BuildShareLinkOptions): string {
   const documentUrl = parseAllowedRemoteDocumentUrl(options.documentUrl).toString()
-
-  let origin: string
-  try {
-    origin = new URL(options.siteOrigin).origin
-  } catch {
-    throw new Error('Invalid site origin for share link.')
-  }
+  const siteBase = resolveShareSiteBase(options.siteOrigin)
 
   const params = new URLSearchParams()
   params.set('url', documentUrl)
@@ -105,7 +135,7 @@ export function buildShareLink(options: BuildShareLinkOptions): string {
     params.set('embed', '1')
   }
 
-  return `${origin}/?${params.toString()}`
+  return `${siteBase}?${params.toString()}`
 }
 
 export function readShareQueryParams(
