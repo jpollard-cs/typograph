@@ -140,8 +140,8 @@ export function LandingPage({ onLaunch, easterEggsUnlocked }: Props) {
               you control.
             </p>
             <p className="hero-summary">
-              Diagrams and deep docs in one portable JSON file—local-first, no account, no paywalled
-              project.
+              Diagrams and deep docs in one portable JSON file—local-first, no account required, no
+              paywalled project.
             </p>
             <div className="cta-group">
               <button className="btn-primary" onClick={onLaunch}>
