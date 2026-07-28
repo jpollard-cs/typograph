@@ -13,3 +13,4 @@ export {
 } from './fetchRemoteDocument'
 export { verifyDocumentIntegrity } from './integrity'
 export { buildShareLink, readShareQueryParams, type BuildShareLinkOptions } from './shareLink'
+export { areFlowNodesSyncedWithDocument, hasRemoteShareDocumentUrl } from './shareBoot'

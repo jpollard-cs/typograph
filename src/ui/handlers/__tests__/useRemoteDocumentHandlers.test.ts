@@ -150,7 +150,7 @@ describe('useRemoteDocumentHandlers', () => {
     window.history.replaceState({}, '', `/${search}`)
     fetchRemoteDocumentMock.mockRejectedValueOnce(new Error('Boot load failed'))
 
-    renderHook(() =>
+    const { result } = renderHook(() =>
       useRemoteDocumentHandlers({
         replaceDocument,
         ready: true,
@@ -160,6 +160,43 @@ describe('useRemoteDocumentHandlers', () => {
     await waitFor(() => {
       expect(alertMock).toHaveBeenCalledWith('Boot load failed')
     })
+    await waitFor(() => {
+      expect(result.current.shareBootSettled).toBe(true)
+    })
+    expect(result.current.remoteSessionActive).toBe(false)
+
+    window.history.replaceState({}, '', `/${originalSearch}`)
+  })
+
+  it('boots ?url= over local hydrate once ready and settles shareBootSettled', async () => {
+    const search =
+      '?url=https%3A%2F%2Fraw.githubusercontent.com%2Fo%2Fr%2Fmain%2Fdoc.typograph.json'
+    const originalSearch = window.location.search
+    window.history.replaceState({}, '', `/${search}`)
+
+    const { result, rerender } = renderHook(
+      ({ ready }: { ready: boolean }) =>
+        useRemoteDocumentHandlers({
+          replaceDocument,
+          ready,
+          onLoadSuccess,
+        }),
+      { initialProps: { ready: false } }
+    )
+
+    expect(result.current.shareBootSettled).toBe(false)
+    expect(fetchRemoteDocumentMock).not.toHaveBeenCalled()
+
+    rerender({ ready: true })
+
+    await waitFor(() => {
+      expect(replaceDocument).toHaveBeenCalled()
+    })
+    await waitFor(() => {
+      expect(result.current.remoteSessionActive).toBe(true)
+      expect(result.current.shareBootSettled).toBe(true)
+    })
+    expect(onLoadSuccess).toHaveBeenCalled()
 
     window.history.replaceState({}, '', `/${originalSearch}`)
   })

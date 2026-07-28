@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   buildShareLink,
   fetchRemoteDocument,
+  hasRemoteShareDocumentUrl,
   readShareQueryParams,
   RemoteDocumentError,
 } from '../../core/share'
@@ -23,6 +24,11 @@ export interface UseRemoteDocumentHandlersReturn {
   remoteSessionActive: boolean
   dismissRemoteBanner: () => void
   showRemoteBanner: boolean
+  /**
+   * True after boot-time `?url=` finishes (success or failure), or immediately
+   * when there is no share URL.
+   */
+  shareBootSettled: boolean
   shareModalMode: ShareUrlModalMode | null
   closeShareModal: () => void
   handleOpenFromUrl: () => void
@@ -60,8 +66,13 @@ export function useRemoteDocumentHandlers({
   const [remoteSourceUrl, setRemoteSourceUrl] = useState<string | null>(null)
   const [remoteSessionActive, setRemoteSessionActive] = useState(false)
   const [showRemoteBanner, setShowRemoteBanner] = useState(false)
+  const [shareBootSettled, setShareBootSettled] = useState(() => {
+    if (typeof window === 'undefined') return true
+    return !hasRemoteShareDocumentUrl(window.location.search)
+  })
   const [shareModalMode, setShareModalMode] = useState<ShareUrlModalMode | null>(null)
   const bootLoadStartedRef = useRef(false)
+  const bootGenerationRef = useRef(0)
 
   const commitRemoteDocument = useCallback(
     async (sourceUrl: string, integrity?: string | null) => {
@@ -84,17 +95,35 @@ export function useRemoteDocumentHandlers({
     if (typeof window === 'undefined') return
 
     const { url, integrity } = readShareQueryParams(window.location.search)
-    if (!url) return
+    if (!url) {
+      setShareBootSettled(true)
+      return
+    }
 
     bootLoadStartedRef.current = true
+    setShareBootSettled(false)
+    const generation = ++bootGenerationRef.current
+    let cancelled = false
+
     void (async () => {
       try {
         await commitRemoteDocument(url, integrity)
       } catch (error) {
+        if (cancelled || generation !== bootGenerationRef.current) return
         console.error('Remote URL load failed:', error)
         window.alert(formatRemoteError(error))
+      } finally {
+        if (!cancelled && generation === bootGenerationRef.current) {
+          setShareBootSettled(true)
+        }
       }
     })()
+
+    return () => {
+      cancelled = true
+      // Allow Strict Mode remount to fetch against the live service.
+      bootLoadStartedRef.current = false
+    }
   }, [ready, commitRemoteDocument])
 
   const handleOpenFromUrl = useCallback(() => {
@@ -112,6 +141,7 @@ export function useRemoteDocumentHandlers({
   const submitOpenFromUrl = useCallback(
     async ({ url, integrity }: { url: string; integrity?: string }) => {
       await commitRemoteDocument(url, integrity)
+      setShareBootSettled(true)
     },
     [commitRemoteDocument]
   )
@@ -137,6 +167,7 @@ export function useRemoteDocumentHandlers({
     remoteSessionActive,
     dismissRemoteBanner,
     showRemoteBanner,
+    shareBootSettled,
     shareModalMode,
     closeShareModal,
     handleOpenFromUrl,
