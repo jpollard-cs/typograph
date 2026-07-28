@@ -5,7 +5,7 @@ import type { TGraphDoc, TGraphState, TMermaidTheme, TTheme } from '../graphSche
  * Plugin interface for exporting diagrams to different formats
  */
 export interface IExportPlugin {
-  /** Format identifier (e.g., 'json', 'html', 'snapshot') */
+  /** Format identifier (e.g., 'json', 'html', 'mermaid') */
   format: string
 
   /** Human-readable description of the format */

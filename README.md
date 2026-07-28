@@ -216,10 +216,9 @@ A document includes:
 The in-session `events` log (undo/redo) lives on the runtime graph only and is **not** part of
 exported `.typograph.json`. **Purge Event Log** snapshots the current state and clears events.
 
-Two File-menu export modes:
+File-menu export:
 
 - **Export Typograph Document** → canonical `typograph.document` (`.typograph.json`)
-- **Export Snapshot** → clean HTML snapshot for standalone viewing
 
 Open documents via **Open Typograph Document...** (accepts `.typograph.json` and legacy `.json`).
 
@@ -255,6 +254,16 @@ Use **File → Open from URL…** / **Copy share link…** for the same allowlis
 flow without editing the address bar. Build links with `buildShareLink` in
 `src/core/share`.
 
+### Markdown / visualization copy and download
+
+In the description preview, Mermaid and data-chart visualizations expose local
+export actions (no network):
+
+- **PNG**: rasterizes the canonical figure (chart + legend for data charts;
+  diagram for Mermaid). Plugins opt in via the visualization `exportImage` API.
+- **Copy markdown table** / **Download CSV**: data charts only; built from series
+  data helpers, not from DOM scraping.
+
 ## Preferences Hierarchy
 
 Settings are loaded in this priority order:
@@ -285,9 +294,10 @@ plugin boundary decision.
 **Built-in Plugins:**
 
 - JSON open/export for canonical Typograph documents (`.typograph.json`)
-- HTML export for standalone viewing
-- Snapshot export (current state without events)
 - Data-chart Markdown visualization (strict JSON bar and line charts)
+
+Standalone HTML eject remains a separate CLI/portable path; the website File menu
+no longer offers a misleading “Snapshot HTML” export.
 
 **Example Plugins:**
 Example plugins are available in `src/core/plugins/examples/` for reference:

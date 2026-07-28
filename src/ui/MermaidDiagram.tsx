@@ -12,7 +12,14 @@ import {
 
 import { VisualizationFullscreenModal } from './markdown/visualizations/VisualizationFullscreenModal'
 import { CopyVisualizationShareLinkButton } from './share/CopyVisualizationShareLinkButton'
+import {
+  buildTimestampedFilename,
+  copyPngBlobToClipboard,
+  downloadBlob,
+  resolveExportScale,
+} from './utils/exportMedia'
 import { buildMermaidErrorDiagnostic } from './utils/mermaidErrorDiagnostics'
+import { rasterizeMermaidSvgToPng } from '../core/mermaid/rasterizePng'
 import {
   ensureMermaidElkLayout,
   normalizeMermaidSource,
@@ -28,6 +35,7 @@ import { getContrastRatio, resolveReadableTextColor } from '../core/themeUtils'
 
 import type { TMermaidTheme } from '../core/graphSchema'
 import type { MermaidErrorDiagnostic } from './utils/mermaidErrorDiagnostics'
+import type { MermaidPngBackground } from '../core/mermaid/rasterizePng'
 
 type Props = {
   code: string
@@ -637,6 +645,9 @@ export const MermaidDiagram = memo(function MermaidDiagram({
     themeVariables?: Record<string, string>
     darkMode: boolean
   } | null>(null)
+  const [exportFeedback, setExportFeedback] = useState<string | null>(null)
+  const exportFeedbackTimerRef = useRef<number | null>(null)
+  const [exportPending, setExportPending] = useState<'download' | 'copy' | null>(null)
   const viewportRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLDivElement | null>(null)
   const zoomInputRef = useRef<HTMLInputElement | null>(null)
@@ -799,6 +810,80 @@ export const MermaidDiagram = memo(function MermaidDiagram({
   const closeFullscreen = useCallback(() => {
     setFullscreenSnapshot(null)
   }, [])
+
+  const showExportFeedback = useCallback((message: string) => {
+    setExportFeedback(message)
+    if (exportFeedbackTimerRef.current !== null) {
+      window.clearTimeout(exportFeedbackTimerRef.current)
+    }
+    exportFeedbackTimerRef.current = window.setTimeout(() => {
+      exportFeedbackTimerRef.current = null
+      setExportFeedback(null)
+    }, 1800)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (exportFeedbackTimerRef.current !== null) {
+        window.clearTimeout(exportFeedbackTimerRef.current)
+      }
+    }
+  }, [])
+
+  const resolvePngBackground = useCallback((): MermaidPngBackground => {
+    return /^#[0-9a-fA-F]{6}$/.test(backdropColor)
+      ? (backdropColor as `#${string}`)
+      : darkMode
+        ? '#0f172a'
+        : '#ffffff'
+  }, [backdropColor, darkMode])
+
+  const buildMermaidPngBlob = useCallback(async () => {
+    if (!svg) {
+      throw new Error('Mermaid diagram is still rendering.')
+    }
+    const rasterized = await rasterizeMermaidSvgToPng({
+      background: resolvePngBackground(),
+      scale: resolveExportScale(),
+      svgMarkup: svg,
+    })
+    if (!rasterized.ok) {
+      throw new Error(rasterized.error.message)
+    }
+    return rasterized.value.blob
+  }, [resolvePngBackground, svg])
+
+  const handleDownloadPng = useCallback(async () => {
+    if (exportPending) return
+    setExportPending('download')
+    try {
+      const blob = await buildMermaidPngBlob()
+      downloadBlob(blob, buildTimestampedFilename('mermaid'))
+      showExportFeedback('Downloaded PNG')
+    } catch (error) {
+      showExportFeedback(error instanceof Error ? error.message : 'Download failed')
+    } finally {
+      setExportPending(null)
+    }
+  }, [buildMermaidPngBlob, exportPending, showExportFeedback])
+
+  const handleCopyPng = useCallback(async () => {
+    if (exportPending) return
+    setExportPending('copy')
+    try {
+      const blob = await buildMermaidPngBlob()
+      const result = await copyPngBlobToClipboard(blob)
+      if (!result.ok) {
+        showExportFeedback(result.message)
+        return
+      }
+      showExportFeedback('Copied PNG')
+    } catch (error) {
+      showExportFeedback(error instanceof Error ? error.message : 'Copy failed')
+    } finally {
+      setExportPending(null)
+    }
+  }, [buildMermaidPngBlob, exportPending, showExportFeedback])
 
   const recalculateViewportHeight = useCallback(() => {
     if (fitMode === 'fill') {
@@ -1176,6 +1261,42 @@ export const MermaidDiagram = memo(function MermaidDiagram({
             <i className="fa-solid fa-expand" />
           </button>
         )}
+        <button
+          type="button"
+          className="mermaid-zoom-btn"
+          onMouseDown={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+          }}
+          onClick={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            void handleDownloadPng()
+          }}
+          disabled={!svg || exportPending !== null}
+          aria-label="Download diagram as PNG"
+          title="Download diagram as PNG"
+        >
+          <i className="fa-solid fa-download" />
+        </button>
+        <button
+          type="button"
+          className="mermaid-zoom-btn"
+          onMouseDown={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+          }}
+          onClick={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            void handleCopyPng()
+          }}
+          disabled={!svg || exportPending !== null}
+          aria-label="Copy diagram PNG to clipboard"
+          title="Copy diagram PNG to clipboard"
+        >
+          <i className={`fa-solid ${exportFeedback === 'Copied PNG' ? 'fa-check' : 'fa-copy'}`} />
+        </button>
         <CopyVisualizationShareLinkButton
           className="mermaid-zoom-btn"
           block={shareBlock}
@@ -1315,6 +1436,11 @@ export const MermaidDiagram = memo(function MermaidDiagram({
           />
         </div>
       </div>
+      {exportFeedback && (
+        <div className="mermaid-export-feedback" role="status" aria-live="polite">
+          {exportFeedback}
+        </div>
+      )}
     </div>
   )
 

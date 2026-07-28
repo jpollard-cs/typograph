@@ -147,7 +147,7 @@ Alice->>Bob: hello`}
       width: 400,
       height: 240,
       toJSON: () => ({}),
-    } as DOMRect)
+    })
 
     fireEvent.wheel(viewport, { deltaY: -120, clientX: 200, clientY: 120 })
     expect(canvas.style.transform).toContain('scale(1.5)')
@@ -244,6 +244,15 @@ A --> C`}
     })
     expect(screen.queryByLabelText('Zoom in mermaid diagram')).not.toBeInTheDocument()
     expect(canvas.style.transform).toBe('translate(0px, 0px) scale(1)')
+  })
+
+  it('exposes download and copy PNG actions once rendered', async () => {
+    await renderDiagram()
+
+    expect(screen.getByRole('button', { name: 'Download diagram as PNG' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Copy diagram PNG to clipboard' })
+    ).toBeInTheDocument()
   })
 
   it('opens and closes fullscreen mermaid preview', async () => {

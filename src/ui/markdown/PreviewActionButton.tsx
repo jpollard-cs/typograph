@@ -3,6 +3,8 @@ import type { MouseEvent, ReactNode } from 'react'
 export interface PreviewActionButtonProps {
   readonly className: string
   readonly label: string
+  /** Hover help text; defaults to `label`. */
+  readonly title?: string
   readonly pendingLabel?: string
   readonly isPending?: boolean
   readonly onActivate: () => void
@@ -20,6 +22,7 @@ export interface PreviewActionButtonProps {
 export function PreviewActionButton({
   className,
   label,
+  title,
   pendingLabel,
   isPending = false,
   onActivate,
@@ -42,7 +45,7 @@ export function PreviewActionButton({
       onMouseDown={handleMouseDown}
       onClick={handleClick}
       aria-label={label}
-      title={label}
+      title={title ?? label}
       disabled={isPending}
     >
       {children ?? (isPending ? (pendingLabel ?? label) : label)}

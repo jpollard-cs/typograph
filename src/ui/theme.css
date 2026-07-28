@@ -1665,6 +1665,23 @@ textarea {
   cursor: not-allowed;
 }
 
+.mermaid-export-feedback {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 2;
+  max-width: min(70%, 280px);
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #d4d4d8);
+  background: color-mix(in oklab, var(--panel, #ffffff), transparent 12%);
+  color: var(--ink, #202124);
+  font-size: 11px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+  pointer-events: none;
+}
+
 .mermaid-fullscreen-btn {
   min-width: 34px;
   height: 34px;

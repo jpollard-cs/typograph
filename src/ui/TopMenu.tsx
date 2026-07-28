@@ -28,7 +28,6 @@ type Props = {
   onRedo: () => void
   onPurge: () => void
   onExportJSON: () => void
-  onExportSnapshot: () => void
   onImportJSON: (files: File[]) => void
   onShowHistory: () => void
   unsavedCount: number
@@ -303,14 +302,9 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                   </button>
                 ))
               ) : (
-                <>
-                  <button onClick={() => handleMenuItemClick(props.onExportJSON)}>
-                    Export Typograph Document {props.unsavedCount > 0 && `(${props.unsavedCount}*)`}
-                  </button>
-                  <button onClick={() => handleMenuItemClick(props.onExportSnapshot)}>
-                    Export Snapshot (HTML)
-                  </button>
-                </>
+                <button onClick={() => handleMenuItemClick(props.onExportJSON)}>
+                  Export Typograph Document {props.unsavedCount > 0 && `(${props.unsavedCount}*)`}
+                </button>
               )}
 
               {(props.onOpenFromUrl || props.onCopyShareLink) && (

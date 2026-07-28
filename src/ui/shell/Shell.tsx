@@ -866,7 +866,7 @@ export function Shell({
     visibleNodeIds: visibleNodesData.nodeIds,
   })
 
-  const { handleExportJSON, handleExportSnapshot, handlePluginExport } = useExportHandlers({
+  const { handleExportJSON, handlePluginExport } = useExportHandlers({
     doc,
     rfNodes,
     rfEdges,
@@ -1515,7 +1515,6 @@ export function Shell({
             onRedo={() => void redo()}
             onPurge={() => void handlePurge()}
             onExportJSON={() => void handleExportJSON()}
-            onExportSnapshot={() => void handleExportSnapshot()}
             onImportJSON={(files) => void handleImportJSON(files)}
             onShowHistory={() => setShowEventLog(true)}
             unsavedCount={doc.events.length}

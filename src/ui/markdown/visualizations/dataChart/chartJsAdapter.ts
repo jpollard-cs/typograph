@@ -62,6 +62,12 @@ export interface DataChartHandle {
   }) => void
   readonly clearFocus: () => void
   readonly refreshTheme: () => void
+  readonly exportPngBlob: (request?: { readonly scale?: number }) => Promise<Blob>
+  /**
+   * Temporarily bump Chart.js devicePixelRatio so canvas bitmaps captured during
+   * DOM export are high-resolution, then restore.
+   */
+  readonly withExportResolution: <T>(scale: number, run: () => Promise<T> | T) => Promise<T>
   readonly destroy: () => void
 }
 
@@ -236,6 +242,33 @@ export function createDataChart({
     },
     refreshTheme() {
       refreshChartTheme({ chart, canvas, model })
+    },
+    exportPngBlob({ scale = 2 } = {}) {
+      const previousRatio = chart.options.devicePixelRatio
+      chart.options.devicePixelRatio = scale
+      chart.resize()
+      return new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((blob) => {
+          chart.options.devicePixelRatio = previousRatio
+          chart.resize()
+          if (!blob) {
+            reject(new Error('Browser did not encode the chart PNG.'))
+            return
+          }
+          resolve(blob)
+        }, 'image/png')
+      })
+    },
+    async withExportResolution(scale, run) {
+      const previousRatio = chart.options.devicePixelRatio
+      chart.options.devicePixelRatio = scale
+      chart.resize()
+      try {
+        return await run()
+      } finally {
+        chart.options.devicePixelRatio = previousRatio
+        chart.resize()
+      }
     },
     destroy() {
       chart.destroy()
