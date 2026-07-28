@@ -6,6 +6,7 @@ import DataChartVisualization from '../DataChartVisualization'
 const chartHandle = vi.hoisted(() => ({
   clearFocus: vi.fn(),
   destroy: vi.fn(),
+  exportPngBlob: vi.fn(async () => new Blob(['png'], { type: 'image/png' })),
   focusPoint: vi.fn(),
   refreshTheme: vi.fn(),
   setSeriesVisible: vi.fn(),
@@ -31,6 +32,12 @@ const model = {
 describe('DataChartVisualization', () => {
   beforeEach(() => {
     Object.values(chartHandle).forEach((mock) => mock.mockClear())
+  })
+
+  it('exposes download and copy PNG actions', () => {
+    render(<DataChartVisualization model={model} />)
+    expect(screen.getByRole('button', { name: 'Download chart as PNG' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Copy chart PNG to clipboard' })).toBeInTheDocument()
   })
 
   it('offers keyboard navigation across points and visible series', () => {

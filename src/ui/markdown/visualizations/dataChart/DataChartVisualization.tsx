@@ -1,6 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
 import { createDataChart } from './chartJsAdapter'
+import {
+  buildTimestampedFilename,
+  copyPngBlobToClipboard,
+  downloadBlob,
+  resolveExportScale,
+} from '../../../utils/exportMedia'
+import { PreviewActionButton } from '../../PreviewActionButton'
 
 import type { DataChartHandle } from './chartJsAdapter'
 import type { DataChart } from '../../../../modules/dataChart/domain/dataChart'
@@ -47,10 +54,73 @@ export default function DataChartVisualization({
   const [hiddenSeries, setHiddenSeries] = useState<ReadonlySet<string>>(() => new Set())
   const [activePoint, setActivePoint] = useState<ActivePoint | null>(null)
   const [tableOpen, setTableOpen] = useState(false)
+  const [exportFeedback, setExportFeedback] = useState<string | null>(null)
+  const [exportPending, setExportPending] = useState<'download' | 'copy' | null>(null)
+  const exportFeedbackTimerRef = useRef<number | null>(null)
   const descriptionId = useId()
   const keyboardHelpId = useId()
   const activeValueId = useId()
 
+  useEffect(() => {
+    return () => {
+      if (exportFeedbackTimerRef.current !== null) {
+        window.clearTimeout(exportFeedbackTimerRef.current)
+      }
+    }
+  }, [])
+
+  const showExportFeedback = (message: string) => {
+    setExportFeedback(message)
+    if (exportFeedbackTimerRef.current !== null) {
+      window.clearTimeout(exportFeedbackTimerRef.current)
+    }
+    exportFeedbackTimerRef.current = window.setTimeout(() => {
+      exportFeedbackTimerRef.current = null
+      setExportFeedback(null)
+    }, 1800)
+  }
+
+  const buildChartPngBlob = async () => {
+    const chart = chartRef.current
+    if (!chart) throw new Error('Chart is not ready.')
+    return chart.exportPngBlob({ scale: resolveExportScale() })
+  }
+
+  const handleDownloadPng = () => {
+    if (exportPending) return
+    setExportPending('download')
+    void (async () => {
+      try {
+        const blob = await buildChartPngBlob()
+        downloadBlob(blob, buildTimestampedFilename('chart'))
+        showExportFeedback('Downloaded PNG')
+      } catch (error) {
+        showExportFeedback(error instanceof Error ? error.message : 'Download failed')
+      } finally {
+        setExportPending(null)
+      }
+    })()
+  }
+
+  const handleCopyPng = () => {
+    if (exportPending) return
+    setExportPending('copy')
+    void (async () => {
+      try {
+        const blob = await buildChartPngBlob()
+        const result = await copyPngBlobToClipboard(blob)
+        if (!result.ok) {
+          showExportFeedback(result.message)
+          return
+        }
+        showExportFeedback('Copied PNG')
+      } catch (error) {
+        showExportFeedback(error instanceof Error ? error.message : 'Copy failed')
+      } finally {
+        setExportPending(null)
+      }
+    })()
+  }
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -153,10 +223,41 @@ export default function DataChartVisualization({
 
   return (
     <figure className="markdown-data-chart" data-chart-type={model.type}>
-      <figcaption>
-        <strong>{model.title}</strong>
-        <span id={descriptionId}>{model.description}</span>
+      <figcaption className="data-chart-header">
+        <div className="data-chart-caption-copy">
+          <strong>{model.title}</strong>
+          <span id={descriptionId}>{model.description}</span>
+        </div>
+        <div className="data-chart-export-actions">
+          <PreviewActionButton
+            className="data-chart-export-button"
+            label="Download chart as PNG"
+            isPending={exportPending === 'download'}
+            pendingLabel="Downloading…"
+            onActivate={handleDownloadPng}
+          >
+            {exportPending === 'download' ? 'Downloading…' : 'Download PNG'}
+          </PreviewActionButton>
+          <PreviewActionButton
+            className="data-chart-export-button"
+            label="Copy chart PNG to clipboard"
+            isPending={exportPending === 'copy'}
+            pendingLabel="Copying…"
+            onActivate={handleCopyPng}
+          >
+            {exportFeedback === 'Copied PNG'
+              ? 'Copied'
+              : exportPending === 'copy'
+                ? 'Copying…'
+                : 'Copy PNG'}
+          </PreviewActionButton>
+        </div>
       </figcaption>
+      {exportFeedback && (
+        <div className="data-chart-export-feedback" role="status" aria-live="polite">
+          {exportFeedback}
+        </div>
+      )}
 
       <fieldset className="data-chart-series">
         <legend>Series</legend>
