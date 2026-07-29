@@ -134,10 +134,16 @@ export class YjsGraphRepository implements IGraphStateRepository {
     this.undoManager.clear()
   }
 
-  dispose(): void {
+  async dispose(): Promise<void> {
     this.listeners.clear()
     this.undoManager.destroy()
-    void this.persistence?.destroy()
+    // Await IndexedDB close before callers deleteDatabase — otherwise delete
+    // hits onblocked while y-indexeddb still holds the connection open.
+    const persistence = this.persistence
+    this.persistence = undefined
+    if (persistence) {
+      await persistence.destroy()
+    }
     this.ydoc.destroy()
   }
 

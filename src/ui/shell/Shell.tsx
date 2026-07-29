@@ -1380,9 +1380,9 @@ export function Shell({
     setRFEdges((edges) => edges.map((e) => ({ ...e, selected: false })))
 
     // Use domain layer to purge and reset
-    const success = await purgeAndReset()
-    if (!success) {
-      alert('Failed to clear diagrams')
+    const result = await purgeAndReset()
+    if (!result.ok) {
+      alert(result.error ? `Failed to clear diagrams: ${result.error}` : 'Failed to clear diagrams')
       return
     }
 

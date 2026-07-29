@@ -7,7 +7,7 @@ import { YjsGraphRepository } from '../YjsGraphRepository'
 vi.mock('y-indexeddb', () => ({
   IndexeddbPersistence: vi.fn().mockImplementation(() => ({
     whenSynced: Promise.resolve(),
-    destroy: vi.fn(),
+    destroy: vi.fn().mockResolvedValue(undefined),
   })),
 }))
 

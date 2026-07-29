@@ -5,6 +5,8 @@
  * This is a lightweight meta-store separate from the heavy Yjs graph storage.
  */
 
+import { deleteIndexedDatabase } from '../../infrastructure/persistence/deleteIndexedDatabase'
+
 export interface DocumentInfo {
   id: string
   title: string
@@ -144,28 +146,7 @@ export class DocumentRegistryService {
   }
 
   private deleteDatabase(dbName: string): Promise<void> {
-    return new Promise((resolve, reject) => {
-      const req = indexedDB.deleteDatabase(dbName)
-      let settled = false
-      const settle = (cb: () => void) => {
-        if (settled) return
-        settled = true
-        cb()
-      }
-
-      req.onsuccess = () => settle(resolve)
-      req.onerror = () =>
-        settle(() =>
-          reject(new Error(req.error?.message ?? `Failed to delete database "${dbName}"`))
-        )
-      req.onblocked = () => {
-        settle(() =>
-          reject(
-            new Error(`Database "${dbName}" is currently in use. Please retry after closing it.`)
-          )
-        )
-      }
-    })
+    return deleteIndexedDatabase(dbName)
   }
 }
 
