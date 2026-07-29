@@ -1357,6 +1357,7 @@ export function DescriptionEditor({
   useLayoutEffect(() => {
     const previewEl = livePreviewRef.current
     const clearHighlights = () => {
+      if (typeof CSS === 'undefined' || !('highlights' in CSS)) return
       const highlights = (
         CSS as typeof CSS & {
           highlights?: { delete: (name: string) => void }

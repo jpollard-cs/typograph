@@ -88,6 +88,15 @@ describe('findReplace helpers', () => {
     })
   })
 
+  it('does not apply zero-width regex matches during replace-all', () => {
+    const matches = findMatches('ab', 'a*', { regex: true })
+    expect(matches.every((match) => match.end > match.start)).toBe(true)
+    expect(replaceAllMatches('ab', 'a*', 'X', { regex: true })).toEqual({
+      nextValue: 'Xb',
+      count: 1,
+    })
+  })
+
   it('detects find and replace shortcut chords', () => {
     expect(
       isFindShortcut({ key: 'f', metaKey: true, ctrlKey: false, altKey: false, shiftKey: false })

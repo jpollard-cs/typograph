@@ -218,6 +218,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
   )
 
   const quickTypes = props.availableTypes.slice(0, 5)
+  const canFindInDescription = props.canFindInDescription ?? props.selectionCount > 0
   const otherTypes = props.availableTypes.filter(
     (t) =>
       t.label.toLowerCase().includes(filter.toLowerCase()) &&
@@ -457,7 +458,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 {props.onFindInDescription && (
                   <button
                     onClick={() => handleMenuItemClick(props.onFindInDescription!)}
-                    disabled={props.canFindInDescription === false}
+                    disabled={!canFindInDescription}
                   >
                     Find in Description...
                   </button>
@@ -465,7 +466,7 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                 {props.onReplaceInDescription && (
                   <button
                     onClick={() => handleMenuItemClick(props.onReplaceInDescription!)}
-                    disabled={props.canFindInDescription === false}
+                    disabled={!canFindInDescription}
                   >
                     Replace in Description...
                   </button>

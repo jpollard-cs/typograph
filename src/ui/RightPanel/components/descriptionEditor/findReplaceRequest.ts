@@ -16,5 +16,9 @@ export function requestDescriptionFind(options?: DescriptionFindRequestDetail): 
 export function isDescriptionFindRequestEvent(
   event: Event
 ): event is CustomEvent<DescriptionFindRequestDetail> {
-  return event.type === DESCRIPTION_FIND_REQUEST_EVENT
+  return (
+    event.type === DESCRIPTION_FIND_REQUEST_EVENT &&
+    typeof CustomEvent !== 'undefined' &&
+    event instanceof CustomEvent
+  )
 }

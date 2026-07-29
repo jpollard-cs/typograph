@@ -9,7 +9,8 @@ export interface FindOptions {
 }
 
 function normalizeForSearch(value: string, caseSensitive: boolean): string {
-  // Prefer toLowerCase over toLocaleLowerCase so offsets stay 1:1 for typical Unicode.
+  // Prefer toLowerCase over toLocaleLowerCase for more stable ASCII-oriented matching.
+  // Some Unicode case mappings can still change length; offsets assume typical 1:1 folds.
   return caseSensitive ? value : value.toLowerCase()
 }
 
@@ -130,19 +131,26 @@ export function replaceAllMatches(
   replacement: string,
   options: FindOptions = {}
 ): { readonly nextValue: string; readonly count: number } {
-  if (options.regex === true) {
-    const matches = findMatches(haystack, query, options)
-    if (matches.length === 0) return { nextValue: haystack, count: 0 }
-    const expression = compileFindRegExp(query, options, true)
-    if (!expression) return { nextValue: haystack, count: 0 }
-    return {
-      nextValue: haystack.replace(expression, replacement),
-      count: matches.length,
-    }
-  }
-
   const matches = findMatches(haystack, query, options)
   if (matches.length === 0) return { nextValue: haystack, count: 0 }
+
+  if (options.regex === true) {
+    // Walk the same non-zero-width matches findMatches reports. Global String.replace
+    // would also hit zero-width matches (e.g. a*, ^) and disagree with count/navigation.
+    const expression = compileFindRegExp(query, options, false)
+    if (!expression) return { nextValue: haystack, count: 0 }
+
+    let nextValue = ''
+    let cursor = 0
+    for (const match of matches) {
+      nextValue += haystack.slice(cursor, match.start)
+      const matchedText = haystack.slice(match.start, match.end)
+      nextValue += matchedText.replace(expression, replacement)
+      cursor = match.end
+    }
+    nextValue += haystack.slice(cursor)
+    return { nextValue, count: matches.length }
+  }
 
   let nextValue = ''
   let cursor = 0
