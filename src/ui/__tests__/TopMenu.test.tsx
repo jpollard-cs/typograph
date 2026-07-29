@@ -128,6 +128,28 @@ describe('TopMenu', () => {
     expect(screen.queryByText('Appearance')).not.toBeInTheDocument()
   })
 
+  it('offers find and replace in description from the Edit menu', () => {
+    const onFindInDescription = vi.fn()
+    const onReplaceInDescription = vi.fn()
+    render(
+      <TopMenu
+        {...defaultProps}
+        selectionCount={1}
+        canFindInDescription
+        onFindInDescription={onFindInDescription}
+        onReplaceInDescription={onReplaceInDescription}
+      />
+    )
+
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Edit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Find in Description...' }))
+    expect(onFindInDescription).toHaveBeenCalledTimes(1)
+
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Edit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Replace in Description...' }))
+    expect(onReplaceInDescription).toHaveBeenCalledTimes(1)
+  })
+
   it('should include all supported layout algorithms', () => {
     render(<TopMenu {...defaultProps} />)
 

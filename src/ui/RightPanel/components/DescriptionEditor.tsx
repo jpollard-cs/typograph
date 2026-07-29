@@ -30,13 +30,29 @@ import {
   resolvePreviewScrollTopForAnchor,
 } from './descriptionEditor/editViewAnchors'
 import {
+  collectPreviewTextNodes,
+  createDomRangesForPreviewText,
+  decorateHighlightedHtmlWithFindMarks,
+  mapSourceMatchesToPreviewText,
+  renderSourceWithFindMarks,
+} from './descriptionEditor/findHighlight'
+import {
   findAdjacentMatchIndex,
   findMatches,
+  getFindQueryError,
   isFindShortcut,
   isReplaceShortcut,
   replaceAllMatches,
   replaceMatchAt,
 } from './descriptionEditor/findReplace'
+import {
+  DESCRIPTION_FIND_REQUEST_EVENT,
+  isDescriptionFindRequestEvent,
+} from './descriptionEditor/findReplaceRequest'
+import {
+  findActiveTopLevelMermaidBlock,
+  hasTopLevelMermaidFence,
+} from './descriptionEditor/mermaidFences'
 import {
   mapEditorScrollTopToPreview,
   mapPreviewScrollTopToEditor,
@@ -79,6 +95,7 @@ import type { TGraphDoc } from '../../../core/graphSchema'
 import type { MermaidErrorDiagnostic } from '../../utils/mermaidErrorDiagnostics'
 import type {
   CSSProperties,
+  FocusEvent as ReactFocusEvent,
   KeyboardEvent as ReactKeyboardEvent,
   MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
@@ -321,13 +338,14 @@ export function DescriptionEditor({
   const [findQuery, setFindQuery] = useState('')
   const [replaceQuery, setReplaceQuery] = useState('')
   const [findCaseSensitive, setFindCaseSensitive] = useState(false)
+  const [findRegex, setFindRegex] = useState(false)
   const [findMatchIndex, setFindMatchIndex] = useState(-1)
   const findInputRef = useRef<HTMLInputElement | null>(null)
   const replaceInputRef = useRef<HTMLInputElement | null>(null)
   const [previewRenderValue, setPreviewRenderValue] = useState(value)
   const deferredPreviewValue = useDeferredValue(localValue)
   const previewValue = previewMode ? previewRenderValue : ''
-  const hasMermaidFence = useMemo(() => localValue.includes('```mermaid'), [localValue])
+  const hasMermaidFence = useMemo(() => hasTopLevelMermaidFence(localValue), [localValue])
   const localValueLineCount = useMemo(
     () => (previewMode ? countLines(localValue) : 1),
     [localValue, previewMode]
@@ -352,7 +370,7 @@ export function DescriptionEditor({
     if (localValueLineCount > PREVIEW_LIVE_FAST_PATH_LINE_THRESHOLD) return true
     return hasTocMarker && localValueLineCount > PREVIEW_LIVE_FAST_PATH_TOC_LINE_THRESHOLD
   }, [hasTocMarker, localValue.length, localValueLineCount, previewMode])
-  const usePlainTextEditorMode = shouldUsePlainTextEditorMode
+  const usePlainTextEditorMode = shouldUsePlainTextEditorMode && !findOpen
   const shouldUseLightweightEditorHighlight = useMemo(() => {
     if (shouldUsePlainTextEditorMode) return true
     if (isEditorFocused && isTypingInEditor && isHeavyPreviewDocument) return true
@@ -558,26 +576,40 @@ export function DescriptionEditor({
   const handleFocus = useCallback(() => {
     setIsEditing(true)
     setIsEditorFocused(true)
-    setCursorSyncIntent()
-  }, [setCursorSyncIntent])
+    // Do not arm cursor sync on focus alone. After preview-led scrolling the caret may sit
+    // outside the viewport; cursor sync on focus yanks the preview back to that stale caret.
+    // Caret movement (click/select/keyup/find) still arms cursor sync explicitly.
+  }, [])
 
-  const handleBlur = useCallback(() => {
-    // Clear any pending debounce
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current)
-      timeoutRef.current = null
-    }
-    // Flush current value to parent
-    onChange(localValue)
-    setIsEditing(false)
-    setIsEditorFocused(false)
-    setIsTypingInEditor(false)
-    if (typingIdleTimeoutRef.current) {
-      clearTimeout(typingIdleTimeoutRef.current)
-      typingIdleTimeoutRef.current = null
-    }
-    setScrollSyncIntent()
-  }, [localValue, onChange, setScrollSyncIntent])
+  const handleBlur = useCallback(
+    (event: ReactFocusEvent<HTMLElement>) => {
+      // Clear any pending debounce
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current)
+        timeoutRef.current = null
+      }
+      // Flush current value to parent
+      onChange(localValue)
+      setIsEditing(false)
+      setIsEditorFocused(false)
+      setIsTypingInEditor(false)
+      if (typingIdleTimeoutRef.current) {
+        clearTimeout(typingIdleTimeoutRef.current)
+        typingIdleTimeoutRef.current = null
+      }
+
+      // Stay in the current sync mode when focus moves within the description chrome
+      // (find bar, header actions). Only treat leaving the group as scroll-led.
+      const group = editorWrapperRef.current?.closest('.description-group')
+      const nextFocus = event.relatedTarget
+      const stayingInDescription =
+        nextFocus instanceof Node && group instanceof Node && group.contains(nextFocus)
+      if (!stayingInDescription) {
+        setScrollSyncIntent()
+      }
+    },
+    [localValue, onChange, setScrollSyncIntent]
+  )
 
   const getEditorTextInputElement = useCallback((): HTMLTextAreaElement | null => {
     const wrapper = editorWrapperRef.current
@@ -930,32 +962,8 @@ export function DescriptionEditor({
   )
 
   const findActiveMermaidBlock = useCallback(
-    (text: string, cursor: number): MermaidBlock | null => {
-      if (!text.includes('```mermaid')) return null
-      const regex = /```mermaid[^\n]*\n([\s\S]*?)```/gi
-      let match: RegExpExecArray | null = regex.exec(text)
-      let fallback: MermaidBlock | null = null
-
-      while (match) {
-        const blockStart = match.index
-        const blockEnd = blockStart + match[0].length
-        const content = match[1]
-        const contentOffsetInBlock = match[0].indexOf(content)
-        const contentStartOffset = blockStart + Math.max(0, contentOffsetInBlock)
-        const contentStartLine = getCursorLineNumber(text, contentStartOffset)
-        const block: MermaidBlock = {
-          key: `inline-${contentStartOffset}`,
-          code: content,
-          contentStartLine,
-        }
-
-        if (!fallback) fallback = block
-        if (cursor >= blockStart && cursor <= blockEnd) return block
-        match = regex.exec(text)
-      }
-
-      return fallback
-    },
+    (text: string, cursor: number): MermaidBlock | null =>
+      findActiveTopLevelMermaidBlock(text, cursor),
     []
   )
 
@@ -1124,6 +1132,31 @@ export function DescriptionEditor({
     })
   }, [syncEditorOverlayScroll])
 
+  const preserveEditorScrollAfterFocus = useCallback(() => {
+    // Browser caret-reveal after focus can undo a preview-led editor scrollTop. Re-assert the
+    // viewport when we are still scroll-led so returning to the editor does not jump.
+    if (syncModeRef.current !== 'scroll') return
+    const input = getEditorTextInputElement()
+    if (!input) return
+    const preserved = input.scrollTop
+    const restore = () => {
+      if (syncModeRef.current !== 'scroll') return
+      if (Math.abs(input.scrollTop - preserved) <= 1) return
+      pendingSynchronizedScrollRef.current = { pane: 'editor', scrollTop: preserved }
+      input.scrollTop = preserved
+      scheduleEditorOverlayScrollSync()
+    }
+    window.requestAnimationFrame(() => {
+      restore()
+      window.requestAnimationFrame(restore)
+    })
+  }, [getEditorTextInputElement, scheduleEditorOverlayScrollSync])
+
+  const handleEditorFocus = useCallback(() => {
+    handleFocus()
+    preserveEditorScrollAfterFocus()
+  }, [handleFocus, preserveEditorScrollAfterFocus])
+
   useEffect(() => {
     return () => {
       if (editorOverlaySyncFrameRef.current !== null) {
@@ -1224,25 +1257,6 @@ export function DescriptionEditor({
     usePlainTextEditorMode,
   ])
 
-  const highlightMarkdownForEditor = useCallback(
-    (code: string) => {
-      if (usePlainTextEditorMode) {
-        return ''
-      }
-
-      if (shouldUseLightweightEditorHighlight) {
-        return escapeHtml(code)
-      }
-
-      try {
-        return Prism.highlight(code, Prism.languages.markdown, 'markdown')
-      } catch {
-        return escapeHtml(code)
-      }
-    },
-    [shouldUseLightweightEditorHighlight, usePlainTextEditorMode]
-  )
-
   const updateCursorOffsetFromTarget = useCallback(
     (target: EventTarget | null) => {
       if (!(target instanceof HTMLTextAreaElement)) return
@@ -1284,8 +1298,51 @@ export function DescriptionEditor({
   )
 
   const findMatchList = useMemo(
-    () => findMatches(localValue, findQuery, { caseSensitive: findCaseSensitive }),
-    [findCaseSensitive, findQuery, localValue]
+    () =>
+      findMatches(localValue, findQuery, {
+        caseSensitive: findCaseSensitive,
+        regex: findRegex,
+      }),
+    [findCaseSensitive, findQuery, findRegex, localValue]
+  )
+
+  const findQueryError = useMemo(
+    () => getFindQueryError(findQuery, { caseSensitive: findCaseSensitive, regex: findRegex }),
+    [findCaseSensitive, findQuery, findRegex]
+  )
+
+  const highlightMarkdownForEditor = useCallback(
+    (code: string) => {
+      const applyFindMarks = (html: string) => {
+        if (!findOpen || findMatchList.length === 0 || findQueryError) return html
+        return decorateHighlightedHtmlWithFindMarks(html, code, findMatchList, findMatchIndex)
+      }
+
+      if (usePlainTextEditorMode) {
+        return ''
+      }
+
+      if (shouldUseLightweightEditorHighlight) {
+        if (findOpen && findMatchList.length > 0 && !findQueryError) {
+          return renderSourceWithFindMarks(code, findMatchList, findMatchIndex)
+        }
+        return escapeHtml(code)
+      }
+
+      try {
+        return applyFindMarks(Prism.highlight(code, Prism.languages.markdown, 'markdown'))
+      } catch {
+        return applyFindMarks(escapeHtml(code))
+      }
+    },
+    [
+      findMatchIndex,
+      findMatchList,
+      findOpen,
+      findQueryError,
+      shouldUseLightweightEditorHighlight,
+      usePlainTextEditorMode,
+    ]
   )
 
   useEffect(() => {
@@ -1297,14 +1354,81 @@ export function DescriptionEditor({
     })
   }, [findMatchList, findOpen])
 
+  useLayoutEffect(() => {
+    const previewEl = livePreviewRef.current
+    const clearHighlights = () => {
+      if (typeof CSS === 'undefined' || !('highlights' in CSS)) return
+      const highlights = (
+        CSS as typeof CSS & {
+          highlights?: { delete: (name: string) => void }
+        }
+      ).highlights
+      highlights?.delete('description-find-match')
+      highlights?.delete('description-find-match-current')
+    }
+
+    if (
+      !findOpen ||
+      !previewMode ||
+      !previewEl ||
+      findMatchList.length === 0 ||
+      findQueryError ||
+      typeof CSS === 'undefined' ||
+      !('highlights' in CSS) ||
+      typeof Highlight === 'undefined'
+    ) {
+      clearHighlights()
+      return clearHighlights
+    }
+
+    const { text, nodes } = collectPreviewTextNodes(previewEl)
+    const previewRanges = mapSourceMatchesToPreviewText(localValue, text, findMatchList)
+    const domRanges = createDomRangesForPreviewText(nodes, previewRanges)
+    const otherRanges = domRanges.filter((_, index) => index !== findMatchIndex)
+    const currentRange =
+      findMatchIndex >= 0 && findMatchIndex < domRanges.length ? [domRanges[findMatchIndex]] : []
+
+    const highlights = (
+      CSS as typeof CSS & {
+        highlights: {
+          set: (name: string, value: Highlight) => void
+          delete: (name: string) => void
+        }
+      }
+    ).highlights
+    highlights.set('description-find-match', new Highlight(...otherRanges))
+    highlights.set('description-find-match-current', new Highlight(...currentRange))
+
+    return clearHighlights
+  }, [
+    findMatchIndex,
+    findMatchList,
+    findOpen,
+    findQueryError,
+    localValue,
+    previewMode,
+    previewValue,
+  ])
+
   const selectEditorRange = useCallback(
-    (start: number, end: number) => {
+    (
+      start: number,
+      end: number,
+      options?: {
+        readonly focusEditor?: boolean
+        readonly restoreFindFocus?: 'find' | 'replace'
+      }
+    ) => {
       const input = getEditorTextInputElement()
       if (!input) return
 
       const clampedStart = Math.max(0, Math.min(start, input.value.length))
       const clampedEnd = Math.max(clampedStart, Math.min(end, input.value.length))
-      input.focus()
+      const shouldFocusEditor = options?.focusEditor !== false
+
+      if (shouldFocusEditor) {
+        input.focus()
+      }
       input.setSelectionRange(clampedStart, clampedEnd)
       setCursorOffset(clampedStart)
       setCursorSyncIntent()
@@ -1318,18 +1442,41 @@ export function DescriptionEditor({
         : Number.isFinite(fallbackLineHeight)
           ? fallbackLineHeight
           : 18
-      input.scrollTop = Math.max(0, (line - 1) * lineHeight - input.clientHeight * 0.35)
+      const nextScrollTop = Math.max(0, (line - 1) * lineHeight - input.clientHeight * 0.35)
+      // Mark as programmatic so the editor scroll listener does not flip to scroll-led sync
+      // and fight the intentional cursor-led reveal of the match.
+      pendingSynchronizedScrollRef.current = { pane: 'editor', scrollTop: nextScrollTop }
+      input.scrollTop = nextScrollTop
       scheduleEditorOverlayScrollSync()
+
+      if (options?.restoreFindFocus) {
+        window.requestAnimationFrame(() => {
+          const target =
+            options.restoreFindFocus === 'replace' ? replaceInputRef.current : findInputRef.current
+          target?.focus()
+        })
+      }
     },
     [getEditorTextInputElement, scheduleEditorOverlayScrollSync, setCursorSyncIntent]
   )
 
   const revealFindMatch = useCallback(
-    (index: number) => {
+    (
+      index: number,
+      options?: {
+        readonly focusEditor?: boolean
+        readonly restoreFindFocus?: 'find' | 'replace'
+      }
+    ) => {
       const match = findMatchList[index]
       if (!match) return
       setFindMatchIndex(index)
-      selectEditorRange(match.start, match.end)
+      selectEditorRange(match.start, match.end, {
+        // Default: keep the find field focused while stepping matches so typing the query
+        // is not interrupted, and so preview sync is not bounced by editor blur/focus churn.
+        focusEditor: options?.focusEditor === true,
+        restoreFindFocus: options?.restoreFindFocus,
+      })
     },
     [findMatchList, selectEditorRange]
   )
@@ -1355,7 +1502,10 @@ export function DescriptionEditor({
         setFindQuery(seedQuery)
       }
 
-      const matches = findMatches(localValue, seedQuery, { caseSensitive: findCaseSensitive })
+      const matches = findMatches(localValue, seedQuery, {
+        caseSensitive: findCaseSensitive,
+        regex: findRegex,
+      })
       const from = input?.selectionStart ?? cursorOffset
       const nextIndex = findAdjacentMatchIndex(matches, from, 1)
 
@@ -1364,24 +1514,51 @@ export function DescriptionEditor({
       setFindMatchIndex(nextIndex)
 
       window.requestAnimationFrame(() => {
+        if (nextIndex >= 0 && matches[nextIndex]) {
+          selectEditorRange(matches[nextIndex].start, matches[nextIndex].end, {
+            focusEditor: false,
+            restoreFindFocus: options?.replace ? 'replace' : 'find',
+          })
+          return
+        }
         const focusTarget = options?.replace ? replaceInputRef.current : findInputRef.current
         focusTarget?.focus()
         focusTarget?.select()
-        if (nextIndex >= 0 && matches[nextIndex]) {
-          const match = matches[nextIndex]
-          const editor = getEditorTextInputElement()
-          if (editor) {
-            editor.setSelectionRange(match.start, match.end)
-            setCursorOffset(match.start)
-          }
-        }
       })
     },
-    [cursorOffset, findCaseSensitive, findQuery, getEditorTextInputElement, localValue]
+    [
+      cursorOffset,
+      findCaseSensitive,
+      findQuery,
+      findRegex,
+      getEditorTextInputElement,
+      localValue,
+      selectEditorRange,
+    ]
   )
 
+  const openFindBarRef = useRef(openFindBar)
+  openFindBarRef.current = openFindBar
+
+  useEffect(() => {
+    const handleFindRequest = (event: Event) => {
+      if (!isDescriptionFindRequestEvent(event)) return
+      openFindBarRef.current({ replace: event.detail?.replace === true })
+    }
+    window.addEventListener(DESCRIPTION_FIND_REQUEST_EVENT, handleFindRequest)
+    return () => {
+      window.removeEventListener(DESCRIPTION_FIND_REQUEST_EVENT, handleFindRequest)
+    }
+  }, [])
+
   const goToAdjacentFindMatch = useCallback(
-    (direction: 1 | -1) => {
+    (
+      direction: 1 | -1,
+      options?: {
+        readonly focusEditor?: boolean
+        readonly restoreFindFocus?: 'find' | 'replace'
+      }
+    ) => {
       if (findMatchList.length === 0) {
         setFindMatchIndex(-1)
         return
@@ -1393,7 +1570,7 @@ export function DescriptionEditor({
           ? current.end
           : current.start
         : (getEditorTextInputElement()?.selectionStart ?? cursorOffset)
-      revealFindMatch(findAdjacentMatchIndex(findMatchList, from, direction))
+      revealFindMatch(findAdjacentMatchIndex(findMatchList, from, direction), options)
     },
     [cursorOffset, findMatchIndex, findMatchList, getEditorTextInputElement, revealFindMatch]
   )
@@ -1401,34 +1578,48 @@ export function DescriptionEditor({
   const replaceCurrentFindMatch = useCallback(() => {
     const match = findMatchIndex >= 0 ? findMatchList[findMatchIndex] : undefined
     if (!match) {
-      goToAdjacentFindMatch(1)
+      goToAdjacentFindMatch(1, { restoreFindFocus: replaceOpen ? 'replace' : 'find' })
       return
     }
 
-    const { nextValue, nextCaret } = replaceMatchAt(localValue, match, replaceQuery)
+    const { nextValue, nextCaret } = replaceMatchAt(localValue, match, replaceQuery, {
+      caseSensitive: findCaseSensitive,
+      regex: findRegex,
+      query: findQuery,
+    })
     handleChange(nextValue)
 
-    const nextMatches = findMatches(nextValue, findQuery, { caseSensitive: findCaseSensitive })
+    const nextMatches = findMatches(nextValue, findQuery, {
+      caseSensitive: findCaseSensitive,
+      regex: findRegex,
+    })
     const nextIndex =
       nextMatches.length === 0 ? -1 : Math.min(findMatchIndex, nextMatches.length - 1)
 
     setFindMatchIndex(nextIndex)
     window.requestAnimationFrame(() => {
       if (nextIndex >= 0 && nextMatches[nextIndex]) {
-        selectEditorRange(nextMatches[nextIndex].start, nextMatches[nextIndex].end)
+        selectEditorRange(nextMatches[nextIndex].start, nextMatches[nextIndex].end, {
+          focusEditor: false,
+          restoreFindFocus: replaceOpen ? 'replace' : 'find',
+        })
       } else {
-        selectEditorRange(nextCaret, nextCaret)
+        selectEditorRange(nextCaret, nextCaret, {
+          focusEditor: false,
+          restoreFindFocus: replaceOpen ? 'replace' : 'find',
+        })
       }
-      findInputRef.current?.focus()
     })
   }, [
     findCaseSensitive,
     findMatchIndex,
     findMatchList,
     findQuery,
+    findRegex,
     goToAdjacentFindMatch,
     handleChange,
     localValue,
+    replaceOpen,
     replaceQuery,
     selectEditorRange,
   ])
@@ -1436,25 +1627,54 @@ export function DescriptionEditor({
   const replaceAllFindMatches = useCallback(() => {
     const { nextValue, count } = replaceAllMatches(localValue, findQuery, replaceQuery, {
       caseSensitive: findCaseSensitive,
+      regex: findRegex,
     })
     if (count === 0) return
 
     handleChange(nextValue)
     setFindMatchIndex(-1)
     window.requestAnimationFrame(() => {
-      selectEditorRange(0, 0)
-      findInputRef.current?.focus()
+      selectEditorRange(0, 0, {
+        focusEditor: false,
+        restoreFindFocus: replaceOpen ? 'replace' : 'find',
+      })
     })
-  }, [findCaseSensitive, findQuery, handleChange, localValue, replaceQuery, selectEditorRange])
+  }, [
+    findCaseSensitive,
+    findQuery,
+    findRegex,
+    handleChange,
+    localValue,
+    replaceOpen,
+    replaceQuery,
+    selectEditorRange,
+  ])
 
   const handleFindQueryChange = useCallback(
     (nextQuery: string) => {
       setFindQuery(nextQuery)
-      const matches = findMatches(localValue, nextQuery, { caseSensitive: findCaseSensitive })
+      const matches = findMatches(localValue, nextQuery, {
+        caseSensitive: findCaseSensitive,
+        regex: findRegex,
+      })
       const from = getEditorTextInputElement()?.selectionStart ?? cursorOffset
-      setFindMatchIndex(findAdjacentMatchIndex(matches, from, 1))
+      const nextIndex = findAdjacentMatchIndex(matches, from, 1)
+      setFindMatchIndex(nextIndex)
+      if (nextIndex >= 0 && matches[nextIndex]) {
+        selectEditorRange(matches[nextIndex].start, matches[nextIndex].end, {
+          focusEditor: false,
+          restoreFindFocus: 'find',
+        })
+      }
     },
-    [cursorOffset, findCaseSensitive, getEditorTextInputElement, localValue]
+    [
+      cursorOffset,
+      findCaseSensitive,
+      findRegex,
+      getEditorTextInputElement,
+      localValue,
+      selectEditorRange,
+    ]
   )
 
   const handleFindBarKeyDown = useCallback(
@@ -1476,7 +1696,9 @@ export function DescriptionEditor({
           }
           return
         }
-        goToAdjacentFindMatch(event.shiftKey ? -1 : 1)
+        goToAdjacentFindMatch(event.shiftKey ? -1 : 1, {
+          restoreFindFocus: event.currentTarget === replaceInputRef.current ? 'replace' : 'find',
+        })
         return
       }
 
@@ -1531,7 +1753,7 @@ export function DescriptionEditor({
           openFindBar()
           return
         }
-        goToAdjacentFindMatch(event.shiftKey ? -1 : 1)
+        goToAdjacentFindMatch(event.shiftKey ? -1 : 1, { focusEditor: true })
         return
       }
 
@@ -1852,19 +2074,21 @@ export function DescriptionEditor({
     }
 
     if (editorScrollable <= 0) {
-      if (!isEditorFocused) return
+      if (!isEditorFocused && !findOpen) return
       void applyCursorSync()
       return
     }
 
-    if (!isEditorFocused) {
+    // Find bar keeps the textarea blurred, but match navigation still arms cursor intent so
+    // the preview should follow the active match rather than falling back to scroll sync.
+    const followCursor = (isEditorFocused || findOpen) && syncModeRef.current === 'cursor'
+
+    if (!isEditorFocused && !findOpen) {
       void applyScrollSync()
       return
     }
 
-    const activeMode: PreviewSyncMode = syncModeRef.current
-
-    if (activeMode === 'cursor') {
+    if (followCursor) {
       if (applyCursorSync()) return
       void applyScrollSync()
       return
@@ -1874,6 +2098,7 @@ export function DescriptionEditor({
     void applyCursorSync()
   }, [
     cursorOffset,
+    findOpen,
     getEditorCursorViewportRatio,
     getEditorScrollElement,
     getLineAlignedAnchorY,
@@ -2020,7 +2245,7 @@ export function DescriptionEditor({
                 handleChange(event.target.value)
               }}
               className={textareaClassName}
-              onFocus={handleFocus}
+              onFocus={handleEditorFocus}
               onBlur={handleBlur}
               onKeyDown={handleEditorKeyDown}
               onKeyUp={(event) => {
@@ -2065,7 +2290,7 @@ export function DescriptionEditor({
             padding={10}
             className={editorClassName}
             textareaClassName={textareaClassName}
-            onFocus={handleFocus}
+            onFocus={handleEditorFocus}
             onBlur={handleBlur}
             onKeyDown={handleEditorKeyDown}
             onKeyUp={(event) => {
@@ -2189,23 +2414,27 @@ export function DescriptionEditor({
             <input
               ref={findInputRef}
               type="search"
-              className="description-find-input"
+              className={`description-find-input${findQueryError ? ' is-invalid' : ''}`}
               value={findQuery}
               onChange={(event) => handleFindQueryChange(event.target.value)}
               onKeyDown={handleFindBarKeyDown}
-              placeholder="Find"
+              placeholder={findRegex ? 'Find (regex)' : 'Find'}
               aria-label="Find"
+              aria-invalid={findQueryError ? true : undefined}
+              title={findQueryError ?? undefined}
               autoComplete="off"
               spellCheck={false}
             />
             <span className="description-find-count" aria-live="polite">
-              {findQuery
-                ? findMatchList.length === 0
-                  ? 'No results'
-                  : findMatchIndex < 0
-                    ? `${findMatchList.length} matches`
-                    : `${findMatchIndex + 1} of ${findMatchList.length}`
-                : 'Type to search'}
+              {findQueryError
+                ? 'Invalid regex'
+                : findQuery
+                  ? findMatchList.length === 0
+                    ? 'No results'
+                    : findMatchIndex < 0
+                      ? `${findMatchList.length} matches`
+                      : `${findMatchIndex + 1} of ${findMatchList.length}`
+                  : 'Type to search'}
             </span>
             <div className="description-find-actions">
               <button
@@ -2220,8 +2449,18 @@ export function DescriptionEditor({
               </button>
               <button
                 type="button"
+                className={`description-find-toggle${findRegex ? ' is-active' : ''}`}
+                onClick={() => setFindRegex((previous) => !previous)}
+                title="Use regular expression"
+                aria-label="Use regular expression"
+                aria-pressed={findRegex}
+              >
+                .*
+              </button>
+              <button
+                type="button"
                 className="description-find-action"
-                onClick={() => goToAdjacentFindMatch(-1)}
+                onClick={() => goToAdjacentFindMatch(-1, { restoreFindFocus: 'find' })}
                 disabled={findMatchList.length === 0}
                 title="Previous match"
                 aria-label="Previous match"
@@ -2231,7 +2470,7 @@ export function DescriptionEditor({
               <button
                 type="button"
                 className="description-find-action"
-                onClick={() => goToAdjacentFindMatch(1)}
+                onClick={() => goToAdjacentFindMatch(1, { restoreFindFocus: 'find' })}
                 disabled={findMatchList.length === 0}
                 title="Next match"
                 aria-label="Next match"
@@ -2240,7 +2479,7 @@ export function DescriptionEditor({
               </button>
               <button
                 type="button"
-                className={`description-find-toggle${replaceOpen ? ' is-active' : ''}`}
+                className={`description-find-text-toggle${replaceOpen ? ' is-active' : ''}`}
                 onClick={() => {
                   setReplaceOpen((previous) => {
                     const next = !previous
@@ -2250,11 +2489,11 @@ export function DescriptionEditor({
                     return next
                   })
                 }}
-                title="Toggle replace"
-                aria-label="Toggle replace"
+                title="Show replace"
+                aria-label="Show replace"
                 aria-pressed={replaceOpen}
               >
-                <i className="fa-solid fa-left-right" aria-hidden="true" />
+                Replace
               </button>
               <button
                 type="button"
@@ -2286,7 +2525,7 @@ export function DescriptionEditor({
                   type="button"
                   className="description-find-text-action"
                   onClick={replaceCurrentFindMatch}
-                  disabled={!findQuery || findMatchList.length === 0}
+                  disabled={!findQuery || Boolean(findQueryError) || findMatchList.length === 0}
                 >
                   Replace
                 </button>
@@ -2294,7 +2533,7 @@ export function DescriptionEditor({
                   type="button"
                   className="description-find-text-action"
                   onClick={replaceAllFindMatches}
-                  disabled={!findQuery || findMatchList.length === 0}
+                  disabled={!findQuery || Boolean(findQueryError) || findMatchList.length === 0}
                 >
                   Replace all
                 </button>

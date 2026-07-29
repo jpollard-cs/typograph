@@ -280,6 +280,41 @@ sequenceDiagram
     )
   })
 
+  it('does not show Mermaid Preview for ```mermaid nested inside another fence', () => {
+    MockMermaidDiagram.mockClear()
+    const markdownContent = [
+      '```markdown',
+      'Example:',
+      '```mermaid',
+      'graph TD',
+      'A-->B',
+      '```',
+      '```',
+    ].join('\n')
+
+    const { container } = render(
+      <DescriptionEditor value={markdownContent} onChange={() => {}} doc={mockDoc} />
+    )
+
+    expect(container.querySelector('.mermaid-preview-container')).toBeNull()
+    expect(MockMermaidDiagram).not.toHaveBeenCalled()
+  })
+
+  it('highlights find matches in the editor highlight layer', () => {
+    const { container } = render(
+      <DescriptionEditor value={'alpha beta alpha\n'} onChange={() => {}} doc={mockDoc} />
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Find and replace in description' }))
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find' }), {
+      target: { value: 'alpha' },
+    })
+
+    const highlight = container.querySelector('[data-testid="code-editor-highlight"]')
+    expect(highlight?.innerHTML).toContain('description-find-mark')
+    expect(highlight?.innerHTML).toContain('description-find-mark-current')
+  })
+
   it('defaults to first block if cursor is outside any block', () => {
     const markdownContent = `
 \`\`\`mermaid
@@ -781,14 +816,100 @@ Text outside
 
     fireEvent.click(screen.getByRole('button', { name: 'Next match' }))
     expect(screen.getByText('2 of 2')).toBeTruthy()
+    await waitFor(() => {
+      expect(findInput).toHaveFocus()
+    })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle replace' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show replace' }))
     const replaceInput = screen.getByRole('textbox', { name: 'Replace' })
     fireEvent.change(replaceInput, { target: { value: 'ALPHA' } })
     fireEvent.click(screen.getByRole('button', { name: 'Replace all' }))
 
     await waitFor(() => {
       expect(onChange).toHaveBeenCalledWith('ALPHA beta ALPHA\n')
+    })
+    await waitFor(() => {
+      expect(replaceInput).toHaveFocus()
+    })
+  })
+
+  it('supports regex find and replace from the description find bar', async () => {
+    const onChange = vi.fn()
+    render(<DescriptionEditor value={'a1 b22 c3\n'} onChange={onChange} doc={mockDoc} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Find and replace in description' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Use regular expression' }))
+
+    const findInput = screen.getByRole('searchbox', { name: 'Find' })
+    fireEvent.change(findInput, { target: { value: String.raw`\d+` } })
+    expect(screen.getByText('1 of 3')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show replace' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Replace' }), {
+      target: { value: '#' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Replace all' }))
+
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalledWith('a# b# c#\n')
+    })
+  })
+
+  it('does not yank preview back to a stale caret after preview-led scrolling', async () => {
+    const longText = Array.from({ length: 200 }, (_, idx) => `Line ${idx + 1}`).join('\n')
+    const { container } = render(
+      <DescriptionEditor value={longText} onChange={() => {}} doc={mockDoc} previewMode />
+    )
+
+    const editorTextarea = container.querySelector(
+      '.description-preview-textarea'
+    ) as HTMLTextAreaElement
+    const previewPane = container.querySelector('.description-preview-pane') as HTMLDivElement
+
+    Object.defineProperty(editorTextarea, 'scrollHeight', { configurable: true, value: 2000 })
+    Object.defineProperty(editorTextarea, 'clientHeight', { configurable: true, value: 500 })
+    Object.defineProperty(editorTextarea, 'scrollTop', {
+      configurable: true,
+      writable: true,
+      value: 0,
+    })
+    Object.defineProperty(editorTextarea, 'selectionStart', {
+      configurable: true,
+      writable: true,
+      value: 0,
+    })
+    Object.defineProperty(editorTextarea, 'selectionEnd', {
+      configurable: true,
+      writable: true,
+      value: 0,
+    })
+
+    Object.defineProperty(previewPane, 'scrollHeight', { configurable: true, value: 1000 })
+    Object.defineProperty(previewPane, 'clientHeight', { configurable: true, value: 250 })
+    Object.defineProperty(previewPane, 'scrollTop', {
+      configurable: true,
+      writable: true,
+      value: 0,
+    })
+
+    previewPane.scrollTop = 600
+    fireEvent.scroll(previewPane)
+
+    await waitFor(() => {
+      expect(editorTextarea.scrollTop).toBeGreaterThan(0)
+    })
+
+    const previewAfterScroll = previewPane.scrollTop
+    const editorAfterScroll = editorTextarea.scrollTop
+
+    // Simulate browser caret-reveal on focus pulling the editor back toward the caret.
+    fireEvent.focus(editorTextarea)
+    editorTextarea.scrollTop = 0
+    fireEvent.scroll(editorTextarea)
+
+    await waitFor(() => {
+      expect(editorTextarea.scrollTop).toBeCloseTo(editorAfterScroll, 0)
+      expect(previewPane.scrollTop).toBeCloseTo(previewAfterScroll, 0)
     })
   })
 })
