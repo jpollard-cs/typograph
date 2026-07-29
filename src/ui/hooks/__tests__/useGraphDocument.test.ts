@@ -285,11 +285,12 @@ describe('useGraphDocument hook', () => {
     const serviceDisposeSpy = vi.spyOn(activeService, 'dispose')
     const repoDisposeSpy = vi.spyOn(activeRepo!, 'dispose')
 
-    let success = false
+    let ok = false
     await act(async () => {
-      success = await result.current.purgeAndReset()
+      const purgeResult = await result.current.purgeAndReset()
+      ok = purgeResult.ok
     })
-    expect(success).toBe(true)
+    expect(ok).toBe(true)
     expect(serviceDisposeSpy).toHaveBeenCalledTimes(1)
     expect(repoDisposeSpy).toHaveBeenCalledTimes(1)
   })

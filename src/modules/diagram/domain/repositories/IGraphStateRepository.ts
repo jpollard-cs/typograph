@@ -90,9 +90,10 @@ export interface IGraphStateRepository {
   initialize(documentId: string): Promise<void>
 
   /**
-   * Clean up resources
+   * Clean up resources. May return a Promise when IndexedDB persistence must
+   * finish closing before the database can be deleted.
    */
-  dispose(): void
+  dispose(): void | Promise<void>
 
   // ---------------------------------------------------------------------------
   // Read Operations

@@ -16,6 +16,7 @@ import { formatDomainError } from '../../modules/diagram/domain/shared/formatDom
 import { Result } from '../../modules/diagram/domain/shared/Result'
 import { Container } from '../../modules/diagram/infrastructure/container'
 import { GraphDocumentMapper } from '../../modules/diagram/infrastructure/mappers/GraphDocumentMapper'
+import { deleteIndexedDatabase } from '../../modules/diagram/infrastructure/persistence/deleteIndexedDatabase'
 import { YjsGraphRepository } from '../../modules/diagram/infrastructure/yjs'
 
 import type {
@@ -1115,28 +1116,23 @@ export function useGraphDocument() {
     [bindService, disposeCurrentService]
   )
 
-  const purgeAndReset = useCallback(async (): Promise<boolean> => {
+  const purgeAndReset = useCallback(async (): Promise<
+    { ok: true } | { ok: false; error: string }
+  > => {
     setIsSaving(true)
     setError(null)
 
     try {
-      // Dispose old service and repo
+      // Dispose old service and repo (await IndexedDB close before delete)
       disposeCurrentService()
       if (repoRef.current) {
-        repoRef.current.dispose()
+        await Promise.resolve(repoRef.current.dispose())
         repoRef.current = null
       }
 
       // Delete the IndexedDB database to truly clear all data
       const dbName = docIdRef.current || 'typograph-main'
-      await new Promise<void>((resolve, reject) => {
-        const deleteRequest = indexedDB.deleteDatabase(dbName)
-        deleteRequest.onsuccess = () => resolve()
-        deleteRequest.onerror = () => reject(new Error(String(deleteRequest.error)))
-        deleteRequest.onblocked = () => {
-          reject(new Error('IndexedDB delete blocked - database in use'))
-        }
-      })
+      await deleteIndexedDatabase(dbName)
 
       // Create fresh repo with the SAME ID (now the DB is cleared)
       const repo = new YjsGraphRepository(true)
@@ -1152,11 +1148,12 @@ export function useGraphDocument() {
 
       if (!bindService(newService)) {
         newService.dispose()
-        repo.dispose()
+        await Promise.resolve(repo.dispose())
         repoRef.current = null
-        setError('Editor unmounted while resetting document')
+        const message = 'Editor unmounted while resetting document'
+        setError(message)
         setIsSaving(false)
-        return false
+        return { ok: false, error: message }
       }
 
       if (!isTestEnvironment()) {
@@ -1173,12 +1170,13 @@ export function useGraphDocument() {
       }
 
       setIsSaving(false)
-      return true
+      return { ok: true }
     } catch (err) {
       console.error('Failed to purge and reset:', err)
-      setError(err instanceof Error ? err.message : 'Failed to reset')
+      const message = err instanceof Error ? err.message : 'Failed to reset'
+      setError(message)
       setIsSaving(false)
-      return false
+      return { ok: false, error: message }
     }
   }, [bindService, disposeCurrentService, getSeedDocWithLayout])
 
