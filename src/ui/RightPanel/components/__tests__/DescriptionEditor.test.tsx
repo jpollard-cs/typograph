@@ -768,4 +768,27 @@ Text outside
     const editorWrapper = container.querySelector('.editor-wrapper') as HTMLDivElement
     expect(editorWrapper.style.height).toBe(`${DEFAULT_DESCRIPTION_HEIGHT + 40}px`)
   })
+
+  it('supports find and replace from the description editor toolbar', async () => {
+    const onChange = vi.fn()
+    render(<DescriptionEditor value={'alpha beta alpha\n'} onChange={onChange} doc={mockDoc} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Find and replace in description' }))
+
+    const findInput = screen.getByRole('searchbox', { name: 'Find' })
+    fireEvent.change(findInput, { target: { value: 'alpha' } })
+    expect(screen.getByText('1 of 2')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next match' }))
+    expect(screen.getByText('2 of 2')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle replace' }))
+    const replaceInput = screen.getByRole('textbox', { name: 'Replace' })
+    fireEvent.change(replaceInput, { target: { value: 'ALPHA' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Replace all' }))
+
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalledWith('ALPHA beta ALPHA\n')
+    })
+  })
 })

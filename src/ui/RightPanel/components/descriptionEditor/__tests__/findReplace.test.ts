@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest'
+
+import {
+  findAdjacentMatchIndex,
+  findMatches,
+  isFindShortcut,
+  isReplaceShortcut,
+  replaceAllMatches,
+  replaceMatchAt,
+} from '../findReplace'
+
+describe('findReplace helpers', () => {
+  it('finds case-insensitive matches by default', () => {
+    expect(findMatches('Alpha alpha ALPHA', 'alpha')).toEqual([
+      { start: 0, end: 5 },
+      { start: 6, end: 11 },
+      { start: 12, end: 17 },
+    ])
+  })
+
+  it('supports case-sensitive search', () => {
+    expect(findMatches('Alpha alpha ALPHA', 'alpha', { caseSensitive: true })).toEqual([
+      { start: 6, end: 11 },
+    ])
+  })
+
+  it('returns no matches for an empty query', () => {
+    expect(findMatches('abc', '')).toEqual([])
+  })
+
+  it('advances and wraps match selection', () => {
+    const matches = findMatches('one two one', 'one')
+    expect(findAdjacentMatchIndex(matches, 0, 1)).toBe(0)
+    expect(findAdjacentMatchIndex(matches, 1, 1)).toBe(1)
+    expect(findAdjacentMatchIndex(matches, 10, 1)).toBe(0)
+    expect(findAdjacentMatchIndex(matches, 8, -1)).toBe(0)
+    expect(findAdjacentMatchIndex(matches, 0, -1)).toBe(1)
+  })
+
+  it('replaces a single match and reports the next caret', () => {
+    expect(replaceMatchAt('one two one', { start: 0, end: 3 }, 'ONE')).toEqual({
+      nextValue: 'ONE two one',
+      nextCaret: 3,
+    })
+  })
+
+  it('replaces all matches in one pass', () => {
+    expect(replaceAllMatches('one two one', 'one', 'ONE')).toEqual({
+      nextValue: 'ONE two ONE',
+      count: 2,
+    })
+  })
+
+  it('detects find and replace shortcut chords', () => {
+    expect(
+      isFindShortcut({ key: 'f', metaKey: true, ctrlKey: false, altKey: false, shiftKey: false })
+    ).toBe(true)
+    expect(
+      isReplaceShortcut({ key: 'h', metaKey: false, ctrlKey: true, altKey: false, shiftKey: false })
+    ).toBe(true)
+    expect(
+      isReplaceShortcut({ key: 'f', metaKey: true, ctrlKey: false, altKey: true, shiftKey: false })
+    ).toBe(true)
+    expect(
+      isFindShortcut({ key: 'f', metaKey: true, ctrlKey: false, altKey: true, shiftKey: false })
+    ).toBe(false)
+  })
+})

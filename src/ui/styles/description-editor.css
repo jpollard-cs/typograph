@@ -204,6 +204,108 @@
   font-size: 12px;
 }
 
+.description-find-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--border, #ddd);
+  border-radius: 8px;
+  background: var(--bg-subtle, #f4f4f5);
+}
+
+.description-find-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.description-find-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  padding: 4px 8px;
+  border: 1px solid var(--border, #ddd);
+  border-radius: 6px;
+  background: var(--bg, #fff);
+  color: var(--ink, #202124);
+  font-size: 12px;
+}
+
+.description-find-input:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--accent, #2563eb), transparent 35%);
+  outline-offset: 1px;
+}
+
+.description-find-count {
+  flex: 0 0 auto;
+  min-width: 4.5rem;
+  color: var(--muted, #667085);
+  font-size: 11px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.description-find-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
+.description-find-action,
+.description-find-toggle,
+.description-find-text-action {
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink, #202124);
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.description-find-action,
+.description-find-toggle {
+  width: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.description-find-text-action {
+  padding: 0 8px;
+  font-weight: 600;
+  color: var(--accent, #2563eb);
+}
+
+.description-find-action:hover:not(:disabled),
+.description-find-toggle:hover,
+.description-find-text-action:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--bg, #fff), var(--ink, #202124) 6%);
+}
+
+.description-find-action:disabled,
+.description-find-text-action:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.description-find-toggle.is-active {
+  border-color: color-mix(in oklab, var(--accent, #2563eb), transparent 45%);
+  background: color-mix(in oklab, var(--accent, #2563eb), transparent 88%);
+  color: var(--accent, #2563eb);
+}
+
+.description-find-action:focus-visible,
+.description-find-toggle:focus-visible,
+.description-find-text-action:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--accent, #2563eb), transparent 35%);
+  outline-offset: 1px;
+}
+
 .description-mermaid-error-banner {
   display: flex;
   align-items: center;
@@ -302,6 +404,15 @@
   .description-mermaid-error-banner {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .description-find-bar-row {
+    flex-wrap: wrap;
+  }
+
+  .description-find-count {
+    min-width: 0;
+    text-align: left;
   }
 
   .description-resize-handle {
