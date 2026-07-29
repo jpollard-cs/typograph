@@ -30,6 +30,14 @@ import {
   resolvePreviewScrollTopForAnchor,
 } from './descriptionEditor/editViewAnchors'
 import {
+  findAdjacentMatchIndex,
+  findMatches,
+  isFindShortcut,
+  isReplaceShortcut,
+  replaceAllMatches,
+  replaceMatchAt,
+} from './descriptionEditor/findReplace'
+import {
   mapEditorScrollTopToPreview,
   mapPreviewScrollTopToEditor,
   measureMarkdownScrollAnchors,
@@ -308,6 +316,14 @@ export function DescriptionEditor({
   const [pendingPreviewActionKey, setPendingPreviewActionKey] = useState<string | null>(null)
   const [copyContentStatus, setCopyContentStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
   const copyContentResetRef = useRef<number | null>(null)
+  const [findOpen, setFindOpen] = useState(false)
+  const [replaceOpen, setReplaceOpen] = useState(false)
+  const [findQuery, setFindQuery] = useState('')
+  const [replaceQuery, setReplaceQuery] = useState('')
+  const [findCaseSensitive, setFindCaseSensitive] = useState(false)
+  const [findMatchIndex, setFindMatchIndex] = useState(-1)
+  const findInputRef = useRef<HTMLInputElement | null>(null)
+  const replaceInputRef = useRef<HTMLInputElement | null>(null)
   const [previewRenderValue, setPreviewRenderValue] = useState(value)
   const deferredPreviewValue = useDeferredValue(localValue)
   const previewValue = previewMode ? previewRenderValue : ''
@@ -1005,26 +1021,6 @@ export function DescriptionEditor({
     [previewAssessment, previewMode, previewValue]
   )
 
-  const handleEditorKeyDown = useCallback((event: ReactKeyboardEvent<HTMLElement>) => {
-    const navigation = detectHistoryNavigation(
-      {
-        keyCode: event.keyCode,
-        metaKey: event.metaKey,
-        ctrlKey: event.ctrlKey,
-        shiftKey: event.shiftKey,
-        altKey: event.altKey,
-      },
-      EDITOR_PLATFORM
-    )
-
-    const target = event.currentTarget
-    historyNavigationRevisionRef.current =
-      navigation && target instanceof HTMLTextAreaElement
-        ? { value: target.value, caret: target.selectionStart }
-        : null
-    if (!navigation) pendingHistoryCaretRef.current = null
-  }, [])
-
   const applyHistoryCaret = useCallback(
     (caret: number) => {
       const input = getEditorTextInputElement()
@@ -1285,6 +1281,279 @@ export function DescriptionEditor({
       scheduleEditorOverlayScrollSync()
     },
     [getEditorTextInputElement, localValue, setCursorSyncIntent, scheduleEditorOverlayScrollSync]
+  )
+
+  const findMatchList = useMemo(
+    () => findMatches(localValue, findQuery, { caseSensitive: findCaseSensitive }),
+    [findCaseSensitive, findQuery, localValue]
+  )
+
+  useEffect(() => {
+    if (!findOpen) return
+    setFindMatchIndex((previous) => {
+      if (findMatchList.length === 0) return -1
+      if (previous >= 0 && previous < findMatchList.length) return previous
+      return 0
+    })
+  }, [findMatchList, findOpen])
+
+  const selectEditorRange = useCallback(
+    (start: number, end: number) => {
+      const input = getEditorTextInputElement()
+      if (!input) return
+
+      const clampedStart = Math.max(0, Math.min(start, input.value.length))
+      const clampedEnd = Math.max(clampedStart, Math.min(end, input.value.length))
+      input.focus()
+      input.setSelectionRange(clampedStart, clampedEnd)
+      setCursorOffset(clampedStart)
+      setCursorSyncIntent()
+
+      const line = input.value.slice(0, clampedStart).split('\n').length
+      const computed = window.getComputedStyle(input)
+      const parsedLineHeight = Number.parseFloat(computed.lineHeight)
+      const fallbackLineHeight = Number.parseFloat(computed.fontSize) * 1.5
+      const lineHeight = Number.isFinite(parsedLineHeight)
+        ? parsedLineHeight
+        : Number.isFinite(fallbackLineHeight)
+          ? fallbackLineHeight
+          : 18
+      input.scrollTop = Math.max(0, (line - 1) * lineHeight - input.clientHeight * 0.35)
+      scheduleEditorOverlayScrollSync()
+    },
+    [getEditorTextInputElement, scheduleEditorOverlayScrollSync, setCursorSyncIntent]
+  )
+
+  const revealFindMatch = useCallback(
+    (index: number) => {
+      const match = findMatchList[index]
+      if (!match) return
+      setFindMatchIndex(index)
+      selectEditorRange(match.start, match.end)
+    },
+    [findMatchList, selectEditorRange]
+  )
+
+  const closeFindBar = useCallback(() => {
+    setFindOpen(false)
+    setReplaceOpen(false)
+    setFindMatchIndex(-1)
+    getEditorTextInputElement()?.focus()
+  }, [getEditorTextInputElement])
+
+  const openFindBar = useCallback(
+    (options?: { replace?: boolean }) => {
+      const input = getEditorTextInputElement()
+      const selected =
+        input && input.selectionStart !== input.selectionEnd
+          ? input.value.slice(input.selectionStart, input.selectionEnd)
+          : ''
+      const seedQuery =
+        selected && selected.length <= 200 && !selected.includes('\n') ? selected : findQuery
+
+      if (seedQuery !== findQuery) {
+        setFindQuery(seedQuery)
+      }
+
+      const matches = findMatches(localValue, seedQuery, { caseSensitive: findCaseSensitive })
+      const from = input?.selectionStart ?? cursorOffset
+      const nextIndex = findAdjacentMatchIndex(matches, from, 1)
+
+      setFindOpen(true)
+      setReplaceOpen(options?.replace === true)
+      setFindMatchIndex(nextIndex)
+
+      window.requestAnimationFrame(() => {
+        const focusTarget = options?.replace ? replaceInputRef.current : findInputRef.current
+        focusTarget?.focus()
+        focusTarget?.select()
+        if (nextIndex >= 0 && matches[nextIndex]) {
+          const match = matches[nextIndex]
+          const editor = getEditorTextInputElement()
+          if (editor) {
+            editor.setSelectionRange(match.start, match.end)
+            setCursorOffset(match.start)
+          }
+        }
+      })
+    },
+    [cursorOffset, findCaseSensitive, findQuery, getEditorTextInputElement, localValue]
+  )
+
+  const goToAdjacentFindMatch = useCallback(
+    (direction: 1 | -1) => {
+      if (findMatchList.length === 0) {
+        setFindMatchIndex(-1)
+        return
+      }
+
+      const current = findMatchIndex >= 0 ? findMatchList[findMatchIndex] : undefined
+      const from = current
+        ? direction === 1
+          ? current.end
+          : current.start
+        : (getEditorTextInputElement()?.selectionStart ?? cursorOffset)
+      revealFindMatch(findAdjacentMatchIndex(findMatchList, from, direction))
+    },
+    [cursorOffset, findMatchIndex, findMatchList, getEditorTextInputElement, revealFindMatch]
+  )
+
+  const replaceCurrentFindMatch = useCallback(() => {
+    const match = findMatchIndex >= 0 ? findMatchList[findMatchIndex] : undefined
+    if (!match) {
+      goToAdjacentFindMatch(1)
+      return
+    }
+
+    const { nextValue, nextCaret } = replaceMatchAt(localValue, match, replaceQuery)
+    handleChange(nextValue)
+
+    const nextMatches = findMatches(nextValue, findQuery, { caseSensitive: findCaseSensitive })
+    const nextIndex =
+      nextMatches.length === 0 ? -1 : Math.min(findMatchIndex, nextMatches.length - 1)
+
+    setFindMatchIndex(nextIndex)
+    window.requestAnimationFrame(() => {
+      if (nextIndex >= 0 && nextMatches[nextIndex]) {
+        selectEditorRange(nextMatches[nextIndex].start, nextMatches[nextIndex].end)
+      } else {
+        selectEditorRange(nextCaret, nextCaret)
+      }
+      findInputRef.current?.focus()
+    })
+  }, [
+    findCaseSensitive,
+    findMatchIndex,
+    findMatchList,
+    findQuery,
+    goToAdjacentFindMatch,
+    handleChange,
+    localValue,
+    replaceQuery,
+    selectEditorRange,
+  ])
+
+  const replaceAllFindMatches = useCallback(() => {
+    const { nextValue, count } = replaceAllMatches(localValue, findQuery, replaceQuery, {
+      caseSensitive: findCaseSensitive,
+    })
+    if (count === 0) return
+
+    handleChange(nextValue)
+    setFindMatchIndex(-1)
+    window.requestAnimationFrame(() => {
+      selectEditorRange(0, 0)
+      findInputRef.current?.focus()
+    })
+  }, [findCaseSensitive, findQuery, handleChange, localValue, replaceQuery, selectEditorRange])
+
+  const handleFindQueryChange = useCallback(
+    (nextQuery: string) => {
+      setFindQuery(nextQuery)
+      const matches = findMatches(localValue, nextQuery, { caseSensitive: findCaseSensitive })
+      const from = getEditorTextInputElement()?.selectionStart ?? cursorOffset
+      setFindMatchIndex(findAdjacentMatchIndex(matches, from, 1))
+    },
+    [cursorOffset, findCaseSensitive, getEditorTextInputElement, localValue]
+  )
+
+  const handleFindBarKeyDown = useCallback(
+    (event: ReactKeyboardEvent<HTMLElement>) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        closeFindBar()
+        return
+      }
+
+      if (event.key === 'Enter') {
+        event.preventDefault()
+        if (replaceOpen && event.currentTarget === replaceInputRef.current) {
+          if (event.shiftKey) {
+            replaceAllFindMatches()
+          } else {
+            replaceCurrentFindMatch()
+          }
+          return
+        }
+        goToAdjacentFindMatch(event.shiftKey ? -1 : 1)
+        return
+      }
+
+      if (isFindShortcut(event)) {
+        event.preventDefault()
+        findInputRef.current?.focus()
+        findInputRef.current?.select()
+        return
+      }
+
+      if (isReplaceShortcut(event)) {
+        event.preventDefault()
+        setReplaceOpen(true)
+        window.requestAnimationFrame(() => {
+          replaceInputRef.current?.focus()
+          replaceInputRef.current?.select()
+        })
+      }
+    },
+    [
+      closeFindBar,
+      goToAdjacentFindMatch,
+      replaceAllFindMatches,
+      replaceCurrentFindMatch,
+      replaceOpen,
+    ]
+  )
+
+  const handleEditorKeyDown = useCallback(
+    (event: ReactKeyboardEvent<HTMLElement>) => {
+      if (isFindShortcut(event)) {
+        event.preventDefault()
+        openFindBar()
+        return
+      }
+
+      if (isReplaceShortcut(event)) {
+        event.preventDefault()
+        openFindBar({ replace: true })
+        return
+      }
+
+      if (event.key === 'Escape' && findOpen) {
+        event.preventDefault()
+        closeFindBar()
+        return
+      }
+
+      if (event.key === 'F3') {
+        event.preventDefault()
+        if (!findOpen) {
+          openFindBar()
+          return
+        }
+        goToAdjacentFindMatch(event.shiftKey ? -1 : 1)
+        return
+      }
+
+      const navigation = detectHistoryNavigation(
+        {
+          keyCode: event.keyCode,
+          metaKey: event.metaKey,
+          ctrlKey: event.ctrlKey,
+          shiftKey: event.shiftKey,
+          altKey: event.altKey,
+        },
+        EDITOR_PLATFORM
+      )
+
+      const target = event.currentTarget
+      historyNavigationRevisionRef.current =
+        navigation && target instanceof HTMLTextAreaElement
+          ? { value: target.value, caret: target.selectionStart }
+          : null
+      if (!navigation) pendingHistoryCaretRef.current = null
+    },
+    [closeFindBar, findOpen, goToAdjacentFindMatch, openFindBar]
   )
 
   const handleRawMermaidErrorChange = useCallback((diagnostic: MermaidErrorDiagnostic | null) => {
@@ -1753,6 +2022,7 @@ export function DescriptionEditor({
               className={textareaClassName}
               onFocus={handleFocus}
               onBlur={handleBlur}
+              onKeyDown={handleEditorKeyDown}
               onKeyUp={(event) => {
                 updateCursorOffsetFromTarget(event.target)
               }}
@@ -1855,6 +2125,23 @@ export function DescriptionEditor({
             type="button"
             className="description-header-action"
             onClick={() => {
+              if (findOpen) {
+                closeFindBar()
+                return
+              }
+              openFindBar()
+            }}
+            title="Find and replace in description (⌘/Ctrl+F)"
+            aria-label="Find and replace in description"
+            aria-pressed={findOpen}
+          >
+            <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
+            Find
+          </button>
+          <button
+            type="button"
+            className="description-header-action"
+            onClick={() => {
               void handleCopyAllContent()
             }}
             title={
@@ -1894,6 +2181,127 @@ export function DescriptionEditor({
             ? 'Description copied to clipboard'
             : 'Could not copy description to clipboard'}
         </span>
+      )}
+
+      {findOpen && (
+        <div className="description-find-bar" role="search" aria-label="Find in description">
+          <div className="description-find-bar-row">
+            <input
+              ref={findInputRef}
+              type="search"
+              className="description-find-input"
+              value={findQuery}
+              onChange={(event) => handleFindQueryChange(event.target.value)}
+              onKeyDown={handleFindBarKeyDown}
+              placeholder="Find"
+              aria-label="Find"
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <span className="description-find-count" aria-live="polite">
+              {findQuery
+                ? findMatchList.length === 0
+                  ? 'No results'
+                  : findMatchIndex < 0
+                    ? `${findMatchList.length} matches`
+                    : `${findMatchIndex + 1} of ${findMatchList.length}`
+                : 'Type to search'}
+            </span>
+            <div className="description-find-actions">
+              <button
+                type="button"
+                className={`description-find-toggle${findCaseSensitive ? ' is-active' : ''}`}
+                onClick={() => setFindCaseSensitive((previous) => !previous)}
+                title="Match case"
+                aria-label="Match case"
+                aria-pressed={findCaseSensitive}
+              >
+                Aa
+              </button>
+              <button
+                type="button"
+                className="description-find-action"
+                onClick={() => goToAdjacentFindMatch(-1)}
+                disabled={findMatchList.length === 0}
+                title="Previous match"
+                aria-label="Previous match"
+              >
+                <i className="fa-solid fa-chevron-up" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="description-find-action"
+                onClick={() => goToAdjacentFindMatch(1)}
+                disabled={findMatchList.length === 0}
+                title="Next match"
+                aria-label="Next match"
+              >
+                <i className="fa-solid fa-chevron-down" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={`description-find-toggle${replaceOpen ? ' is-active' : ''}`}
+                onClick={() => {
+                  setReplaceOpen((previous) => {
+                    const next = !previous
+                    if (next) {
+                      window.requestAnimationFrame(() => replaceInputRef.current?.focus())
+                    }
+                    return next
+                  })
+                }}
+                title="Toggle replace"
+                aria-label="Toggle replace"
+                aria-pressed={replaceOpen}
+              >
+                <i className="fa-solid fa-left-right" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="description-find-action"
+                onClick={closeFindBar}
+                title="Close find"
+                aria-label="Close find"
+              >
+                <i className="fa-solid fa-xmark" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+          {replaceOpen && (
+            <div className="description-find-bar-row">
+              <input
+                ref={replaceInputRef}
+                type="text"
+                className="description-find-input"
+                value={replaceQuery}
+                onChange={(event) => setReplaceQuery(event.target.value)}
+                onKeyDown={handleFindBarKeyDown}
+                placeholder="Replace"
+                aria-label="Replace"
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <div className="description-find-actions">
+                <button
+                  type="button"
+                  className="description-find-text-action"
+                  onClick={replaceCurrentFindMatch}
+                  disabled={!findQuery || findMatchList.length === 0}
+                >
+                  Replace
+                </button>
+                <button
+                  type="button"
+                  className="description-find-text-action"
+                  onClick={replaceAllFindMatches}
+                  disabled={!findQuery || findMatchList.length === 0}
+                >
+                  Replace all
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       )}
 
       {activeMermaidError && (
