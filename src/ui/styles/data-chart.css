@@ -210,13 +210,22 @@
      alone lets the canvas keep an oversized inline height and spill the border. */
   box-sizing: border-box;
   position: relative;
+  display: flex;
+  flex-direction: column;
   width: 100%;
-  height: 220px;
-  min-height: 220px;
+  height: 280px;
+  min-height: 280px;
   padding: 8px;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 6px;
+}
+
+.data-chart-canvas-host {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
 }
 
 .data-chart-canvas-frame canvas {
@@ -287,8 +296,8 @@
   }
 
   .data-chart-canvas-frame {
-    height: 180px;
-    min-height: 180px;
+    height: 240px;
+    min-height: 240px;
   }
 
   .data-chart-series-options label {
