@@ -26,7 +26,7 @@ import {
 import type { GraphDocument } from '../../modules/diagram/domain/models/GraphDocument'
 
 export interface UseImportHandlersOptions {
-  replaceDocument: (doc: GraphDocument) => Promise<boolean>
+  replaceDocument: (doc: GraphDocument) => Promise<{ ok: true } | { ok: false; error: string }>
   onImportSuccess?: () => void
   onChooseDiagram?: (paths: string[]) => Promise<string | null>
 }
@@ -62,10 +62,9 @@ export function useImportHandlers({
     async (result: Awaited<ReturnType<typeof openTypographFiles>>) => {
       reportTypePackDiagnostics(result.diagnosticsMessage)
       const restored = GraphDocumentMapper.toDomain(result.doc)
-      const success = await replaceDocument(restored)
-      if (!success) {
-        console.error('Failed to import diagram')
-        return
+      const replaced = await replaceDocument(restored)
+      if (!replaced.ok) {
+        throw new Error(replaced.error || 'Failed to import diagram')
       }
       onImportSuccess?.()
     },
@@ -113,8 +112,9 @@ export function useImportHandlers({
           const restored = GraphDocumentMapper.toDomain(validated)
 
           const success = await replaceDocument(restored)
-          if (!success) {
-            console.error(`Import failed: Could not save diagram`)
+          if (!success.ok) {
+            console.error(`Import failed: ${success.error}`)
+            window.alert(success.error)
           } else {
             onImportSuccess?.()
           }

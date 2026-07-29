@@ -89,6 +89,10 @@ function isDefaultDemoSeedEnabled(docId: string): boolean {
  * Monotonic mount epoch for `useGraphDocument`. A superseded Strict Mode tree must
  * not publish `window.graphService` / Container after a newer mount has taken over
  * (e.g. after a successful `?url=` replace).
+ *
+ * Only one editor-owning mount should run this hook's lifecycle (Shell). Nested
+ * panels must receive doc/callbacks as props — a second hook instance bumps this
+ * epoch and breaks Clear Diagrams / replaceDocument rebind.
  */
 let graphDocumentPublishEpoch = 0
 
@@ -416,13 +420,21 @@ export function useGraphDocument() {
   }, [unsubscribeService])
 
   const bindService = useCallback(
-    (nextService: CollaborativeDiagramService) => {
-      // Reject superseded Strict Mode trees. Checking only isMountedRef is not
-      // enough if a late bind races the remount: setState on the old tree is
-      // ignored while a synchronous window.graphService write would still stick,
-      // leaving E2E on the loading placeholder while the UI shows the replaced doc.
-      if (!isMountedRef.current || publishEpochRef.current !== graphDocumentPublishEpoch) {
+    (
+      nextService: CollaborativeDiagramService,
+      options?: { claimPublishEpoch?: boolean }
+    ): boolean => {
+      // Reject unmounted trees. Epoch mismatch usually means a superseded Strict
+      // Mode mount — unless this is a user-initiated replace/purge from a still-
+      // mounted editor that lost the shared epoch to a nested/stale hook instance.
+      if (!isMountedRef.current) {
         return false
+      }
+      if (publishEpochRef.current !== graphDocumentPublishEpoch) {
+        if (!options?.claimPublishEpoch) {
+          return false
+        }
+        publishEpochRef.current = ++graphDocumentPublishEpoch
       }
       unsubscribeService()
       container.current.setDiagramService(nextService)
@@ -1077,9 +1089,13 @@ export function useGraphDocument() {
   )
 
   const replaceDocument = useCallback(
-    async (newDoc: GraphDocument): Promise<boolean> => {
+    async (newDoc: GraphDocument): Promise<{ ok: true } | { ok: false; error: string }> => {
       const currentService = serviceRef.current
-      if (!currentService) return false
+      if (!currentService) {
+        const message = 'No active diagram to replace'
+        setError(message)
+        return { ok: false, error: message }
+      }
 
       setIsSaving(true)
       setError(null)
@@ -1087,19 +1103,23 @@ export function useGraphDocument() {
       // Keep current repository (same doc id), replace content atomically.
       const repo = currentService.getRepository()
       if (!repo) {
-        setError('No repository connected')
+        const message = 'No repository connected'
+        setError(message)
         setIsSaving(false)
-        return false
+        return { ok: false, error: message }
       }
 
       disposeCurrentService()
       const newService = new CollaborativeDiagramService(newDoc)
       newService.connect(repo, { overwrite: true })
-      if (!bindService(newService)) {
+      // Claim epoch: overwrite already landed on the shared repo; failing rebind
+      // would leave the UI on a disposed service while refresh shows the import.
+      if (!bindService(newService, { claimPublishEpoch: true })) {
         newService.dispose()
-        setError('Editor unmounted while replacing document')
+        const message = 'Editor unmounted while replacing document'
+        setError(message)
         setIsSaving(false)
-        return false
+        return { ok: false, error: message }
       }
 
       const runtime = getCliRuntime()
@@ -1111,7 +1131,7 @@ export function useGraphDocument() {
       }
 
       setIsSaving(false)
-      return true
+      return { ok: true }
     },
     [bindService, disposeCurrentService]
   )
@@ -1146,7 +1166,7 @@ export function useGraphDocument() {
       const newService = new CollaborativeDiagramService(defaultDoc)
       newService.connect(repo, { migrateExistingState: true })
 
-      if (!bindService(newService)) {
+      if (!bindService(newService, { claimPublishEpoch: true })) {
         newService.dispose()
         await Promise.resolve(repo.dispose())
         repoRef.current = null

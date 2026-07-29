@@ -58,6 +58,7 @@ type Props = {
   onShowLineage?: (mode: { nodeId: string; direction: 'upstream' | 'downstream' }) => void
   onExitLineage?: () => void
   onOpenDetails?: (nodeId: string) => void
+  onUpdateConfiguration?: (config: unknown) => boolean
 }
 
 export function RightPanel({
@@ -91,6 +92,7 @@ export function RightPanel({
   onShowLineage,
   onExitLineage,
   onOpenDetails,
+  onUpdateConfiguration,
 }: Props) {
   const selectedNode = nodes.find((n) => n.selected)
   const selectedEdge = edges.find((e) => e.selected)
@@ -333,7 +335,12 @@ export function RightPanel({
                   <div className="panel-divider" />
                   <CycleDetectionPanel doc={domainDoc || null} version={version} />
                   <div className="panel-divider" />
-                  <GraphConstraintsPanel />
+                  {onUpdateConfiguration && (
+                    <GraphConstraintsPanel
+                      doc={domainDoc || null}
+                      onUpdateConfiguration={onUpdateConfiguration}
+                    />
+                  )}
                 </>
               )}
 
@@ -591,7 +598,12 @@ export function RightPanel({
                     <div className="panel-divider" />
                     <CycleDetectionPanel doc={domainDoc || null} version={version} />
                     <div className="panel-divider" />
-                    <GraphConstraintsPanel />
+                    {onUpdateConfiguration && (
+                      <GraphConstraintsPanel
+                        doc={domainDoc || null}
+                        onUpdateConfiguration={onUpdateConfiguration}
+                      />
+                    )}
                   </>
                 )}
 

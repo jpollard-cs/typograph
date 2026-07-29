@@ -3,8 +3,11 @@
  *
  * Chromium only allows simple extensions (e.g. `.json`) in `types.accept` —
  * compound suffixes like `.typograph.json` throw. We therefore accept `.json`
- * in the API picker, then filter by Typograph name rules. The `<input>`
- * fallback can still use compound extensions in its `accept` attribute.
+ * in the API picker, then filter by Typograph name rules.
+ *
+ * Keep `excludeAcceptAllOption` false: on macOS the type dropdown is easy to
+ * miss, and a strict-only filter can make the first open look like there are
+ * no selectable `.typograph.json` files until the dialog is reopened.
  */
 
 import {
@@ -23,6 +26,18 @@ export const TYPOGRAPH_TYPE_PACK_EXTENSIONS = ['.typograph-types.json'] as const
 /** Only simple extensions are valid for showOpenFilePicker `types.accept`. */
 export const OPEN_FILE_PICKER_JSON_EXTENSIONS = ['.json'] as const
 
+/**
+ * Hidden `<input type="file">` accept list. Prefer simple `.json` so macOS/Safari
+ * show JSON files on the first open; compound names are enforced after pick.
+ */
+export const TYPOGRAPH_DOCUMENT_FILE_INPUT_ACCEPT = [
+  '.json',
+  '.typograph.json',
+  '.typograph-types.json',
+] as const
+
+export const TYPOGRAPH_TYPE_PACK_FILE_INPUT_ACCEPT = ['.json', '.typograph-types.json'] as const
+
 export type FilePickerAcceptType = {
   description: string
   accept: Record<string, string[]>
@@ -37,24 +52,30 @@ export type PickTypographFilesKind = 'document' | 'typePack'
 export function buildTypographFilePickerTypes(
   kind: PickTypographFilesKind
 ): FilePickerAcceptType[] {
+  // Multiple MIME keys improve matching when the OS classifies JSON oddly.
+  const accept = {
+    'application/json': [...OPEN_FILE_PICKER_JSON_EXTENSIONS],
+    'text/json': [...OPEN_FILE_PICKER_JSON_EXTENSIONS],
+  }
+
   if (kind === 'typePack') {
     return [
       {
-        description: 'Typograph Type Pack',
-        accept: { 'application/json': [...OPEN_FILE_PICKER_JSON_EXTENSIONS] },
+        description: 'Typograph Type Pack (*.json)',
+        accept,
       },
     ]
   }
 
   return [
     {
-      description: 'Typograph',
-      accept: { 'application/json': [...OPEN_FILE_PICKER_JSON_EXTENSIONS] },
+      description: 'Typograph Document (*.json)',
+      accept,
     },
   ]
 }
 
-/** Best-effort `accept` attribute for `<input type="file">` fallback (compound OK). */
+/** Best-effort `accept` attribute for `<input type="file">` fallback. */
 export function buildFileInputAccept(extensions: readonly string[]): string {
   return extensions.join(',')
 }
@@ -79,19 +100,19 @@ export function supportsOpenFilePicker(): boolean {
 }
 
 function pickKindConfig(kind: PickTypographFilesKind): {
-  extensions: readonly string[]
+  inputAccept: string
   multiple: boolean
   types: FilePickerAcceptType[]
 } {
   if (kind === 'typePack') {
     return {
-      extensions: TYPOGRAPH_TYPE_PACK_EXTENSIONS,
+      inputAccept: buildFileInputAccept(TYPOGRAPH_TYPE_PACK_FILE_INPUT_ACCEPT),
       multiple: false,
       types: buildTypographFilePickerTypes('typePack'),
     }
   }
   return {
-    extensions: TYPOGRAPH_DOCUMENT_OPEN_EXTENSIONS,
+    inputAccept: buildFileInputAccept(TYPOGRAPH_DOCUMENT_FILE_INPUT_ACCEPT),
     multiple: true,
     types: buildTypographFilePickerTypes('document'),
   }
@@ -164,16 +185,20 @@ export async function pickTypographOpenFiles(
     try {
       const handles = await window.showOpenFilePicker!({
         multiple: config.multiple,
-        excludeAcceptAllOption: true,
+        // Allow "All files" so macOS users are not stuck on a filter that hides
+        // `.typograph.json` on the first open (Options dropdown is easy to miss).
+        excludeAcceptAllOption: false,
         types: config.types,
       })
       picked = await Promise.all(handles.map((handle) => handle.getFile()))
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return null
-      throw err
+      // Fall back to <input> if the File System Access types are rejected.
+      console.warn('showOpenFilePicker failed; falling back to file input', err)
+      picked = await pickFilesViaHiddenInput(config.inputAccept, config.multiple)
     }
   } else {
-    picked = await pickFilesViaHiddenInput(buildFileInputAccept(config.extensions), config.multiple)
+    picked = await pickFilesViaHiddenInput(config.inputAccept, config.multiple)
   }
 
   if (!picked || picked.length === 0) return null

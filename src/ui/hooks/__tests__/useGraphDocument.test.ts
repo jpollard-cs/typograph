@@ -252,10 +252,43 @@ describe('useGraphDocument hook', () => {
 
     let success = false
     await act(async () => {
-      success = await result.current.replaceDocument(created.getValue())
+      const replaced = await result.current.replaceDocument(created.getValue())
+      success = replaced.ok
     })
     expect(success).toBe(true)
     expect(disposeSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('reclaims publish epoch on replaceDocument after another mount steals it', async () => {
+    const { result: primary } = renderHook(() => useGraphDocument())
+    await waitFor(() => {
+      expect(primary.current.isLoading).toBe(false)
+      expect(primary.current.service).not.toBeNull()
+    })
+
+    // A second hook instance (historically GraphConstraintsPanel) bumps the shared
+    // epoch; without claimPublishEpoch, replace would fail after overwriting IDB.
+    const { unmount: unmountNested } = renderHook(() => useGraphDocument())
+    await waitFor(() => {
+      expect(primary.current.service).not.toBeNull()
+    })
+
+    const created = GraphDocument.create({ title: 'Imported After Epoch Steal' })
+    expect(created.isSuccess()).toBe(true)
+
+    let replaced: { ok: true } | { ok: false; error: string } = {
+      ok: false,
+      error: 'not run',
+    }
+    await act(async () => {
+      replaced = await primary.current.replaceDocument(created.getValue())
+    })
+
+    expect(replaced).toEqual({ ok: true })
+    await waitFor(() => {
+      expect(primary.current.doc?.title).toBe('Imported After Epoch Steal')
+    })
+    unmountNested()
   })
 
   it('should have purgeAndReset method that deletes and creates fresh document', async () => {

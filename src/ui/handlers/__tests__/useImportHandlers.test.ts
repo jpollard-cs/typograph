@@ -56,11 +56,11 @@ vi.mock('../../../core/typeSystem', async () => {
 })
 
 describe('useImportHandlers', () => {
-  let mockReplaceDocument: (doc: any) => Promise<boolean>
+  let mockReplaceDocument: (doc: any) => Promise<{ ok: true } | { ok: false; error: string }>
 
   beforeEach(() => {
     vi.clearAllMocks()
-    mockReplaceDocument = vi.fn().mockResolvedValue(true) as any
+    mockReplaceDocument = vi.fn().mockResolvedValue({ ok: true }) as any
     openTypographFilesMock.mockResolvedValue({
       doc: { title: 'Test', snapshot: { nodes: [], edges: [] } },
       resolution: { ok: true, packs: [], types: [], typesById: {}, diagnostics: [] },
