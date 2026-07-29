@@ -33,7 +33,7 @@ describe('useRemoteDocumentHandlers', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    replaceDocument.mockResolvedValue(true)
+    replaceDocument.mockResolvedValue({ ok: true })
     toDomainMock.mockImplementation((doc) => doc)
     fetchRemoteDocumentMock.mockResolvedValue({
       doc: { title: 'Remote', snapshot: { nodes: [], edges: [] } },

@@ -252,7 +252,8 @@ describe('useGraphDocument hook', () => {
 
     let success = false
     await act(async () => {
-      success = await result.current.replaceDocument(created.getValue())
+      const replaced = await result.current.replaceDocument(created.getValue())
+      success = replaced.ok
     })
     expect(success).toBe(true)
     expect(disposeSpy).toHaveBeenCalledTimes(1)

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  TYPOGRAPH_DOCUMENT_FILE_INPUT_ACCEPT,
   TYPOGRAPH_DOCUMENT_OPEN_EXTENSIONS,
   TYPOGRAPH_TYPE_PACK_EXTENSIONS,
+  TYPOGRAPH_TYPE_PACK_FILE_INPUT_ACCEPT,
   buildFileInputAccept,
   buildTypographFilePickerTypes,
   filterPickedTypographFiles,
@@ -15,14 +17,20 @@ describe('pickTypographOpenFiles helpers', () => {
 
     expect(documentTypes).toEqual([
       {
-        description: 'Typograph',
-        accept: { 'application/json': ['.json'] },
+        description: 'Typograph Document (*.json)',
+        accept: {
+          'application/json': ['.json'],
+          'text/json': ['.json'],
+        },
       },
     ])
     expect(packTypes).toEqual([
       {
-        description: 'Typograph Type Pack',
-        accept: { 'application/json': ['.json'] },
+        description: 'Typograph Type Pack (*.json)',
+        accept: {
+          'application/json': ['.json'],
+          'text/json': ['.json'],
+        },
       },
     ])
 
@@ -41,6 +49,12 @@ describe('pickTypographOpenFiles helpers', () => {
       '.typograph.json,.typograph-types.json'
     )
     expect(buildFileInputAccept(TYPOGRAPH_TYPE_PACK_EXTENSIONS)).toBe('.typograph-types.json')
+    expect(buildFileInputAccept(TYPOGRAPH_DOCUMENT_FILE_INPUT_ACCEPT)).toBe(
+      '.json,.typograph.json,.typograph-types.json'
+    )
+    expect(buildFileInputAccept(TYPOGRAPH_TYPE_PACK_FILE_INPUT_ACCEPT)).toBe(
+      '.json,.typograph-types.json'
+    )
   })
 
   it('filters picked .json files down to Typograph documents and packs', () => {

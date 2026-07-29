@@ -1081,9 +1081,13 @@ export function useGraphDocument() {
   )
 
   const replaceDocument = useCallback(
-    async (newDoc: GraphDocument): Promise<boolean> => {
+    async (newDoc: GraphDocument): Promise<{ ok: true } | { ok: false; error: string }> => {
       const currentService = serviceRef.current
-      if (!currentService) return false
+      if (!currentService) {
+        const message = 'No active diagram to replace'
+        setError(message)
+        return { ok: false, error: message }
+      }
 
       setIsSaving(true)
       setError(null)
@@ -1091,9 +1095,10 @@ export function useGraphDocument() {
       // Keep current repository (same doc id), replace content atomically.
       const repo = currentService.getRepository()
       if (!repo) {
-        setError('No repository connected')
+        const message = 'No repository connected'
+        setError(message)
         setIsSaving(false)
-        return false
+        return { ok: false, error: message }
       }
 
       disposeCurrentService()
@@ -1101,9 +1106,10 @@ export function useGraphDocument() {
       newService.connect(repo, { overwrite: true })
       if (!bindService(newService)) {
         newService.dispose()
-        setError('Editor unmounted while replacing document')
+        const message = 'Editor unmounted while replacing document'
+        setError(message)
         setIsSaving(false)
-        return false
+        return { ok: false, error: message }
       }
 
       const runtime = getCliRuntime()
@@ -1115,7 +1121,7 @@ export function useGraphDocument() {
       }
 
       setIsSaving(false)
-      return true
+      return { ok: true }
     },
     [bindService, disposeCurrentService]
   )

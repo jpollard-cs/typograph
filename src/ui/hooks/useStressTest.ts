@@ -39,7 +39,7 @@ export interface StressTestProgress {
 }
 
 export function useStressTest(
-  replaceDocument: (doc: GraphDocument) => Promise<boolean>,
+  replaceDocument: (doc: GraphDocument) => Promise<{ ok: true } | { ok: false; error: string }>,
   onProgress?: (progress: StressTestProgress) => void
 ) {
   const isRunningRef = useRef(false)

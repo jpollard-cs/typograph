@@ -17,7 +17,7 @@ import type { VisualizationShareFocus } from '../share/VisualizationShareContext
 import type { ShareUrlModalMode } from '../ShareUrlModal'
 
 export interface UseRemoteDocumentHandlersOptions {
-  replaceDocument: (doc: GraphDocument) => Promise<boolean>
+  replaceDocument: (doc: GraphDocument) => Promise<{ ok: true } | { ok: false; error: string }>
   /** When false, skip boot-time `?url=` load (e.g. still hydrating local doc). */
   ready: boolean
   onLoadSuccess?: () => void
@@ -101,9 +101,9 @@ export function useRemoteDocumentHandlers({
     async (sourceUrl: string, integrity?: string | null) => {
       const result = await fetchRemoteDocument(sourceUrl, { integrity })
       const restored = GraphDocumentMapper.toDomain(result.doc)
-      const success = await replaceDocument(restored)
-      if (!success) {
-        throw new Error('Failed to load remote document into the editor.')
+      const replaced = await replaceDocument(restored)
+      if (!replaced.ok) {
+        throw new Error(replaced.error || 'Failed to load remote document into the editor.')
       }
       setRemoteSourceUrl(result.finalUrl)
       setRemoteSessionActive(true)
