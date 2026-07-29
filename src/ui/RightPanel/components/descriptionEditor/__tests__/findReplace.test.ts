@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   findAdjacentMatchIndex,
   findMatches,
+  getFindQueryError,
   isFindShortcut,
   isReplaceShortcut,
   replaceAllMatches,
@@ -28,6 +29,23 @@ describe('findReplace helpers', () => {
     expect(findMatches('abc', '')).toEqual([])
   })
 
+  it('supports regular-expression search and skips zero-width matches', () => {
+    expect(findMatches('a1 b22 c3', String.raw`\d+`, { regex: true })).toEqual([
+      { start: 1, end: 2 },
+      { start: 4, end: 6 },
+      { start: 8, end: 9 },
+    ])
+    expect(
+      findMatches('abc', 'a*', { regex: true }).every((match) => match.end > match.start)
+    ).toBe(true)
+  })
+
+  it('reports invalid regular expressions', () => {
+    expect(getFindQueryError('(', { regex: true })).toMatch(/invalid|unterminated|syntax/i)
+    expect(getFindQueryError('alpha', { regex: true })).toBeNull()
+    expect(getFindQueryError('(', {})).toBeNull()
+  })
+
   it('advances and wraps match selection', () => {
     const matches = findMatches('one two one', 'one')
     expect(findAdjacentMatchIndex(matches, 0, 1)).toBe(0)
@@ -44,9 +62,28 @@ describe('findReplace helpers', () => {
     })
   })
 
+  it('applies capture groups when replacing a regex match', () => {
+    expect(
+      replaceMatchAt('id:42', { start: 0, end: 5 }, 'num=$1', {
+        regex: true,
+        query: String.raw`id:(\d+)`,
+      })
+    ).toEqual({
+      nextValue: 'num=42',
+      nextCaret: 6,
+    })
+  })
+
   it('replaces all matches in one pass', () => {
     expect(replaceAllMatches('one two one', 'one', 'ONE')).toEqual({
       nextValue: 'ONE two ONE',
+      count: 2,
+    })
+  })
+
+  it('replaces all regex matches with capture-aware substitutions', () => {
+    expect(replaceAllMatches('a1 b2', String.raw`([a-z])(\d)`, '$2$1', { regex: true })).toEqual({
+      nextValue: '1a 2b',
       count: 2,
     })
   })
@@ -58,6 +95,9 @@ describe('findReplace helpers', () => {
     expect(
       isReplaceShortcut({ key: 'h', metaKey: false, ctrlKey: true, altKey: false, shiftKey: false })
     ).toBe(true)
+    expect(
+      isReplaceShortcut({ key: 'h', metaKey: true, ctrlKey: false, altKey: false, shiftKey: false })
+    ).toBe(false)
     expect(
       isReplaceShortcut({ key: 'f', metaKey: true, ctrlKey: false, altKey: true, shiftKey: false })
     ).toBe(true)

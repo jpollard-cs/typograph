@@ -24,6 +24,9 @@ type Props = {
   onDelete: () => void
   onConnect: () => void
   onGroup?: () => void
+  onFindInDescription?: () => void
+  onReplaceInDescription?: () => void
+  canFindInDescription?: boolean
   onUndo: () => void
   onRedo: () => void
   onPurge: () => void
@@ -446,6 +449,25 @@ export function TopMenu(props: Props & { onMenuStateChange?: (isOpen: boolean) =
                     disabled={props.selectionCount === 0}
                   >
                     Group Selection
+                  </button>
+                )}
+                {(props.onFindInDescription || props.onReplaceInDescription) && (
+                  <div className="separator" />
+                )}
+                {props.onFindInDescription && (
+                  <button
+                    onClick={() => handleMenuItemClick(props.onFindInDescription!)}
+                    disabled={props.canFindInDescription === false}
+                  >
+                    Find in Description...
+                  </button>
+                )}
+                {props.onReplaceInDescription && (
+                  <button
+                    onClick={() => handleMenuItemClick(props.onReplaceInDescription!)}
+                    disabled={props.canFindInDescription === false}
+                  >
+                    Replace in Description...
                   </button>
                 )}
               </div>

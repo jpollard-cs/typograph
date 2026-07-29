@@ -75,6 +75,7 @@ import { NodeDetailsModal } from '../NodeDetailsModal'
 import { applyTypePackFilesToGraphDoc, reportTypePackDiagnostics } from '../open/openTypographFiles'
 import { QuickActionsFab } from '../QuickActionsFab'
 import { DesktopPanelMode, RightPanel } from '../RightPanel'
+import { requestDescriptionFind } from '../RightPanel/components/descriptionEditor/findReplaceRequest'
 import {
   buildShareVisualizationFullscreenRequest,
   ShareVisualizationFullscreen,
@@ -1613,6 +1614,9 @@ export function Shell({
             onDelete={handleDeleteSelection}
             onConnect={handleConnectSelected}
             onGroup={handleToggleGroupModeExclusive}
+            onFindInDescription={() => requestDescriptionFind()}
+            onReplaceInDescription={() => requestDescriptionFind({ replace: true })}
+            canFindInDescription={selectionCount > 0}
             onUndo={() => void undo()}
             onRedo={() => void redo()}
             onPurge={() => void handlePurge()}

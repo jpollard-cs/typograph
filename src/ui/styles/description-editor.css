@@ -270,9 +270,23 @@
 .description-find-action,
 .description-find-toggle {
   width: 28px;
+  padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.description-find-text-toggle {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink, #202124);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .description-find-text-action {
@@ -283,6 +297,7 @@
 
 .description-find-action:hover:not(:disabled),
 .description-find-toggle:hover,
+.description-find-text-toggle:hover,
 .description-find-text-action:hover:not(:disabled) {
   background: color-mix(in oklab, var(--bg, #fff), var(--ink, #202124) 6%);
 }
@@ -293,14 +308,20 @@
   cursor: default;
 }
 
-.description-find-toggle.is-active {
+.description-find-toggle.is-active,
+.description-find-text-toggle.is-active {
   border-color: color-mix(in oklab, var(--accent, #2563eb), transparent 45%);
   background: color-mix(in oklab, var(--accent, #2563eb), transparent 88%);
   color: var(--accent, #2563eb);
 }
 
+.description-find-input.is-invalid {
+  border-color: #f43f5e;
+}
+
 .description-find-action:focus-visible,
 .description-find-toggle:focus-visible,
+.description-find-text-toggle:focus-visible,
 .description-find-text-action:focus-visible {
   outline: 2px solid color-mix(in oklab, var(--accent, #2563eb), transparent 35%);
   outline-offset: 1px;

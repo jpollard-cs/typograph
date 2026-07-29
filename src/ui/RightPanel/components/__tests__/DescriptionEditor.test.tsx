@@ -785,7 +785,7 @@ Text outside
       expect(findInput).toHaveFocus()
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle replace' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show replace' }))
     const replaceInput = screen.getByRole('textbox', { name: 'Replace' })
     fireEvent.change(replaceInput, { target: { value: 'ALPHA' } })
     fireEvent.click(screen.getByRole('button', { name: 'Replace all' }))
@@ -795,6 +795,28 @@ Text outside
     })
     await waitFor(() => {
       expect(replaceInput).toHaveFocus()
+    })
+  })
+
+  it('supports regex find and replace from the description find bar', async () => {
+    const onChange = vi.fn()
+    render(<DescriptionEditor value={'a1 b22 c3\n'} onChange={onChange} doc={mockDoc} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Find and replace in description' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Use regular expression' }))
+
+    const findInput = screen.getByRole('searchbox', { name: 'Find' })
+    fireEvent.change(findInput, { target: { value: String.raw`\d+` } })
+    expect(screen.getByText('1 of 3')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show replace' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Replace' }), {
+      target: { value: '#' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Replace all' }))
+
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalledWith('a# b# c#\n')
     })
   })
 

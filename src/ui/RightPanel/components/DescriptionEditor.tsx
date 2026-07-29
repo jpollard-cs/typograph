@@ -32,11 +32,16 @@ import {
 import {
   findAdjacentMatchIndex,
   findMatches,
+  getFindQueryError,
   isFindShortcut,
   isReplaceShortcut,
   replaceAllMatches,
   replaceMatchAt,
 } from './descriptionEditor/findReplace'
+import {
+  DESCRIPTION_FIND_REQUEST_EVENT,
+  isDescriptionFindRequestEvent,
+} from './descriptionEditor/findReplaceRequest'
 import {
   mapEditorScrollTopToPreview,
   mapPreviewScrollTopToEditor,
@@ -322,6 +327,7 @@ export function DescriptionEditor({
   const [findQuery, setFindQuery] = useState('')
   const [replaceQuery, setReplaceQuery] = useState('')
   const [findCaseSensitive, setFindCaseSensitive] = useState(false)
+  const [findRegex, setFindRegex] = useState(false)
   const [findMatchIndex, setFindMatchIndex] = useState(-1)
   const findInputRef = useRef<HTMLInputElement | null>(null)
   const replaceInputRef = useRef<HTMLInputElement | null>(null)
@@ -1324,8 +1330,17 @@ export function DescriptionEditor({
   )
 
   const findMatchList = useMemo(
-    () => findMatches(localValue, findQuery, { caseSensitive: findCaseSensitive }),
-    [findCaseSensitive, findQuery, localValue]
+    () =>
+      findMatches(localValue, findQuery, {
+        caseSensitive: findCaseSensitive,
+        regex: findRegex,
+      }),
+    [findCaseSensitive, findQuery, findRegex, localValue]
+  )
+
+  const findQueryError = useMemo(
+    () => getFindQueryError(findQuery, { caseSensitive: findCaseSensitive, regex: findRegex }),
+    [findCaseSensitive, findQuery, findRegex]
   )
 
   useEffect(() => {
@@ -1429,7 +1444,10 @@ export function DescriptionEditor({
         setFindQuery(seedQuery)
       }
 
-      const matches = findMatches(localValue, seedQuery, { caseSensitive: findCaseSensitive })
+      const matches = findMatches(localValue, seedQuery, {
+        caseSensitive: findCaseSensitive,
+        regex: findRegex,
+      })
       const from = input?.selectionStart ?? cursorOffset
       const nextIndex = findAdjacentMatchIndex(matches, from, 1)
 
@@ -1454,11 +1472,26 @@ export function DescriptionEditor({
       cursorOffset,
       findCaseSensitive,
       findQuery,
+      findRegex,
       getEditorTextInputElement,
       localValue,
       selectEditorRange,
     ]
   )
+
+  const openFindBarRef = useRef(openFindBar)
+  openFindBarRef.current = openFindBar
+
+  useEffect(() => {
+    const handleFindRequest = (event: Event) => {
+      if (!isDescriptionFindRequestEvent(event)) return
+      openFindBarRef.current({ replace: event.detail?.replace === true })
+    }
+    window.addEventListener(DESCRIPTION_FIND_REQUEST_EVENT, handleFindRequest)
+    return () => {
+      window.removeEventListener(DESCRIPTION_FIND_REQUEST_EVENT, handleFindRequest)
+    }
+  }, [])
 
   const goToAdjacentFindMatch = useCallback(
     (
@@ -1491,10 +1524,17 @@ export function DescriptionEditor({
       return
     }
 
-    const { nextValue, nextCaret } = replaceMatchAt(localValue, match, replaceQuery)
+    const { nextValue, nextCaret } = replaceMatchAt(localValue, match, replaceQuery, {
+      caseSensitive: findCaseSensitive,
+      regex: findRegex,
+      query: findQuery,
+    })
     handleChange(nextValue)
 
-    const nextMatches = findMatches(nextValue, findQuery, { caseSensitive: findCaseSensitive })
+    const nextMatches = findMatches(nextValue, findQuery, {
+      caseSensitive: findCaseSensitive,
+      regex: findRegex,
+    })
     const nextIndex =
       nextMatches.length === 0 ? -1 : Math.min(findMatchIndex, nextMatches.length - 1)
 
@@ -1517,6 +1557,7 @@ export function DescriptionEditor({
     findMatchIndex,
     findMatchList,
     findQuery,
+    findRegex,
     goToAdjacentFindMatch,
     handleChange,
     localValue,
@@ -1528,6 +1569,7 @@ export function DescriptionEditor({
   const replaceAllFindMatches = useCallback(() => {
     const { nextValue, count } = replaceAllMatches(localValue, findQuery, replaceQuery, {
       caseSensitive: findCaseSensitive,
+      regex: findRegex,
     })
     if (count === 0) return
 
@@ -1542,6 +1584,7 @@ export function DescriptionEditor({
   }, [
     findCaseSensitive,
     findQuery,
+    findRegex,
     handleChange,
     localValue,
     replaceOpen,
@@ -1552,7 +1595,10 @@ export function DescriptionEditor({
   const handleFindQueryChange = useCallback(
     (nextQuery: string) => {
       setFindQuery(nextQuery)
-      const matches = findMatches(localValue, nextQuery, { caseSensitive: findCaseSensitive })
+      const matches = findMatches(localValue, nextQuery, {
+        caseSensitive: findCaseSensitive,
+        regex: findRegex,
+      })
       const from = getEditorTextInputElement()?.selectionStart ?? cursorOffset
       const nextIndex = findAdjacentMatchIndex(matches, from, 1)
       setFindMatchIndex(nextIndex)
@@ -1563,7 +1609,14 @@ export function DescriptionEditor({
         })
       }
     },
-    [cursorOffset, findCaseSensitive, getEditorTextInputElement, localValue, selectEditorRange]
+    [
+      cursorOffset,
+      findCaseSensitive,
+      findRegex,
+      getEditorTextInputElement,
+      localValue,
+      selectEditorRange,
+    ]
   )
 
   const handleFindBarKeyDown = useCallback(
@@ -2303,23 +2356,27 @@ export function DescriptionEditor({
             <input
               ref={findInputRef}
               type="search"
-              className="description-find-input"
+              className={`description-find-input${findQueryError ? ' is-invalid' : ''}`}
               value={findQuery}
               onChange={(event) => handleFindQueryChange(event.target.value)}
               onKeyDown={handleFindBarKeyDown}
-              placeholder="Find"
+              placeholder={findRegex ? 'Find (regex)' : 'Find'}
               aria-label="Find"
+              aria-invalid={findQueryError ? true : undefined}
+              title={findQueryError ?? undefined}
               autoComplete="off"
               spellCheck={false}
             />
             <span className="description-find-count" aria-live="polite">
-              {findQuery
-                ? findMatchList.length === 0
-                  ? 'No results'
-                  : findMatchIndex < 0
-                    ? `${findMatchList.length} matches`
-                    : `${findMatchIndex + 1} of ${findMatchList.length}`
-                : 'Type to search'}
+              {findQueryError
+                ? 'Invalid regex'
+                : findQuery
+                  ? findMatchList.length === 0
+                    ? 'No results'
+                    : findMatchIndex < 0
+                      ? `${findMatchList.length} matches`
+                      : `${findMatchIndex + 1} of ${findMatchList.length}`
+                  : 'Type to search'}
             </span>
             <div className="description-find-actions">
               <button
@@ -2331,6 +2388,16 @@ export function DescriptionEditor({
                 aria-pressed={findCaseSensitive}
               >
                 Aa
+              </button>
+              <button
+                type="button"
+                className={`description-find-toggle${findRegex ? ' is-active' : ''}`}
+                onClick={() => setFindRegex((previous) => !previous)}
+                title="Use regular expression"
+                aria-label="Use regular expression"
+                aria-pressed={findRegex}
+              >
+                .*
               </button>
               <button
                 type="button"
@@ -2354,7 +2421,7 @@ export function DescriptionEditor({
               </button>
               <button
                 type="button"
-                className={`description-find-toggle${replaceOpen ? ' is-active' : ''}`}
+                className={`description-find-text-toggle${replaceOpen ? ' is-active' : ''}`}
                 onClick={() => {
                   setReplaceOpen((previous) => {
                     const next = !previous
@@ -2364,11 +2431,11 @@ export function DescriptionEditor({
                     return next
                   })
                 }}
-                title="Toggle replace"
-                aria-label="Toggle replace"
+                title="Show replace"
+                aria-label="Show replace"
                 aria-pressed={replaceOpen}
               >
-                <i className="fa-solid fa-left-right" aria-hidden="true" />
+                Replace
               </button>
               <button
                 type="button"
@@ -2400,7 +2467,7 @@ export function DescriptionEditor({
                   type="button"
                   className="description-find-text-action"
                   onClick={replaceCurrentFindMatch}
-                  disabled={!findQuery || findMatchList.length === 0}
+                  disabled={!findQuery || Boolean(findQueryError) || findMatchList.length === 0}
                 >
                   Replace
                 </button>
@@ -2408,7 +2475,7 @@ export function DescriptionEditor({
                   type="button"
                   className="description-find-text-action"
                   onClick={replaceAllFindMatches}
-                  disabled={!findQuery || findMatchList.length === 0}
+                  disabled={!findQuery || Boolean(findQueryError) || findMatchList.length === 0}
                 >
                   Replace all
                 </button>

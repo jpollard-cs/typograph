@@ -5,10 +5,32 @@ export interface FindMatch {
 
 export interface FindOptions {
   readonly caseSensitive?: boolean
+  readonly regex?: boolean
 }
 
 function normalizeForSearch(value: string, caseSensitive: boolean): string {
-  return caseSensitive ? value : value.toLocaleLowerCase()
+  // Prefer toLowerCase over toLocaleLowerCase so offsets stay 1:1 for typical Unicode.
+  return caseSensitive ? value : value.toLowerCase()
+}
+
+function compileFindRegExp(query: string, options: FindOptions, global: boolean): RegExp | null {
+  try {
+    const flags = `${global ? 'g' : ''}${options.caseSensitive === true ? '' : 'i'}`
+    return new RegExp(query, flags)
+  } catch {
+    return null
+  }
+}
+
+/** Returns an error message when regex mode is on and the pattern cannot be compiled. */
+export function getFindQueryError(query: string, options: FindOptions = {}): string | null {
+  if (!options.regex || !query) return null
+  try {
+    void new RegExp(query, options.caseSensitive === true ? 'g' : 'gi')
+    return null
+  } catch (error) {
+    return error instanceof Error ? error.message : 'Invalid regular expression'
+  }
 }
 
 /**
@@ -22,6 +44,24 @@ export function findMatches(
 ): readonly FindMatch[] {
   if (!query) return []
 
+  if (options.regex === true) {
+    const expression = compileFindRegExp(query, options, true)
+    if (!expression) return []
+
+    const matches: FindMatch[] = []
+    let match = expression.exec(haystack)
+    while (match) {
+      if (match[0].length === 0) {
+        expression.lastIndex = match.index + 1
+        match = expression.exec(haystack)
+        continue
+      }
+      matches.push({ start: match.index, end: match.index + match[0].length })
+      match = expression.exec(haystack)
+    }
+    return matches
+  }
+
   const caseSensitive = options.caseSensitive === true
   const source = normalizeForSearch(haystack, caseSensitive)
   const needle = normalizeForSearch(query, caseSensitive)
@@ -31,7 +71,7 @@ export function findMatches(
   while (from <= source.length - needle.length) {
     const start = source.indexOf(needle, from)
     if (start < 0) break
-    const end = start + query.length
+    const end = start + needle.length
     matches.push({ start, end })
     from = Math.max(start + 1, end)
   }
@@ -64,12 +104,23 @@ export function findAdjacentMatchIndex(
 export function replaceMatchAt(
   haystack: string,
   match: FindMatch,
-  replacement: string
+  replacement: string,
+  options: FindOptions & { readonly query?: string } = {}
 ): { readonly nextValue: string; readonly nextCaret: number } {
-  const nextValue = `${haystack.slice(0, match.start)}${replacement}${haystack.slice(match.end)}`
+  const matchedText = haystack.slice(match.start, match.end)
+  let inserted = replacement
+
+  if (options.regex === true && options.query) {
+    const expression = compileFindRegExp(options.query, options, false)
+    if (expression) {
+      inserted = matchedText.replace(expression, replacement)
+    }
+  }
+
+  const nextValue = `${haystack.slice(0, match.start)}${inserted}${haystack.slice(match.end)}`
   return {
     nextValue,
-    nextCaret: match.start + replacement.length,
+    nextCaret: match.start + inserted.length,
   }
 }
 
@@ -79,6 +130,17 @@ export function replaceAllMatches(
   replacement: string,
   options: FindOptions = {}
 ): { readonly nextValue: string; readonly count: number } {
+  if (options.regex === true) {
+    const matches = findMatches(haystack, query, options)
+    if (matches.length === 0) return { nextValue: haystack, count: 0 }
+    const expression = compileFindRegExp(query, options, true)
+    if (!expression) return { nextValue: haystack, count: 0 }
+    return {
+      nextValue: haystack.replace(expression, replacement),
+      count: matches.length,
+    }
+  }
+
   const matches = findMatches(haystack, query, options)
   if (matches.length === 0) return { nextValue: haystack, count: 0 }
 
@@ -113,12 +175,14 @@ export function isReplaceShortcut(event: {
   readonly altKey: boolean
   readonly shiftKey: boolean
 }): boolean {
-  // Prefer Ctrl/Cmd+H on non-mac platforms; on macOS Cmd+H hides the window, so
-  // also accept Ctrl/Cmd+Alt+F as an explicit replace chord.
+  // Ctrl+H for replace on non-mac-style chords. Avoid Cmd+H — macOS uses it to hide the window.
+  // Also accept Ctrl/Cmd+Alt+F as an explicit replace chord.
   const key = event.key.toLowerCase()
-  const mod = event.metaKey || event.ctrlKey
-  if (!mod) return false
-  if (key === 'h' && !event.altKey && !event.shiftKey) return true
-  if (key === 'f' && event.altKey && !event.shiftKey) return true
+  if (key === 'h' && event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+    return true
+  }
+  if (key === 'f' && (event.metaKey || event.ctrlKey) && event.altKey && !event.shiftKey) {
+    return true
+  }
   return false
 }
