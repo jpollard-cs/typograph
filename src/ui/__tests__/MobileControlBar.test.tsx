@@ -62,4 +62,19 @@ describe('MobileControlBar', () => {
     expect(screen.queryByText('Service')).not.toBeInTheDocument()
     expect(screen.queryByText('Tool')).not.toBeInTheDocument()
   })
+
+  it('keeps Doc Panel and Fit View in read-only mode without edit actions', () => {
+    render(
+      <MobileControlBar
+        readOnly
+        nodeTypes={[{ type: 'service', label: 'Service', icon: 'fa-solid fa-cube' }]}
+        onAddNode={vi.fn()}
+        onPanelModeChange={vi.fn()}
+      />
+    )
+
+    expect(screen.getByTitle('Doc Panel')).toBeInTheDocument()
+    expect(screen.getByTitle('Fit View')).toBeInTheDocument()
+    expect(screen.queryByTitle('Quick Actions')).not.toBeInTheDocument()
+  })
 })

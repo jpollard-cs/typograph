@@ -37,6 +37,8 @@ export function VisualizationFullscreenModal({
     if (!open) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
+      // Let ShareUrlModal (z-index above this overlay) own Escape first.
+      if (document.querySelector('.share-url-modal-overlay')) return
       event.preventDefault()
       event.stopPropagation()
       onClose()

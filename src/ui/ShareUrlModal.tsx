@@ -73,8 +73,12 @@ export function ShareUrlModal({ mode, initialUrl = '', focus = null, onClose, on
       : 'Paste the public raw HTTPS URL for this document (GitHub raw or Gist raw). Host the file yourself first — Typograph only builds a link to it.'
 
   useEffect(() => {
-    urlInputRef.current?.focus()
-    urlInputRef.current?.select()
+    // Avoid popping the software keyboard on touch devices (esp. when this dialog
+    // is opened from viz fullscreen). Fine-pointer desktops still autofocus.
+    if (typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches) {
+      urlInputRef.current?.focus()
+      urlInputRef.current?.select()
+    }
   }, [])
 
   useEffect(() => {
@@ -254,8 +258,9 @@ export function ShareUrlModal({ mode, initialUrl = '', focus = null, onClose, on
 
       <style>{`
         .share-url-modal-overlay {
-          /* Stack above node lightbox / other same-tier modals when authoring from charts. */
-          z-index: 10001;
+          /* Above viz fullscreen (.mermaid-fullscreen-overlay is 12000) so share
+             authored from a chart/Mermaid preview is not trapped behind it. */
+          z-index: 12001;
         }
         .share-url-modal {
           width: 480px;

@@ -49,4 +49,26 @@ describe('VisualizationFullscreenModal', () => {
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(1)
   })
+
+  it('defers Escape while ShareUrlModal overlay is open', () => {
+    const onClose = vi.fn()
+    const shareOverlay = document.createElement('div')
+    shareOverlay.className = 'share-url-modal-overlay'
+    document.body.appendChild(shareOverlay)
+
+    render(
+      <VisualizationFullscreenModal
+        open
+        title="Chart Preview"
+        ariaLabel="Chart fullscreen preview"
+        onClose={onClose}
+      >
+        <div>chart</div>
+      </VisualizationFullscreenModal>
+    )
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onClose).not.toHaveBeenCalled()
+    shareOverlay.remove()
+  })
 })

@@ -1805,9 +1805,10 @@ export function Shell({
           />
         )}
 
-        {/* Mobile-only unified control bar */}
-        {!sessionReadOnly && (
+        {/* Mobile control bar: keep Doc Panel + Fit View for remote share read-only. */}
+        {(!sessionReadOnly || remoteSessionActive) && (
           <MobileControlBar
+            readOnly={sessionReadOnly}
             nodeTypes={doc.configuration?.nodeTypes || []}
             quickActionTypeIds={doc.configuration?.quickActionTypes}
             onAddNode={handleAddNode}
