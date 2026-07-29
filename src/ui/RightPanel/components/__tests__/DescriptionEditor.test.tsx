@@ -280,6 +280,41 @@ sequenceDiagram
     )
   })
 
+  it('does not show Mermaid Preview for ```mermaid nested inside another fence', () => {
+    MockMermaidDiagram.mockClear()
+    const markdownContent = [
+      '```markdown',
+      'Example:',
+      '```mermaid',
+      'graph TD',
+      'A-->B',
+      '```',
+      '```',
+    ].join('\n')
+
+    const { container } = render(
+      <DescriptionEditor value={markdownContent} onChange={() => {}} doc={mockDoc} />
+    )
+
+    expect(container.querySelector('.mermaid-preview-container')).toBeNull()
+    expect(MockMermaidDiagram).not.toHaveBeenCalled()
+  })
+
+  it('highlights find matches in the editor highlight layer', () => {
+    const { container } = render(
+      <DescriptionEditor value={'alpha beta alpha\n'} onChange={() => {}} doc={mockDoc} />
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Find and replace in description' }))
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find' }), {
+      target: { value: 'alpha' },
+    })
+
+    const highlight = container.querySelector('[data-testid="code-editor-highlight"]')
+    expect(highlight?.innerHTML).toContain('description-find-mark')
+    expect(highlight?.innerHTML).toContain('description-find-mark-current')
+  })
+
   it('defaults to first block if cursor is outside any block', () => {
     const markdownContent = `
 \`\`\`mermaid

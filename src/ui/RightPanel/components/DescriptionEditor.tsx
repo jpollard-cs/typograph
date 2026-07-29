@@ -30,6 +30,13 @@ import {
   resolvePreviewScrollTopForAnchor,
 } from './descriptionEditor/editViewAnchors'
 import {
+  collectPreviewTextNodes,
+  createDomRangesForPreviewText,
+  decorateHighlightedHtmlWithFindMarks,
+  mapSourceMatchesToPreviewText,
+  renderSourceWithFindMarks,
+} from './descriptionEditor/findHighlight'
+import {
   findAdjacentMatchIndex,
   findMatches,
   getFindQueryError,
@@ -42,6 +49,10 @@ import {
   DESCRIPTION_FIND_REQUEST_EVENT,
   isDescriptionFindRequestEvent,
 } from './descriptionEditor/findReplaceRequest'
+import {
+  findActiveTopLevelMermaidBlock,
+  hasTopLevelMermaidFence,
+} from './descriptionEditor/mermaidFences'
 import {
   mapEditorScrollTopToPreview,
   mapPreviewScrollTopToEditor,
@@ -334,7 +345,7 @@ export function DescriptionEditor({
   const [previewRenderValue, setPreviewRenderValue] = useState(value)
   const deferredPreviewValue = useDeferredValue(localValue)
   const previewValue = previewMode ? previewRenderValue : ''
-  const hasMermaidFence = useMemo(() => localValue.includes('```mermaid'), [localValue])
+  const hasMermaidFence = useMemo(() => hasTopLevelMermaidFence(localValue), [localValue])
   const localValueLineCount = useMemo(
     () => (previewMode ? countLines(localValue) : 1),
     [localValue, previewMode]
@@ -359,7 +370,7 @@ export function DescriptionEditor({
     if (localValueLineCount > PREVIEW_LIVE_FAST_PATH_LINE_THRESHOLD) return true
     return hasTocMarker && localValueLineCount > PREVIEW_LIVE_FAST_PATH_TOC_LINE_THRESHOLD
   }, [hasTocMarker, localValue.length, localValueLineCount, previewMode])
-  const usePlainTextEditorMode = shouldUsePlainTextEditorMode
+  const usePlainTextEditorMode = shouldUsePlainTextEditorMode && !findOpen
   const shouldUseLightweightEditorHighlight = useMemo(() => {
     if (shouldUsePlainTextEditorMode) return true
     if (isEditorFocused && isTypingInEditor && isHeavyPreviewDocument) return true
@@ -951,32 +962,8 @@ export function DescriptionEditor({
   )
 
   const findActiveMermaidBlock = useCallback(
-    (text: string, cursor: number): MermaidBlock | null => {
-      if (!text.includes('```mermaid')) return null
-      const regex = /```mermaid[^\n]*\n([\s\S]*?)```/gi
-      let match: RegExpExecArray | null = regex.exec(text)
-      let fallback: MermaidBlock | null = null
-
-      while (match) {
-        const blockStart = match.index
-        const blockEnd = blockStart + match[0].length
-        const content = match[1]
-        const contentOffsetInBlock = match[0].indexOf(content)
-        const contentStartOffset = blockStart + Math.max(0, contentOffsetInBlock)
-        const contentStartLine = getCursorLineNumber(text, contentStartOffset)
-        const block: MermaidBlock = {
-          key: `inline-${contentStartOffset}`,
-          code: content,
-          contentStartLine,
-        }
-
-        if (!fallback) fallback = block
-        if (cursor >= blockStart && cursor <= blockEnd) return block
-        match = regex.exec(text)
-      }
-
-      return fallback
-    },
+    (text: string, cursor: number): MermaidBlock | null =>
+      findActiveTopLevelMermaidBlock(text, cursor),
     []
   )
 
@@ -1270,25 +1257,6 @@ export function DescriptionEditor({
     usePlainTextEditorMode,
   ])
 
-  const highlightMarkdownForEditor = useCallback(
-    (code: string) => {
-      if (usePlainTextEditorMode) {
-        return ''
-      }
-
-      if (shouldUseLightweightEditorHighlight) {
-        return escapeHtml(code)
-      }
-
-      try {
-        return Prism.highlight(code, Prism.languages.markdown, 'markdown')
-      } catch {
-        return escapeHtml(code)
-      }
-    },
-    [shouldUseLightweightEditorHighlight, usePlainTextEditorMode]
-  )
-
   const updateCursorOffsetFromTarget = useCallback(
     (target: EventTarget | null) => {
       if (!(target instanceof HTMLTextAreaElement)) return
@@ -1343,6 +1311,40 @@ export function DescriptionEditor({
     [findCaseSensitive, findQuery, findRegex]
   )
 
+  const highlightMarkdownForEditor = useCallback(
+    (code: string) => {
+      const applyFindMarks = (html: string) => {
+        if (!findOpen || findMatchList.length === 0 || findQueryError) return html
+        return decorateHighlightedHtmlWithFindMarks(html, code, findMatchList, findMatchIndex)
+      }
+
+      if (usePlainTextEditorMode) {
+        return ''
+      }
+
+      if (shouldUseLightweightEditorHighlight) {
+        if (findOpen && findMatchList.length > 0 && !findQueryError) {
+          return renderSourceWithFindMarks(code, findMatchList, findMatchIndex)
+        }
+        return escapeHtml(code)
+      }
+
+      try {
+        return applyFindMarks(Prism.highlight(code, Prism.languages.markdown, 'markdown'))
+      } catch {
+        return applyFindMarks(escapeHtml(code))
+      }
+    },
+    [
+      findMatchIndex,
+      findMatchList,
+      findOpen,
+      findQueryError,
+      shouldUseLightweightEditorHighlight,
+      usePlainTextEditorMode,
+    ]
+  )
+
   useEffect(() => {
     if (!findOpen) return
     setFindMatchIndex((previous) => {
@@ -1351,6 +1353,61 @@ export function DescriptionEditor({
       return 0
     })
   }, [findMatchList, findOpen])
+
+  useLayoutEffect(() => {
+    const previewEl = livePreviewRef.current
+    const clearHighlights = () => {
+      const highlights = (
+        CSS as typeof CSS & {
+          highlights?: { delete: (name: string) => void }
+        }
+      ).highlights
+      highlights?.delete('description-find-match')
+      highlights?.delete('description-find-match-current')
+    }
+
+    if (
+      !findOpen ||
+      !previewMode ||
+      !previewEl ||
+      findMatchList.length === 0 ||
+      findQueryError ||
+      typeof CSS === 'undefined' ||
+      !('highlights' in CSS) ||
+      typeof Highlight === 'undefined'
+    ) {
+      clearHighlights()
+      return clearHighlights
+    }
+
+    const { text, nodes } = collectPreviewTextNodes(previewEl)
+    const previewRanges = mapSourceMatchesToPreviewText(localValue, text, findMatchList)
+    const domRanges = createDomRangesForPreviewText(nodes, previewRanges)
+    const otherRanges = domRanges.filter((_, index) => index !== findMatchIndex)
+    const currentRange =
+      findMatchIndex >= 0 && findMatchIndex < domRanges.length ? [domRanges[findMatchIndex]] : []
+
+    const highlights = (
+      CSS as typeof CSS & {
+        highlights: {
+          set: (name: string, value: Highlight) => void
+          delete: (name: string) => void
+        }
+      }
+    ).highlights
+    highlights.set('description-find-match', new Highlight(...otherRanges))
+    highlights.set('description-find-match-current', new Highlight(...currentRange))
+
+    return clearHighlights
+  }, [
+    findMatchIndex,
+    findMatchList,
+    findOpen,
+    findQueryError,
+    localValue,
+    previewMode,
+    previewValue,
+  ])
 
   const selectEditorRange = useCallback(
     (
