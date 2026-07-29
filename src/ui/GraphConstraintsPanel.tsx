@@ -1,43 +1,52 @@
 import { useCallback } from 'react'
 
-import { useGraphDocument } from './hooks/useGraphDocument'
 import styles from './styles/graph-constraints.module.css'
-import { DEFAULT_CONSTRAINTS } from '../modules/diagram/domain/models/GraphDocument'
+import {
+  DEFAULT_CONSTRAINTS,
+  type GraphDocument,
+} from '../modules/diagram/domain/models/GraphDocument'
+
+type Props = {
+  doc: GraphDocument | null
+  onUpdateConfiguration: (config: unknown) => boolean
+}
 
 /**
- * GraphConstraintsPanel - Configure graph structure constraints
+ * GraphConstraintsPanel - Configure graph structure constraints.
+ *
+ * Must receive the Shell-owned document — do not call useGraphDocument here.
+ * A second hook instance bumps the shared publish epoch and opens another
+ * IndexedDB connection, which breaks Clear Diagrams rebind.
  */
-export function GraphConstraintsPanel() {
-  const { doc, updateConfiguration } = useGraphDocument()
-
+export function GraphConstraintsPanel({ doc, onUpdateConfiguration }: Props) {
   const constraints = doc?.constraints || DEFAULT_CONSTRAINTS
 
   const handleToggle = useCallback(
     (key: 'allowCycles') => {
       if (!doc) return
 
-      updateConfiguration({
+      onUpdateConfiguration({
         constraints: {
           ...constraints,
           [key]: !constraints[key],
         },
       })
     },
-    [doc, constraints, updateConfiguration]
+    [doc, constraints, onUpdateConfiguration]
   )
 
   const handleMaxNestingChange = useCallback(
     (value: number) => {
       if (!doc) return
 
-      updateConfiguration({
+      onUpdateConfiguration({
         constraints: {
           ...constraints,
           maxNestingDepth: value,
         },
       })
     },
-    [doc, constraints, updateConfiguration]
+    [doc, constraints, onUpdateConfiguration]
   )
 
   if (!doc) return null

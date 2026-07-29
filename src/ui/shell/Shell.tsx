@@ -1861,6 +1861,7 @@ export function Shell({
             onShowLineage={setLineageMode}
             onExitLineage={handleExitLineageMode}
             onOpenDetails={onOpenDetails}
+            onUpdateConfiguration={updateConfiguration}
           />
         )}
 

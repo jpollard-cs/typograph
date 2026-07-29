@@ -89,6 +89,10 @@ function isDefaultDemoSeedEnabled(docId: string): boolean {
  * Monotonic mount epoch for `useGraphDocument`. A superseded Strict Mode tree must
  * not publish `window.graphService` / Container after a newer mount has taken over
  * (e.g. after a successful `?url=` replace).
+ *
+ * Only one editor-owning mount should run this hook's lifecycle (Shell). Nested
+ * panels must receive doc/callbacks as props — a second hook instance bumps this
+ * epoch and breaks Clear Diagrams / replaceDocument rebind.
  */
 let graphDocumentPublishEpoch = 0
 
