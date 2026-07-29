@@ -19,6 +19,7 @@ import {
   resolveExportScale,
 } from './utils/exportMedia'
 import { buildMermaidErrorDiagnostic } from './utils/mermaidErrorDiagnostics'
+import { normalizeSvgMarkupForXmlParse } from '../core/mermaid/normalizeSvgMarkup'
 import { rasterizeMermaidSvgToPng } from '../core/mermaid/rasterizePng'
 import {
   ensureMermaidElkLayout,
@@ -423,7 +424,7 @@ function applyMermaidContrastAdjustments(
 
   try {
     const parser = new DOMParser()
-    const svgDoc = parser.parseFromString(svgMarkup, 'image/svg+xml')
+    const svgDoc = parser.parseFromString(normalizeSvgMarkupForXmlParse(svgMarkup), 'image/svg+xml')
     if (svgDoc.querySelector('parsererror')) return svgMarkup
 
     const svgRoot = svgDoc.documentElement

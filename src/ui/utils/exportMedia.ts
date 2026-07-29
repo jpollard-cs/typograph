@@ -1,3 +1,5 @@
+import { normalizeSvgMarkupForXmlParse } from '../../core/mermaid/normalizeSvgMarkup'
+
 /**
  * Browser helpers for copying text/images and downloading rendered preview media.
  * Only operates on in-memory blobs / DOM nodes the user can already see.
@@ -200,9 +202,14 @@ export async function rasterizeSvgMarkupToPng({
   readonly background?: 'transparent' | `#${string}`
   readonly padding?: number
 }): Promise<Blob> {
-  const documentNode = new DOMParser().parseFromString(svgMarkup, 'image/svg+xml')
+  const documentNode = new DOMParser().parseFromString(
+    normalizeSvgMarkupForXmlParse(svgMarkup),
+    'image/svg+xml'
+  )
   if (documentNode.querySelector('parsererror')) {
-    throw new Error('SVG markup could not be parsed.')
+    throw new Error(
+      'SVG markup could not be parsed as XML. HTML void tags like <br> are normalized automatically; other non-XML markup may still block PNG export.'
+    )
   }
 
   const svg = documentNode.documentElement

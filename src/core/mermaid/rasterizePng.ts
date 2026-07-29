@@ -1,3 +1,4 @@
+import { normalizeSvgMarkupForXmlParse } from './normalizeSvgMarkup'
 import { extractMermaidSvgDimensions } from './svgDimensions'
 
 const MERMAID_PNG_PADDING = 24
@@ -27,7 +28,8 @@ function serializeForRasterization(
   width: number,
   height: number
 ): string | null {
-  const documentNode = new DOMParser().parseFromString(svgMarkup, 'image/svg+xml')
+  const normalizedMarkup = normalizeSvgMarkupForXmlParse(svgMarkup)
+  const documentNode = new DOMParser().parseFromString(normalizedMarkup, 'image/svg+xml')
   if (documentNode.querySelector('parsererror')) return null
 
   const svg = documentNode.documentElement
@@ -92,7 +94,8 @@ export async function rasterizeMermaidSvgToPng({
   if (!serializedSvg) {
     return failure({
       code: 'rasterization-failed',
-      message: 'Mermaid produced malformed SVG that could not be converted to PNG.',
+      message:
+        'Mermaid SVG could not be converted to PNG. Labels that use HTML inside the diagram (for example <br> line breaks) are normalized automatically; if this still fails, the SVG likely contains other markup the PNG exporter cannot load as an image.',
     })
   }
   if (new Blob([serializedSvg]).size > MAX_MERMAID_SVG_BYTES) {
