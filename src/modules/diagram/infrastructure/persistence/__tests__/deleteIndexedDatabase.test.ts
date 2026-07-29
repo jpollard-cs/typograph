@@ -19,6 +19,21 @@ describe('deleteIndexedDatabase', () => {
     await expect(deleteIndexedDatabase('doc-ok')).resolves.toBeUndefined()
   })
 
+  it('resolves when onsuccess fires synchronously during deleteDatabase', async () => {
+    vi.spyOn(indexedDB, 'deleteDatabase').mockImplementation(() => {
+      const request = {} as IDBOpenDBRequest
+      Object.defineProperty(request, 'onsuccess', {
+        configurable: true,
+        set(handler: ((ev: Event) => void) | null) {
+          if (handler) handler(new Event('success'))
+        },
+      })
+      return request
+    })
+
+    await expect(deleteIndexedDatabase('doc-sync-ok')).resolves.toBeUndefined()
+  })
+
   it('waits through onblocked and resolves when delete later succeeds', async () => {
     vi.spyOn(indexedDB, 'deleteDatabase').mockImplementation(() => {
       const request = {} as IDBOpenDBRequest

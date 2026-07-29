@@ -21,21 +21,15 @@ export function deleteIndexedDatabase(
   return new Promise((resolve, reject) => {
     const req = indexedDB.deleteDatabase(dbName)
     let settled = false
+    // Hoist before settle so sync onsuccess/onerror (or sync setTimeout) cannot hit TDZ.
+    let timer: ReturnType<typeof setTimeout> | undefined
 
     const settle = (cb: () => void) => {
       if (settled) return
       settled = true
-      clearTimeout(timer)
+      if (timer !== undefined) clearTimeout(timer)
       cb()
     }
-
-    const timer = setTimeout(() => {
-      settle(() =>
-        reject(
-          new Error(`Timed out deleting database "${dbName}" after ${timeoutMs}ms (still in use)`)
-        )
-      )
-    }, timeoutMs)
 
     req.onsuccess = () => settle(() => resolve())
     req.onerror = () =>
@@ -43,6 +37,20 @@ export function deleteIndexedDatabase(
     // Keep waiting — blocked means open connections; dispose should close them.
     req.onblocked = () => {
       // no-op: success/error/timeout will settle
+    }
+
+    timer = setTimeout(() => {
+      settle(() =>
+        reject(
+          new Error(`Timed out deleting database "${dbName}" after ${timeoutMs}ms (still in use)`)
+        )
+      )
+    }, timeoutMs)
+
+    // Handlers may have settled synchronously while assigning; drop the unused timer.
+    if (settled) {
+      clearTimeout(timer)
+      timer = undefined
     }
   })
 }
