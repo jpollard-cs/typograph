@@ -31,12 +31,16 @@
 
 .markdown-data-chart {
   position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 8px;
   color: var(--ink);
   margin: 14px 0;
   padding: 16px;
+  overflow-x: clip;
 }
 
 .markdown-data-chart figcaption,
@@ -202,15 +206,24 @@
 }
 
 .data-chart-canvas-frame {
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  /* Chart.js (maintainAspectRatio: false) needs a determinate box; min-height
+     alone lets the canvas keep an oversized inline height and spill the border. */
+  box-sizing: border-box;
+  position: relative;
+  width: 100%;
+  height: 220px;
   min-height: 220px;
   padding: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 6px;
 }
 
 .data-chart-canvas-frame canvas {
   display: block;
-  max-width: 100%;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none;
 }
 
 .data-chart-canvas-frame canvas:focus-visible {
@@ -274,6 +287,7 @@
   }
 
   .data-chart-canvas-frame {
+    height: 180px;
     min-height: 180px;
   }
 
