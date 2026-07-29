@@ -1945,9 +1945,16 @@ textarea {
 .viz-fullscreen-chart-host .data-chart-canvas-frame {
   flex: 1 1 auto;
   height: auto;
-  min-height: min(68vh, 720px);
+  /* Fill leftover modal space; do not force 68vh (clips x-axis under mobile chrome). */
+  min-height: 0;
   display: flex;
+  flex-direction: column;
   align-items: stretch;
+}
+
+.viz-fullscreen-chart-host .data-chart-canvas-host {
+  flex: 1 1 auto;
+  min-height: 200px;
 }
 
 .viz-fullscreen-chart-host .data-chart-canvas-frame canvas {

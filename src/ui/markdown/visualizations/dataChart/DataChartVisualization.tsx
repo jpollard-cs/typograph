@@ -381,24 +381,28 @@ function ChartBody({
       </fieldset>
 
       <div className="data-chart-canvas-frame">
-        <canvas
-          ref={canvasRef}
-          role="img"
-          tabIndex={0}
-          aria-label={`${model.title}. ${model.description}`}
-          aria-describedby={`${descriptionId} ${keyboardHelpId} ${activeValueId}`}
-          onFocus={() => {
-            const firstVisible = visibleSeriesIndices({ model, hiddenSeries })[0]
-            const point =
-              activePoint ??
-              (firstVisible === undefined ? null : { seriesIndex: firstVisible, dataIndex: 0 })
-            if (point) focusPoint(point)
-          }}
-          onBlur={() => chartRef.current?.clearFocus()}
-          onKeyDown={handleCanvasKeyDown}
-        >
-          {model.title}. {model.description}
-        </canvas>
+        {/* Unpadded host: Chart.js measures the canvas parent; frame padding would
+            otherwise make that measurement taller than the drawable canvas. */}
+        <div className="data-chart-canvas-host">
+          <canvas
+            ref={canvasRef}
+            role="img"
+            tabIndex={0}
+            aria-label={`${model.title}. ${model.description}`}
+            aria-describedby={`${descriptionId} ${keyboardHelpId} ${activeValueId}`}
+            onFocus={() => {
+              const firstVisible = visibleSeriesIndices({ model, hiddenSeries })[0]
+              const point =
+                activePoint ??
+                (firstVisible === undefined ? null : { seriesIndex: firstVisible, dataIndex: 0 })
+              if (point) focusPoint(point)
+            }}
+            onBlur={() => chartRef.current?.clearFocus()}
+            onKeyDown={handleCanvasKeyDown}
+          >
+            {model.title}. {model.description}
+          </canvas>
+        </div>
       </div>
 
       <span id={keyboardHelpId} className="data-chart-visually-hidden" data-export-ignore>
