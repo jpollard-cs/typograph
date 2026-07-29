@@ -68,10 +68,7 @@ test.describe('Share URL boot + viz focus', () => {
       // Prefer the visible editor title over window.graphService: a superseded Strict
       // Mode tree can leave the global on the loading placeholder after a successful
       // replace, while the live React tree already shows the remote document.
-      await expect(page.getByRole('textbox', { name: 'Untitled Diagram' })).toHaveValue(
-        FIXTURE_DOC.title,
-        { timeout: 45_000 }
-      )
+      await expect(page.getByLabel('Title')).toHaveValue(FIXTURE_DOC.title, { timeout: 45_000 })
 
       await expect(page.getByText('LOCAL_SEED_DOC_SHOULD_NOT_APPEAR')).toHaveCount(0)
 
