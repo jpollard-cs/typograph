@@ -305,43 +305,43 @@ function ChartBody({
           <strong>{model.title}</strong>
           <span id={descriptionId}>{model.description}</span>
         </div>
+        <VisualizationExportActions
+          className="data-chart-export-actions"
+          buttonClassName="data-chart-export-button"
+          helpText={helpText}
+          exportPending={exportPending}
+          exportFeedback={exportFeedback}
+          onDownload={handleDownloadPng}
+          onCopy={handleCopyPng}
+          tableHelpText={DATA_CHART_TABLE_EXPORT_HELP_TEXT}
+          tableExportPending={exportPending}
+          onCopyTable={handleCopyTable}
+          onDownloadCsv={handleDownloadCsv}
+          shareBlock={shareBlock}
+          shareVisualizationLabel={model.title}
+          leadingActions={
+            allowFullscreen && onOpenFullscreen ? (
+              <button
+                type="button"
+                className="data-chart-export-button data-chart-fullscreen-btn"
+                onMouseDown={(event) => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                }}
+                onClick={(event) => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  onOpenFullscreen()
+                }}
+                aria-label="Open chart fullscreen preview"
+                title="Open fullscreen preview"
+              >
+                <i className="fa-solid fa-expand" aria-hidden="true" />
+              </button>
+            ) : null
+          }
+        />
       </figcaption>
-      <VisualizationExportActions
-        className="data-chart-export-actions"
-        buttonClassName="data-chart-export-button"
-        helpText={helpText}
-        exportPending={exportPending}
-        exportFeedback={exportFeedback}
-        onDownload={handleDownloadPng}
-        onCopy={handleCopyPng}
-        tableHelpText={DATA_CHART_TABLE_EXPORT_HELP_TEXT}
-        tableExportPending={exportPending}
-        onCopyTable={handleCopyTable}
-        onDownloadCsv={handleDownloadCsv}
-        shareBlock={shareBlock}
-        shareVisualizationLabel={model.title}
-        leadingActions={
-          allowFullscreen && onOpenFullscreen ? (
-            <button
-              type="button"
-              className="data-chart-export-button data-chart-fullscreen-btn"
-              onMouseDown={(event) => {
-                event.preventDefault()
-                event.stopPropagation()
-              }}
-              onClick={(event) => {
-                event.preventDefault()
-                event.stopPropagation()
-                onOpenFullscreen()
-              }}
-              aria-label="Open chart fullscreen preview"
-              title="Open fullscreen preview"
-            >
-              <i className="fa-solid fa-expand" aria-hidden="true" />
-            </button>
-          ) : null
-        }
-      />
       {exportFeedback && (
         <div
           className="data-chart-export-feedback"

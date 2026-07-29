@@ -65,24 +65,21 @@ test.describe('Share URL boot + viz focus', () => {
       await page.goto(sharePath)
 
       await expect(page.getByTestId('remote-url-banner')).toBeVisible({ timeout: 30_000 })
-      // Prefer the visible editor title over window.graphService: a superseded Strict
+      // Prefer visible remote graph content over window.graphService: a superseded Strict
       // Mode tree can leave the global on the loading placeholder after a successful
       // replace, while the live React tree already shows the remote document.
-      await expect(page.getByRole('textbox', { name: 'Untitled Diagram' })).toHaveValue(
-        FIXTURE_DOC.title,
-        { timeout: 45_000 }
-      )
-
+      // Read-only share sessions do not mount the document editor Title field.
       await expect(page.getByText('LOCAL_SEED_DOC_SHOULD_NOT_APPEAR')).toHaveCount(0)
 
       const mermaidNode = FIXTURE_DOC.snapshot.nodes.find((n) => n.id === 'mermaid')
       expect(mermaidNode).toBeTruthy()
       await expect(page.locator('.react-flow__node[data-id="mermaid"]')).toBeVisible({
-        timeout: 15_000,
+        timeout: 45_000,
       })
       await expect(page.locator('.react-flow__node[data-id="mermaid"]')).toContainText(
         mermaidNode!.label
       )
+      await expect(page.getByLabel('Title')).toHaveCount(0)
     }
   )
 

@@ -69,7 +69,9 @@ export function TypeManager({
       remoteIcon: remoteIcon.trim() || undefined,
     })
     // Keep the modal open so multiple edits can be applied in one session.
-    // After create, switch into edit mode on the new type id.
+    // Normalize local fields to what was persisted (dialog stays open).
+    setLabel(trimmedLabel)
+    setRemoteIcon(remoteIcon.trim())
     setEditingType(typeId)
   }
 

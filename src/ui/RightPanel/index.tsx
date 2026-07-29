@@ -1,5 +1,5 @@
 import './styles.css'
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef, useId } from 'react'
 import * as React from 'react'
 
 import { CycleDetectionPanel } from '../CycleDetectionPanel'
@@ -106,6 +106,7 @@ export function RightPanel({
   const [localTitle, setLocalTitle] = useState(doc.title)
   const [isTitleEditing, setIsTitleEditing] = useState(false)
   const titleTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const titleInputId = useId()
 
   // Sync title from props when not editing
   useEffect(() => {
@@ -286,10 +287,7 @@ export function RightPanel({
           <TypeManager
             doc={doc}
             onClose={() => setShowTypeManager(false)}
-            onAddType={(t) => {
-              onAddType(t)
-              setShowTypeManager(false)
-            }}
+            onAddType={onAddType}
             onDeleteType={onDeleteType}
             onImportTypePack={onImportTypePack}
             onRemoveTypePack={onRemoveTypePack}
@@ -302,8 +300,9 @@ export function RightPanel({
         <div className="panel-section">
           <h3 className="panel-title">Document</h3>
           <div className="form-group">
-            <label>Title</label>
+            <label htmlFor={titleInputId}>Title</label>
             <input
+              id={titleInputId}
               className="input-field"
               value={localTitle}
               onChange={handleTitleChange}
@@ -546,10 +545,7 @@ export function RightPanel({
             <TypeManager
               doc={doc}
               onClose={() => setShowTypeManager(false)}
-              onAddType={(t) => {
-                onAddType(t)
-                setShowTypeManager(false)
-              }}
+              onAddType={onAddType}
               onDeleteType={onDeleteType}
               onImportTypePack={onImportTypePack}
               onRemoveTypePack={onRemoveTypePack}
@@ -562,8 +558,9 @@ export function RightPanel({
           <div className="panel-section">
             <h3 className="panel-title">Document</h3>
             <div className="form-group">
-              <label>Title</label>
+              <label htmlFor={titleInputId}>Title</label>
               <input
+                id={titleInputId}
                 className="input-field"
                 value={localTitle}
                 onChange={handleTitleChange}

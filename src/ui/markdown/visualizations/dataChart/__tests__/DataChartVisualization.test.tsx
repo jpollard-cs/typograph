@@ -65,6 +65,19 @@ describe('DataChartVisualization', () => {
     ).toBeInTheDocument()
   })
 
+  it('keeps export actions in the header flow so they do not overlay caption text', () => {
+    const { container } = render(<DataChartVisualization model={model} />)
+    const header = container.querySelector('.data-chart-header')
+    const actions = container.querySelector('.data-chart-export-actions')
+    const caption = container.querySelector('.data-chart-caption-copy')
+
+    expect(header).not.toBeNull()
+    expect(actions).not.toBeNull()
+    expect(caption).not.toBeNull()
+    expect(header?.contains(actions)).toBe(true)
+    expect(header?.contains(caption)).toBe(true)
+  })
+
   it('selects a capture root with legend and plot but omits the data table', () => {
     const { container } = render(<DataChartVisualization model={model} />)
     const host = container.querySelector('[data-viz-export-root]')

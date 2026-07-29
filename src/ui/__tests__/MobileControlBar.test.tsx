@@ -62,4 +62,40 @@ describe('MobileControlBar', () => {
     expect(screen.queryByText('Service')).not.toBeInTheDocument()
     expect(screen.queryByText('Tool')).not.toBeInTheDocument()
   })
+
+  it('keeps View Docs and Fit View in read-only mode without edit actions', () => {
+    const onViewSelectedDocs = vi.fn()
+
+    render(
+      <MobileControlBar
+        readOnly
+        selectionCount={1}
+        nodeTypes={[{ type: 'service', label: 'Service', icon: 'fa-solid fa-cube' }]}
+        onAddNode={vi.fn()}
+        onViewSelectedDocs={onViewSelectedDocs}
+      />
+    )
+
+    expect(screen.queryByTitle('Doc Panel')).not.toBeInTheDocument()
+    expect(screen.getByTitle('View Docs')).toBeInTheDocument()
+    expect(screen.getByTitle('Fit View')).toBeInTheDocument()
+    expect(screen.queryByTitle('Quick Actions')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByTitle('View Docs'))
+    expect(onViewSelectedDocs).toHaveBeenCalledTimes(1)
+  })
+
+  it('disables View Docs in read-only mode until a single node is selected', () => {
+    render(
+      <MobileControlBar
+        readOnly
+        selectionCount={0}
+        nodeTypes={[{ type: 'service', label: 'Service', icon: 'fa-solid fa-cube' }]}
+        onAddNode={vi.fn()}
+        onViewSelectedDocs={vi.fn()}
+      />
+    )
+
+    expect(screen.getByTitle('Select a node to view its document')).toBeDisabled()
+  })
 })

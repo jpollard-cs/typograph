@@ -24,6 +24,10 @@ interface Props {
   onConnect?: () => void
   groupMode?: boolean
   onGroup?: () => void
+  /** When true, only View Docs + Fit View remain (remote share / read-only). */
+  readOnly?: boolean
+  /** Opens the fullscreen document preview for the selected node (read-only). */
+  onViewSelectedDocs?: () => void
 }
 
 export function MobileControlBar({
@@ -39,6 +43,8 @@ export function MobileControlBar({
   onConnect,
   groupMode = false,
   onGroup,
+  readOnly = false,
+  onViewSelectedDocs,
 }: Props) {
   const { fitView } = useReactFlow()
   const [activeMenu, setActiveMenu] = useState<'panel' | 'actions' | null>(null)
@@ -95,51 +101,63 @@ export function MobileControlBar({
   return (
     <div className="mobile-control-bar" ref={containerRef}>
       <div className="mobile-control-buttons">
-        {/* Document Panel Button */}
-        <div className="mobile-btn-container">
-          {activeMenu === 'panel' && onPanelModeChange && (
-            <div className="mobile-menu-upward">
-              <button
-                className="mobile-menu-btn"
-                onClick={() => {
-                  onPanelModeChange('hidden')
-                  setActiveMenu(null)
-                }}
-              >
-                <i className="fa-solid fa-xmark" />
-                <span className="menu-label">Hide</span>
-              </button>
-              <button
-                className="mobile-menu-btn"
-                onClick={() => {
-                  onPanelModeChange('half')
-                  setActiveMenu(null)
-                }}
-              >
-                <i className="fa-solid fa-table-columns" />
-                <span className="menu-label">Half</span>
-              </button>
-              <button
-                className="mobile-menu-btn"
-                onClick={() => {
-                  onPanelModeChange('full')
-                  setActiveMenu(null)
-                }}
-              >
-                <span className="menu-icon-box" />
-                <span className="menu-label">Full</span>
-              </button>
-              <div className="mobile-menu-label">Doc Panel</div>
-            </div>
-          )}
+        {/* Read-only: open fullscreen preview for the selected node (not the editor panel). */}
+        {readOnly ? (
           <button
-            className={`mobile-circle-btn ${activeMenu === 'panel' ? 'active' : ''}`}
-            onClick={() => toggleMenu('panel')}
-            title="Doc Panel"
+            className="mobile-circle-btn"
+            onClick={() => onViewSelectedDocs?.()}
+            disabled={!onViewSelectedDocs || selectionCount !== 1}
+            title={selectionCount === 1 ? 'View Docs' : 'Select a node to view its document'}
+            aria-label={selectionCount === 1 ? 'View Docs' : 'Select a node to view its document'}
           >
-            <i className="fa-solid fa-file-lines" style={{ fontSize: '20px' }} />
+            <i className="fa-solid fa-book-open" style={{ fontSize: '20px' }} />
           </button>
-        </div>
+        ) : (
+          <div className="mobile-btn-container">
+            {activeMenu === 'panel' && onPanelModeChange && (
+              <div className="mobile-menu-upward">
+                <button
+                  className="mobile-menu-btn"
+                  onClick={() => {
+                    onPanelModeChange('hidden')
+                    setActiveMenu(null)
+                  }}
+                >
+                  <i className="fa-solid fa-xmark" />
+                  <span className="menu-label">Hide</span>
+                </button>
+                <button
+                  className="mobile-menu-btn"
+                  onClick={() => {
+                    onPanelModeChange('half')
+                    setActiveMenu(null)
+                  }}
+                >
+                  <i className="fa-solid fa-table-columns" />
+                  <span className="menu-label">Half</span>
+                </button>
+                <button
+                  className="mobile-menu-btn"
+                  onClick={() => {
+                    onPanelModeChange('full')
+                    setActiveMenu(null)
+                  }}
+                >
+                  <span className="menu-icon-box" />
+                  <span className="menu-label">Full</span>
+                </button>
+                <div className="mobile-menu-label">Doc Panel</div>
+              </div>
+            )}
+            <button
+              className={`mobile-circle-btn ${activeMenu === 'panel' ? 'active' : ''}`}
+              onClick={() => toggleMenu('panel')}
+              title="Doc Panel"
+            >
+              <i className="fa-solid fa-file-lines" style={{ fontSize: '20px' }} />
+            </button>
+          </div>
+        )}
 
         {/* Fit View Button - Direct action, no menu */}
         <button
@@ -150,170 +168,172 @@ export function MobileControlBar({
           <i className="fa-solid fa-expand" style={{ fontSize: '20px' }} />
         </button>
 
-        {/* Quick Actions Button */}
-        <div className="mobile-btn-container">
-          {activeMenu === 'actions' && !showNodeTypes && (
-            <div className="mobile-menu-upward">
-              {selectionCount > 0 && onDeleteSelected && (
-                <button
-                  className="mobile-menu-btn danger"
-                  onClick={() => {
-                    onDeleteSelected()
-                    setActiveMenu(null)
-                  }}
-                >
-                  <i className="fa-solid fa-trash" />
-                  <span className="menu-label">Delete ({selectionCount})</span>
-                </button>
-              )}
-
-              {(selectionCount === 0 || linkMode) && onConnect && (
-                <button
-                  className={`mobile-menu-btn ${linkMode ? 'active' : ''}`}
-                  onClick={() => {
-                    onConnect()
-                    setActiveMenu(null)
-                  }}
-                  title={linkMode ? 'Exit Link Mode' : 'Enter Link Mode to connect nodes'}
-                >
-                  <i className="fa-solid fa-link" />
-                  <span className="menu-label">{linkMode ? '✓ Link Mode' : 'Link Mode'}</span>
-                </button>
-              )}
-
-              {onGroup && (
-                <button
-                  className={`mobile-menu-btn ${groupMode ? 'active' : ''}`}
-                  onClick={() => {
-                    onGroup()
-                    setActiveMenu(null)
-                  }}
-                  title={groupMode ? 'Exit Group Mode' : 'Group Selection'}
-                >
-                  <i className="fa-regular fa-object-group" />
-                  <span className="menu-label">
-                    {groupMode
-                      ? '✓ Group Mode'
-                      : selectionCount >= 2
-                        ? 'Group Selection'
-                        : 'Group Mode'}
-                  </span>
-                </button>
-              )}
-
-              <button className="mobile-menu-btn" onClick={() => setShowNodeTypes(true)}>
-                <i className="fa-solid fa-plus" />
-                <span className="menu-label">New Node</span>
-              </button>
-            </div>
-          )}
-          {activeMenu === 'actions' && showNodeTypes && (
-            <div className="mobile-menu-upward">
-              {/* Search input - FIRST in DOM = BOTTOM visually (column-reverse) */}
-              <div className="mobile-search-container">
-                <i className="fa-solid fa-magnifying-glass" />
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  placeholder="Search types..."
-                  value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
-                  onFocus={() => setSearchFocused(true)}
-                  onBlur={() => !filter && setSearchFocused(false)}
-                  className="mobile-search-input"
-                />
-              </div>
-
-              {/* Search results - appear above search */}
-              {filter &&
-                filteredTypes.slice(0, 5).map((t) => (
+        {/* Edit actions — hidden in read-only / remote share sessions */}
+        {!readOnly && (
+          <div className="mobile-btn-container">
+            {activeMenu === 'actions' && !showNodeTypes && (
+              <div className="mobile-menu-upward">
+                {selectionCount > 0 && onDeleteSelected && (
                   <button
-                    key={t.type}
-                    className="mobile-menu-btn"
+                    className="mobile-menu-btn danger"
                     onClick={() => {
-                      onAddNode(t.type)
+                      onDeleteSelected()
                       setActiveMenu(null)
-                      setShowNodeTypes(false)
-                      setFilter('')
-                      blurSearchInput()
                     }}
                   >
-                    <span className="menu-icon">
-                      {t.icon?.startsWith('fa') ? <i className={t.icon} /> : t.icon || '📦'}
-                    </span>
-                    <span className="menu-label">{t.label}</span>
-                  </button>
-                ))}
-              {filter && filteredTypes.length === 0 && (
-                <div className="mobile-no-results">No matching types</div>
-              )}
-
-              {/* Quick type buttons - hide when search focused */}
-              {!searchFocused &&
-                !filter &&
-                selectionCount === 1 &&
-                onInsertGraphRefLinked &&
-                !linkMode &&
-                !groupMode && (
-                  <button
-                    className="mobile-menu-btn"
-                    onClick={() => {
-                      onInsertGraphRefLinked()
-                      setActiveMenu(null)
-                      setShowNodeTypes(false)
-                      setFilter('')
-                      blurSearchInput()
-                    }}
-                    title="Referenced Graph"
-                  >
-                    <span className="menu-icon">
-                      <i className="fa-solid fa-diagram-project" />
-                    </span>
-                    <span className="menu-label">Referenced Graph</span>
+                    <i className="fa-solid fa-trash" />
+                    <span className="menu-label">Delete ({selectionCount})</span>
                   </button>
                 )}
 
-              {!searchFocused &&
-                !filter &&
-                quickTypes.map((t) => (
+                {(selectionCount === 0 || linkMode) && onConnect && (
                   <button
-                    key={t.type}
-                    className="mobile-menu-btn"
+                    className={`mobile-menu-btn ${linkMode ? 'active' : ''}`}
                     onClick={() => {
-                      onAddNode(t.type)
+                      onConnect()
                       setActiveMenu(null)
-                      setShowNodeTypes(false)
-                      blurSearchInput()
                     }}
+                    title={linkMode ? 'Exit Link Mode' : 'Enter Link Mode to connect nodes'}
                   >
-                    <span className="menu-icon">
-                      {t.icon?.startsWith('fa') ? <i className={t.icon} /> : t.icon || '📦'}
-                    </span>
-                    <span className="menu-label">{t.label}</span>
+                    <i className="fa-solid fa-link" />
+                    <span className="menu-label">{linkMode ? '✓ Link Mode' : 'Link Mode'}</span>
                   </button>
-                ))}
+                )}
 
-              {/* Back button - LAST in DOM = TOP visually */}
-              <button
-                className="mobile-menu-btn secondary"
-                onClick={() => {
-                  handleBack()
-                  blurSearchInput()
-                }}
-              >
-                <i className="fa-solid fa-chevron-left" />
-                <span className="menu-label">Back</span>
-              </button>
-            </div>
-          )}
-          <button
-            className={`mobile-circle-btn primary ${activeMenu === 'actions' ? 'active' : ''} ${linkMode ? 'link-mode-active' : ''}`}
-            onClick={() => toggleMenu('actions')}
-            title="Quick Actions"
-          >
-            <i className="fa-solid fa-plus" />
-          </button>
-        </div>
+                {onGroup && (
+                  <button
+                    className={`mobile-menu-btn ${groupMode ? 'active' : ''}`}
+                    onClick={() => {
+                      onGroup()
+                      setActiveMenu(null)
+                    }}
+                    title={groupMode ? 'Exit Group Mode' : 'Group Selection'}
+                  >
+                    <i className="fa-regular fa-object-group" />
+                    <span className="menu-label">
+                      {groupMode
+                        ? '✓ Group Mode'
+                        : selectionCount >= 2
+                          ? 'Group Selection'
+                          : 'Group Mode'}
+                    </span>
+                  </button>
+                )}
+
+                <button className="mobile-menu-btn" onClick={() => setShowNodeTypes(true)}>
+                  <i className="fa-solid fa-plus" />
+                  <span className="menu-label">New Node</span>
+                </button>
+              </div>
+            )}
+            {activeMenu === 'actions' && showNodeTypes && (
+              <div className="mobile-menu-upward">
+                {/* Search input - FIRST in DOM = BOTTOM visually (column-reverse) */}
+                <div className="mobile-search-container">
+                  <i className="fa-solid fa-magnifying-glass" />
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    placeholder="Search types..."
+                    value={filter}
+                    onChange={(e) => setFilter(e.target.value)}
+                    onFocus={() => setSearchFocused(true)}
+                    onBlur={() => !filter && setSearchFocused(false)}
+                    className="mobile-search-input"
+                  />
+                </div>
+
+                {/* Search results - appear above search */}
+                {filter &&
+                  filteredTypes.slice(0, 5).map((t) => (
+                    <button
+                      key={t.type}
+                      className="mobile-menu-btn"
+                      onClick={() => {
+                        onAddNode(t.type)
+                        setActiveMenu(null)
+                        setShowNodeTypes(false)
+                        setFilter('')
+                        blurSearchInput()
+                      }}
+                    >
+                      <span className="menu-icon">
+                        {t.icon?.startsWith('fa') ? <i className={t.icon} /> : t.icon || '📦'}
+                      </span>
+                      <span className="menu-label">{t.label}</span>
+                    </button>
+                  ))}
+                {filter && filteredTypes.length === 0 && (
+                  <div className="mobile-no-results">No matching types</div>
+                )}
+
+                {/* Quick type buttons - hide when search focused */}
+                {!searchFocused &&
+                  !filter &&
+                  selectionCount === 1 &&
+                  onInsertGraphRefLinked &&
+                  !linkMode &&
+                  !groupMode && (
+                    <button
+                      className="mobile-menu-btn"
+                      onClick={() => {
+                        onInsertGraphRefLinked()
+                        setActiveMenu(null)
+                        setShowNodeTypes(false)
+                        setFilter('')
+                        blurSearchInput()
+                      }}
+                      title="Referenced Graph"
+                    >
+                      <span className="menu-icon">
+                        <i className="fa-solid fa-diagram-project" />
+                      </span>
+                      <span className="menu-label">Referenced Graph</span>
+                    </button>
+                  )}
+
+                {!searchFocused &&
+                  !filter &&
+                  quickTypes.map((t) => (
+                    <button
+                      key={t.type}
+                      className="mobile-menu-btn"
+                      onClick={() => {
+                        onAddNode(t.type)
+                        setActiveMenu(null)
+                        setShowNodeTypes(false)
+                        blurSearchInput()
+                      }}
+                    >
+                      <span className="menu-icon">
+                        {t.icon?.startsWith('fa') ? <i className={t.icon} /> : t.icon || '📦'}
+                      </span>
+                      <span className="menu-label">{t.label}</span>
+                    </button>
+                  ))}
+
+                {/* Back button - LAST in DOM = TOP visually */}
+                <button
+                  className="mobile-menu-btn secondary"
+                  onClick={() => {
+                    handleBack()
+                    blurSearchInput()
+                  }}
+                >
+                  <i className="fa-solid fa-chevron-left" />
+                  <span className="menu-label">Back</span>
+                </button>
+              </div>
+            )}
+            <button
+              className={`mobile-circle-btn primary ${activeMenu === 'actions' ? 'active' : ''} ${linkMode ? 'link-mode-active' : ''}`}
+              onClick={() => toggleMenu('actions')}
+              title="Quick Actions"
+            >
+              <i className="fa-solid fa-plus" />
+            </button>
+          </div>
+        )}
       </div>
 
       <style>{`
@@ -379,6 +399,12 @@ export function MobileControlBar({
           .mobile-circle-btn.active {
             background: rgba(39, 39, 42, 0.95);
             transform: scale(0.95);
+          }
+
+          .mobile-circle-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            transform: none;
           }
 
           .mobile-circle-btn.primary {
