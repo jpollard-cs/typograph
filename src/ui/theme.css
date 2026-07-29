@@ -1944,6 +1944,7 @@ textarea {
 
 .viz-fullscreen-chart-host .data-chart-canvas-frame {
   flex: 1 1 auto;
+  height: auto;
   min-height: min(68vh, 720px);
   display: flex;
   align-items: stretch;
