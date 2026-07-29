@@ -545,10 +545,7 @@ export function RightPanel({
             <TypeManager
               doc={doc}
               onClose={() => setShowTypeManager(false)}
-              onAddType={(t) => {
-                onAddType(t)
-                setShowTypeManager(false)
-              }}
+              onAddType={onAddType}
               onDeleteType={onDeleteType}
               onImportTypePack={onImportTypePack}
               onRemoveTypePack={onRemoveTypePack}
