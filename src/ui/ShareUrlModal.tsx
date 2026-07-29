@@ -75,7 +75,8 @@ export function ShareUrlModal({ mode, initialUrl = '', focus = null, onClose, on
   useEffect(() => {
     // Avoid popping the software keyboard on touch devices (esp. when this dialog
     // is opened from viz fullscreen). Fine-pointer desktops still autofocus.
-    if (typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches) {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    if (window.matchMedia('(pointer: fine)').matches) {
       urlInputRef.current?.focus()
       urlInputRef.current?.select()
     }
