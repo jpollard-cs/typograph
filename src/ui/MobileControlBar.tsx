@@ -24,8 +24,10 @@ interface Props {
   onConnect?: () => void
   groupMode?: boolean
   onGroup?: () => void
-  /** When true, only Doc Panel + Fit View remain (remote share / read-only). */
+  /** When true, only View Docs + Fit View remain (remote share / read-only). */
   readOnly?: boolean
+  /** Opens the fullscreen document preview for the selected node (read-only). */
+  onViewSelectedDocs?: () => void
 }
 
 export function MobileControlBar({
@@ -42,6 +44,7 @@ export function MobileControlBar({
   groupMode = false,
   onGroup,
   readOnly = false,
+  onViewSelectedDocs,
 }: Props) {
   const { fitView } = useReactFlow()
   const [activeMenu, setActiveMenu] = useState<'panel' | 'actions' | null>(null)
@@ -98,51 +101,63 @@ export function MobileControlBar({
   return (
     <div className="mobile-control-bar" ref={containerRef}>
       <div className="mobile-control-buttons">
-        {/* Document Panel Button */}
-        <div className="mobile-btn-container">
-          {activeMenu === 'panel' && onPanelModeChange && (
-            <div className="mobile-menu-upward">
-              <button
-                className="mobile-menu-btn"
-                onClick={() => {
-                  onPanelModeChange('hidden')
-                  setActiveMenu(null)
-                }}
-              >
-                <i className="fa-solid fa-xmark" />
-                <span className="menu-label">Hide</span>
-              </button>
-              <button
-                className="mobile-menu-btn"
-                onClick={() => {
-                  onPanelModeChange('half')
-                  setActiveMenu(null)
-                }}
-              >
-                <i className="fa-solid fa-table-columns" />
-                <span className="menu-label">Half</span>
-              </button>
-              <button
-                className="mobile-menu-btn"
-                onClick={() => {
-                  onPanelModeChange('full')
-                  setActiveMenu(null)
-                }}
-              >
-                <span className="menu-icon-box" />
-                <span className="menu-label">Full</span>
-              </button>
-              <div className="mobile-menu-label">Doc Panel</div>
-            </div>
-          )}
+        {/* Read-only: open fullscreen preview for the selected node (not the editor panel). */}
+        {readOnly ? (
           <button
-            className={`mobile-circle-btn ${activeMenu === 'panel' ? 'active' : ''}`}
-            onClick={() => toggleMenu('panel')}
-            title="Doc Panel"
+            className="mobile-circle-btn"
+            onClick={() => onViewSelectedDocs?.()}
+            disabled={!onViewSelectedDocs || selectionCount !== 1}
+            title={selectionCount === 1 ? 'View Docs' : 'Select a node to view its document'}
+            aria-label={selectionCount === 1 ? 'View Docs' : 'Select a node to view its document'}
           >
-            <i className="fa-solid fa-file-lines" style={{ fontSize: '20px' }} />
+            <i className="fa-solid fa-book-open" style={{ fontSize: '20px' }} />
           </button>
-        </div>
+        ) : (
+          <div className="mobile-btn-container">
+            {activeMenu === 'panel' && onPanelModeChange && (
+              <div className="mobile-menu-upward">
+                <button
+                  className="mobile-menu-btn"
+                  onClick={() => {
+                    onPanelModeChange('hidden')
+                    setActiveMenu(null)
+                  }}
+                >
+                  <i className="fa-solid fa-xmark" />
+                  <span className="menu-label">Hide</span>
+                </button>
+                <button
+                  className="mobile-menu-btn"
+                  onClick={() => {
+                    onPanelModeChange('half')
+                    setActiveMenu(null)
+                  }}
+                >
+                  <i className="fa-solid fa-table-columns" />
+                  <span className="menu-label">Half</span>
+                </button>
+                <button
+                  className="mobile-menu-btn"
+                  onClick={() => {
+                    onPanelModeChange('full')
+                    setActiveMenu(null)
+                  }}
+                >
+                  <span className="menu-icon-box" />
+                  <span className="menu-label">Full</span>
+                </button>
+                <div className="mobile-menu-label">Doc Panel</div>
+              </div>
+            )}
+            <button
+              className={`mobile-circle-btn ${activeMenu === 'panel' ? 'active' : ''}`}
+              onClick={() => toggleMenu('panel')}
+              title="Doc Panel"
+            >
+              <i className="fa-solid fa-file-lines" style={{ fontSize: '20px' }} />
+            </button>
+          </div>
+        )}
 
         {/* Fit View Button - Direct action, no menu */}
         <button
@@ -384,6 +399,12 @@ export function MobileControlBar({
           .mobile-circle-btn.active {
             background: rgba(39, 39, 42, 0.95);
             transform: scale(0.95);
+          }
+
+          .mobile-circle-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            transform: none;
           }
 
           .mobile-circle-btn.primary {

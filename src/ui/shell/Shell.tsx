@@ -1805,7 +1805,7 @@ export function Shell({
           />
         )}
 
-        {/* Mobile control bar: keep Doc Panel + Fit View for remote share read-only. */}
+        {/* Mobile control bar: View Docs + Fit View for remote share read-only. */}
         {(!sessionReadOnly || remoteSessionActive) && (
           <MobileControlBar
             readOnly={sessionReadOnly}
@@ -1821,20 +1821,21 @@ export function Shell({
             onInsertGraphRefLinked={handleOpenLinkedGraphPicker}
             groupMode={groupMode}
             onGroup={handleToggleGroupModeExclusive}
+            onViewSelectedDocs={selectedNodeId ? () => onOpenDetails(selectedNodeId) : undefined}
           />
         )}
 
-        {/* Keep the document panel available for remote share sessions (read-only). */}
-        {(!sessionReadOnly || remoteSessionActive) && (
+        {/* Document editor panel — edit sessions only (read-only share uses View Docs modal). */}
+        {!sessionReadOnly && (
           <RightPanel
             doc={doc as unknown as TGraphDoc} // Temporary cast until strict typing match
             domainDoc={doc}
             version={version}
-            onTitleChange={sessionReadOnly ? () => undefined : handleTitleChange}
+            onTitleChange={handleTitleChange}
             nodes={rfNodes}
             edges={rfEdges}
-            onNodeChange={sessionReadOnly ? () => undefined : updateNode}
-            onEdgeChange={sessionReadOnly ? () => undefined : handleEdgeChange}
+            onNodeChange={updateNode}
+            onEdgeChange={handleEdgeChange}
             panelMode={mobilePanelMode}
             onPanelModeChange={handleMobilePanelModeChange}
             desktopPanelMode={desktopPanelMode}
@@ -1845,15 +1846,13 @@ export function Shell({
             onPreviewFocusModeChange={handlePreviewFocusModeChange}
             isRestoringSelection={isSelectionRestorePending}
             disableWidthTransition={disablePanelTransition}
-            onAddType={sessionReadOnly ? () => undefined : handleAddNodeType}
-            onDeleteType={sessionReadOnly ? () => undefined : handleDeleteNodeType}
-            onImportTypePack={
-              sessionReadOnly ? undefined : (file) => void handleImportTypePack(file)
-            }
-            onRemoveTypePack={sessionReadOnly ? undefined : handleRemoveTypePack}
-            onTogglePackType={sessionReadOnly ? undefined : handleTogglePackType}
-            onExportPackOverlay={sessionReadOnly ? undefined : handleExportPackOverlay}
-            onSetQuickActionTypes={sessionReadOnly ? undefined : handleSetQuickActionTypes}
+            onAddType={handleAddNodeType}
+            onDeleteType={handleDeleteNodeType}
+            onImportTypePack={(file) => void handleImportTypePack(file)}
+            onRemoveTypePack={handleRemoveTypePack}
+            onTogglePackType={handleTogglePackType}
+            onExportPackOverlay={handleExportPackOverlay}
+            onSetQuickActionTypes={handleSetQuickActionTypes}
             lineageMode={lineageMode}
             onShowLineage={setLineageMode}
             onExitLineage={handleExitLineageMode}

@@ -31,7 +31,8 @@ export interface VisualizationExportActionsProps {
 }
 
 /**
- * Shared visualization action chrome — Mermaid-like icon-only floating toolbar.
+ * Shared visualization action chrome — icon-only toolbar for PNG/table/share actions.
+ * Hosts should place this in document flow beside the caption (not as an overlay).
  * Labels live in aria-label / title tooltips; status feedback is shown nearby by the host.
  */
 export function VisualizationExportActions({
