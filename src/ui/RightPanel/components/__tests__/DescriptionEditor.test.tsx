@@ -781,6 +781,9 @@ Text outside
 
     fireEvent.click(screen.getByRole('button', { name: 'Next match' }))
     expect(screen.getByText('2 of 2')).toBeTruthy()
+    await waitFor(() => {
+      expect(findInput).toHaveFocus()
+    })
 
     fireEvent.click(screen.getByRole('button', { name: 'Toggle replace' }))
     const replaceInput = screen.getByRole('textbox', { name: 'Replace' })
@@ -789,6 +792,67 @@ Text outside
 
     await waitFor(() => {
       expect(onChange).toHaveBeenCalledWith('ALPHA beta ALPHA\n')
+    })
+    await waitFor(() => {
+      expect(replaceInput).toHaveFocus()
+    })
+  })
+
+  it('does not yank preview back to a stale caret after preview-led scrolling', async () => {
+    const longText = Array.from({ length: 200 }, (_, idx) => `Line ${idx + 1}`).join('\n')
+    const { container } = render(
+      <DescriptionEditor value={longText} onChange={() => {}} doc={mockDoc} previewMode />
+    )
+
+    const editorTextarea = container.querySelector(
+      '.description-preview-textarea'
+    ) as HTMLTextAreaElement
+    const previewPane = container.querySelector('.description-preview-pane') as HTMLDivElement
+
+    Object.defineProperty(editorTextarea, 'scrollHeight', { configurable: true, value: 2000 })
+    Object.defineProperty(editorTextarea, 'clientHeight', { configurable: true, value: 500 })
+    Object.defineProperty(editorTextarea, 'scrollTop', {
+      configurable: true,
+      writable: true,
+      value: 0,
+    })
+    Object.defineProperty(editorTextarea, 'selectionStart', {
+      configurable: true,
+      writable: true,
+      value: 0,
+    })
+    Object.defineProperty(editorTextarea, 'selectionEnd', {
+      configurable: true,
+      writable: true,
+      value: 0,
+    })
+
+    Object.defineProperty(previewPane, 'scrollHeight', { configurable: true, value: 1000 })
+    Object.defineProperty(previewPane, 'clientHeight', { configurable: true, value: 250 })
+    Object.defineProperty(previewPane, 'scrollTop', {
+      configurable: true,
+      writable: true,
+      value: 0,
+    })
+
+    previewPane.scrollTop = 600
+    fireEvent.scroll(previewPane)
+
+    await waitFor(() => {
+      expect(editorTextarea.scrollTop).toBeGreaterThan(0)
+    })
+
+    const previewAfterScroll = previewPane.scrollTop
+    const editorAfterScroll = editorTextarea.scrollTop
+
+    // Simulate browser caret-reveal on focus pulling the editor back toward the caret.
+    fireEvent.focus(editorTextarea)
+    editorTextarea.scrollTop = 0
+    fireEvent.scroll(editorTextarea)
+
+    await waitFor(() => {
+      expect(editorTextarea.scrollTop).toBeCloseTo(editorAfterScroll, 0)
+      expect(previewPane.scrollTop).toBeCloseTo(previewAfterScroll, 0)
     })
   })
 })
