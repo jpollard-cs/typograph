@@ -190,7 +190,12 @@ export function useStressTest(
       })
 
       if (docResult.isSuccess()) {
-        await replaceDocument(docResult.getValue())
+        const replaced = await replaceDocument(docResult.getValue())
+        if (!replaced.ok) {
+          console.error('Failed to load stress test document:', replaced.error)
+          isRunningRef.current = false
+          return
+        }
 
         onProgress?.({
           current: nodeCount,
